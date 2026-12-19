@@ -5,7 +5,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Xunit;
 
-namespace Sts.Domain.Tests.Api;
+namespace Sts.Api.Tests.Api;
 
 public sealed class AtomicFileTests : IDisposable
 {

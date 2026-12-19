@@ -2,7 +2,7 @@ using FluentAssertions;
 using Sts.Api.Utils;
 using Xunit;
 
-namespace Sts.Domain.Tests.Api;
+namespace Sts.Api.Tests.Api;
 
 public sealed class SecretValidatorTests
 {

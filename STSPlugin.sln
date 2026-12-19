@@ -32,6 +32,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "STS.Domain.User", "STS.Doma
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "STS.Export", "STS.Export\STS.Export.csproj", "{02A90A1A-80F8-48C7-8A56-1D096836793C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "STS.Api.Tests", "STS.Api.Tests\STS.Api.Tests.csproj", "{6D5A5B0C-B522-4688-A13B-4BCDB00D938E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -186,6 +188,18 @@ Global
 		{02A90A1A-80F8-48C7-8A56-1D096836793C}.Release|x64.Build.0 = Release|Any CPU
 		{02A90A1A-80F8-48C7-8A56-1D096836793C}.Release|x86.ActiveCfg = Release|Any CPU
 		{02A90A1A-80F8-48C7-8A56-1D096836793C}.Release|x86.Build.0 = Release|Any CPU
+		{6D5A5B0C-B522-4688-A13B-4BCDB00D938E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6D5A5B0C-B522-4688-A13B-4BCDB00D938E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6D5A5B0C-B522-4688-A13B-4BCDB00D938E}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{6D5A5B0C-B522-4688-A13B-4BCDB00D938E}.Debug|x64.Build.0 = Debug|Any CPU
+		{6D5A5B0C-B522-4688-A13B-4BCDB00D938E}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{6D5A5B0C-B522-4688-A13B-4BCDB00D938E}.Debug|x86.Build.0 = Debug|Any CPU
+		{6D5A5B0C-B522-4688-A13B-4BCDB00D938E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6D5A5B0C-B522-4688-A13B-4BCDB00D938E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6D5A5B0C-B522-4688-A13B-4BCDB00D938E}.Release|x64.ActiveCfg = Release|Any CPU
+		{6D5A5B0C-B522-4688-A13B-4BCDB00D938E}.Release|x64.Build.0 = Release|Any CPU
+		{6D5A5B0C-B522-4688-A13B-4BCDB00D938E}.Release|x86.ActiveCfg = Release|Any CPU
+		{6D5A5B0C-B522-4688-A13B-4BCDB00D938E}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

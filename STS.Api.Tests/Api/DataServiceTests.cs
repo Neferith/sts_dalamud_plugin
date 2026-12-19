@@ -6,7 +6,7 @@ using System;
 using System.IO;
 using Xunit;
 
-namespace Sts.Domain.Tests.Api;
+namespace Sts.Api.Tests.Api;
 
 public sealed class DataServiceTests : IDisposable
 {

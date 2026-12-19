@@ -21,6 +21,7 @@ STS.sln
 ├── STS.Domain.Character/    # Modèle Character, ICharacterRepository, use cases character ; namespace : Sts.Domain.Character
 ├── STS.Domain.User/         # Modèle User (roles : Admin/Member), IUserRepository, use cases auth ; namespace : Sts.Domain.User
 ├── STS.Domain.Tests/        # Tests xUnit du domain
+├── STS.Api.Tests/           # Tests xUnit de l'infrastructure API
 ├── STS.Api/                 # ASP.NET Core Minimal API ; JWT auth ; endpoints CRUD ; déploiement Docker
 ├── STS.Admin/               # Blazor WASM ; interface d'administration (CRUD, filtres, tri, gestion utilisateurs)
 ├── STS.Web/                 # Blazor WASM ; frontend public ; fiches personnages ; auth membre
@@ -235,7 +236,7 @@ Variables d'environnement Docker : `Data__UsersFilePath=/data/users.json`, etc.
 
 - Framework : **xUnit + FluentAssertions**
 - **Pas de framework de mock** — fakes écrits à la main
-- `STS.Domain.Tests` référence `STS.Api` directement pour tester les repositories JSON
+- `STS.Domain.Tests` teste le domain ; `STS.Api.Tests` teste l'infrastructure API
 - Lancer les tests : `dotnet test`
 
 ---
