@@ -99,10 +99,6 @@ builder.Services.AddCors(options =>
 builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddSingleton<DataService>();
-//builder.Services.AddSingleton<RulesService>();
-
-// Remplace : builder.Services.AddSingleton<RulesService>();
-// Par :
 
 builder.Services.AddDbContext<StsDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("StsDb")));

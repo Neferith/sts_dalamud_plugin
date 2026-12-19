@@ -1,10 +1,8 @@
 using Sts.Domain;
 using Sts.Domain.Character;
-using Sts.Domain.Character;
 using Sts.Domain.DataSource;
 using Sts.Domain.Repository;
 using STSPlugin.Auth;
-using STSPlugin.CharacterUseCases;
 using STSPlugin.CharacterUseCases;
 using STSPlugin.UseCases.Auth;
 
