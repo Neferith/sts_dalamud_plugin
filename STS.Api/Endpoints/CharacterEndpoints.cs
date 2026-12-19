@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Sts.Domain;
 using Sts.Domain.Character;
+using Sts.Domain.User;
 using System.IO.Compression;
 using System.Text;
 using STS.Export;
@@ -66,7 +67,17 @@ public static class CharacterEndpoints
             var userId = GetUserId(user);
             if (userId is null) return Results.Unauthorized();
 
-            var character = await create.ExecuteAsync(body.Name, body.Rank, userId);
+            var role = user.IsInRole("admin") ? UserRole.Admin : UserRole.Member;
+            var result = await create.ExecuteAsync(body.Name, body.Rank, userId, role);
+
+            if (result.Error == CreateCharacterError.LimitReached)
+            {
+                var max = CharacterLimits.MaxFor(role);
+                var roleLabel = role == UserRole.Admin ? "admin" : "membre";
+                return Results.Conflict($"Limite atteinte : {max} fiche(s) maximum pour un {roleLabel}.");
+            }
+
+            var character = result.Character!;
             return Results.Created($"/api/characters/{character.Id}", character);
         })
         .WithName("CreateCharacter")

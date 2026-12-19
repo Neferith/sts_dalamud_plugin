@@ -46,14 +46,16 @@ Le projet applique la **Clean Architecture**. Ne jamais la violer.
 ### Dépendances entre projets domain
 
 ```
-STS.Domain.Character  →  STS.Domain        (RankKey, Rank, RollAction…)
+STS.Domain.Character  →  STS.Domain + STS.Domain.User   (RankKey, Rank, RollAction… + UserRole, CharacterLimits)
 STS.Domain.User       →  (aucune)          User est autonome
 STS.Api               →  STS.Domain.Character + STS.Domain.User
 STSPlugin             →  STS.Domain + STS.Domain.Character
 STS.Web               →  STS.Domain.Character + STS.Domain.User
 ```
 
-`Character.UserId` est un `Guid?` nu — pas de référence directe à `User`, pas de dépendance circulaire.
+`Character.UserId` est un `Guid?` nu — pas de référence directe à la classe `User` dans le modèle,
+mais `STS.Domain.Character` référence `STS.Domain.User` pour `UserRole` et `CharacterLimits`.
+Pas de dépendance circulaire (`STS.Domain.User` ne dépend de rien).
 
 ---
 
@@ -133,8 +135,8 @@ Policies ASP.NET Core : `"admin"` et `"member"` déclarées dans `AddAuthorizati
 ### Fiches personnages — accès et limites
 
 - Lecture : tout utilisateur authentifié voit toutes les fiches
-- Création : membre → 1 fiche max ; admin → 8 fiches max
-- Édition/suppression : propriétaire uniquement (vérifié via `UserId` dans le JWT)
+- Création : membre → 1 fiche max ; admin → 8 fiches max (appliqué côté serveur via `CreateCharacterUseCase`)
+- Édition/suppression : admin → toutes les fiches ; member → les siennes uniquement (vérifié via `UserId` dans le JWT)
 - `Character.UserId` est `Guid?` — null pour les fiches créées localement dans le plugin (rétrocompatibilité)
 
 ### ViewModel pattern (STS.Admin et STS.Web)

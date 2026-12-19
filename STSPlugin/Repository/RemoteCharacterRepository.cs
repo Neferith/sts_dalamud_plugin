@@ -96,10 +96,17 @@ public class RemoteCharacterRepository : ICharacterRepository
         if (existing is null)
         {
             // Création — POST avec le body minimal attendu par l'API
-            await client.PostAsJsonAsync(
+            var response = await client.PostAsJsonAsync(
                 $"{_baseUrl}/api/characters",
                 new { name = character.Name, rank = (int)character.RankKey },
                 JsonOptions);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorBody = await response.Content.ReadAsStringAsync();
+                throw new InvalidOperationException(
+                    $"Erreur API ({(int)response.StatusCode}) : {errorBody.Trim('"')}");
+            }
         }
         else
         {

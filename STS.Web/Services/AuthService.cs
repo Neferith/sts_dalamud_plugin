@@ -3,6 +3,8 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Json;
+using Sts.Domain.Character;
+using Sts.Domain.User;
 
 namespace STS.Web.Services;
 
@@ -26,7 +28,7 @@ public class AuthService
     public Guid? UserId { get; private set; }
     public bool IsAuthenticated => Token is not null;
     public bool IsAdmin => Role == "admin";
-    public int MaxCharacters => IsAdmin ? 8 : 1;
+    public int MaxCharacters => CharacterLimits.MaxFor(IsAdmin ? UserRole.Admin : UserRole.Member);
 
     /// <summary>Déclenché à chaque changement d'état (login/logout).</summary>
     public event Action? OnAuthChanged;
