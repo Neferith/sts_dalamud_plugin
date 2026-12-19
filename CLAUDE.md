@@ -249,6 +249,7 @@ Variables d'environnement Docker : `Data__UsersFilePath=/data/users.json`, etc.
 - **Ne jamais publier un port Docker sur `0.0.0.0`** — toujours `127.0.0.1` (Docker contourne ufw)
 - Volume `sts-db` (`/data/`) : `sts.db`, `users.json`, `characters.json`, `quick-links.json`, `site-settings.json`
 - Les fichiers JSON sont créés automatiquement au premier write
+- **Configuration ForwardedHeaders** : définir `ForwardedHeaders__KnownNetworks__0` **remplace** la valeur par défaut `172.16.0.0/12` (ne complète pas la liste). Pour ajouter des réseaux, il faut répéter la plage Docker : `ForwardedHeaders__KnownNetworks__0=172.16.0.0/12`, `ForwardedHeaders__KnownNetworks__1=10.0.0.0/8`, etc.
 
 ---
 

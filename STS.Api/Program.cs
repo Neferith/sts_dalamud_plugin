@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
@@ -18,6 +19,7 @@ using Sts.Domain.Repository;
 using Sts.Domain.User;
 using Sts.Infrastructure.Data;
 using Sts.Infrastructure.DataSources;
+using System.Threading.RateLimiting;
 using STS.Api.Repositories;
 using STS.Api.UseCases;
 using STS.Export;
@@ -25,6 +27,48 @@ using System.Reflection;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// ─── ForwardedHeaders ─────────────────────────────────────────────────────────
+// Derrière Nginx (reverse proxy sur le VPS), lire X-Forwarded-For / X-Forwarded-Proto.
+// Faire confiance aux réseaux Docker privés par défaut (configurable via ForwardedHeaders:KnownNetworks).
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+
+    var knownNetworks = builder.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>()
+        ?? new[] { "172.16.0.0/12" };
+    foreach (var network in knownNetworks)
+        options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+});
+
+// ─── Rate Limiting ────────────────────────────────────────────────────────────
+// GlobalLimiter chaîné, appliqué uniquement à POST /api/auth/login :
+// 5 req/min par IP + max 4 BCrypt simultanés. Toutes les autres routes ne sont pas limitées.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, token) =>
+    {
+        await context.HttpContext.Response.WriteAsync(
+            "Trop de tentatives, réessayez dans une minute.", token);
+    };
+
+    static bool IsLogin(HttpContext c) =>
+        HttpMethods.IsPost(c.Request.Method) &&
+        c.Request.Path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase);
+
+    options.GlobalLimiter = PartitionedRateLimiter.CreateChained(
+        PartitionedRateLimiter.Create<HttpContext, string>(ctx => IsLogin(ctx)
+            ? RateLimitPartition.GetFixedWindowLimiter(
+                ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })
+            : RateLimitPartition.GetNoLimiter("none")),
+        PartitionedRateLimiter.Create<HttpContext, string>(ctx => IsLogin(ctx)
+            ? RateLimitPartition.GetConcurrencyLimiter("login",
+                _ => new ConcurrencyLimiterOptions { PermitLimit = 4, QueueLimit = 10, QueueProcessingOrder = QueueProcessingOrder.OldestFirst })
+            : RateLimitPartition.GetNoLimiter("none")));
+});
 
 // ─── CORS ─────────────────────────────────────────────────────────────────────
 
@@ -305,6 +349,11 @@ builder.Services.AddSwaggerGen(options =>
 // ─── App ──────────────────────────────────────────────────────────────────────
 
 var app = builder.Build();
+
+// ForwardedHeaders doit être le premier middleware : lit X-Forwarded-For / X-Forwarded-Proto
+// transmis par Nginx avant tout autre traitement (CORS, auth, rate limiting…).
+app.UseForwardedHeaders();
+app.UseRateLimiter();
 
 // Forcer l'instanciation de DataService au démarrage :
 // si data.json est mal formé, l'API refuse de démarrer immédiatement.
