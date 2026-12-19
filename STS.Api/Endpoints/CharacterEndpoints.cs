@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Sts.Domain;
 using Sts.Domain.Character;
+using Sts.Domain.Character.DataSources;
 using Sts.Domain.User;
 using System.IO.Compression;
 using System.Text;
@@ -110,18 +111,29 @@ public static class CharacterEndpoints
             Guid id,
             IDeleteCharacterUseCase delete,
             IGetCharacterByIdUseCase getById,
-            ClaimsPrincipal user) =>
+            ICharacterImageStorage imageStorage,
+            ClaimsPrincipal user,
+            ILogger<Program> logger) =>
         {
             var (_, loadError) = await LoadForModificationAsync(id, getById, user);
             if (loadError is not null) return loadError;
 
             await delete.ExecuteAsync(id);
+
+            // Supprimer le portrait orphelin — logguer l'échec sans faire échouer la requête
+            try
+            {
+                await imageStorage.DeleteAsync(id);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Échec de suppression du portrait pour le personnage {CharacterId}", id);
+            }
+
             return Results.NoContent();
         })
         .WithName("DeleteCharacter")
         .WithSummary("Supprime un personnage.");
-
-        var uploadDir = app.Configuration["Data:CharacterImagesPath"] ?? "/data/uploads/characters";
 
         // POST /api/characters/{id}/image
         group.MapPost("/{id:guid}/image", async (
@@ -151,24 +163,16 @@ public static class CharacterEndpoints
         // GET /api/characters/{id}/image — pas d'auth (img src ne peut pas envoyer de JWT)
         group.MapGet("/{id:guid}/image", async (
             Guid id,
-            IGetCharacterByIdUseCase getById) =>
+            IGetCharacterByIdUseCase getById,
+            ICharacterImageStorage imageStorage) =>
         {
             var character = await getById.ExecuteAsync(id);
             if (character?.ImageUrl is null) return Results.NotFound();
 
-            var files = Directory.GetFiles(uploadDir, $"{id}.*");
-            if (files.Length == 0) return Results.NotFound();
+            var image = await imageStorage.OpenReadAsync(id);
+            if (image is null) return Results.NotFound();
 
-            var filePath = files[0];
-            var contentType = Path.GetExtension(filePath).ToLowerInvariant() switch
-            {
-                ".jpg" or ".jpeg" => "image/jpeg",
-                ".png" => "image/png",
-                ".webp" => "image/webp",
-                _ => "application/octet-stream",
-            };
-
-            return Results.File(filePath, contentType);
+            return Results.File(image.Content, image.ContentType);
         })
         .AllowAnonymous()
         .WithName("GetCharacterImage")
@@ -179,6 +183,7 @@ public static class CharacterEndpoints
             Guid id,
             IGetCharacterByIdUseCase getById,
             IExportCharacterDiscordUseCase exportDiscord,
+            ICharacterImageStorage imageStorage,
             ClaimsPrincipal user) =>
         {
             var (character, loadError) = await LoadForModificationAsync(id, getById, user);
@@ -200,14 +205,21 @@ public static class CharacterEndpoints
                 } // stream fermé ici avant de créer la prochaine entrée
 
                 // ── Image ──
-                var imageFile = Directory.GetFiles(uploadDir, $"{id}.*").FirstOrDefault();
-                if (imageFile is not null)
+                var image = await imageStorage.OpenReadAsync(id);
+                if (image is not null)
                 {
-                    var imgEntry = archive.CreateEntry($"portrait{Path.GetExtension(imageFile)}");
-                    using (var imgWriter = imgEntry.Open())
-                    await using (var imgReader = File.OpenRead(imageFile))
+                    var ext = image.ContentType switch
                     {
-                        await imgReader.CopyToAsync(imgWriter);
+                        "image/jpeg" => ".jpg",
+                        "image/png" => ".png",
+                        "image/webp" => ".webp",
+                        _ => "",
+                    };
+                    var imgEntry = archive.CreateEntry($"portrait{ext}");
+                    using (var imgWriter = imgEntry.Open())
+                    await using (image.Content)
+                    {
+                        await image.Content.CopyToAsync(imgWriter);
                     }
                 }
             }

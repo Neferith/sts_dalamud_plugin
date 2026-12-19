@@ -11,6 +11,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\STS.Domain.Content\STS.Domain.Content.csproj" />
+        <ProjectReference Include="..\STS.Domain.Character\STS.Domain.Character.csproj" />
     </ItemGroup>
 
     <ItemGroup>

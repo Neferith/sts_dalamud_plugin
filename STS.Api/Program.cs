@@ -12,6 +12,7 @@ using Sts.Api.Repositories;
 using Sts.Api.Services;
 using Sts.Discord;
 using Sts.Domain.Character;
+using Sts.Domain.Character.DataSources;
 using Sts.Domain.Content.DataSources;
 using Sts.Domain.Content.Repositories;
 using Sts.Domain.Content.UseCases;
@@ -151,11 +152,9 @@ builder.Services.AddScoped<ICreateCharacterUseCase, CreateCharacterUseCase>();
 builder.Services.AddScoped<IUpdateCharacterUseCase, UpdateCharacterUseCase>();
 builder.Services.AddScoped<IDeleteCharacterUseCase, DeleteCharacterUseCase>();
 
-var uploadDir = builder.Configuration["Data:CharacterImagesPath"] ?? "/data/uploads/characters";
-builder.Services.AddScoped<IUploadCharacterImageUseCase>(
-    sp => new UploadCharacterImageUseCase(
-        sp.GetRequiredService<ICharacterRepository>(),
-        uploadDir));
+// Stockage des portraits de personnages
+builder.Services.AddSingleton<ICharacterImageStorage, FileSystemCharacterImageStorage>();
+builder.Services.AddScoped<IUploadCharacterImageUseCase, UploadCharacterImageUseCase>();
 
 // ─── Export ───────────────────────────────────────────────────────────────────
 
@@ -179,7 +178,7 @@ builder.Services.AddScoped<IExportCharacterPdfUseCase>(sp =>
         new DefaultTraitRepository(ds),
         new DefaultJobRepository(ds),
         new DefaultAbilityRepository(ds),
-        uploadDir);
+        sp.GetRequiredService<ICharacterImageStorage>());
 });
 
 // Résoudre imageStoragePath en absolu
@@ -195,8 +194,8 @@ builder.Services.AddScoped<IExportJobSheetPdfUseCase>(sp =>
         new DefaultTraitRepository(ds),
         new DefaultJobRepository(ds),
         new DefaultAbilityRepository(ds),
-        uploadDir,
-        imageStoragePath); // même variable que IExportCharacterPdfUseCase
+        sp.GetRequiredService<ICharacterImageStorage>(),
+        imageStoragePath);
 });
 
 builder.Services.AddScoped<IExportDmSheetPdfUseCase>(sp =>
@@ -206,8 +205,8 @@ builder.Services.AddScoped<IExportDmSheetPdfUseCase>(sp =>
         new DefaultTraitRepository(ds),
         new DefaultJobRepository(ds),
         new DefaultAbilityRepository(ds),
-        uploadDir,
-        imageStoragePath); // même variable que IExportCharacterPdfUseCase
+        sp.GetRequiredService<ICharacterImageStorage>(),
+        imageStoragePath);
 });
 
 ExportJobSheetPdfUseCase.RegisterFonts();

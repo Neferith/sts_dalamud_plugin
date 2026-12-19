@@ -3,6 +3,7 @@ using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using Sts.Domain;
 using Sts.Domain.Character;
+using Sts.Domain.Character.DataSources;
 using Sts.Domain.Repository;
 using System.Text.RegularExpressions;
 
@@ -13,7 +14,7 @@ public sealed class ExportDmSheetPdfUseCase(
     TraitRepository traits,
     JobRepository jobs,
     AbilityRepository abilities,
-    string uploadDir,
+    ICharacterImageStorage imageStorage,
     string imageStoragePath) : IExportDmSheetPdfUseCase
 {
     // ── Palette parchemin ─────────────────────────────────────────────────
@@ -40,23 +41,23 @@ public sealed class ExportDmSheetPdfUseCase(
         List<(Ability Ability, int Level)> EquippedRoleDpsAbilities,
         List<(Ability Ability, int Level)> EquippedRoleTankAbilities,
         List<(Ability Ability, int Level)> EquippedRoleSoigneurAbilities,
-        string? ImagePath,
+        byte[]? ImageBytes,
         string? JobIconPath
     );
 
     // ─────────────────────────────────────────────────────────────────────
 
     /// <inheritdoc/>
-    public Task<byte[]> ExecuteAsync(Character character)
+    public async Task<byte[]> ExecuteAsync(Character character)
     {
         var job = character.JobId != null ? jobs.GetById(character.JobId) : null;
-        var ctx = BuildContext(job, character);
-        return Task.FromResult(BuildDocument(ctx).GeneratePdf());
+        var ctx = await BuildContext(job, character);
+        return BuildDocument(ctx).GeneratePdf();
     }
 
     // ── Construction du contexte ──────────────────────────────────────────
 
-    private DmContext BuildContext(Job? job, Character character)
+    private async Task<DmContext> BuildContext(Job? job, Character character)
     {
         var jobId = job?.Id ?? character.JobId ?? "";
         var equippedSet = character.EquippedTraitIds?.ToHashSet() ?? [];
@@ -73,6 +74,18 @@ public sealed class ExportDmSheetPdfUseCase(
                      .Where(a => equippedMap.ContainsKey(a.Id) && (extra == null || extra(a)))
                      .Select(a => (a, equippedMap[a.Id]))
                      .ToList();
+
+        byte[]? imageBytes = null;
+        var image = await imageStorage.OpenReadAsync(character.Id);
+        if (image is not null)
+        {
+            await using (image.Content)
+            using (var ms = new MemoryStream())
+            {
+                await image.Content.CopyToAsync(ms);
+                imageBytes = ms.ToArray();
+            }
+        }
 
         return new DmContext(
             Job: job,
@@ -97,7 +110,7 @@ public sealed class ExportDmSheetPdfUseCase(
             EquippedRoleDpsAbilities: FilterAbilities(AbilityCategory.RoleDps),
             EquippedRoleTankAbilities: FilterAbilities(AbilityCategory.RoleTank),
             EquippedRoleSoigneurAbilities: FilterAbilities(AbilityCategory.RoleSoigneur),
-            ImagePath: Directory.GetFiles(uploadDir, $"{character.Id}.*").FirstOrDefault(),
+            ImageBytes: imageBytes,
             JobIconPath: ResolveIconPath(job?.IconUrl)
         );
     }
@@ -267,12 +280,12 @@ public sealed class ExportDmSheetPdfUseCase(
                     }
                 });
 
-                if (ctx.ImagePath is not null)
+                if (ctx.ImageBytes is not null)
                 {
                     row.ConstantItem(10);
                     row.ConstantItem(72).Height(72)
                         .Border(1).BorderColor(Ink)
-                        .Image(ctx.ImagePath).FitArea();
+                        .Image(ctx.ImageBytes).FitArea();
                 }
                 else if (ctx.JobIconPath is not null)
                 {

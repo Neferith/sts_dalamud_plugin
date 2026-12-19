@@ -4,6 +4,7 @@ using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using Sts.Domain;
 using Sts.Domain.Character;
+using Sts.Domain.Character.DataSources;
 using Sts.Domain.Repository;
 using System.Text.RegularExpressions;
 
@@ -14,7 +15,7 @@ public sealed class ExportJobSheetPdfUseCase(
     TraitRepository traits,
     JobRepository jobs,
     AbilityRepository abilities,
-    string uploadDir,
+    ICharacterImageStorage imageStorage,
     string imageStoragePath) : IExportJobSheetPdfUseCase
 {
     // ── Palette parchemin ─────────────────────────────────────────────────
@@ -73,32 +74,32 @@ public sealed class ExportJobSheetPdfUseCase(
         string? OriginTraitId,
         string? OriginTraitName,
         Dictionary<string, int> EquippedAbilityMap,
-        string? ImagePath,
+        byte[]? ImageBytes,
         string? JobIconPath
     );
 
     // ─────────────────────────────────────────────────────────────────────
 
     /// <inheritdoc/>
-    public Task<byte[]> ExecuteAsync(string jobId)
+    public async Task<byte[]> ExecuteAsync(string jobId)
     {
         var job = jobs.GetById(jobId)
             ?? throw new ArgumentException($"Job '{jobId}' introuvable.");
-        var ctx = BuildContext(job, character: null);
-        return Task.FromResult(BuildDocument(ctx).GeneratePdf());
+        var ctx = await BuildContext(job, character: null);
+        return BuildDocument(ctx).GeneratePdf();
     }
 
     /// <inheritdoc/>
-    public Task<byte[]> ExecuteAsync(Character character)
+    public async Task<byte[]> ExecuteAsync(Character character)
     {
         var job = character.JobId != null ? jobs.GetById(character.JobId) : null;
-        var ctx = BuildContext(job, character);
-        return Task.FromResult(BuildDocument(ctx).GeneratePdf());
+        var ctx = await BuildContext(job, character);
+        return BuildDocument(ctx).GeneratePdf();
     }
 
     // ── Construction du contexte ──────────────────────────────────────────
 
-    private SheetContext BuildContext(Job? job, Character? character)
+    private async Task<SheetContext> BuildContext(Job? job, Character? character)
     {
         var jobId = job?.Id ?? character?.JobId ?? "";
 
@@ -106,9 +107,20 @@ public sealed class ExportJobSheetPdfUseCase(
             ? traits.GetById(character.OriginTraitId)?.Name ?? character.OriginTraitId
             : null;
 
-        var imagePath = character != null
-            ? Directory.GetFiles(uploadDir, $"{character.Id}.*").FirstOrDefault()
-            : null;
+        byte[]? imageBytes = null;
+        if (character is not null)
+        {
+            var image = await imageStorage.OpenReadAsync(character.Id);
+            if (image is not null)
+            {
+                await using (image.Content)
+                using (var ms = new MemoryStream())
+                {
+                    await image.Content.CopyToAsync(ms);
+                    imageBytes = ms.ToArray();
+                }
+            }
+        }
         var jobIconPath = ResolveIconPath(job?.IconUrl);
 
         return new SheetContext(
@@ -132,7 +144,7 @@ public sealed class ExportJobSheetPdfUseCase(
             OriginTraitName: originTraitName,
             EquippedAbilityMap: character?.EquippedAbilities
                                     .ToDictionary(e => e.AbilityId, e => e.Level) ?? [],
-            ImagePath: imagePath,
+            ImageBytes: imageBytes,
             JobIconPath: jobIconPath
         );
     }
@@ -351,12 +363,12 @@ public sealed class ExportJobSheetPdfUseCase(
                     }
                 });
 
-                if (ctx.ImagePath is not null)
+                if (ctx.ImageBytes is not null)
                 {
                     row.ConstantItem(10);
                     row.ConstantItem(72).Height(72)
                         .Border(1).BorderColor(Ink)
-                        .Image(ctx.ImagePath).FitArea();
+                        .Image(ctx.ImageBytes).FitArea();
                 }
                 else if (ctx.JobIconPath is not null)
                 {
