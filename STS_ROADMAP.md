@@ -7,7 +7,7 @@
 - [ ] Advantage/Disadvantage non supporté en mode GameRandom (second jeu de dés jamais sourcé depuis le jeu)
 
 ### STS.Web
-- [ ] Session perdue au refresh de page (pas de localStorage/cookie)
+- [x] Session perdue au refresh de page (pas de localStorage/cookie)
 
 ---
 
@@ -15,15 +15,14 @@
 
 Objectif : fiche personnage complète et utilisable en event.
 
-- [- [x] `RemoteJsonDataSource` + `CachedDataSource` — consommation de l'API
-] **Image de personnage** — upload depuis STS.Web et STS.Admin, affichée sur la fiche
-- [ ] **Stats visibles** — rang, palier, rerolls, réputation, avoirs de compagnie
-- [ ] **Capacités par rang** — liste rang 1, rang 2, rang 3 avec descriptions
-- [ ] **Traits** — liste des traits équipés avec descriptions (déjà partiellement présent)
-- [ ] **Possessions uniques** — liste dédiée (distincte de l'inventaire général)
+- [x] **Image de personnage** — upload depuis STS.Web et STS.Admin, affichée sur la fiche
+- [x] **Stats visibles** — rang, palier, rerolls, réputation, avoirs de compagnie
+- [x] **Capacités par rang** — liste rang 1, rang 2, rang 3 avec descriptions
+- [x] **Traits** — liste des traits équipés avec descriptions (déjà partiellement présent)
+- [x] **Possessions uniques** — liste dédiée (distincte de l'inventaire général)
 - [ ] **Export depuis STS.Admin** — PDF, Markdown, JSON par fiche
-- [ ] **Amélioration visuelle STS.Web** — rendu fiche plus riche, mise en page soignée
-- [ ] **Session persistante STS.Web** — localStorage pour le JWT
+- [x] **Amélioration visuelle STS.Web** — rendu fiche plus riche, mise en page soignée
+- [x] **Session persistante STS.Web** — localStorage pour le JWT
 - [ ] **Vue fiches dans STS.Admin** — liste de toutes les fiches + modération (certifications, rang)
 
 ---
@@ -59,7 +58,7 @@ Objectif : fiche personnage complète et utilisable en event.
 - [x] Seed admin au démarrage depuis `appsettings`
 - [x] Gestion des utilisateurs dans STS.Admin (créer, reset mot de passe, supprimer)
 - [x] Login modal dans STS.Web (`AuthService` avec parsing JWT)
-- [ ] Cookie/localStorage — persister le JWT + username après refresh (à minima `localStorage.setItem("sts_token", token)` dans `AuthService.LoginAsync`)
+- [x] Cookie/localStorage — persister le JWT + username après refresh (à minima `localStorage.setItem("sts_token", token)` dans `AuthService.LoginAsync`)
 - [ ] Modération officier — rôle intermédiaire entre admin et member
 
 ---
