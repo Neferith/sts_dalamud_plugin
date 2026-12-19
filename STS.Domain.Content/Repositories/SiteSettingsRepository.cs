@@ -1,9 +1,13 @@
 using Sts.Domain.Content.DataSources;
 using Sts.Domain.Content.Models;
-using Sts.Domain.Content.Repositories;
 
-namespace STS.Api.Repositories;
+namespace Sts.Domain.Content.Repositories;
 
+/// <summary>
+/// Implémentation de <see cref="ISiteSettingsRepository"/> avec cache mémoire
+/// et persistance via <see cref="ISiteSettingsDataSource"/>.
+/// Thread-safe via <see cref="SemaphoreSlim"/>.
+/// </summary>
 public class SiteSettingsRepository: ISiteSettingsRepository
 {
     private readonly ISiteSettingsDataSource _dataSource;

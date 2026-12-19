@@ -1,8 +1,7 @@
 using Sts.Domain.Content;
 using Sts.Domain.Content.DataSources;
-using Sts.Domain.Content.Repositories;
 
-namespace Sts.Api.Repositories;
+namespace Sts.Domain.Content.Repositories;
 
 /// <summary>
 /// Implémentation de <see cref="IRulesRepository"/> avec cache mémoire et persistence via <see cref="IRulesDataSource"/>.

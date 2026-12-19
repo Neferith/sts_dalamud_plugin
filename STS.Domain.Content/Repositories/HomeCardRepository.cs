@@ -1,8 +1,7 @@
 using Sts.Domain.Content.DataSources;
 using Sts.Domain.Content.Models;
-using Sts.Domain.Content.Repositories;
 
-namespace STS.Api.Repositories;
+namespace Sts.Domain.Content.Repositories;
 
 public sealed class HomeCardRepository : IHomeCardRepository
 {
