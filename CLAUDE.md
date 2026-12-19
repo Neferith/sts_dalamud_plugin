@@ -8,7 +8,7 @@ Bienvenue dans le projet STS. Ce fichier documente l'architecture, les conventio
 
 STS est un écosystème full-stack autour d'un système de roleplay tabulaire Final Fantasy XIV pour la guilde **Nouvelle Lune**. Il comprend un plugin Dalamud, une API backend, deux frontends Blazor et une intégration Discord.
 
-**Stack tech :** C# / .NET 8 partout. Dalamud + ImGui pour le plugin, ASP.NET Core Minimal API, Blazor WASM, xUnit + FluentAssertions, Docker + Caddy sur OVH VPS, Discord.Net.
+**Stack tech :** C# / .NET 10 partout. Dalamud + ImGui pour le plugin, ASP.NET Core Minimal API, Blazor WASM, xUnit + FluentAssertions, Docker + Nginx sur OVH VPS, Discord.Net.
 
 ---
 
@@ -242,8 +242,11 @@ Variables d'environnement Docker : `Data__UsersFilePath=/data/users.json`, etc.
 
 ## Docker & déploiement
 
-- Déploiement sur OVH VPS via Docker ; reverse proxy Caddy (HTTPS Let's Encrypt)
-- SSH sur le port **2222**, authentification par clé uniquement
+- Déploiement sur OVH VPS via Docker ; reverse proxy **Nginx** sur le VPS (HTTPS Let's Encrypt)
+  - Nginx proxy `api.nlrp.fr`/`admin.nlrp.fr` → `127.0.0.1:8080`, `nlrp.fr` → `127.0.0.1:8081`
+  - Nginx transmet `X-Forwarded-For` et `X-Forwarded-Proto`
+- SSH sur le port **22**, authentification par clé uniquement
+- **Ne jamais publier un port Docker sur `0.0.0.0`** — toujours `127.0.0.1` (Docker contourne ufw)
 - Volume `sts-db` (`/data/`) : `sts.db`, `users.json`, `characters.json`, `quick-links.json`, `site-settings.json`
 - Les fichiers JSON sont créés automatiquement au premier write
 

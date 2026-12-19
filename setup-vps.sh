@@ -40,7 +40,10 @@ chown "$DEPLOY_USER:$DEPLOY_USER" "/home/$DEPLOY_USER/sts"
 echo "=== Configuration du pare-feu ==="
 apt-get install -y ufw
 ufw allow OpenSSH
-ufw allow 8080/tcp
+# Nginx (reverse proxy HTTPS) sur le VPS — les ports Docker sont publiés sur 127.0.0.1 uniquement.
+# Docker contourne ufw : ne jamais publier un port de conteneur sur 0.0.0.0.
+ufw allow 80/tcp
+ufw allow 443/tcp
 ufw --force enable
 
 echo ""
