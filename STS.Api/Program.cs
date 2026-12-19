@@ -281,8 +281,8 @@ builder.Services.AddDiscordBot(
 
 // ─── Auth JWT ─────────────────────────────────────────────────────────────────
 
-var jwtSecret = builder.Configuration["Jwt:Secret"]
-    ?? throw new InvalidOperationException("La clé Jwt:Secret est manquante dans la configuration.");
+var jwtSecret = Sts.Api.Utils.SecretValidator.RequireSecret(
+    builder.Configuration, "Jwt:Secret", builder.Environment, minLength: 32);
 
 var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "sts-api";
 var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "sts-admin";
