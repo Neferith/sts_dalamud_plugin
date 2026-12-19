@@ -79,7 +79,7 @@ public class UserRepository : IUserRepository
 
             if (conflict) return false;
 
-            _cache.Add(user);
+            _cache!.Add(user);
             await PersistAsync();
             return true;
         }
