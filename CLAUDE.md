@@ -138,6 +138,7 @@ Policies ASP.NET Core : `"admin"` et `"member"` déclarées dans `AddAuthorizati
 - Lecture : tout utilisateur authentifié voit toutes les fiches
 - Création : membre → 1 fiche max ; admin → 8 fiches max (appliqué côté serveur via `CreateCharacterUseCase`)
 - Édition/suppression : admin → toutes les fiches ; member → les siennes uniquement (vérifié via `UserId` dans le JWT)
+- Exports (PDF, Discord, fiche) : restreints au propriétaire ou à l'admin — choix d'UX, pas de protection de données (la lecture est déjà ouverte)
 - `Character.UserId` est `Guid?` — null pour les fiches créées localement dans le plugin (rétrocompatibilité)
 
 ### ViewModel pattern (STS.Admin et STS.Web)
