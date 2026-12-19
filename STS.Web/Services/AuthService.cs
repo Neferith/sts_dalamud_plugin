@@ -14,10 +14,7 @@ namespace STS.Web.Services;
 /// </summary>
 public class AuthService
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-    };
+    private static readonly JsonSerializerOptions JsonOptions = JsonSerializerOptions.Web;
 
     private readonly HttpClient _http;
     private readonly IJSRuntime _js;

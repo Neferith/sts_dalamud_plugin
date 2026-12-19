@@ -22,11 +22,7 @@ public class RemoteCharacterRepository : ICharacterRepository
     private readonly IGetTokenUseCase _getToken;
     private readonly AuthState _authState;
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = true,
-    };
+    private static readonly JsonSerializerOptions JsonOptions = JsonSerializerOptions.Web;
 
     /// <param name="baseUrl">URL de base de l'API (ex : https://api.nlrp.fr). Sans slash final.</param>
     /// <param name="getToken">Use case fournissant un JWT valide.</param>

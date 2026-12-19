@@ -3,6 +3,7 @@ using Sts.Domain.Content.DataSources;
 using Sts.Domain.Content.Models;
 using System.Text.Json;
 
+namespace Sts.Api.DataSources;
 
 /// <summary>
 /// Implémentation fichier de <see cref="ISiteSettingsDataSource"/>.

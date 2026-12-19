@@ -21,11 +21,7 @@ public class HttpDataSource : IDataSource
     private readonly HttpClient _http;
     private DataModel? _cache;
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy        = JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = true,
-    };
+    private static readonly JsonSerializerOptions JsonOptions = JsonSerializerOptions.Web;
 
     public HttpDataSource(HttpClient http) => _http = http;
 

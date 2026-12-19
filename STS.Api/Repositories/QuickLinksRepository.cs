@@ -4,7 +4,7 @@ using Sts.Domain.Content.Repositories;
 using Sts.Domain.Content.UseCases;
 using System.Text.Json;
 
-namespace STS.Api.Repositories;
+namespace Sts.Api.Repositories;
 
 /// <summary>Persistance des <see cref="QuickLink"/> dans un fichier JSON.</summary>
 public sealed class QuickLinksRepository : IQuickLinksRepository

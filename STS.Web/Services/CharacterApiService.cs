@@ -11,10 +11,7 @@ namespace STS.Web.Services;
 /// </summary>
 public class CharacterApiService(HttpClient http)
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-    };
+    private static readonly JsonSerializerOptions JsonOptions = JsonSerializerOptions.Web;
 
     /// <summary>Retourne toutes les fiches visibles par l'utilisateur connecté.</summary>
     public async Task<IReadOnlyList<Character>> GetAllAsync()
