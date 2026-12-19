@@ -1,3 +1,4 @@
+using Sts.Api.Utils;
 using Sts.Domain.Content.Models;
 using Sts.Domain.Content.Repositories;
 using Sts.Domain.Content.UseCases;
@@ -107,6 +108,6 @@ public sealed class QuickLinksRepository : IQuickLinksRepository
     private void WriteAll(IEnumerable<QuickLink> links)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
-        File.WriteAllText(_filePath, JsonSerializer.Serialize(links, _json));
+        AtomicFile.WriteAllText(_filePath, JsonSerializer.Serialize(links, _json));
     }
 }

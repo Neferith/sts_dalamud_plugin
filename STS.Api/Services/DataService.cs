@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Sts.Api.Models;
+using Sts.Api.Utils;
 using Sts.Domain.DataSource;
 
 namespace Sts.Api.Services;
@@ -337,8 +338,8 @@ public class DataService
 
             if (model is null)
             {
-                _logger.LogError("Impossible de désérialiser data.json — modèle null.");
-                return;
+                _logger.LogError("Impossible de désérialiser data.json — modèle null. L'API refuse de démarrer.");
+                throw new JsonException("data.json désérialisé en modèle null.");
             }
 
             _model = model;
@@ -349,11 +350,13 @@ public class DataService
         }
         catch (JsonException ex)
         {
-            _logger.LogError(ex, "data.json invalide — JSON malformé.");
+            _logger.LogError(ex, "data.json invalide — JSON malformé. L'API refuse de démarrer.");
+            throw;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Erreur lors du chargement de data.json.");
+            _logger.LogError(ex, "Erreur lors du chargement de data.json. L'API refuse de démarrer.");
+            throw;
         }
         finally { _lock.ExitWriteLock(); }
     }
@@ -367,7 +370,7 @@ public class DataService
         try
         {
             var json = JsonSerializer.Serialize(_model, JsonWriteOptions);
-            File.WriteAllText(_filePath, json);
+            AtomicFile.WriteAllText(_filePath, json);
             _rawJsonCache = json;
             _logger.LogInformation("data.json persisté ({Bytes} octets).", json.Length);
         }

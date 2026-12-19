@@ -1,3 +1,4 @@
+using Sts.Api.Utils;
 using Sts.Domain.Content.DataSources;
 using Sts.Domain.Content.Models;
 using System.Text.Json;
@@ -44,6 +45,6 @@ public sealed class JsonSiteSettingsDataSource : ISiteSettingsDataSource
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
         var json = JsonSerializer.Serialize(settings, _writeOptions);
-        await File.WriteAllTextAsync(_filePath, json);
+        await AtomicFile.WriteAllTextAsync(_filePath, json);
     }
 }

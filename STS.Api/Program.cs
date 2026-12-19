@@ -306,6 +306,10 @@ builder.Services.AddSwaggerGen(options =>
 
 var app = builder.Build();
 
+// Forcer l'instanciation de DataService au démarrage :
+// si data.json est mal formé, l'API refuse de démarrer immédiatement.
+app.Services.GetRequiredService<DataService>();
+
 // Appliquer les migrations automatiquement au démarrage
 using (var scope = app.Services.CreateScope())
 {
