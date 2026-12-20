@@ -251,6 +251,31 @@ public sealed class PortraitCacheTests
     }
 
     [Fact]
+    public void InvalidateAll_ClearsAllEntriesAndQueuesTextures()
+    {
+        var cache = new PortraitCache<FakeTexture>();
+        var key1 = Guid.NewGuid();
+        var key2 = Guid.NewGuid();
+        var tex1 = new FakeTexture();
+        var tex2 = new FakeTexture();
+
+        var t1 = cache.TryBeginLoad(key1)!.Value;
+        var t2 = cache.TryBeginLoad(key2)!.Value;
+        cache.SetLoaded(key1, t1, tex1);
+        cache.SetLoaded(key2, t2, tex2);
+
+        cache.InvalidateAll();
+
+        cache.GetState(key1).Should().Be(PortraitState.NotLoaded);
+        cache.GetState(key2).Should().Be(PortraitState.NotLoaded);
+        cache.PendingDisposeCount.Should().Be(2);
+
+        cache.ProcessDisposeQueue();
+        tex1.IsDisposed.Should().BeTrue();
+        tex2.IsDisposed.Should().BeTrue();
+    }
+
+    [Fact]
     public void DisposeAll_FreesAllTextures()
     {
         var cache = new PortraitCache<FakeTexture>();

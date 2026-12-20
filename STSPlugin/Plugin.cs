@@ -111,12 +111,12 @@ public sealed class Plugin : IDalamudPlugin
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         CharacterStore = new CharacterStore();
 
-        // --- Services ---
-        CharacterImages = new CharacterImageService(TextureProvider, Configuration, Log);
-
         // --- Container ---
         IPluginFactory factory = new MainDiContainer(CharacterStore, Configuration, PluginInterface, Log);
         _factory = (MainDiContainer)factory;
+
+        // --- Services ---
+        CharacterImages = new CharacterImageService(TextureProvider, _factory.MakeCharacterImageStorage(), Log);
 
         // --- Engine ---
         Engine = factory.MakeEngine();
@@ -214,6 +214,9 @@ public sealed class Plugin : IDalamudPlugin
             SetItemSlot = _factory.MakeSetItemSlot();
             ReorderInventory = _factory.MakeReorderInventory();
             SetItemIcon = _factory.MakeSetItemIcon();
+
+            // Mettre à jour le stockage d'images (bascule local/remote)
+            CharacterImages.SetStorage(_factory.MakeCharacterImageStorage());
 
             // Fetch → decorator peuple le store → OnActiveChanged + OnListChanged → UI
             var currentActiveId = Configuration.ActiveCharacterId;

@@ -167,6 +167,21 @@ public sealed class PortraitCache<TTexture> where TTexture : IDisposable
     }
 
     /// <summary>
+    /// Invalide toutes les entrées : les textures sont mises en file de libération.
+    /// Utile lors d'une bascule de mode (local ↔ remote).
+    /// </summary>
+    public void InvalidateAll()
+    {
+        lock (_lock)
+        {
+            foreach (var entry in _entries.Values)
+                if (entry.Texture is not null)
+                    _disposeQueue.Enqueue(entry.Texture);
+            _entries.Clear();
+        }
+    }
+
+    /// <summary>
     /// Traite la file de libération : dispose toutes les textures en attente.
     /// À appeler depuis le fil UI.
     /// </summary>

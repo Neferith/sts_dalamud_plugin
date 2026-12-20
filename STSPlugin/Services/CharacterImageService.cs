@@ -2,9 +2,8 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Plugin.Services;
 using Sts.Domain.Character;
+using Sts.Domain.Character.DataSources;
 using System;
-using System.Net.Http;
-using System.Threading;
 using System.Threading.Tasks;
 
 namespace STSPlugin.Services;
@@ -16,24 +15,33 @@ namespace STSPlugin.Services;
 public record PortraitInfo(ImTextureID Handle, int Width, int Height);
 
 /// <summary>
-/// Service de chargement et cache des portraits de personnages.
-/// Télécharge les images depuis l'API (endpoint anonyme), convertit en textures Dalamud,
-/// et gère le cycle de vie via <see cref="PortraitCache{TTexture}"/>.
+/// Service d'affichage des portraits de personnages.
+/// Obtient les octets via <see cref="ICharacterImageStorage"/> du mode courant,
+/// convertit en textures dans le cache via <see cref="PortraitCache{TTexture}"/>.
+/// Ne contient pas de logique HTTP — le stockage s'en charge.
 /// </summary>
 public sealed class CharacterImageService : IDisposable
 {
     private readonly ITextureProvider _textureProvider;
-    private readonly Configuration _config;
     private readonly IPluginLog _log;
     private readonly PortraitCache<IDalamudTextureWrap> _cache = new();
-    private readonly HttpClient _httpClient = new() { Timeout = TimeSpan.FromSeconds(15) };
-    private readonly CancellationTokenSource _cts = new();
+    private ICharacterImageStorage _storage;
 
-    public CharacterImageService(ITextureProvider textureProvider, Configuration config, IPluginLog log)
+    public CharacterImageService(ITextureProvider textureProvider, ICharacterImageStorage storage, IPluginLog log)
     {
         _textureProvider = textureProvider;
-        _config = config;
+        _storage = storage;
         _log = log;
+    }
+
+    /// <summary>
+    /// Change le stockage (lors d'une bascule local ↔ remote).
+    /// Invalide tout le cache car les images diffèrent entre les modes.
+    /// </summary>
+    public void SetStorage(ICharacterImageStorage storage)
+    {
+        _storage = storage;
+        _cache.InvalidateAll();
     }
 
     /// <summary>
@@ -75,15 +83,11 @@ public sealed class CharacterImageService : IDisposable
     public void ProcessDisposeQueue() => _cache.ProcessDisposeQueue();
 
     /// <summary>
-    /// Libère toutes les textures et annule les chargements en cours.
-    /// À appeler au Dispose du plugin.
+    /// Libère toutes les textures. À appeler au Dispose du plugin.
     /// </summary>
     public void Dispose()
     {
-        _cts.Cancel();
         _cache.DisposeAll();
-        _httpClient.Dispose();
-        _cts.Dispose();
     }
 
     // ── Privé ─────────────────────────────────────────────────────────────────
@@ -92,26 +96,19 @@ public sealed class CharacterImageService : IDisposable
     {
         try
         {
-            // ImageUrl est relative (/api/characters/{id}/image) — préfixer avec ApiBaseUrl
-            var url = $"{_config.ApiBaseUrl.TrimEnd('/')}{character.ImageUrl}";
-            _log.Debug("[STS] CharacterImageService — GET {0}", url);
-
-            using var response = await _httpClient.GetAsync(url, _cts.Token);
-            if (!response.IsSuccessStatusCode)
+            var image = await _storage.OpenReadAsync(character.Id);
+            if (image is null)
             {
-                _log.Warning("[STS] CharacterImageService — GET {0} → {1}", url, (int)response.StatusCode);
                 _cache.SetFailed(character.Id, token);
                 return;
             }
 
-            await using var stream = await response.Content.ReadAsStreamAsync(_cts.Token);
-            var texture = await _textureProvider.CreateFromImageAsync(stream);
-            _cache.SetLoaded(character.Id, token, texture);
-            _log.Debug("[STS] CharacterImageService — portrait chargé pour {0}", character.Name);
-        }
-        catch (OperationCanceledException)
-        {
-            // Annulation lors du déchargement du plugin — normal
+            await using (image.Content)
+            {
+                var texture = await _textureProvider.CreateFromImageAsync(image.Content);
+                _cache.SetLoaded(character.Id, token, texture);
+                _log.Debug("[STS] CharacterImageService — portrait chargé pour {0}", character.Name);
+            }
         }
         catch (Exception ex)
         {

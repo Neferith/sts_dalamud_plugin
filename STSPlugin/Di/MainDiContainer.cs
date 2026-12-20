@@ -3,6 +3,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using Sts.Domain;
 using Sts.Domain.Character;
+using Sts.Domain.Character.DataSources;
 using Sts.Domain.UseCases;
 using STSPlugin.CharacterUseCases;
 using Sts.Domain.DataSource;
@@ -157,6 +158,35 @@ public class MainDiContainer : IPluginFactory
         return _characterRepository;
     }
 
+    // ── Stockage images portraits ─────────────────────────────────────────────
+
+    private ICharacterImageStorage? _characterImageStorage;
+
+    /// <summary>
+    /// Retourne le stockage d'images actif selon le mode et l'état d'authentification.
+    /// - Remote + authentifié → <see cref="RemoteCharacterImageStorage"/> (HTTP API)
+    /// - Sinon → <see cref="LocalCharacterImageStorage"/> (fichiers locaux)
+    /// </summary>
+    public ICharacterImageStorage MakeCharacterImageStorage()
+    {
+        if (_characterImageStorage != null) return _characterImageStorage;
+
+        var useRemote = _config.DataSourceMode == ConfigDomain.DataSourceMode.Remote
+                     && MakeAuthState().IsAuthenticated;
+
+        if (useRemote)
+        {
+            _characterImageStorage = new RemoteCharacterImageStorage(
+                _config.ApiBaseUrl, MakeGetToken());
+        }
+        else
+        {
+            _characterImageStorage = new LocalCharacterImageStorage(_configDir);
+        }
+
+        return _characterImageStorage;
+    }
+
     /// <summary>
     /// Invalide le repository de personnages et tous les use cases qui en dépendent.
     /// À appeler quand l'état de connexion change (login/logout) ou lors d'un changement
@@ -165,6 +195,7 @@ public class MainDiContainer : IPluginFactory
     public void ReloadCharacterRepository()
     {
         _characterRepository = null;
+        _characterImageStorage = null;
         _getAllCharacters = null;
         _createCharacter = null;
         _updateCharacter = null;
