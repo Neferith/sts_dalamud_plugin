@@ -127,7 +127,7 @@ cd STS.Api
 dotnet run
 ```
 
-API sur `https://localhost:7144` — Swagger sur `https://localhost:7144/swagger`.
+API sur `http://localhost:50310` (ou `https://localhost:50309`) — Swagger sur `http://localhost:50310/swagger`.
 
 > **Note dev local :** créer le dossier `STS.Api/data/` avant le premier démarrage, ou s'assurer que `appsettings.Development.json` pointe vers des chemins relatifs existants (`"data/users.json"`, etc.). Les fichiers JSON sont créés automatiquement au premier write, mais le dossier parent doit exister.
 
@@ -138,7 +138,7 @@ cd STS.Web
 dotnet run
 ```
 
-Site sur `https://localhost:7221`.
+Site sur `http://localhost:5017` (ou `https://localhost:7144` avec le profil https).
 
 ### Tests
 

@@ -13,7 +13,7 @@
 - [ ] `UserRepository.CreateAsync` : `catch { return null; }` avale les exceptions sans log
 
 ### Doc de dev
-- [ ] README : port API incorrect (7144 au lieu de 50310), STS.Admin et STS.Web sur le même port (5017), admin servi par l'API renvoie 404 sur ses fichiers en local
+- [ ] README : port API incorrect (7144 au lieu de 50310), admin servi par l'API renvoie 404 sur ses fichiers en local
 
 ---
 
