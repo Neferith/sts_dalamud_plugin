@@ -53,9 +53,26 @@ public sealed class RemoteCharacterImageStorage : ICharacterImageStorage
         if (!response.IsSuccessStatusCode)
         {
             var errorBody = await response.Content.ReadAsStringAsync();
+            // L'API renvoie {"error":"..."} — extraire le champ error
+            var message = ExtractErrorMessage(errorBody) ?? errorBody.Trim('"');
             throw new InvalidOperationException(
-                $"Erreur API ({(int)response.StatusCode}) : {errorBody.Trim('"')}");
+                $"Erreur API ({(int)response.StatusCode}) : {message}");
         }
+    }
+
+    private static string? ExtractErrorMessage(string json)
+    {
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("error", out var errorProp))
+                return errorProp.GetString();
+        }
+        catch
+        {
+            // JSON invalide — retourner null pour fallback
+        }
+        return null;
     }
 
     /// <inheritdoc/>

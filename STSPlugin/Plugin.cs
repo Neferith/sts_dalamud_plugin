@@ -69,6 +69,9 @@ public sealed class Plugin : IDalamudPlugin
     public IDeleteCharacterUseCase DeleteCharacter { get; private set; }
     public SetActiveCharacterUseCase SetActiveCharacter { get; private set; }
 
+    /// <summary>Use case d'upload de portrait (local ou remote selon le mode).</summary>
+    public IUploadCharacterImageUseCase UploadCharacterImage { get; private set; }
+
     // --- use cases traits / job ---
     public SetJobUseCase SetJob { get; private set; }
     public SetOriginTraitUseCase SetOriginTrait { get; private set; }
@@ -141,6 +144,7 @@ public sealed class Plugin : IDalamudPlugin
         UpdateCharacter = factory.MakeUpdateCharacter();
         DeleteCharacter = factory.MakeDeleteCharacter();
         SetActiveCharacter = factory.MakeSetActiveCharacter();
+        UploadCharacterImage = factory.MakeUploadCharacterImage();
 
         // --- Use cases traits / job ---
         SetJob = factory.MakeSetJob();
@@ -197,6 +201,7 @@ public sealed class Plugin : IDalamudPlugin
             UpdateCharacter = _factory.MakeUpdateCharacter();
             DeleteCharacter = _factory.MakeDeleteCharacter();
             SetActiveCharacter = _factory.MakeSetActiveCharacter();
+            UploadCharacterImage = _factory.MakeUploadCharacterImage();
             SetJob = _factory.MakeSetJob();
             SetOriginTrait = _factory.MakeSetOriginTrait();
             EquipTrait = _factory.MakeEquipTrait();
