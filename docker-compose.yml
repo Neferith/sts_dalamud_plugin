@@ -6,13 +6,12 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
-      - ./data.json:/app/data.json
       - ./discord-mappings.json:/app/discord-mappings.json
       - sts-db:/data
       - sts-images:/app/images
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
-      - Sts__DataFilePath=/app/data.json
+      - Sts__DataFilePath=/data/data.json
       - Discord__MappingsFilePath=/app/discord-mappings.json
       - Jwt__Secret=${JWT_SECRET}
       - Discord__BotToken=${DISCORD_BOT_TOKEN}
