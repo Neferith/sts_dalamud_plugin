@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
@@ -11,6 +12,7 @@ using Sts.Api.Repositories;
 using Sts.Api.Services;
 using Sts.Discord;
 using Sts.Domain.Character;
+using Sts.Domain.Character.DataSources;
 using Sts.Domain.Content.DataSources;
 using Sts.Domain.Content.Repositories;
 using Sts.Domain.Content.UseCases;
@@ -18,13 +20,54 @@ using Sts.Domain.Repository;
 using Sts.Domain.User;
 using Sts.Infrastructure.Data;
 using Sts.Infrastructure.DataSources;
-using STS.Api.Repositories;
-using STS.Api.UseCases;
+using System.Threading.RateLimiting;
 using STS.Export;
 using System.Reflection;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// ─── ForwardedHeaders ─────────────────────────────────────────────────────────
+// Derrière Nginx (reverse proxy sur le VPS), lire X-Forwarded-For / X-Forwarded-Proto.
+// Faire confiance aux réseaux Docker privés par défaut (configurable via ForwardedHeaders:KnownNetworks).
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+
+    var knownNetworks = builder.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>()
+        ?? new[] { "172.16.0.0/12" };
+    foreach (var network in knownNetworks)
+        options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+});
+
+// ─── Rate Limiting ────────────────────────────────────────────────────────────
+// GlobalLimiter chaîné, appliqué uniquement à POST /api/auth/login :
+// 5 req/min par IP + max 4 BCrypt simultanés. Toutes les autres routes ne sont pas limitées.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, token) =>
+    {
+        await context.HttpContext.Response.WriteAsync(
+            "Trop de tentatives, réessayez dans une minute.", token);
+    };
+
+    static bool IsLogin(HttpContext c) =>
+        HttpMethods.IsPost(c.Request.Method) &&
+        c.Request.Path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase);
+
+    options.GlobalLimiter = PartitionedRateLimiter.CreateChained(
+        PartitionedRateLimiter.Create<HttpContext, string>(ctx => IsLogin(ctx)
+            ? RateLimitPartition.GetFixedWindowLimiter(
+                ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })
+            : RateLimitPartition.GetNoLimiter("none")),
+        PartitionedRateLimiter.Create<HttpContext, string>(ctx => IsLogin(ctx)
+            ? RateLimitPartition.GetConcurrencyLimiter("login",
+                _ => new ConcurrencyLimiterOptions { PermitLimit = 4, QueueLimit = 10, QueueProcessingOrder = QueueProcessingOrder.OldestFirst })
+            : RateLimitPartition.GetNoLimiter("none")));
+});
 
 // ─── CORS ─────────────────────────────────────────────────────────────────────
 
@@ -55,10 +98,6 @@ builder.Services.AddCors(options =>
 builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddSingleton<DataService>();
-//builder.Services.AddSingleton<RulesService>();
-
-// Remplace : builder.Services.AddSingleton<RulesService>();
-// Par :
 
 builder.Services.AddDbContext<StsDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("StsDb")));
@@ -113,11 +152,9 @@ builder.Services.AddScoped<ICreateCharacterUseCase, CreateCharacterUseCase>();
 builder.Services.AddScoped<IUpdateCharacterUseCase, UpdateCharacterUseCase>();
 builder.Services.AddScoped<IDeleteCharacterUseCase, DeleteCharacterUseCase>();
 
-var uploadDir = builder.Configuration["Data:CharacterImagesPath"] ?? "/data/uploads/characters";
-builder.Services.AddScoped<IUploadCharacterImageUseCase>(
-    sp => new UploadCharacterImageUseCase(
-        sp.GetRequiredService<ICharacterRepository>(),
-        uploadDir));
+// Stockage des portraits de personnages
+builder.Services.AddSingleton<ICharacterImageStorage, FileSystemCharacterImageStorage>();
+builder.Services.AddScoped<IUploadCharacterImageUseCase, UploadCharacterImageUseCase>();
 
 // ─── Export ───────────────────────────────────────────────────────────────────
 
@@ -141,7 +178,7 @@ builder.Services.AddScoped<IExportCharacterPdfUseCase>(sp =>
         new DefaultTraitRepository(ds),
         new DefaultJobRepository(ds),
         new DefaultAbilityRepository(ds),
-        uploadDir);
+        sp.GetRequiredService<ICharacterImageStorage>());
 });
 
 // Résoudre imageStoragePath en absolu
@@ -157,8 +194,8 @@ builder.Services.AddScoped<IExportJobSheetPdfUseCase>(sp =>
         new DefaultTraitRepository(ds),
         new DefaultJobRepository(ds),
         new DefaultAbilityRepository(ds),
-        uploadDir,
-        imageStoragePath); // même variable que IExportCharacterPdfUseCase
+        sp.GetRequiredService<ICharacterImageStorage>(),
+        imageStoragePath);
 });
 
 builder.Services.AddScoped<IExportDmSheetPdfUseCase>(sp =>
@@ -168,8 +205,8 @@ builder.Services.AddScoped<IExportDmSheetPdfUseCase>(sp =>
         new DefaultTraitRepository(ds),
         new DefaultJobRepository(ds),
         new DefaultAbilityRepository(ds),
-        uploadDir,
-        imageStoragePath); // même variable que IExportCharacterPdfUseCase
+        sp.GetRequiredService<ICharacterImageStorage>(),
+        imageStoragePath);
 });
 
 ExportJobSheetPdfUseCase.RegisterFonts();
@@ -237,8 +274,8 @@ builder.Services.AddDiscordBot(
 
 // ─── Auth JWT ─────────────────────────────────────────────────────────────────
 
-var jwtSecret = builder.Configuration["Jwt:Secret"]
-    ?? throw new InvalidOperationException("La clé Jwt:Secret est manquante dans la configuration.");
+var jwtSecret = Sts.Api.Utils.SecretValidator.RequireSecret(
+    builder.Configuration, "Jwt:Secret", builder.Environment, minLength: 32);
 
 var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "sts-api";
 var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "sts-admin";
@@ -305,6 +342,15 @@ builder.Services.AddSwaggerGen(options =>
 // ─── App ──────────────────────────────────────────────────────────────────────
 
 var app = builder.Build();
+
+// ForwardedHeaders doit être le premier middleware : lit X-Forwarded-For / X-Forwarded-Proto
+// transmis par Nginx avant tout autre traitement (CORS, auth, rate limiting…).
+app.UseForwardedHeaders();
+app.UseRateLimiter();
+
+// Forcer l'instanciation de DataService au démarrage :
+// si data.json est mal formé, l'API refuse de démarrer immédiatement.
+app.Services.GetRequiredService<DataService>();
 
 // Appliquer les migrations automatiquement au démarrage
 using (var scope = app.Services.CreateScope())

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Sts.Domain;
+using Sts.Domain.User;
 
 namespace Sts.Domain.Character;
 
@@ -88,17 +89,19 @@ public class GetCharacterByIdUseCase : IGetCharacterByIdUseCase
 public interface ICreateCharacterUseCase
 {
     /// <summary>
-    /// Crée un personnage avec le nom, le rang et l'utilisateur propriétaire fournis,
+    /// Crée un personnage avec le nom, le rang, l'utilisateur propriétaire et le rôle fournis,
     /// lui assigne un nouvel identifiant et le persiste immédiatement.
+    /// Vérifie la limite de fiches autorisées pour le rôle avant de créer.
     /// </summary>
     /// <param name="name">Nom du personnage.</param>
     /// <param name="rank">Rang STS initial.</param>
     /// <param name="userId">
     /// Identifiant de l'utilisateur propriétaire.
-    /// Null pour une création locale (plugin sans compte web).
+    /// Null pour une création locale (plugin sans compte web) — pas de limite dans ce cas.
     /// </param>
-    /// <returns>Le personnage créé.</returns>
-    Task<Character> ExecuteAsync(string name, RankKey rank, Guid? userId = null);
+    /// <param name="role">Rôle de l'utilisateur — détermine la limite de fiches. Obligatoire.</param>
+    /// <returns>Le résultat de la création, avec le personnage ou l'erreur.</returns>
+    Task<CreateCharacterResult> ExecuteAsync(string name, RankKey rank, Guid? userId, UserRole role);
 }
 
 /// <summary>Implémentation par défaut de <see cref="ICreateCharacterUseCase"/>.</summary>
@@ -111,8 +114,17 @@ public class CreateCharacterUseCase : ICreateCharacterUseCase
         => _repository = repository;
 
     /// <inheritdoc/>
-    public async Task<Character> ExecuteAsync(string name, RankKey rank, Guid? userId = null)
+    public async Task<CreateCharacterResult> ExecuteAsync(string name, RankKey rank, Guid? userId, UserRole role)
     {
+        // Pas de limite pour une création locale (plugin sans compte web)
+        if (userId is not null)
+        {
+            var existing = await _repository.GetByUserIdAsync(userId.Value);
+            var max = CharacterLimits.MaxFor(role);
+            if (existing.Count >= max)
+                return new CreateCharacterResult(null, CreateCharacterError.LimitReached);
+        }
+
         var character = new Character
         {
             Name   = name.Trim(),
@@ -121,7 +133,7 @@ public class CreateCharacterUseCase : ICreateCharacterUseCase
         };
 
         await _repository.SaveAsync(character);
-        return character;
+        return new CreateCharacterResult(character, null);
     }
 }
 

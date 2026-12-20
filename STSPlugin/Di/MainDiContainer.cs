@@ -3,6 +3,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using Sts.Domain;
 using Sts.Domain.Character;
+using Sts.Domain.Character.DataSources;
 using Sts.Domain.UseCases;
 using STSPlugin.CharacterUseCases;
 using Sts.Domain.DataSource;
@@ -10,6 +11,7 @@ using Sts.Domain.Repository;
 using STSPlugin.Repository;
 using STSPlugin.Auth;
 using STSPlugin.UseCases.Auth;
+using STSPlugin.Decorators;
 
 namespace STSPlugin;
 
@@ -157,6 +159,44 @@ public class MainDiContainer : IPluginFactory
         return _characterRepository;
     }
 
+    // ── Stockage images portraits ─────────────────────────────────────────────
+
+    private ICharacterImageStorage? _characterImageStorage;
+    private IUploadCharacterImageUseCase? _uploadCharacterImage;
+
+    /// <summary>
+    /// Retourne le stockage d'images actif selon le mode et l'état d'authentification.
+    /// - Remote + authentifié → <see cref="RemoteCharacterImageStorage"/> (HTTP API)
+    /// - Sinon → <see cref="LocalCharacterImageStorage"/> (fichiers locaux)
+    /// </summary>
+    public ICharacterImageStorage MakeCharacterImageStorage()
+    {
+        if (_characterImageStorage != null) return _characterImageStorage;
+
+        var useRemote = _config.DataSourceMode == ConfigDomain.DataSourceMode.Remote
+                     && MakeAuthState().IsAuthenticated;
+
+        if (useRemote)
+        {
+            _characterImageStorage = new RemoteCharacterImageStorage(
+                _config.ApiBaseUrl, MakeGetToken());
+        }
+        else
+        {
+            _characterImageStorage = new LocalCharacterImageStorage(_configDir);
+        }
+
+        return _characterImageStorage;
+    }
+
+    /// <summary>
+    /// Retourne le use case d'upload de portrait, construit avec le repository
+    /// de fiches et le stockage d'images du mode courant.
+    /// </summary>
+    public IUploadCharacterImageUseCase MakeUploadCharacterImage()
+        => _uploadCharacterImage ??= new UploadCharacterImageUseCase(
+            MakeCharacterRepository(), MakeCharacterImageStorage());
+
     /// <summary>
     /// Invalide le repository de personnages et tous les use cases qui en dépendent.
     /// À appeler quand l'état de connexion change (login/logout) ou lors d'un changement
@@ -165,6 +205,8 @@ public class MainDiContainer : IPluginFactory
     public void ReloadCharacterRepository()
     {
         _characterRepository = null;
+        _characterImageStorage = null;
+        _uploadCharacterImage = null;
         _getAllCharacters = null;
         _createCharacter = null;
         _updateCharacter = null;
@@ -217,7 +259,10 @@ public class MainDiContainer : IPluginFactory
         => _updateCharacter ??= new UpdateCharacterUseCase(MakeCharacterRepository());
 
     public IDeleteCharacterUseCase MakeDeleteCharacter()
-        => _deleteCharacter ??= new DeleteCharacterUseCase(MakeCharacterRepository());
+        => _deleteCharacter ??= new DeleteCharacterWithImageUseCase(
+            new DeleteCharacterUseCase(MakeCharacterRepository()),
+            MakeCharacterImageStorage(),
+            (id, ex) => _log.Warning(ex, "[STS] Échec suppression portrait pour {0}", id));
 
     // ── Use cases personnages (plugin-specific, sync) ─────────────────────────
 

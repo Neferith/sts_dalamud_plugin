@@ -1,10 +1,9 @@
 using Sts.Domain;
 using Sts.Domain.Character;
-using Sts.Domain.Character;
+using Sts.Domain.Character.DataSources;
 using Sts.Domain.DataSource;
 using Sts.Domain.Repository;
 using STSPlugin.Auth;
-using STSPlugin.CharacterUseCases;
 using STSPlugin.CharacterUseCases;
 using STSPlugin.UseCases.Auth;
 
@@ -30,6 +29,9 @@ public interface IPluginFactory
     ActionRepository MakeActionRepository();
     AbilityRepository MakeAbilityRepository();
 
+    // --- Stockage images portraits ---
+    ICharacterImageStorage MakeCharacterImageStorage();
+
     // --- Use cases personnages ---
     IGetAllCharactersUseCase MakeGetAllCharacters();
     GetActiveCharacterUseCase MakeGetActiveCharacter();
@@ -37,6 +39,7 @@ public interface IPluginFactory
     IUpdateCharacterUseCase MakeUpdateCharacter();
     IDeleteCharacterUseCase MakeDeleteCharacter();
     SetActiveCharacterUseCase MakeSetActiveCharacter();
+    IUploadCharacterImageUseCase MakeUploadCharacterImage();
 
     // --- Use cases traits / job ---
     SetJobUseCase MakeSetJob();

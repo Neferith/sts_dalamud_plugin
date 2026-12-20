@@ -4,7 +4,7 @@ services:
     container_name: sts-api
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     volumes:
       - ./data.json:/app/data.json
       - ./discord-mappings.json:/app/discord-mappings.json
@@ -30,7 +30,7 @@ services:
     container_name: sts-web
     restart: unless-stopped
     ports:
-      - "8081:80"
+      - "127.0.0.1:8081:80"
 
 volumes:
   sts-db:

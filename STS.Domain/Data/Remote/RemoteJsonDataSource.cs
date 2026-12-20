@@ -13,11 +13,7 @@ public class RemoteJsonDataSource : IDataSource
     private readonly string _url;
     private readonly TimeSpan _timeout;
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = true,
-    };
+    private static readonly JsonSerializerOptions JsonOptions = JsonSerializerOptions.Web;
 
     /// <param name="url">URL complète de l'endpoint data (ex : http://localhost:50310/api/data).</param>
     /// <param name="timeoutSeconds">Timeout en secondes. Par défaut 5s.</param>

@@ -1,9 +1,10 @@
+using Sts.Api.Utils;
 using Sts.Domain.Content.Models;
 using Sts.Domain.Content.Repositories;
 using Sts.Domain.Content.UseCases;
 using System.Text.Json;
 
-namespace STS.Api.Repositories;
+namespace Sts.Api.Repositories;
 
 /// <summary>Persistance des <see cref="QuickLink"/> dans un fichier JSON.</summary>
 public sealed class QuickLinksRepository : IQuickLinksRepository
@@ -107,6 +108,6 @@ public sealed class QuickLinksRepository : IQuickLinksRepository
     private void WriteAll(IEnumerable<QuickLink> links)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
-        File.WriteAllText(_filePath, JsonSerializer.Serialize(links, _json));
+        AtomicFile.WriteAllText(_filePath, JsonSerializer.Serialize(links, _json));
     }
 }

@@ -1,5 +1,4 @@
 using FluentAssertions;
-using Sts.Api.Repositories;
 using Sts.Domain.Content;
 using Sts.Domain.Content.Repositories;
 using Sts.Domain.Tests.Content.Fakes;

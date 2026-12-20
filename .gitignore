@@ -10,3 +10,4 @@ bin/
 *.db-wal
 
 STS.Api/images/
+STS.Api/data/uploads/

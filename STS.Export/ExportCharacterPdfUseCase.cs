@@ -3,6 +3,7 @@ using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
 using Sts.Domain;
 using Sts.Domain.Character;
+using Sts.Domain.Character.DataSources;
 using Sts.Domain.Repository;
 
 namespace STS.Export;
@@ -12,7 +13,7 @@ public sealed class ExportCharacterPdfUseCase(
     TraitRepository traits,
     JobRepository jobs,
     AbilityRepository abilities,
-    string uploadDir) : IExportCharacterPdfUseCase
+    ICharacterImageStorage imageStorage) : IExportCharacterPdfUseCase
 {
     // ── Palette — thème site (bleu-nuit + teal) ───────────────────────────
     private const string ColorTeal = "#4ec3c4";
@@ -34,7 +35,7 @@ public sealed class ExportCharacterPdfUseCase(
     private const string ColorTextMuted = "#4d6680";   // text-muted
 
     /// <inheritdoc/>
-    public Task<byte[]> ExecuteAsync(Character character)
+    public async Task<byte[]> ExecuteAsync(Character character)
     {
         var rank = Rank.Get(character.RankKey);
         var job = character.JobId != null ? jobs.GetById(character.JobId) : null;
@@ -46,7 +47,17 @@ public sealed class ExportCharacterPdfUseCase(
             .Where(c => c.LinkedAbilityId != null)
             .ToDictionary(c => c.LinkedAbilityId!, c => c);
 
-        var imageFile = Directory.GetFiles(uploadDir, $"{character.Id}.*").FirstOrDefault();
+        byte[]? imageBytes = null;
+        var image = await imageStorage.OpenReadAsync(character.Id);
+        if (image is not null)
+        {
+            await using (image.Content)
+            using (var ms = new MemoryStream())
+            {
+                await image.Content.CopyToAsync(ms);
+                imageBytes = ms.ToArray();
+            }
+        }
 
         var doc = Document.Create(container =>
         {
@@ -71,11 +82,11 @@ public sealed class ExportCharacterPdfUseCase(
                         .Padding(12)
                         .Row(row =>
                         {
-                            if (imageFile is not null)
+                            if (imageBytes is not null)
                             {
                                 row.ConstantItem(72)
                                     .Border(1).BorderColor(ColorTealBorder)
-                                    .Image(imageFile).FitArea();
+                                    .Image(imageBytes).FitArea();
                                 row.ConstantItem(14);
                             }
 
@@ -429,7 +440,7 @@ public sealed class ExportCharacterPdfUseCase(
             });
         });
 
-        return Task.FromResult(doc.GeneratePdf());
+        return doc.GeneratePdf();
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────

@@ -27,6 +27,7 @@ public class MainWindow : Window, IDisposable
     // ── État UI ────────────────────────────────────────────────────────────────
     private string _newCharName = string.Empty;
     private Guid? _selectedId = null;
+    private string? _createError = null;
     private bool _isSyncing = false;
 
     public MainWindow(Plugin plugin)
@@ -428,12 +429,34 @@ public class MainWindow : Window, IDisposable
         if (ImGui.Button("Créer##create") && canCreate)
         {
             _newCharName = string.Empty;
+            _createError = null;
             _ = Task.Run(async () =>
             {
-                var created = await plugin.CreateCharacter.ExecuteAsync(nameToCreate, RankKey.Novice);
-                _selectedId = created.Id;
-                await plugin.GetAllCharacters.ExecuteAsync(); // resync store
+                try
+                {
+                    var result = await plugin.CreateCharacter.ExecuteAsync(nameToCreate, RankKey.Novice, null, Sts.Domain.User.UserRole.Member);
+                    if (result.Error == CreateCharacterError.LimitReached)
+                    {
+                        _createError = "Limite de fiches atteinte.";
+                    }
+                    else if (result.Error is null && result.Character is not null)
+                    {
+                        _selectedId = result.Character.Id;
+                    }
+                    await plugin.GetAllCharacters.ExecuteAsync(); // resync store
+                }
+                catch (Exception ex)
+                {
+                    _createError = ex.Message;
+                    Plugin.Log.Error(ex, "[STS] Erreur lors de la création du personnage");
+                }
             });
+        }
+
+        if (!string.IsNullOrEmpty(_createError))
+        {
+            ImGui.Spacing();
+            ImGui.TextColored(ColDanger, _createError);
         }
 
         if (!canCreate) ImGui.PopStyleColor(2);
