@@ -80,17 +80,13 @@ public sealed class DataServiceTests : IDisposable
     }
 
     [Fact]
-    public void Constructor_NoFile_CreatesEmptyModel()
+    public void Constructor_NoFile_ShouldThrow()
     {
         // Arrange — aucun fichier créé
 
-        // Act
-        var service = MakeService(MakeConfig());
-
-        // Assert
-        service.GetJobs().Should().BeEmpty();
-        service.GetTraits().Should().BeEmpty();
-        service.GetAbilities().Should().BeEmpty();
-        service.GetActions().Should().BeEmpty();
+        // Act / Assert
+        var act = () => MakeService(MakeConfig());
+        act.Should().Throw<FileNotFoundException>()
+            .WithMessage($"*{ _dataFilePath }*");
     }
 }

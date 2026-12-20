@@ -224,6 +224,8 @@ public class DataService
     }
 
     /// <summary>Charge le data.json depuis le disque et initialise le modèle en mémoire.</summary>
+    /// <exception cref="FileNotFoundException">Le fichier data.json est absent — l'API refuse de démarrer.</exception>
+    /// <exception cref="JsonException">Le JSON est malformé ou désérialisé en modèle null.</exception>
     private void Load()
     {
         _lock.EnterWriteLock();
@@ -231,10 +233,8 @@ public class DataService
         {
             if (!File.Exists(_filePath))
             {
-                _logger.LogWarning("Fichier data.json introuvable : {Path}", _filePath);
-                _model = new DataModel();
-                _rawJsonCache = "{}";
-                return;
+                _logger.LogError("Fichier data.json introuvable : {Path}. L'API refuse de démarrer.", _filePath);
+                throw new FileNotFoundException($"data.json introuvable : {_filePath}", _filePath);
             }
 
             var raw = File.ReadAllText(_filePath);

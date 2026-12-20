@@ -156,11 +156,15 @@ dotnet test
 Persistés dans le volume `/data/` — créés automatiquement au premier write.
 
 ```
+/data/data.json
 /data/users.json
 /data/characters.json
 /data/quick-links.json
 /data/site-settings.json
 ```
+
+> **Note** : `data.json` (données de référence : jobs, traits, compétences, actions) est dans le volume `sts-db`.
+> Pour le consulter ou le modifier : `docker cp sts-api:/data/data.json .` (récupérer) ou `docker cp ./data.json sts-api:/data/data.json` (envoyer).
 
 ### SQLite (règles)
 

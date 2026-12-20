@@ -52,6 +52,7 @@ Objectif : fiche personnage complète et utilisable en event.
 - [x] Migration .NET 10 (tous les projets + Dockerfile + CI)
 - [ ] Environnement de staging / review
 - [ ] Procédure de lancement local (Docker / dotnet run) documentée et testée
+- [ ] Dockerfile : supprimer `COPY STS.Api/data.json ./data.json` (fichier obsolète, ne sert plus)
 
 ---
 
