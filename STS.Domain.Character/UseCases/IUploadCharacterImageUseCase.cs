@@ -30,7 +30,7 @@ public sealed class UploadCharacterImageUseCase(
         if (character is null) return (null, "Personnage introuvable.");
 
         var ext = Path.GetExtension(fileName).ToLowerInvariant();
-        if (!ICharacterImageStorage.AllowedExtensions.Contains(ext))
+        if (!CharacterImageRules.IsExtensionAllowed(ext))
             return (null, "Format non supporté. Utilisez JPG, PNG ou WebP.");
 
         await storage.SaveAsync(characterId, stream, ext);

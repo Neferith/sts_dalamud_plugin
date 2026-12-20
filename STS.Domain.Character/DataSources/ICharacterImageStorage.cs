@@ -7,13 +7,10 @@ public record CharacterImage(Stream Content, string ContentType);
 
 /// <summary>
 /// Contrat d'accès au stockage des portraits de personnages.
-/// Implémentations : filesystem (Infrastructure), mémoire (tests).
+/// Implémentations : filesystem (Infrastructure), mémoire (tests), HTTP (plugin remote).
 /// </summary>
 public interface ICharacterImageStorage
 {
-    /// <summary>Extensions de fichiers image autorisées pour les portraits.</summary>
-    static readonly HashSet<string> AllowedExtensions = [".jpg", ".jpeg", ".png", ".webp"];
-
     /// <summary>
     /// Enregistre une image pour un personnage, en remplaçant l'existante.
     /// L'ancien fichier (toute extension) est supprimé.

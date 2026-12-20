@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Configuration;
+using Sts.Domain.Character;
 using Sts.Domain.Character.DataSources;
 
 namespace Sts.Infrastructure.DataSources;
@@ -24,7 +25,7 @@ public sealed class FileSystemCharacterImageStorage : ICharacterImageStorage
     public async Task SaveAsync(Guid characterId, Stream stream, string extension)
     {
         var ext = extension.ToLowerInvariant();
-        if (!ICharacterImageStorage.AllowedExtensions.Contains(ext))
+        if (!CharacterImageRules.IsExtensionAllowed(ext))
             throw new ArgumentException($"Extension non supportée : {extension}", nameof(extension));
 
         // Supprimer l'ancienne image (toute extension) avant d'enregistrer la nouvelle

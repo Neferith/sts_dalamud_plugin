@@ -143,7 +143,7 @@ public static class CharacterEndpoints
             IGetCharacterByIdUseCase getById,
             ClaimsPrincipal user) =>
         {
-            if (file.Length > 5 * 1024 * 1024)
+            if (!CharacterImageRules.IsSizeAllowed(file.Length))
                 return Results.BadRequest(new { error = "Le fichier ne doit pas dépasser 5 Mo." });
 
             var (existing, loadError) = await LoadForModificationAsync(id, getById, user);
