@@ -20,7 +20,7 @@ public class DataModel
 }
 
 /// <summary>Modèle JSON d'un job.</summary>
-public class JobData
+public class JobData : IHasId
 {
     [JsonPropertyName("id")]
     public string Id { get; set; } = string.Empty;
@@ -40,7 +40,7 @@ public class JobData
 }
 
 /// <summary>Modèle JSON d'un trait.</summary>
-public class TraitData
+public class TraitData : IHasId
 {
     [JsonPropertyName("id")]
     public string Id { get; set; } = string.Empty;
@@ -91,7 +91,7 @@ public class TraitEffectData
 }
 
 /// <summary>Modèle JSON d'une compétence.</summary>
-public class AbilityData
+public class AbilityData : IHasId
 {
     [JsonPropertyName("id")]
     public string Id { get; set; } = string.Empty;
@@ -132,7 +132,7 @@ public class AbilityLevelData
 }
 
 /// <summary>Modèle JSON d'une action de jet prédéfinie.</summary>
-public class ActionData
+public class ActionData : IHasId
 {
     [JsonPropertyName("id")]
     public string Id { get; set; } = string.Empty;

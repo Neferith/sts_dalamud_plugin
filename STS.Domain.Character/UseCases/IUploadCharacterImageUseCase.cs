@@ -1,3 +1,5 @@
+using Sts.Domain.Character.DataSources;
+
 namespace Sts.Domain.Character;
 
 /// <summary>Uploade l'image d'un personnage et met à jour son champ <see cref="Character.ImageUrl"/>.</summary>
@@ -18,10 +20,8 @@ public interface IUploadCharacterImageUseCase
 /// <inheritdoc/>
 public sealed class UploadCharacterImageUseCase(
     ICharacterRepository characters,
-    string uploadDir) : IUploadCharacterImageUseCase
+    ICharacterImageStorage storage) : IUploadCharacterImageUseCase
 {
-    private static readonly HashSet<string> AllowedExtensions = [".jpg", ".jpeg", ".png", ".webp"];
-
     /// <inheritdoc/>
     public async Task<(string? ImageUrl, string? Error)> ExecuteAsync(
         Guid characterId, Stream stream, string fileName)
@@ -30,17 +30,10 @@ public sealed class UploadCharacterImageUseCase(
         if (character is null) return (null, "Personnage introuvable.");
 
         var ext = Path.GetExtension(fileName).ToLowerInvariant();
-        if (!AllowedExtensions.Contains(ext))
+        if (!CharacterImageRules.IsExtensionAllowed(ext))
             return (null, "Format non supporté. Utilisez JPG, PNG ou WebP.");
 
-        Directory.CreateDirectory(uploadDir);
-
-        foreach (var existing in Directory.GetFiles(uploadDir, $"{characterId}.*"))
-            File.Delete(existing);
-
-        var filePath = Path.Combine(uploadDir, $"{characterId}{ext}");
-        await using var fs = File.Create(filePath);
-        await stream.CopyToAsync(fs);
+        await storage.SaveAsync(characterId, stream, ext);
 
         character.ImageUrl = $"/api/characters/{characterId}/image";
         await characters.SaveAsync(character);

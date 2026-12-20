@@ -28,11 +28,7 @@ public class CachedDataSource : IDataSource
     /// <summary>Cache mémoire — null tant que <see cref="Load"/> n'a pas été appelé (ou après <see cref="Invalidate"/>).</summary>
     private DataModel? _memoryCache;
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = true,
-    };
+    private static readonly JsonSerializerOptions JsonOptions = JsonSerializerOptions.Web;
 
     /// <param name="remote">Source distante à interroger en priorité.</param>
     /// <param name="fallback">Source locale utilisée si le remote et le cache disque sont indisponibles.</param>

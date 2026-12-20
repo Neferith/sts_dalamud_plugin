@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Sts.Api.Models;
+using Sts.Api.Utils;
 using Sts.Domain.DataSource;
 
 namespace Sts.Api.Services;
@@ -124,199 +125,103 @@ public class DataService
     /// Ajoute un job.
     /// </summary>
     /// <returns>True si ajouté, false si un job avec le même Id existe déjà.</returns>
-    public bool AddJob(JobData job)
-    {
-        _lock.EnterWriteLock();
-        try
-        {
-            if (_model.Jobs.Any(j => j.Id == job.Id)) return false;
-            _model.Jobs.Add(job);
-            Persist();
-            return true;
-        }
-        finally { _lock.ExitWriteLock(); }
-    }
+    public bool AddJob(JobData job) => Add(_model.Jobs, job);
 
     /// <summary>
     /// Met à jour un job existant.
     /// </summary>
     /// <returns>True si mis à jour, false si non trouvé.</returns>
-    public bool UpdateJob(string id, JobData updated)
-    {
-        _lock.EnterWriteLock();
-        try
-        {
-            var index = _model.Jobs.FindIndex(j => j.Id == id);
-            if (index < 0) return false;
-            updated.Id = id; // L'Id ne change pas
-            _model.Jobs[index] = updated;
-            Persist();
-            return true;
-        }
-        finally { _lock.ExitWriteLock(); }
-    }
+    public bool UpdateJob(string id, JobData updated) => Update(_model.Jobs, id, updated);
 
     /// <summary>
     /// Supprime un job.
     /// </summary>
     /// <returns>True si supprimé, false si non trouvé.</returns>
-    public bool DeleteJob(string id)
-    {
-        _lock.EnterWriteLock();
-        try
-        {
-            var removed = _model.Jobs.RemoveAll(j => j.Id == id) > 0;
-            if (removed) Persist();
-            return removed;
-        }
-        finally { _lock.ExitWriteLock(); }
-    }
+    public bool DeleteJob(string id) => Delete(_model.Jobs, id);
 
     // ─── Écriture : Traits ────────────────────────────────────────────────────
 
     /// <summary>Ajoute un trait.</summary>
     /// <returns>True si ajouté, false si l'Id existe déjà.</returns>
-    public bool AddTrait(TraitData trait)
-    {
-        _lock.EnterWriteLock();
-        try
-        {
-            if (_model.Traits.Any(t => t.Id == trait.Id)) return false;
-            _model.Traits.Add(trait);
-            Persist();
-            return true;
-        }
-        finally { _lock.ExitWriteLock(); }
-    }
+    public bool AddTrait(TraitData trait) => Add(_model.Traits, trait);
 
     /// <summary>Met à jour un trait existant.</summary>
     /// <returns>True si mis à jour, false si non trouvé.</returns>
-    public bool UpdateTrait(string id, TraitData updated)
-    {
-        _lock.EnterWriteLock();
-        try
-        {
-            var index = _model.Traits.FindIndex(t => t.Id == id);
-            if (index < 0) return false;
-            updated.Id = id;
-            _model.Traits[index] = updated;
-            Persist();
-            return true;
-        }
-        finally { _lock.ExitWriteLock(); }
-    }
+    public bool UpdateTrait(string id, TraitData updated) => Update(_model.Traits, id, updated);
 
     /// <summary>Supprime un trait.</summary>
     /// <returns>True si supprimé, false si non trouvé.</returns>
-    public bool DeleteTrait(string id)
-    {
-        _lock.EnterWriteLock();
-        try
-        {
-            var removed = _model.Traits.RemoveAll(t => t.Id == id) > 0;
-            if (removed) Persist();
-            return removed;
-        }
-        finally { _lock.ExitWriteLock(); }
-    }
+    public bool DeleteTrait(string id) => Delete(_model.Traits, id);
 
     // ─── Écriture : Abilities ─────────────────────────────────────────────────
 
     /// <summary>Ajoute une compétence.</summary>
     /// <returns>True si ajoutée, false si l'Id existe déjà.</returns>
-    public bool AddAbility(AbilityData ability)
-    {
-        _lock.EnterWriteLock();
-        try
-        {
-            if (_model.Abilities.Any(a => a.Id == ability.Id)) return false;
-            _model.Abilities.Add(ability);
-            Persist();
-            return true;
-        }
-        finally { _lock.ExitWriteLock(); }
-    }
+    public bool AddAbility(AbilityData ability) => Add(_model.Abilities, ability);
 
     /// <summary>Met à jour une compétence existante.</summary>
     /// <returns>True si mise à jour, false si non trouvée.</returns>
-    public bool UpdateAbility(string id, AbilityData updated)
-    {
-        _lock.EnterWriteLock();
-        try
-        {
-            var index = _model.Abilities.FindIndex(a => a.Id == id);
-            if (index < 0) return false;
-            updated.Id = id;
-            _model.Abilities[index] = updated;
-            Persist();
-            return true;
-        }
-        finally { _lock.ExitWriteLock(); }
-    }
+    public bool UpdateAbility(string id, AbilityData updated) => Update(_model.Abilities, id, updated);
 
     /// <summary>Supprime une compétence.</summary>
     /// <returns>True si supprimée, false si non trouvée.</returns>
-    public bool DeleteAbility(string id)
-    {
-        _lock.EnterWriteLock();
-        try
-        {
-            var removed = _model.Abilities.RemoveAll(a => a.Id == id) > 0;
-            if (removed) Persist();
-            return removed;
-        }
-        finally { _lock.ExitWriteLock(); }
-    }
+    public bool DeleteAbility(string id) => Delete(_model.Abilities, id);
 
     // ─── Écriture : Actions ───────────────────────────────────────────────────
 
     /// <summary>Ajoute une action.</summary>
     /// <returns>True si ajoutée, false si l'Id existe déjà.</returns>
-    public bool AddAction(ActionData action)
-    {
-        _lock.EnterWriteLock();
-        try
-        {
-            if (_model.Actions.Any(a => a.Id == action.Id)) return false;
-            _model.Actions.Add(action);
-            Persist();
-            return true;
-        }
-        finally { _lock.ExitWriteLock(); }
-    }
+    public bool AddAction(ActionData action) => Add(_model.Actions, action);
 
     /// <summary>Met à jour une action existante.</summary>
     /// <returns>True si mise à jour, false si non trouvée.</returns>
-    public bool UpdateAction(string id, ActionData updated)
+    public bool UpdateAction(string id, ActionData updated) => Update(_model.Actions, id, updated);
+
+    /// <summary>Supprime une action.</summary>
+    /// <returns>True si supprimée, false si non trouvée.</returns>
+    public bool DeleteAction(string id) => Delete(_model.Actions, id);
+
+    // ─── Privé ────────────────────────────────────────────────────────────────
+
+    private bool Add<T>(List<T> collection, T item) where T : IHasId
     {
         _lock.EnterWriteLock();
         try
         {
-            var index = _model.Actions.FindIndex(a => a.Id == id);
-            if (index < 0) return false;
-            updated.Id = id;
-            _model.Actions[index] = updated;
+            if (collection.Any(x => x.Id == item.Id)) return false;
+            collection.Add(item);
             Persist();
             return true;
         }
         finally { _lock.ExitWriteLock(); }
     }
 
-    /// <summary>Supprime une action.</summary>
-    /// <returns>True si supprimée, false si non trouvée.</returns>
-    public bool DeleteAction(string id)
+    private bool Update<T>(List<T> collection, string id, T updated) where T : IHasId
     {
         _lock.EnterWriteLock();
         try
         {
-            var removed = _model.Actions.RemoveAll(a => a.Id == id) > 0;
+            var index = collection.FindIndex(x => x.Id == id);
+            if (index < 0) return false;
+            updated.Id = id;
+            collection[index] = updated;
+            Persist();
+            return true;
+        }
+        finally { _lock.ExitWriteLock(); }
+    }
+
+    private bool Delete<T>(List<T> collection, string id) where T : IHasId
+    {
+        _lock.EnterWriteLock();
+        try
+        {
+            var removed = collection.RemoveAll(x => x.Id == id) > 0;
             if (removed) Persist();
             return removed;
         }
         finally { _lock.ExitWriteLock(); }
     }
-
-    // ─── Privé ────────────────────────────────────────────────────────────────
 
     /// <summary>Charge le data.json depuis le disque et initialise le modèle en mémoire.</summary>
     private void Load()
@@ -337,8 +242,8 @@ public class DataService
 
             if (model is null)
             {
-                _logger.LogError("Impossible de désérialiser data.json — modèle null.");
-                return;
+                _logger.LogError("Impossible de désérialiser data.json — modèle null. L'API refuse de démarrer.");
+                throw new JsonException("data.json désérialisé en modèle null.");
             }
 
             _model = model;
@@ -349,11 +254,13 @@ public class DataService
         }
         catch (JsonException ex)
         {
-            _logger.LogError(ex, "data.json invalide — JSON malformé.");
+            _logger.LogError(ex, "data.json invalide — JSON malformé. L'API refuse de démarrer.");
+            throw;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Erreur lors du chargement de data.json.");
+            _logger.LogError(ex, "Erreur lors du chargement de data.json. L'API refuse de démarrer.");
+            throw;
         }
         finally { _lock.ExitWriteLock(); }
     }
@@ -367,7 +274,7 @@ public class DataService
         try
         {
             var json = JsonSerializer.Serialize(_model, JsonWriteOptions);
-            File.WriteAllText(_filePath, json);
+            AtomicFile.WriteAllText(_filePath, json);
             _rawJsonCache = json;
             _logger.LogInformation("data.json persisté ({Bytes} octets).", json.Length);
         }

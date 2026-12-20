@@ -17,10 +17,7 @@ public class ApiClient
     private readonly AuthService _auth;
     private readonly NavigationManager _nav;
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-    };
+    private static readonly JsonSerializerOptions JsonOptions = JsonSerializerOptions.Web;
 
     public ApiClient(HttpClient http, AuthService auth, NavigationManager nav)
     {

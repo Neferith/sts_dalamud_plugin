@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Sts.Domain;
 using Sts.Domain.Character;
+using Sts.Domain.Character.DataSources;
+using Sts.Domain.User;
 using System.IO.Compression;
 using System.Text;
 using STS.Export;
@@ -66,7 +68,17 @@ public static class CharacterEndpoints
             var userId = GetUserId(user);
             if (userId is null) return Results.Unauthorized();
 
-            var character = await create.ExecuteAsync(body.Name, body.Rank, userId);
+            var role = GetRole(user);
+            var result = await create.ExecuteAsync(body.Name, body.Rank, userId, role);
+
+            if (result.Error == CreateCharacterError.LimitReached)
+            {
+                var max = CharacterLimits.MaxFor(role);
+                var roleLabel = role == UserRole.Admin ? "admin" : "membre";
+                return Results.Conflict($"Limite atteinte : {max} fiche(s) maximum pour un {roleLabel}.");
+            }
+
+            var character = result.Character!;
             return Results.Created($"/api/characters/{character.Id}", character);
         })
         .WithName("CreateCharacter")
@@ -82,14 +94,11 @@ public static class CharacterEndpoints
         {
             if (character.Id != id) return Results.BadRequest();
 
-            var existing = await getById.ExecuteAsync(id);
-            if (existing is null) return Results.NotFound();
+            var (existing, loadError) = await LoadForModificationAsync(id, getById, user);
+            if (loadError is not null) return loadError;
 
-            if (existing.UserId != character.UserId)
+            if (existing!.UserId != character.UserId)
                 return Results.BadRequest(new { error = "Le UserId ne peut pas être modifié." });
-
-            if (!user.IsInRole("admin") && existing.UserId != GetUserId(user))
-                return Results.Forbid();
 
             await update.ExecuteAsync(character);
             return Results.NoContent();
@@ -102,21 +111,29 @@ public static class CharacterEndpoints
             Guid id,
             IDeleteCharacterUseCase delete,
             IGetCharacterByIdUseCase getById,
-            ClaimsPrincipal user) =>
+            ICharacterImageStorage imageStorage,
+            ClaimsPrincipal user,
+            ILogger<Program> logger) =>
         {
-            var existing = await getById.ExecuteAsync(id);
-            if (existing is null) return Results.NotFound();
-
-            if (!user.IsInRole("admin") && existing.UserId != GetUserId(user))
-                return Results.Forbid();
+            var (_, loadError) = await LoadForModificationAsync(id, getById, user);
+            if (loadError is not null) return loadError;
 
             await delete.ExecuteAsync(id);
+
+            // Supprimer le portrait orphelin — logguer l'échec sans faire échouer la requête
+            try
+            {
+                await imageStorage.DeleteAsync(id);
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Échec de suppression du portrait pour le personnage {CharacterId}", id);
+            }
+
             return Results.NoContent();
         })
         .WithName("DeleteCharacter")
         .WithSummary("Supprime un personnage.");
-
-        var uploadDir = app.Configuration["Data:CharacterImagesPath"] ?? "/data/uploads/characters";
 
         // POST /api/characters/{id}/image
         group.MapPost("/{id:guid}/image", async (
@@ -126,14 +143,11 @@ public static class CharacterEndpoints
             IGetCharacterByIdUseCase getById,
             ClaimsPrincipal user) =>
         {
-            if (file.Length > 5 * 1024 * 1024)
+            if (!CharacterImageRules.IsSizeAllowed(file.Length))
                 return Results.BadRequest(new { error = "Le fichier ne doit pas dépasser 5 Mo." });
 
-            var existing = await getById.ExecuteAsync(id);
-            if (existing is null) return Results.NotFound();
-
-            if (!user.IsInRole("admin") && existing.UserId != GetUserId(user))
-                return Results.Forbid();
+            var (existing, loadError) = await LoadForModificationAsync(id, getById, user);
+            if (loadError is not null) return loadError;
 
             await using var stream = file.OpenReadStream();
             var (imageUrl, error) = await uploadImage.ExecuteAsync(id, stream, file.FileName);
@@ -149,24 +163,16 @@ public static class CharacterEndpoints
         // GET /api/characters/{id}/image — pas d'auth (img src ne peut pas envoyer de JWT)
         group.MapGet("/{id:guid}/image", async (
             Guid id,
-            IGetCharacterByIdUseCase getById) =>
+            IGetCharacterByIdUseCase getById,
+            ICharacterImageStorage imageStorage) =>
         {
             var character = await getById.ExecuteAsync(id);
             if (character?.ImageUrl is null) return Results.NotFound();
 
-            var files = Directory.GetFiles(uploadDir, $"{id}.*");
-            if (files.Length == 0) return Results.NotFound();
+            var image = await imageStorage.OpenReadAsync(id);
+            if (image is null) return Results.NotFound();
 
-            var filePath = files[0];
-            var contentType = Path.GetExtension(filePath).ToLowerInvariant() switch
-            {
-                ".jpg" or ".jpeg" => "image/jpeg",
-                ".png" => "image/png",
-                ".webp" => "image/webp",
-                _ => "application/octet-stream",
-            };
-
-            return Results.File(filePath, contentType);
+            return Results.File(image.Content, image.ContentType);
         })
         .AllowAnonymous()
         .WithName("GetCharacterImage")
@@ -177,17 +183,16 @@ public static class CharacterEndpoints
             Guid id,
             IGetCharacterByIdUseCase getById,
             IExportCharacterDiscordUseCase exportDiscord,
+            ICharacterImageStorage imageStorage,
             ClaimsPrincipal user) =>
         {
-            var character = await getById.ExecuteAsync(id);
-            if (character is null) return Results.NotFound();
+            var (character, loadError) = await LoadForModificationAsync(id, getById, user);
+            if (loadError is not null) return loadError;
 
-            if (!user.IsInRole("admin") && character.UserId != GetUserId(user))
-                return Results.Forbid();
-
-            var markdown = exportDiscord.Execute(character);
+            var c = character!;
+            var markdown = exportDiscord.Execute(c);
             var mdBytes = Encoding.UTF8.GetBytes(markdown);
-            var safeName = character.Name.Replace(" ", "_");
+            var safeName = c.Name.Replace(" ", "_");
 
             using var zipStream = new MemoryStream();
             using (var archive = new ZipArchive(zipStream, ZipArchiveMode.Create, leaveOpen: true))
@@ -200,14 +205,21 @@ public static class CharacterEndpoints
                 } // stream fermé ici avant de créer la prochaine entrée
 
                 // ── Image ──
-                var imageFile = Directory.GetFiles(uploadDir, $"{id}.*").FirstOrDefault();
-                if (imageFile is not null)
+                var image = await imageStorage.OpenReadAsync(id);
+                if (image is not null)
                 {
-                    var imgEntry = archive.CreateEntry($"portrait{Path.GetExtension(imageFile)}");
-                    using (var imgWriter = imgEntry.Open())
-                    await using (var imgReader = File.OpenRead(imageFile))
+                    var ext = image.ContentType switch
                     {
-                        await imgReader.CopyToAsync(imgWriter);
+                        "image/jpeg" => ".jpg",
+                        "image/png" => ".png",
+                        "image/webp" => ".webp",
+                        _ => "",
+                    };
+                    var imgEntry = archive.CreateEntry($"portrait{ext}");
+                    using (var imgWriter = imgEntry.Open())
+                    await using (image.Content)
+                    {
+                        await image.Content.CopyToAsync(imgWriter);
                     }
                 }
             }
@@ -224,14 +236,12 @@ public static class CharacterEndpoints
             IExportCharacterPdfUseCase exportPdf,
             ClaimsPrincipal user) =>
         {
-            var character = await getById.ExecuteAsync(id);
-            if (character is null) return Results.NotFound();
+            var (character, loadError) = await LoadForModificationAsync(id, getById, user);
+            if (loadError is not null) return loadError;
 
-            if (!user.IsInRole("admin") && character.UserId != GetUserId(user))
-                return Results.Forbid();
-
-            var pdfBytes = await exportPdf.ExecuteAsync(character);
-            var safeName = character.Name.Replace(" ", "_");
+            var c = character!;
+            var pdfBytes = await exportPdf.ExecuteAsync(c);
+            var safeName = c.Name.Replace(" ", "_");
             return Results.File(pdfBytes, "application/pdf", $"{safeName}.pdf");
         })
         .WithName("ExportCharacterPdf")
@@ -245,14 +255,12 @@ public static class CharacterEndpoints
             IExportDmSheetPdfUseCase exportDmSheet,
             ClaimsPrincipal user) =>
         {
-            var character = await getById.ExecuteAsync(id);
-            if (character is null) return Results.NotFound();
+            var (character, loadError) = await LoadForModificationAsync(id, getById, user);
+            if (loadError is not null) return loadError;
 
-            if (!user.IsInRole("admin") && character.UserId != GetUserId(user))
-                return Results.Forbid();
-
-            var pdfBytes = await exportDmSheet.ExecuteAsync(character);
-            var safeName = character.Name.Replace(" ", "_");
+            var c = character!;
+            var pdfBytes = await exportDmSheet.ExecuteAsync(c);
+            var safeName = c.Name.Replace(" ", "_");
             return Results.File(pdfBytes, "application/pdf", $"{safeName}_fiche.pdf");
         })
         .WithName("ExportCharacterDmSheet")
@@ -263,5 +271,22 @@ public static class CharacterEndpoints
     {
         var sub = user.FindFirstValue(ClaimTypes.NameIdentifier);
         return Guid.TryParse(sub, out var id) ? id : null;
+    }
+
+    private static UserRole GetRole(ClaimsPrincipal user)
+        => user.IsInRole("admin") ? UserRole.Admin : UserRole.Member;
+
+    /// <summary>
+    /// Charge une fiche pour une opération de modification.
+    /// Retourne la fiche, ou une erreur 404 (absente) / 403 (non autorisée).
+    /// </summary>
+    private static async Task<(Character? character, IResult? error)> LoadForModificationAsync(
+        Guid id, IGetCharacterByIdUseCase getById, ClaimsPrincipal user)
+    {
+        var character = await getById.ExecuteAsync(id);
+        if (character is null) return (null, Results.NotFound());
+        if (!CharacterAccess.CanModify(character, GetUserId(user), GetRole(user)))
+            return (null, Results.Forbid());
+        return (character, null);
     }
 }

@@ -249,6 +249,10 @@ public class AuthenticateUserUseCase : IAuthenticateUserUseCase
     private readonly IUserRepository _repository;
     private readonly IPasswordHasher _hasher;
 
+    // Hash BCrypt factice, généré paresseusement avec le vrai hasher à la première utilisation.
+    // Égalise les temps de réponse quand l'utilisateur est introuvable (anti-énumération par timing).
+    private static string? _dummyHash;
+
     /// <param name="repository">Repository de persistance des utilisateurs.</param>
     /// <param name="hasher">Service de vérification des codes d'accès.</param>
     public AuthenticateUserUseCase(IUserRepository repository, IPasswordHasher hasher)
@@ -261,7 +265,12 @@ public class AuthenticateUserUseCase : IAuthenticateUserUseCase
     public async Task<User?> ExecuteAsync(string username, string plainCode)
     {
         var user = await _repository.GetByUsernameAsync(username);
-        if (user is null) return null;
+        if (user is null)
+        {
+            _dummyHash ??= _hasher.Hash("sts-dummy-password");
+            _hasher.Verify(plainCode, _dummyHash); // égalise le temps de réponse
+            return null;
+        }
 
         return _hasher.Verify(plainCode, user.PasswordHash) ? user : null;
     }

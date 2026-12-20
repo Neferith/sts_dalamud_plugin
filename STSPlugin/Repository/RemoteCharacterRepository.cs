@@ -22,11 +22,7 @@ public class RemoteCharacterRepository : ICharacterRepository
     private readonly IGetTokenUseCase _getToken;
     private readonly AuthState _authState;
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = true,
-    };
+    private static readonly JsonSerializerOptions JsonOptions = JsonSerializerOptions.Web;
 
     /// <param name="baseUrl">URL de base de l'API (ex : https://api.nlrp.fr). Sans slash final.</param>
     /// <param name="getToken">Use case fournissant un JWT valide.</param>
@@ -96,10 +92,17 @@ public class RemoteCharacterRepository : ICharacterRepository
         if (existing is null)
         {
             // Création — POST avec le body minimal attendu par l'API
-            await client.PostAsJsonAsync(
+            var response = await client.PostAsJsonAsync(
                 $"{_baseUrl}/api/characters",
                 new { name = character.Name, rank = (int)character.RankKey },
                 JsonOptions);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorBody = await response.Content.ReadAsStringAsync();
+                throw new InvalidOperationException(
+                    $"Erreur API ({(int)response.StatusCode}) : {errorBody.Trim('"')}");
+            }
         }
         else
         {

@@ -31,10 +31,7 @@ public class LoginUseCase : ILoginUseCase
     private readonly AuthState _state;
     private readonly Configuration _config;
 
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-    };
+    private static readonly JsonSerializerOptions JsonOptions = JsonSerializerOptions.Web;
 
     /// <param name="state">État d'authentification partagé.</param>
     /// <param name="config">Configuration du plugin (pour AuthUrl).</param>

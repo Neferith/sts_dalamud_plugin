@@ -41,7 +41,7 @@ UI (STSPlugin / STS.Admin / STS.Web)
 ### Prérequis
 
 - Final Fantasy XIV avec [XIVLauncher](https://goatcorp.github.io/) et Dalamud installés
-- .NET 8 SDK
+- .NET 10 SDK
 
 ### Installation
 
@@ -93,7 +93,7 @@ https://api.nlrp.fr      → STS.Api   (API REST)
 ### Prérequis
 
 - Docker & Docker Compose
-- .NET 8 SDK
+- .NET 10 SDK
 
 ### Configuration
 
@@ -127,7 +127,7 @@ cd STS.Api
 dotnet run
 ```
 
-API sur `https://localhost:7144` — Swagger sur `https://localhost:7144/swagger`.
+API sur `http://localhost:50310` (ou `https://localhost:50309`) — Swagger sur `http://localhost:50310/swagger`.
 
 > **Note dev local :** créer le dossier `STS.Api/data/` avant le premier démarrage, ou s'assurer que `appsettings.Development.json` pointe vers des chemins relatifs existants (`"data/users.json"`, etc.). Les fichiers JSON sont créés automatiquement au premier write, mais le dossier parent doit exister.
 
@@ -138,7 +138,7 @@ cd STS.Web
 dotnet run
 ```
 
-Site sur `https://localhost:7221`.
+Site sur `http://localhost:5017` (ou `https://localhost:7144` avec le profil https).
 
 ### Tests
 
@@ -187,7 +187,7 @@ dotnet ef migrations add NomExplicatif --context StsDbContext
 - **STS.Web** — auth membre (login modal, `AuthService` avec parsing JWT), fiches personnages (liste, détail, création, édition complète), `HttpDataSource` avec pre-load, repositories partagés
 - **STSPlugin** — fiches personnages async (`LocalCharacterRepository` + `RemoteCharacterRepository`), auth joueur (`ILoginUseCase`, `ILogoutUseCase`, `IGetTokenUseCase`, `AuthState`), use cases async, pattern cache UI pour le render thread ImGui, mode local/remote configurable, sync depuis l'API
 - **STS.Discord** — pattern décorateur sur les use cases post
-- **Docker + CI/CD** — pipeline GitHub Actions, déploiement OVH VPS, Caddy HTTPS
+- **Docker + CI/CD** — pipeline GitHub Actions, déploiement OVH VPS, Nginx HTTPS
 
 ### 🔄 En cours / À venir
 

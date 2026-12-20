@@ -1,3 +1,4 @@
+using Sts.Api.Utils;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -79,7 +80,7 @@ public class UserRepository : IUserRepository
 
             if (conflict) return false;
 
-            _cache.Add(user);
+            _cache!.Add(user);
             await PersistAsync();
             return true;
         }
@@ -143,6 +144,6 @@ public class UserRepository : IUserRepository
     private async Task PersistAsync()
     {
         var json = JsonSerializer.Serialize(_cache, JsonOptions);
-        await File.WriteAllTextAsync(_filePath, json);
+        await AtomicFile.WriteAllTextAsync(_filePath, json);
     }
 }

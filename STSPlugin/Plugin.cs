@@ -15,6 +15,7 @@ using STSPlugin.Auth;
 using STSPlugin.CharacterUseCases;
 using STSPlugin.ConfigDomain;
 using STSPlugin.Repository;
+using STSPlugin.Services;
 using STSPlugin.UseCases.Auth;
 using STSPlugin.Windows;
 using System;
@@ -68,6 +69,9 @@ public sealed class Plugin : IDalamudPlugin
     public IDeleteCharacterUseCase DeleteCharacter { get; private set; }
     public SetActiveCharacterUseCase SetActiveCharacter { get; private set; }
 
+    /// <summary>Use case d'upload de portrait (local ou remote selon le mode).</summary>
+    public IUploadCharacterImageUseCase UploadCharacterImage { get; private set; }
+
     // --- use cases traits / job ---
     public SetJobUseCase SetJob { get; private set; }
     public SetOriginTraitUseCase SetOriginTrait { get; private set; }
@@ -102,6 +106,9 @@ public sealed class Plugin : IDalamudPlugin
 
     private readonly Dictionary<Guid, CharacterWindow> _characterWindows = new();
 
+    /// <summary>Service de chargement et cache des portraits de personnages.</summary>
+    public CharacterImageService CharacterImages { get; private set; }
+
     public Plugin()
     {
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
@@ -110,6 +117,9 @@ public sealed class Plugin : IDalamudPlugin
         // --- Container ---
         IPluginFactory factory = new MainDiContainer(CharacterStore, Configuration, PluginInterface, Log);
         _factory = (MainDiContainer)factory;
+
+        // --- Services ---
+        CharacterImages = new CharacterImageService(TextureProvider, _factory.MakeCharacterImageStorage(), Log);
 
         // --- Engine ---
         Engine = factory.MakeEngine();
@@ -134,6 +144,7 @@ public sealed class Plugin : IDalamudPlugin
         UpdateCharacter = factory.MakeUpdateCharacter();
         DeleteCharacter = factory.MakeDeleteCharacter();
         SetActiveCharacter = factory.MakeSetActiveCharacter();
+        UploadCharacterImage = factory.MakeUploadCharacterImage();
 
         // --- Use cases traits / job ---
         SetJob = factory.MakeSetJob();
@@ -190,6 +201,7 @@ public sealed class Plugin : IDalamudPlugin
             UpdateCharacter = _factory.MakeUpdateCharacter();
             DeleteCharacter = _factory.MakeDeleteCharacter();
             SetActiveCharacter = _factory.MakeSetActiveCharacter();
+            UploadCharacterImage = _factory.MakeUploadCharacterImage();
             SetJob = _factory.MakeSetJob();
             SetOriginTrait = _factory.MakeSetOriginTrait();
             EquipTrait = _factory.MakeEquipTrait();
@@ -207,6 +219,9 @@ public sealed class Plugin : IDalamudPlugin
             SetItemSlot = _factory.MakeSetItemSlot();
             ReorderInventory = _factory.MakeReorderInventory();
             SetItemIcon = _factory.MakeSetItemIcon();
+
+            // Mettre à jour le stockage d'images (bascule local/remote)
+            CharacterImages.SetStorage(_factory.MakeCharacterImageStorage());
 
             // Fetch → decorator peuple le store → OnActiveChanged + OnListChanged → UI
             var currentActiveId = Configuration.ActiveCharacterId;
@@ -267,6 +282,9 @@ public sealed class Plugin : IDalamudPlugin
         foreach (var w in _characterWindows.Values)
             windowSystem.RemoveWindow(w);
         _characterWindows.Clear();
+
+        // Libérer toutes les textures de portraits (cachées + en file)
+        CharacterImages.Dispose();
 
         CommandManager.RemoveHandler(CmdMain);
         windowSystem.RemoveAllWindows();
@@ -685,7 +703,12 @@ public sealed class Plugin : IDalamudPlugin
 
     // ------------------------------------------------------------------ UI
 
-    private void DrawUi() => windowSystem.Draw();
+    private void DrawUi()
+    {
+        // Traiter la file de textures à libérer (fil UI uniquement)
+        CharacterImages.ProcessDisposeQueue();
+        windowSystem.Draw();
+    }
     public void ToggleMainUi() => mainWindow.Toggle();
     public void ToggleConfigUi() => configWindow.Toggle();
 

@@ -1,10 +1,12 @@
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.ImGuiFileDialog;
 using Dalamud.Interface.Windowing;
 using Sts.Domain;
 using STSPlugin.CharacterUseCases;
 using Sts.Domain.UseCases;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text;
@@ -17,12 +19,18 @@ public class CharacterWindow : Window, IDisposable
 {
     private readonly Plugin _plugin;
     private Character _character;  
+    private readonly FileDialogManager _fileDialogManager = new();
 
     private int _activeTab = 0;
     private bool _editMode = false;
     private string _editName = string.Empty;
     private int _editSkillPoints = 0;
     private string _editHistoire = string.Empty;
+
+    // ── Upload portrait ───────────────────────────────────────────────────────
+    private bool _uploading = false;
+    private string? _uploadError = null;
+    private string? _uploadSuccess = null;
 
     private string _newCertName = string.Empty;
     private string _newCertOriginTraitId = string.Empty;
@@ -58,8 +66,17 @@ public class CharacterWindow : Window, IDisposable
 
     public void Dispose() { }
 
+    public override void OnClose()
+    {
+        // Effacer les messages d'upload à la fermeture
+        _uploadError = null;
+        _uploadSuccess = null;
+    }
+
     public override void Draw()
     {
+        _fileDialogManager.Draw();
+
         DrawHeader();
         ImGui.Separator();
         ImGui.Spacing();
@@ -90,6 +107,8 @@ public class CharacterWindow : Window, IDisposable
     {
         if (_editMode) return;
 
+        var imageUrlChanged = _character.ImageUrl != fresh.ImageUrl;
+
         _character.Name = fresh.Name;
         _character.RankKey = fresh.RankKey;
         _character.Race = fresh.Race;
@@ -105,6 +124,11 @@ public class CharacterWindow : Window, IDisposable
         _character.MainHandItemId = fresh.MainHandItemId;
         _character.OffHandItemId = fresh.OffHandItemId;
         _character.QuickbarActionIds = fresh.QuickbarActionIds;
+        _character.ImageUrl = fresh.ImageUrl;
+
+        // Si l'URL de l'image a changé, invalider le cache pour recharger
+        if (imageUrlChanged)
+            _plugin.CharacterImages.Invalidate(_character.Id);
 
         WindowName = $"{_character.Name} — Fiche STS##{_character.Id}";
     }
@@ -113,6 +137,23 @@ public class CharacterWindow : Window, IDisposable
 
     private void DrawHeader()
     {
+        // ── Portrait (carré 96×96 max, ratio préservé, à gauche) ──────────
+        var portrait = _plugin.CharacterImages.GetPortrait(_character);
+        if (portrait is not null)
+        {
+            // Faire tenir l'image dans un carré 96×96 en préservant le ratio
+            const float box = 96f;
+            var scale = Math.Min(1f, Math.Min(box / portrait.Width, box / portrait.Height));
+            ImGui.Image(portrait.Handle, new Vector2(portrait.Width * scale, portrait.Height * scale));
+        }
+        else
+        {
+            // Placeholder pendant le chargement ou en cas d'échec
+            ImGui.Dummy(new Vector2(96, 96));
+        }
+        ImGui.SameLine();
+
+        // ── Contenu du header à droite du portrait ─────────────────────────
         var isActive = _plugin.Configuration.ActiveCharacterId == _character.Id;
         if (isActive)
         {
@@ -134,7 +175,7 @@ public class CharacterWindow : Window, IDisposable
         }
 
         ImGui.SameLine();
-        ImGui.SetCursorPosX(ImGui.GetContentRegionAvail().X - 160);
+        ImGui.SetCursorPosX(ImGui.GetContentRegionAvail().X - 240);
 
         if (_editMode)
         {
@@ -167,12 +208,103 @@ public class CharacterWindow : Window, IDisposable
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("Copier la fiche au format Discord");
             ImGui.SameLine();
 
+            // ── Bouton upload portrait ────────────────────────────────────────
+            // Disponible dans les deux modes ; en remote, connecté uniquement.
+            // Désactivé pendant l'édition pour éviter de perdre ImageUrl.
+            var canUpload = !_editMode
+                            && (_plugin.Configuration.DataSourceMode == ConfigDomain.DataSourceMode.Local
+                                || _plugin.AuthState.IsAuthenticated);
+            if (canUpload)
+            {
+                if (_uploading)
+                {
+                    ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.3f, 0.3f, 0.3f, 0.3f));
+                    ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.3f, 0.3f, 0.3f, 0.3f));
+                }
+                if (ImGui.Button("Portrait##upload_portrait") && !_uploading)
+                {
+                    _uploadError = null;
+                    _uploadSuccess = null;
+                    _fileDialogManager.OpenFileDialog(
+                        "Choisir un portrait",
+                        "Images{.png,.jpg,.jpeg,.webp}",
+                        (bool success, string filePath) =>
+                        {
+                            if (success && !string.IsNullOrEmpty(filePath))
+                            {
+                                // Vérification taille avant envoi
+                                var fileInfo = new FileInfo(filePath);
+                                if (!fileInfo.Exists)
+                                {
+                                    _uploadError = "Fichier introuvable.";
+                                    return;
+                                }
+                                if (!CharacterImageRules.IsSizeAllowed(fileInfo.Length))
+                                {
+                                    _uploadError = "Le fichier ne doit pas dépasser 5 Mo.";
+                                    return;
+                                }
+
+                                _uploading = true;
+                                _ = Task.Run(async () =>
+                                {
+                                    try
+                                    {
+                                        await using var fs = File.OpenRead(filePath);
+                                        var fileName = Path.GetFileName(filePath);
+                                        var (imageUrl, error) = await _plugin.UploadCharacterImage
+                                            .ExecuteAsync(_character.Id, fs, fileName);
+
+                                        if (error is not null)
+                                        {
+                                            _uploadError = error;
+                                        }
+                                        else
+                                        {
+                                            // Affecter ImageUrl immédiatement pour éviter de le perdre
+                                            // lors d'une sauvegarde en mode édition
+                                            if (imageUrl is not null)
+                                                _character.ImageUrl = imageUrl;
+                                            _uploadSuccess = "Portrait mis à jour.";
+                                            _plugin.CharacterImages.Invalidate(_character.Id);
+                                            await _plugin.GetAllCharacters.ExecuteAsync();
+                                        }
+                                    }
+                                    catch (Exception ex)
+                                    {
+                                        _uploadError = ex.Message;
+                                    }
+                                    finally
+                                    {
+                                        _uploading = false;
+                                    }
+                                });
+                            }
+                        });
+                }
+                if (_uploading) ImGui.PopStyleColor(2);
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("Changer le portrait");
+                ImGui.SameLine();
+            }
+
             if (ImGui.Button("✎ Éditer##edit"))
             {
                 _editName = _character.Name;
                 _editHistoire = _character.Histoire;
                 _editSkillPoints = _character.SkillPoints;
                 _editMode = true;
+            }
+
+            // ── Messages upload ───────────────────────────────────────────────
+            if (_uploadError is not null)
+            {
+                ImGui.Spacing();
+                ImGui.TextColored(ColDanger, _uploadError);
+            }
+            if (_uploadSuccess is not null)
+            {
+                ImGui.Spacing();
+                ImGui.TextColored(ColSuccess, _uploadSuccess);
             }
         }
     }

@@ -8,7 +8,7 @@ Bienvenue dans le projet STS. Ce fichier documente l'architecture, les conventio
 
 STS est un écosystème full-stack autour d'un système de roleplay tabulaire Final Fantasy XIV pour la guilde **Nouvelle Lune**. Il comprend un plugin Dalamud, une API backend, deux frontends Blazor et une intégration Discord.
 
-**Stack tech :** C# / .NET 8 partout. Dalamud + ImGui pour le plugin, ASP.NET Core Minimal API, Blazor WASM, xUnit + FluentAssertions, Docker + Caddy sur OVH VPS, Discord.Net.
+**Stack tech :** C# / .NET 10 partout. Dalamud + ImGui pour le plugin, ASP.NET Core Minimal API, Blazor WASM, xUnit + FluentAssertions, Docker + Nginx sur OVH VPS, Discord.Net.
 
 ---
 
@@ -20,7 +20,9 @@ STS.sln
 ├── STS.Domain.Content/      # Modèles de contenu (règles, QuickLinks, SiteSettings) ; partagé API ↔ Web ↔ Admin
 ├── STS.Domain.Character/    # Modèle Character, ICharacterRepository, use cases character ; namespace : Sts.Domain.Character
 ├── STS.Domain.User/         # Modèle User (roles : Admin/Member), IUserRepository, use cases auth ; namespace : Sts.Domain.User
-├── STS.Domain.Tests/        # Tests xUnit ; référence STS.Api pour tester les repositories directement
+├── STS.Domain.Tests/        # Tests xUnit du domain
+├── STS.Api.Tests/           # Tests xUnit de l'infrastructure API
+├── STSPlugin.Tests/         # Tests xUnit du plugin (logique pure, sans Dalamud)
 ├── STS.Api/                 # ASP.NET Core Minimal API ; JWT auth ; endpoints CRUD ; déploiement Docker
 ├── STS.Admin/               # Blazor WASM ; interface d'administration (CRUD, filtres, tri, gestion utilisateurs)
 ├── STS.Web/                 # Blazor WASM ; frontend public ; fiches personnages ; auth membre
@@ -46,14 +48,16 @@ Le projet applique la **Clean Architecture**. Ne jamais la violer.
 ### Dépendances entre projets domain
 
 ```
-STS.Domain.Character  →  STS.Domain        (RankKey, Rank, RollAction…)
+STS.Domain.Character  →  STS.Domain + STS.Domain.User   (RankKey, Rank, RollAction… + UserRole, CharacterLimits)
 STS.Domain.User       →  (aucune)          User est autonome
 STS.Api               →  STS.Domain.Character + STS.Domain.User
 STSPlugin             →  STS.Domain + STS.Domain.Character
 STS.Web               →  STS.Domain.Character + STS.Domain.User
 ```
 
-`Character.UserId` est un `Guid?` nu — pas de référence directe à `User`, pas de dépendance circulaire.
+`Character.UserId` est un `Guid?` nu — pas de référence directe à la classe `User` dans le modèle,
+mais `STS.Domain.Character` référence `STS.Domain.User` pour `UserRole` et `CharacterLimits`.
+Pas de dépendance circulaire (`STS.Domain.User` ne dépend de rien).
 
 ---
 
@@ -133,8 +137,9 @@ Policies ASP.NET Core : `"admin"` et `"member"` déclarées dans `AddAuthorizati
 ### Fiches personnages — accès et limites
 
 - Lecture : tout utilisateur authentifié voit toutes les fiches
-- Création : membre → 1 fiche max ; admin → 8 fiches max
-- Édition/suppression : propriétaire uniquement (vérifié via `UserId` dans le JWT)
+- Création : membre → 1 fiche max ; admin → 8 fiches max (appliqué côté serveur via `CreateCharacterUseCase`)
+- Édition/suppression : admin → toutes les fiches ; member → les siennes uniquement (vérifié via `UserId` dans le JWT)
+- Exports (PDF, Discord, fiche) : restreints au propriétaire ou à l'admin — choix d'UX, pas de protection de données (la lecture est déjà ouverte)
 - `Character.UserId` est `Guid?` — null pour les fiches créées localement dans le plugin (rétrocompatibilité)
 
 ### ViewModel pattern (STS.Admin et STS.Web)
@@ -233,17 +238,21 @@ Variables d'environnement Docker : `Data__UsersFilePath=/data/users.json`, etc.
 
 - Framework : **xUnit + FluentAssertions**
 - **Pas de framework de mock** — fakes écrits à la main
-- `STS.Domain.Tests` référence `STS.Api` directement pour tester les repositories JSON
+- `STS.Domain.Tests` teste le domain ; `STS.Api.Tests` teste l'infrastructure API ; `STSPlugin.Tests` teste la logique du plugin isolée de Dalamud
 - Lancer les tests : `dotnet test`
 
 ---
 
 ## Docker & déploiement
 
-- Déploiement sur OVH VPS via Docker ; reverse proxy Caddy (HTTPS Let's Encrypt)
-- SSH sur le port **2222**, authentification par clé uniquement
+- Déploiement sur OVH VPS via Docker ; reverse proxy **Nginx** sur le VPS (HTTPS Let's Encrypt)
+  - Nginx proxy `api.nlrp.fr`/`admin.nlrp.fr` → `127.0.0.1:8080`, `nlrp.fr` → `127.0.0.1:8081`
+  - Nginx transmet `X-Forwarded-For` et `X-Forwarded-Proto`
+- SSH sur le port **22**, authentification par clé uniquement
+- **Ne jamais publier un port Docker sur `0.0.0.0`** — toujours `127.0.0.1` (Docker contourne ufw)
 - Volume `sts-db` (`/data/`) : `sts.db`, `users.json`, `characters.json`, `quick-links.json`, `site-settings.json`
 - Les fichiers JSON sont créés automatiquement au premier write
+- **Configuration ForwardedHeaders** : définir `ForwardedHeaders__KnownNetworks__0` **remplace** la valeur par défaut `172.16.0.0/12` (ne complète pas la liste). Pour ajouter des réseaux, il faut répéter la plage Docker : `ForwardedHeaders__KnownNetworks__0=172.16.0.0/12`, `ForwardedHeaders__KnownNetworks__1=10.0.0.0/8`, etc.
 
 ---
 
@@ -288,6 +297,53 @@ BCrypt.HashPassword(...); // erreur de compilation
 - Classes utilitaires : `sts-card`, `sts-card-accent`, `sts-nav`, `sts-btn`, `sts-btn-primary`, `sts-btn-ghost`, `sts-input`, `sts-label`, `sts-field`, `sts-modal`, `sts-modal-backdrop`, `sts-rank-btn`, `sts-section-title`, `sts-back-link`
 - Pas de Bootstrap côté `STS.Web` — CSS custom uniquement
 - Valider les changements dans les DevTools avant de committer
+
+---
+
+## Pièges connus — leçons des revues de code
+
+Erreurs déjà rencontrées sur ce projet. À relire avant d'écrire du code.
+
+### Architecture
+- **Partir de l'existant avant de créer quoi que ce soit** : interfaces du domain, repositories, use cases, `MainDiContainer`. Un accès à des données = un repository ; une opération = un use case. Un « service » n'est justifié que pour une responsabilité de présentation (ex. textures).
+- **Plugin : tout accès aux données gère les deux modes**, Local **et** Remote, sur le modèle de `LocalCharacterRepository` / `RemoteCharacterRepository` : fabriqué par `MainDiContainer`, remis à zéro dans `ReloadCharacterRepository`, réassigné par `Plugin` au changement de mode.
+- **Le domain ne fait aucune I/O** (fichiers, HTTP) : passer par une interface du domain, implémentée dans `STS.Infrastructure` (API) ou `STSPlugin/Repository` (plugin).
+- **Règles métier partagées = une seule source dans le domain** (`CharacterLimits`, `CharacterImageRules`), utilisée par l'API et le plugin. Pas de valeur en dur dupliquée. Exposer les collections en lecture seule.
+- **Vérifier le contenu réel d'un fichier avant de le déplacer ou de le citer** (fichiers vides, code mort, classe non référencée).
+- **Contrôles d'accès dans le domain** (`CharacterAccess`), pas recopiés dans chaque endpoint.
+
+### Concurrence et cycle de vie (plugin)
+- **`Draw()` est appelé à chaque image** : jamais d'`await` ni d'I/O dedans ; lancer en arrière-plan et afficher un placeholder ; **mémoriser les échecs** pour ne pas relancer une requête à chaque image.
+- **Textures Dalamud (`IDalamudTextureWrap`)** : toujours `Dispose` ; libération sur le fil UI (file traitée dans `DrawUi`) ; tout libérer au `Dispose` du plugin. Utiliser le type réel (`texture.Handle`), jamais la réflexion.
+- **Chargement asynchrone invalidable** : numéro de version par entrée ; un résultat arrivé après invalidation (ou après `Dispose`) est libéré, pas affiché.
+- **Pas d'effets de bord dans les lambdas de `ConcurrentDictionary.AddOrUpdate` / `GetOrAdd`** (elles peuvent s'exécuter plusieurs fois). Pour un petit cache, préférer `Dictionary` + un seul `lock`.
+
+### HTTP
+- **Ne jamais renvoyer un flux lié à une `HttpResponseMessage` libérée** : lire les octets (`ReadAsByteArrayAsync`) avant la sortie du `using`.
+- **Appels authentifiés du plugin** : token via `IGetTokenUseCase`, posé sur un `HttpRequestMessage` (jamais dans `DefaultRequestHeaders` d'un client partagé). Sans token : erreur claire, pas d'appel.
+- **Toujours vérifier le statut de la réponse** et remonter le motif renvoyé par l'API (`{ "error": … }`).
+- **Un `HttpClient` statique partagé** par classe, pas un par instance.
+
+### UX plugin
+- **Toute erreur que le joueur doit voir est affichée dans la fenêtre**, pas seulement dans `Plugin.Log`. Désactiver le bouton pendant une opération en cours.
+- **Pas d'emoji dans les libellés ImGui** (absents de la police Dalamud) : utiliser FontAwesome via `ImGuiComponents.IconButton`.
+- **Sélection de fichier** : `FileDialogManager` de Dalamud (`Dalamud.Interface.ImGuiFileDialog`), avec filtre groupé (`"Images{.png,.jpg,.jpeg,.webp}"`) et `Draw()` appelé à chaque image.
+
+### API, sécurité et configuration
+- **Un singleton n'est créé qu'à sa première utilisation** : si sa construction doit bloquer le démarrage (validation), forcer sa résolution juste après `builder.Build()`.
+- **Secrets** : jamais leur valeur dans un message d'erreur ni un log, seulement le nom de la clé (`SecretValidator`).
+- **Fichiers JSON** : écrire via `AtomicFile` ; ne jamais continuer avec un modèle vide si le fichier est illisible.
+- **Rate limiting** : une seule politique par endpoint (`RequireRateLimiting` ne se cumule pas — chaîner dans un `GlobalLimiter`) ; `RejectionStatusCode = 429` explicite (503 par défaut).
+- **`JsonSerializerOptions.Web` est en lecture seule** : ne pas la modifier.
+
+### Tests
+- **Tester le vrai code, pas le fake** : la logique du stockage fichier se teste sur un dossier temporaire (`STS.Api.Tests`), pas via `FakeCharacterImageStorage`.
+- **Isoler la logique du plugin de Dalamud** (classes pures, génériques si besoin) pour la tester dans `STSPlugin.Tests`.
+- Pas de tests en double (mêmes entrées, même attendu).
+
+### Dépôt
+- **`STS.Api/data/*.json` sont versionnés** : ne pas commiter les modifications faites pendant un test local.
+- **Un build Release met à jour `repo.json`** : ne le commiter que si le changement de version est voulu.
 
 ---
 

@@ -1,3 +1,4 @@
+using Sts.Api.Utils;
 using System.Text.Json;
 using Sts.Domain.Content.DataSources;
 using Sts.Domain.Content.Models;
@@ -22,6 +23,6 @@ public sealed class JsonHomeCardDataSource : IHomeCardDataSource
     {
         var dir = Path.GetDirectoryName(_filePath);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-        await File.WriteAllTextAsync(_filePath, JsonSerializer.Serialize(cards, _opts));
+        await AtomicFile.WriteAllTextAsync(_filePath, JsonSerializer.Serialize(cards, _opts));
     }
 }
