@@ -15,6 +15,7 @@ using STSPlugin.Auth;
 using STSPlugin.CharacterUseCases;
 using STSPlugin.ConfigDomain;
 using STSPlugin.Repository;
+using STSPlugin.Services;
 using STSPlugin.UseCases.Auth;
 using STSPlugin.Windows;
 using System;
@@ -102,10 +103,16 @@ public sealed class Plugin : IDalamudPlugin
 
     private readonly Dictionary<Guid, CharacterWindow> _characterWindows = new();
 
+    /// <summary>Service de chargement et cache des portraits de personnages.</summary>
+    public CharacterImageService CharacterImages { get; private set; }
+
     public Plugin()
     {
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         CharacterStore = new CharacterStore();
+
+        // --- Services ---
+        CharacterImages = new CharacterImageService(TextureProvider, Configuration, Log);
 
         // --- Container ---
         IPluginFactory factory = new MainDiContainer(CharacterStore, Configuration, PluginInterface, Log);
@@ -267,6 +274,9 @@ public sealed class Plugin : IDalamudPlugin
         foreach (var w in _characterWindows.Values)
             windowSystem.RemoveWindow(w);
         _characterWindows.Clear();
+
+        // Libérer toutes les textures de portraits (cachées + en file)
+        CharacterImages.Dispose();
 
         CommandManager.RemoveHandler(CmdMain);
         windowSystem.RemoveAllWindows();
@@ -685,7 +695,12 @@ public sealed class Plugin : IDalamudPlugin
 
     // ------------------------------------------------------------------ UI
 
-    private void DrawUi() => windowSystem.Draw();
+    private void DrawUi()
+    {
+        // Traiter la file de textures à libérer (fil UI uniquement)
+        CharacterImages.ProcessDisposeQueue();
+        windowSystem.Draw();
+    }
     public void ToggleMainUi() => mainWindow.Toggle();
     public void ToggleConfigUi() => configWindow.Toggle();
 

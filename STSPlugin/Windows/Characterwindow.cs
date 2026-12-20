@@ -90,6 +90,8 @@ public class CharacterWindow : Window, IDisposable
     {
         if (_editMode) return;
 
+        var imageUrlChanged = _character.ImageUrl != fresh.ImageUrl;
+
         _character.Name = fresh.Name;
         _character.RankKey = fresh.RankKey;
         _character.Race = fresh.Race;
@@ -105,6 +107,11 @@ public class CharacterWindow : Window, IDisposable
         _character.MainHandItemId = fresh.MainHandItemId;
         _character.OffHandItemId = fresh.OffHandItemId;
         _character.QuickbarActionIds = fresh.QuickbarActionIds;
+        _character.ImageUrl = fresh.ImageUrl;
+
+        // Si l'URL de l'image a changé, invalider le cache pour recharger
+        if (imageUrlChanged)
+            _plugin.CharacterImages.Invalidate(_character.Id);
 
         WindowName = $"{_character.Name} — Fiche STS##{_character.Id}";
     }
@@ -113,6 +120,23 @@ public class CharacterWindow : Window, IDisposable
 
     private void DrawHeader()
     {
+        // ── Portrait (carré 96×96 max, ratio préservé, à gauche) ──────────
+        var portrait = _plugin.CharacterImages.GetPortrait(_character);
+        if (portrait is not null)
+        {
+            // Faire tenir l'image dans un carré 96×96 en préservant le ratio
+            const float box = 96f;
+            var scale = Math.Min(1f, Math.Min(box / portrait.Width, box / portrait.Height));
+            ImGui.Image(portrait.Handle, new Vector2(portrait.Width * scale, portrait.Height * scale));
+        }
+        else
+        {
+            // Placeholder pendant le chargement ou en cas d'échec
+            ImGui.Dummy(new Vector2(96, 96));
+        }
+        ImGui.SameLine();
+
+        // ── Contenu du header à droite du portrait ─────────────────────────
         var isActive = _plugin.Configuration.ActiveCharacterId == _character.Id;
         if (isActive)
         {
