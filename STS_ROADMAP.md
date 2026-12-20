@@ -38,6 +38,7 @@ Objectif : fiche personnage complète et utilisable en event.
 - [ ] Fichiers d'exemple pour `STS.Api/data/*.json` (actuellement versionnés et modifiés à chaque test local)
 - [ ] Migration `users.json` → SQLite
 - [ ] Migration `characters.json` → SQLite
+- [ ] Migration `data.json` (données de référence) → SQLite
 - [ ] Migration `quick-links.json` + `site-settings.json` → SQLite
 - [ ] Migration des données de référence (jobs / traits / capacités) → SQLite
 
