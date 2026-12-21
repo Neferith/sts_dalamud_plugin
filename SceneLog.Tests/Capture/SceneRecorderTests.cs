@@ -581,6 +581,25 @@ public sealed class SceneRecorderTests
     }
 
     [Fact]
+    public void ResumeInterrupted_CopiesScene_ExternalAndInternalMutationsAreIsolated()
+    {
+        var (recorder, _) = MakeRecorder();
+        var scene = new Scene { Id = Guid.NewGuid(), Title = "Original", Status = SceneStatus.Paused, StartedAt = T0 };
+
+        recorder.ResumeInterrupted(scene, []);
+
+        // Modifier l'objet passé en paramètre ne change pas la scène interne.
+        scene.Title = "Modifié dehors";
+        scene.Speakers.Add(new Speaker("Intrus", null));
+        recorder.CurrentScene!.Title.Should().Be("Original");
+        recorder.CurrentScene!.Speakers.Should().BeEmpty();
+
+        // Inversement, modifier la scène interne ne change pas l'objet passé.
+        recorder.UpdateCurrentScene(s => s.Title = "Modifié dedans");
+        scene.Title.Should().Be("Modifié dehors");
+    }
+
+    [Fact]
     public void ResumeInterrupted_WhenNotIdle_Throws()
     {
         var (recorder, _) = MakeRecorder();

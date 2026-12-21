@@ -197,7 +197,8 @@ public sealed class SceneRecorder
     /// <summary>
     /// Reprend une scène interrompue (après un crash) à partir de son contenu relu.
     /// Le prochain Id est le maximum existant + 1 ; EntryCount et Speakers sont recalculés.
-    /// La file d'écriture n'est pas vidée.
+    /// La scène reçue est copiée avant modification : l'objet passé n'est ni modifié
+    /// ni conservé. La file d'écriture n'est pas vidée.
     /// </summary>
     /// <param name="scene">Métadonnées de la scène relues depuis le disque.</param>
     /// <param name="existingEntries">Entrées déjà persistées de la scène.</param>
@@ -210,16 +211,17 @@ public sealed class SceneRecorder
 
             _buffer.Clear();
 
-            scene.Status = SceneStatus.Recording;
-            scene.EntryCount = existingEntries.Count;
-            scene.Speakers = existingEntries
+            var copy = CopyScene(scene);
+            copy.Status = SceneStatus.Recording;
+            copy.EntryCount = existingEntries.Count;
+            copy.Speakers = existingEntries
                 .Where(e => e.Speaker is not null)
                 .Select(e => e.Speaker!)
                 .GroupBy(s => s.Key)
                 .Select(g => g.First())
                 .ToList();
 
-            _currentScene = scene;
+            _currentScene = copy;
             _nextId = existingEntries.Count == 0 ? 1 : existingEntries.Max(e => e.Id) + 1;
             _state = RecorderState.Recording;
         }
