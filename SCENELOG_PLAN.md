@@ -1,0 +1,400 @@
+# SceneLog — Plan d'implémentation V1
+
+Plugin Dalamud qui enregistre des scènes RP, les nettoie, les range et les exporte.
+Plugin indépendant de STSPlugin, hébergé dans la même solution.
+
+- **Décide :** Vivien. **Code :** Mistral. **Relit :** Claude, après chaque lot.
+- **Base vérifiée :** `master` au commit `d4d1b75` (21/12/2026), Dalamud API 15 (`15.0.4.3`), `Dalamud.NET.Sdk/15.0.0`, .NET 10.
+
+---
+
+## 0. Consignes pour Mistral
+
+1. Lire `CLAUDE.md` avant de commencer, surtout « Pièges connus ».
+2. Faire **un seul lot à la fois**, dans l'ordre, puis s'arrêter et rendre le rapport (§ 7).
+3. Ne pas lancer git. Vivien gère branches, commits et push.
+4. Ne modifier aucun fichier hors de `SceneLog*/`, sauf ceux que le lot nomme.
+5. Ne pas inventer d'API Dalamud. Si un membre n'est ni dans ce plan ni dans STSPlugin, vérifier dans les sources de Dalamud ; sinon, le signaler dans le rapport.
+6. Ne pas copier de code d'autres plugins de log.
+7. Si une règle de ce plan semble fausse ou impossible, **s'arrêter et le dire** plutôt que de la contourner.
+8. xmldoc en français sur tous les membres publics. xUnit + FluentAssertions, fakes écrits à la main.
+
+---
+
+## 1. Périmètre
+
+### Dans la V1
+
+| Volet | Contenu |
+|---|---|
+| **Capturer** | Démarrer, mettre en pause, reprendre, arrêter. Titre et lieu. Récupération des dernières minutes. Reprise après un crash. |
+| **Nettoyer** | Retrait du HRP, recollage des messages coupés, exclusion de participants, masquage et restauration ligne par ligne. |
+| **Relire** | Bibliothèque de scènes, recherche par titre, lieu, participant et date. |
+| **Exporter** | Markdown, HTML, Discord (blocs à copier). Styles « Récit » et « Journal ». Alias de personnages. |
+
+### Hors V1
+
+Envoi réseau (webhook, API STS), lien avec les fiches, réécriture par IA, interface en anglais, réorganisation manuelle des lignes, dépôt officiel Dalamud.
+
+### Principes à ne jamais casser
+
+1. **100 % local.** Aucun `HttpClient`, aucun appel réseau.
+2. **Le brut est immuable.** Une ligne enregistrée n'est jamais modifiée. Le nettoyage est une *vue calculée*, toujours réversible.
+3. **Rien sur disque sans action du joueur.** La mémoire tampon reste en RAM.
+4. **L'enregistrement est toujours visible** à l'écran.
+5. **Aucun message envoyé dans le chat du jeu** par le plugin.
+
+---
+
+## 2. Architecture
+
+```
+SceneLog.Domain/     net10.0, aucune dépendance (ni Dalamud, ni STS.*)
+├── Models/          Scene, SceneEntry, Speaker, options
+├── Capture/         SceneRecorder, tampon, TextSanitizer
+├── Cleaning/        SceneCleaner et ses étapes
+├── Export/          ISceneExporter + 3 implémentations
+├── Repositories/    ISceneRepository (interface seule)
+└── UseCases/
+
+SceneLog/            Plugin Dalamud
+├── Plugin.cs, Configuration.cs, SceneLog.json
+├── Chat/            ChatCaptureService, ChatMessageMapper
+├── Repository/      FileSceneRepository, AtomicFile
+├── Services/        SceneWriter (écriture en arrière-plan)
+├── Windows/         MainWindow, SceneWindow, ExportWindow
+└── Resources/       Strings.cs (tous les libellés)
+
+SceneLog.Tests/      net10.0-windows7.0, référence les deux projets
+```
+
+- Namespaces : `SceneLog.Domain.*` et `SceneLog.*`.
+- **Aucune référence vers `STS.*`**, dans aucun sens : le plugin doit servir hors de la guilde.
+- `FileSceneRepository` et `SceneWriter` n'utilisent aucun type Dalamud, pour être testables. Le dossier racine leur est passé en `string`.
+- Tous les libellés passent par `Strings.cs`, pour pouvoir traduire plus tard.
+
+### Modèles
+
+```csharp
+public enum SceneChannel
+{
+    Say, Emote, StandardEmote, Yell, Shout, Party, Alliance,
+    FreeCompany, Linkshell, CrossLinkshell, TellIncoming, TellOutgoing, Random
+}
+
+/// Key = "Nom@Monde", ou "Nom" si le monde est inconnu.
+public sealed record Speaker(string Name, string? World);
+
+/// Immuable. Id croissant, unique dans la scène.
+public sealed record SceneEntry(
+    int Id, DateTimeOffset At, SceneChannel Channel, int? ChannelIndex,
+    Speaker? Speaker, string Text);
+
+public enum SceneStatus { Recording, Paused, Finished }
+public enum EntryOverride { Hide, Show }
+
+public sealed class Scene   // métadonnées et réglages, SANS les entrées
+{
+    public int SchemaVersion { get; set; } = 1;
+    public Guid Id { get; set; }
+    public string Title { get; set; } = "";
+    public string Place { get; set; } = "";
+    public DateTimeOffset StartedAt { get; set; }
+    public DateTimeOffset? EndedAt { get; set; }
+    public SceneStatus Status { get; set; }
+    public int EntryCount { get; set; }
+    public List<Speaker> Speakers { get; set; } = [];
+    public HashSet<string> ExcludedSpeakers { get; set; } = [];        // Speaker.Key
+    public Dictionary<string, string> Aliases { get; set; } = [];      // Key → nom affiché
+    public Dictionary<int, EntryOverride> Overrides { get; set; } = [];
+    public CleaningOptions Cleaning { get; set; } = new();
+}
+```
+
+### Stockage
+
+```
+{ConfigDirectory}/scenes/{id}/scene.json       métadonnées, écriture atomique
+{ConfigDirectory}/scenes/{id}/entries.jsonl    une SceneEntry par ligne, ajout seul
+```
+
+- UTF-8 sans BOM, énumérations en texte, `\n` en fin de ligne.
+- La bibliothèque ne lit que les `scene.json`.
+- Un `scene.json` illisible n'empêche pas de lister les autres. Il est signalé dans la fenêtre et **jamais écrasé ni supprimé**.
+- `entries.jsonl` : une **dernière** ligne tronquée est ignorée (crash). Une ligne invalide ailleurs est sautée et comptée ; le nombre est affiché.
+- Avant d'ajouter à un fichier dont la dernière ligne est tronquée (reprise), la retirer.
+- `AtomicFile` : reprendre le comportement de `STS.Api/Utils/AtomicFile.cs`, sans référencer le projet.
+
+---
+
+## 3. Capture : faits vérifiés sur l'API 15
+
+- S'abonner à `IChatGui.ChatMessageUnhandled` (`void Handler(IChatMessage message)`) : on ignore ainsi ce qu'un autre plugin a masqué. **Se désabonner au `Dispose`.**
+- L'objet `IChatMessage` est **réutilisé** par Dalamud. Extraire tout le texte de façon synchrone dans le handler ; ne jamais le garder ni le passer à une `Task`.
+- Une exception du handler ne doit jamais remonter : `try/catch` + log **sans le texte du message**.
+- `Timestamp` est un `int` (secondes Unix). S'il est ≤ 0, prendre l'heure courante.
+
+### Canaux
+
+| `XivChatType` | `SceneChannel` | Par défaut |
+|---|---|---|
+| `Say` | Say | oui |
+| `CustomEmote` | Emote | oui |
+| `StandardEmote` | StandardEmote | oui |
+| `Yell`, `Shout` | Yell, Shout | oui, non |
+| `Party`, `CrossParty` | Party | oui |
+| `RandomNumber` | Random | oui |
+| `Alliance`, `FreeCompany` | idem | non |
+| `Ls1`–`Ls8`, `CrossLinkShell1`–`8` | Linkshell, CrossLinkshell + index | non |
+| `TellIncoming`, `TellOutgoing` | idem | non, avec avertissement |
+
+Tout autre type est ignoré. Attention : `CrossLinkShell1` vaut 37, mais `2` à `8` valent 101 à 107. Utiliser les noms, pas un calcul.
+
+### Interlocuteur
+
+Dans l'ordre :
+
+1. `Random` : `Speaker = null` (le nom est dans la phrase).
+2. `TellOutgoing` : l'expéditeur affiché est le **destinataire**. Le locuteur est le joueur local.
+3. `PlayerPayload` présent dans `Sender` : prendre `PlayerName` et `World.ValueNullable?.Name.ExtractText()`.
+4. Sinon, nettoyer `Sender.TextValue`. Si le nom est celui du joueur local : `IPlayerState.CharacterName` + `HomeWorld`.
+5. Sinon : nom nettoyé + `IPlayerState.CurrentWorld`.
+
+Les messages du joueur local n'ont **pas** de `PlayerPayload`, et leur nom peut porter un préfixe de numéro d'équipe.
+
+### Texte
+
+`TextSanitizer` retire les caractères privés du jeu (`U+E000`–`U+F8FF`) et les caractères de contrôle, puis réduit les espaces multiples. Il conserve accents, guillemets, tirets et apostrophes **tels quels**. Un texte vide après nettoyage n'est pas enregistré.
+
+### Jets STS
+
+STSPlugin poste déjà ses jets dans le chat sous la forme `[STS] …`. Ils sont donc captés chez **tous** les participants, **sans IPC**. Est un jet : une entrée `Random`, ou un texte qui commence par `[STS] `.
+
+---
+
+## 4. Enregistrement
+
+### `SceneRecorder` (domain, sans I/O)
+
+- États : `Idle`, `Recording`, `Paused`.
+- `Idle` : les messages vont dans le tampon, si l'option est active.
+- `Recording` : les messages reçoivent un `Id` et rejoignent la file d'écriture.
+- `Paused` : les messages sont ignorés, y compris par le tampon.
+- Tampon : 10 minutes par défaut (réglable de 0 à 60 ; 0 = désactivé), 2 000 entrées maximum.
+- Au démarrage avec « inclure les dernières minutes », le tampon devient le début de la scène et `StartedAt` prend l'heure de la première entrée. Le tampon est vidé **dans tous les cas**.
+- L'heure vient d'un `TimeProvider` injecté, pour les tests.
+- Accès protégés par un seul `lock`, sans I/O à l'intérieur.
+
+### `SceneWriter` (plugin)
+
+- Écrit la file toutes les 2 secondes, et immédiatement à la pause et à l'arrêt.
+- Une seule écriture à la fois (`SemaphoreSlim`).
+- En cas d'échec : **les entrées restent en file**, l'erreur est affichée, nouvel essai au cycle suivant. Aucun doublon après un nouvel essai.
+- Au `Dispose` : arrêt de la boucle, dernière écriture, attente de 3 secondes maximum.
+
+### Crash, déconnexion
+
+- Une déconnexion du jeu ne termine pas la scène.
+- Au chargement, une scène `Recording` ou `Paused` sur disque est **interrompue** : proposer « Reprendre » ou « Terminer ». Ne jamais reprendre tout seul.
+- À la reprise, relire `entries.jsonl` : le prochain `Id` est max + 1 ; recalculer `EntryCount` et `Speakers`.
+- « Terminer » met `EndedAt` à l'heure de la dernière entrée.
+
+---
+
+## 5. Nettoyage
+
+`SceneCleaner.Clean(Scene, IReadOnlyList<SceneEntry>)` est une fonction pure qui rend :
+
+```csharp
+public sealed record SceneLine(
+    IReadOnlyList<int> SourceIds, DateTimeOffset At, SceneChannel Channel,
+    Speaker? Speaker, string DisplayName, string Text, bool IsRoll);
+
+public enum HiddenReason { Manual, ExcludedSpeaker, OutOfCharacter, RollsDisabled }
+public sealed record HiddenEntry(int Id, HiddenReason Reason);
+public sealed record CleanedScene(
+    IReadOnlyList<SceneLine> Lines, IReadOnlyList<HiddenEntry> Hidden);
+```
+
+Ordre des étapes :
+
+1. **Choix manuel.** `Hide` masque. `Show` garde le texte brut et saute les étapes 2 à 4, mais la ligne peut être recollée.
+2. **Participants exclus.**
+3. **Jets**, si l'option « garder les jets » est désactivée.
+4. **HRP.**
+5. **Recollage.**
+
+### HRP
+
+| Cas | Résultat |
+|---|---|
+| `((je reviens))` | masqué |
+| `Elle sourit. ((brb))` | `Elle sourit.` |
+| `((message long` puis, même personne et même canal, `la suite))` en 60 s ou moins | les deux masqués |
+| `((jamais refermé` | texte retiré à partir de `((` ; les messages suivants sont intacts |
+| `je reviens ))` sans ouverture | masqué |
+| `haha :))` ou `:((` | **intact** : `((` et `))` sont ignorés après `:` `;` `=` `^` |
+| `(elle hésite)` | intact, sauf option « parenthèses simples », désactivée par défaut |
+
+Une entrée dont il ne reste rien est masquée avec `OutOfCharacter`.
+
+### Recollage
+
+Deux messages se recollent s'ils ont la **même personne**, le **même canal**, **120 secondes d'écart au plus**, et l'un de ces indices :
+
+1. Numérotation qui se suit : `(1/3)` puis `(2/3)`, ou `1/3` puis `2/3`, en début ou en fin de texte, même total.
+2. Le premier finit par `>`, `>>`, `→`, `+`, `[…]`, `[...]` ou `(suite)`.
+3. Le second commence par `>`, `→`, `[…]`, `[...]` ou `(suite)`.
+4. Le premier fait au moins 400 octets UTF-8 et ne finit ni par `.` `!` `?` `…`, ni par un guillemet fermant.
+
+- Des messages d'autres personnes peuvent s'intercaler. Le résultat prend la place et l'heure du **premier** morceau.
+- Les marqueurs sont retirés **seulement** des messages recollés. Jointure par une espace.
+- `…` ou `...` seuls ne sont pas des marqueurs.
+- Jamais de recollage pour les jets, `StandardEmote` et `Random`.
+- Une chaîne peut compter plus de deux messages ; l'écart se mesure entre morceaux voisins.
+
+---
+
+## 6. Export
+
+```csharp
+public enum ExportStyle { Narrative, Journal }
+public sealed record ExportOptions(ExportStyle Style, bool IncludeHeader, bool IncludeWorld);
+
+public interface ISceneExporter
+{
+    string FileExtension { get; }
+    string Export(Scene scene, CleanedScene cleaned, ExportOptions options);
+}
+```
+
+`DisplayName` est l'alias s'il existe, sinon le nom. Le monde n'apparaît que si l'option est cochée, jamais pour un alias. L'alias remplace aussi le nom complet du personnage **dans le texte** des lignes, sinon les emotes standards et les `/random` le révéleraient.
+
+| Ligne | Récit (Markdown) |
+|---|---|
+| Say, Party, etc. | `**Eleanor** : Bonsoir.` |
+| Emote | `**Eleanor** pose son arme.` |
+| StandardEmote | `_Eleanor salue Adrila._` (le nom est déjà dans le texte) |
+| Jet STS | `> **Eleanor** — [STS] …` |
+| Random | `> texte du jeu` |
+
+Le style **Journal** ajoute `[21:43]` en tête et le canal s'il n'est ni Say ni Emote. Heures en fuseau local, `TimeZoneInfo` injecté pour les tests.
+
+- **Markdown** : échapper `\` `` ` `` `_` `<` `>` `[` `]`. Garder les `*` s'ils sont en nombre pair, sinon les échapper. Une ligne vide entre deux lignes.
+- **HTML** : fichier autonome, CSS intégré, clair et sombre, lisible à l'impression. Aucun script, aucune ressource externe. **Tout** texte passe par `WebUtility.HtmlEncode`. Couleur des noms selon l'ordre d'apparition, jamais selon `GetHashCode()` (aléatoire à chaque lancement).
+- **Discord** : comme Markdown, sans échapper `[` et `]`. Insérer `U+200B` après chaque `@`. Méthode `Split` : blocs de 1 900 caractères maximum, coupés entre deux lignes ; une ligne trop longue est coupée à une espace.
+- **Nom de fichier** : `2026-12-21 - Titre.md`. Retirer les caractères interdits par Windows, les points et espaces finaux ; gérer les noms réservés (`CON`, `NUL`…) et le titre vide ; 80 caractères maximum pour le titre.
+
+---
+
+## 7. Lots
+
+Chaque lot compile sans nouvel avertissement, avec tous les tests au vert.
+
+**Rapport attendu à chaque fin de lot :** fichiers créés et modifiés, sortie de `dotnet build` et `dotnet test`, écarts par rapport au plan, doutes, points à tester en jeu.
+
+### Lot 0 — Squelette et sonde
+
+- Créer les trois projets et les ajouter à `STSPlugin.sln`. Pour `SceneLog`, les lignes `Debug|x64` et `Release|x64` pointent vers `x64`, comme pour STSPlugin ; les deux autres projets restent en `Any CPU`.
+- `SceneLog.csproj` : `Dalamud.NET.Sdk/15.0.0`. Redéfinir **`Version` et `AssemblyVersion`** à `1.0.0.0` : `Directory.Build.props` impose sinon la version de STSPlugin aux deux.
+- **Ne pas recopier** la cible `UpdateRepoJson` de STSPlugin.
+- `SceneLog.json` (manifeste), fenêtre vide, commande `/scenelog`.
+- Commande temporaire `/scenelog probe` : active ou coupe l'écriture dans le log, pour les canaux du § 3, du type, du `Timestamp`, de `SourceKind`, de la liste des payloads de `Sender` (type + texte) et de `Message.TextValue`.
+
+**Test en jeu, par Vivien, avant le lot 3 :** un exemple de chaque cas — soi-même en `/say`, `/em` et équipe ; un joueur du même monde ; un joueur d'un autre monde ; une emote standard ; un `/random` ; un texte d'auto-traduction ; un jet STS. Remplacer les noms des autres joueurs avant de partager le résultat. Ces relevés deviennent les données de test du lot 3. **S'ils contredisent le § 3, corriger le plan d'abord.**
+
+`feat(scenelog): add plugin skeleton and chat probe`
+
+### Lot 1 — Domaine : modèles et enregistreur
+
+Modèles, `TextSanitizer`, `SceneRecorder`, `ISceneRepository`.
+
+Tests : chaque transition d'état ; tampon limité en durée et en nombre ; tampon vidé au démarrage avec et sans inclusion ; rien d'enregistré en pause ; `Id` continus après une reprise ; accents et apostrophes intacts.
+
+`feat(scenelog): add scene model and recorder`
+
+### Lot 2 — Stockage
+
+`AtomicFile`, `FileSceneRepository`, `SceneWriter`. Tests sur un dossier temporaire réel.
+
+Tests : aller-retour complet ; dernière ligne tronquée, puis reprise ; ligne invalide au milieu ; `scene.json` corrompu parmi des valides ; échec d'écriture puis nouvel essai sans perte ni doublon ; suppression limitée au dossier de la scène.
+
+`feat(scenelog): add local scene storage`
+
+### Lot 3 — Capture en jeu
+
+`ChatMessageMapper`, `ChatCaptureService`, `Configuration`. Commandes `/scenelog start [titre]`, `pause`, `resume`, `stop`. Lieu prérempli depuis le territoire courant (`IClientState.TerritoryType` et `IDataManager`), modifiable. Indicateur `IDtrBar` : `REC 00:42` ou `PAUSE`, masqué à l'arrêt, clic = ouvrir la fenêtre, retiré au `Dispose`. Retirer la sonde.
+
+Isoler les règles d'identité dans une fonction sans type Dalamud (nom et monde du payload, texte brut, joueur local, monde courant), testée avec les relevés du lot 0.
+
+`feat(scenelog): capture roleplay scenes from chat`
+
+### Lot 4 — Nettoyage
+
+`SceneCleaner` et ses étapes. Un test par ligne du tableau HRP et par indice de recollage, plus : messages intercalés, chaîne de quatre morceaux, écart de 121 secondes, `1/2 pomme` isolé, `Show` sur une ligne HRP, scène vide.
+
+`feat(scenelog): add scene cleaning pipeline`
+
+### Lot 5 — Bibliothèque
+
+`MainWindow` : commandes d'enregistrement, « inclure les N dernières minutes », scènes interrompues, liste triée de la plus récente à la plus ancienne, recherche (titre, lieu, participant, sans tenir compte des accents ni de la casse), filtre par dates, renommage, suppression **avec confirmation**. Réglages : canaux, tampon, options de nettoyage par défaut.
+
+Au premier enregistrement, un rappel unique : prévenir les autres joueurs. Bouton pour **copier** une phrase toute faite, sans l'envoyer.
+
+`feat(scenelog): add scene library window`
+
+### Lot 6 — Lecture et nettoyage
+
+`SceneWindow` : texte nettoyé, recherche dans la scène, bascule « afficher les lignes masquées » (grisées, avec la raison), masquer et restaurer au clic droit, participants à exclure ou renommer, options de nettoyage de la scène.
+
+- La vue nettoyée est calculée hors de `Draw()` et mise en cache. Elle n'est recalculée que si les entrées, les réglages ou les choix manuels changent. Un résultat périmé est jeté (numéro de version).
+- Seules les lignes visibles sont dessinées. Si leur hauteur varie (texte sur plusieurs lignes), mettre les hauteurs en cache par largeur de fenêtre.
+- La scène en cours est consultable pendant l'enregistrement.
+
+`feat(scenelog): add scene reading view`
+
+### Lot 7 — Export
+
+Les trois exporteurs, l'export vers fichier et `ExportWindow` : format, style, options, aperçu, enregistrement par `FileDialogManager`, copie. Pour Discord, un bouton « Copier » par bloc (`1/4`, `2/4`…).
+
+Tests : comparaison avec des fichiers de référence pour chaque format et style ; `<script>` dans un message et dans un nom ; `@everyone` ; `*` en nombre impair ; ligne de 5 000 caractères ; titres `CON`, `a/b:c`, vide ; avec un alias, le vrai nom n'apparaît nulle part dans l'export (nom, emote standard, `/random`).
+
+`feat(scenelog): add markdown, html and discord export`
+
+### Lot 8 — Publication
+
+Fichiers hors `SceneLog*/` autorisés : `repo.json`, `.github/workflows/build.yml`, `README.md`, `CLAUDE.md`, `STS_ROADMAP.md`.
+
+- `repo.json` : ajouter SceneLog en **seconde** position. La cible de STSPlugin met à jour l'entrée `[0]`. Liens vers `releases/latest/download/scenelog.zip`. Version de SceneLog tenue à la main.
+- `build.yml` : publier `latest.zip` **et** `scenelog.zip` à chaque release. Les liens `releases/latest` ne visent que la dernière release : un zip absent casserait l'installation de l'autre plugin.
+- `scenelog.zip` : utiliser le paquet produit par DalamudPackager, et vérifier qu'il contient `SceneLog.dll`, `SceneLog.Domain.dll` et `SceneLog.json` à la racine.
+- `deploy.yml` : ne pas y toucher. Il se déclenche sur `v*`. Une release de SceneLog seul se tague donc `scenelog-1.0.0`, ce qui ne redéploie pas le VPS.
+- README : installation, commandes, emplacement des données, confidentialité.
+
+`chore(scenelog): publish plugin and document it`
+
+---
+
+## 8. Revue par Claude
+
+À fournir pour chaque lot : la branche poussée (le dépôt est public) et le rapport de Mistral.
+
+Claude vérifie le code face au plan, pas seulement face au rapport :
+
+- [ ] Principes du § 1 : aucun réseau, brut immuable, rien écrit sans action
+- [ ] `IChatMessage` jamais conservé, abonnements retirés au `Dispose`
+- [ ] Aucune I/O ni attente dans `Draw()` ou le handler de chat
+- [ ] Aucun texte de joueur dans les logs (hors sonde du lot 0)
+- [ ] Aucune perte ni doublon en cas d'échec ou de crash
+- [ ] Les tests éprouvent le vrai code et échoueraient si la règle était cassée
+- [ ] Aucun fichier modifié hors périmètre
+
+Verdict : **accepté**, **accepté avec retouches** ou **à reprendre**, avec une liste de corrections à transmettre à Mistral. Un lot n'ouvre le suivant qu'une fois accepté.
+
+### Recette finale, en jeu
+
+1. Une vraie scène d'une heure ou plus, à plusieurs, avec HRP et messages coupés.
+2. Oublier de lancer, puis récupérer les dernières minutes.
+3. Fermer brutalement le jeu, relancer, reprendre la scène.
+4. Exporter dans les trois formats, puis relire le texte en entier.
+5. Installer STSPlugin et SceneLog depuis le dépôt, ensemble et séparément.
