@@ -406,14 +406,19 @@ public sealed class MainWindow : Window
             return;
 
         ImGui.Text(Strings.RecentSpeakersHeader);
-        foreach (var speaker in recent)
+        // Zone défilante à hauteur fixe, comme les autres listes.
+        if (ImGui.BeginChild("##recent_list", new Vector2(0, 150), true))
         {
-            ImGui.PushID($"recent-{speaker.Key}");
-            ImGui.Text(speaker.Key);
-            ImGui.SameLine();
-            DisabledButton(Strings.AddButton, busy, () => add(speaker));
-            ImGui.PopID();
+            foreach (var speaker in recent)
+            {
+                ImGui.PushID($"recent-{speaker.Key}");
+                ImGui.Text(speaker.Key);
+                ImGui.SameLine();
+                DisabledButton(Strings.AddButton, busy, () => add(speaker));
+                ImGui.PopID();
+            }
         }
+        ImGui.EndChild();
     }
 
     /// <summary>Personnes ayant parlé hors sélection : noms en mémoire seulement.</summary>
@@ -425,14 +430,19 @@ public sealed class MainWindow : Window
 
         ImGui.Text(Strings.OutOfSelectionHeader);
         ImGui.TextWrapped(Strings.OutOfSelectionHint);
-        foreach (var speaker in outOfSelection)
+        // Zone défilante à hauteur fixe, comme les autres listes.
+        if (ImGui.BeginChild("##oos_list", new Vector2(0, 150), true))
         {
-            ImGui.PushID($"oos-{speaker.Key}");
-            ImGui.Text(speaker.Key);
-            ImGui.SameLine();
-            DisabledButton(Strings.AddButton, busy, () => add(speaker));
-            ImGui.PopID();
+            foreach (var speaker in outOfSelection)
+            {
+                ImGui.PushID($"oos-{speaker.Key}");
+                ImGui.Text(speaker.Key);
+                ImGui.SameLine();
+                DisabledButton(Strings.AddButton, busy, () => add(speaker));
+                ImGui.PopID();
+            }
         }
+        ImGui.EndChild();
     }
 
     // ---------------------------------------------------------------- Scènes interrompues
@@ -671,6 +681,16 @@ public sealed class MainWindow : Window
         LibraryDatePreset.Last30Days => Strings.Preset30Days,
         _ => preset.ToString(),
     };
+
+    /// <summary>
+    /// Ouvre la fenêtre sur l'onglet Réglages (OpenConfigUi, /scenelog config).
+    /// Ouvre TOUJOURS, sans bascule : un clic ne doit pas fermer la fenêtre.
+    /// </summary>
+    public void OpenSettings()
+    {
+        _activeTab = MainTab.Settings;
+        IsOpen = true;
+    }
 
     /// <summary>Affiche le rappel de première scène (ouvre la fenêtre). Ne bloque pas le démarrage.</summary>
     public void ShowReminder()

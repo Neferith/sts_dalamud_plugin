@@ -33,7 +33,7 @@ public static class Strings
     public const string LinesLabel = "ligne(s)";
 
     /// <summary>Aide de la commande /scenelog.</summary>
-    public const string CommandHelp = "Ouvre/ferme SceneLog. \"/scenelog start [titre]\" démarre une scène, \"pause\", \"resume\", \"stop\" la pilotent.";
+    public const string CommandHelp = "Ouvre/ferme SceneLog. \"/scenelog start [titre]\" démarre une scène, \"pause\", \"resume\", \"stop\" la pilotent, \"config\" ouvre les réglages.";
 
     /// <summary>Avertissement affiché quand des noms de canaux connus sont absents de XivChatType.</summary>
     public const string UnknownChannelsWarning = "Canaux de chat inconnus de cette version de Dalamud :";

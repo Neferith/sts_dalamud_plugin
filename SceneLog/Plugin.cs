@@ -136,6 +136,7 @@ public sealed class Plugin : IDalamudPlugin
 
         PluginInterface.UiBuilder.Draw += DrawUi;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
+        PluginInterface.UiBuilder.OpenConfigUi += OpenSettings;
         Framework.Update += OnFrameworkUpdate;
         ClientState.TerritoryChanged += OnTerritoryChanged;
     }
@@ -156,6 +157,7 @@ public sealed class Plugin : IDalamudPlugin
         ClientState.TerritoryChanged -= OnTerritoryChanged;
         PluginInterface.UiBuilder.Draw -= DrawUi;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
+        PluginInterface.UiBuilder.OpenConfigUi -= OpenSettings;
         CommandManager.RemoveHandler(CmdMain);
         _dtrEntry.Remove();
         _windowSystem.RemoveAllWindows();
@@ -265,6 +267,9 @@ public sealed class Plugin : IDalamudPlugin
                 break;
             case "stop":
                 RunCommand(() => StopScene.ExecuteAsync(), ReloadLibraryIfOpen);
+                break;
+            case "config":
+                OpenSettings();
                 break;
             default:
                 ToggleMainUi();
@@ -380,4 +385,7 @@ public sealed class Plugin : IDalamudPlugin
     private void DrawUi() => _windowSystem.Draw();
 
     private void ToggleMainUi() => _mainWindow.Toggle();
+
+    /// <summary>OpenConfigUi / « /scenelog config » : ouvre la fenêtre sur les réglages.</summary>
+    private void OpenSettings() => _mainWindow.OpenSettings();
 }
