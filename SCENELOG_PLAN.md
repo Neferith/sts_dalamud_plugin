@@ -27,7 +27,7 @@ Plugin indépendant de STSPlugin, hébergé dans la même solution.
 
 | Volet | Contenu |
 |---|---|
-| **Capturer** | Démarrer, mettre en pause, reprendre, arrêter. Titre et lieu. Récupération des dernières minutes. Reprise après un crash. |
+| **Capturer** | Démarrer, mettre en pause, reprendre, arrêter. Titre et lieu. Récupération des dernières minutes. Reprise après un crash. **Choix des participants** (tout le monde ou sélection, lot 5.3). |
 | **Nettoyer** | Retrait du HRP, recollage des messages coupés, exclusion de participants, masquage et restauration ligne par ligne. |
 | **Relire** | Bibliothèque de scènes, recherche par titre, lieu, participant et date. |
 | **Exporter** | Markdown, HTML, Discord (blocs à copier). Styles « Récit » et « Journal ». Alias de personnages. |
@@ -92,6 +92,7 @@ public sealed record SceneEntry(
 
 public enum SceneStatus { Recording, Paused, Finished }
 public enum EntryOverride { Hide, Show }
+public enum ParticipantMode { Everyone, Selected }   // lot 5.3
 
 public sealed class Scene   // métadonnées et réglages, SANS les entrées
 {
@@ -106,9 +107,17 @@ public sealed class Scene   // métadonnées et réglages, SANS les entrées
     public List<Speaker> Speakers { get; set; } = [];
     public HashSet<string> ExcludedSpeakers { get; set; } = [];        // Speaker.Key
     public HashSet<SceneChannel> ExcludedChannels { get; set; } = [];   // canaux masqués dans la vue nettoyée
+    public ParticipantMode ParticipantMode { get; set; } = ParticipantMode.Everyone;   // lot 5.3
+    public List<Speaker> SelectedParticipants { get; set; } = [];                     // lot 5.3
     public Dictionary<string, string> Aliases { get; set; } = [];      // Key → nom affiché
     public Dictionary<int, EntryOverride> Overrides { get; set; } = [];
     public CleaningOptions Cleaning { get; set; } = new();
+}
+
+public sealed class CleaningOptions
+{
+    public bool KeepRolls { get; set; } = true;
+    public bool CleanSimpleParentheses { get; set; } = true;   // activé par défaut
 }
 ```
 
@@ -184,8 +193,9 @@ STSPlugin poste déjà ses jets dans le chat sous la forme `[STS] …`. Ils sont
 - `Idle` : les messages vont dans le tampon, si l'option est active.
 - `Recording` : les messages reçoivent un `Id` et rejoignent la file d'écriture.
 - `Paused` : les messages sont ignorés, y compris par le tampon.
+- **Mode `Selected` (lot 5.3)** : un message hors sélection n'est **jamais enregistré** — ni Id, ni file, ni disque (`Speaker` null = hors sélection ; le joueur local est toujours enregistré). Le tampon est **filtré à la promotion**, au démarrage (voir lot 5.3).
 - Tampon : 10 minutes par défaut (réglable de 0 à 60 ; 0 = désactivé), 2 000 entrées maximum.
-- Au démarrage avec « inclure les dernières minutes », le tampon devient le début de la scène et `StartedAt` prend l'heure de la première entrée. Le tampon est vidé **dans tous les cas**.
+- Au démarrage avec « inclure les dernières minutes », le tampon devient le début de la scène et `StartedAt` prend l'heure de la première entrée — en mode Selected, la première entrée **retenue** ; s'il n'y en a aucune, l'heure du démarrage (lot 5.3). Le tampon est vidé **dans tous les cas**.
 - L'heure vient d'un `TimeProvider` injecté, pour les tests.
 - Accès protégés par un seul `lock`, sans I/O à l'intérieur.
 
@@ -343,17 +353,55 @@ Isoler les règles d'identité dans une fonction sans type Dalamud (nom et monde
 
 `feat(scenelog): add scene cleaning pipeline`
 
-### Lot 5 — Bibliothèque
+### Lot 5.1 — Bibliothèque
 
-`MainWindow` : commandes d'enregistrement, « inclure les N dernières minutes », scènes interrompues, liste triée de la plus récente à la plus ancienne, recherche (titre, lieu, participant, sans tenir compte des accents ni de la casse), filtre par dates, renommage, suppression **avec confirmation**. Réglages : canaux, tampon, options de nettoyage par défaut.
+`MainWindow` (sections simples, **pas de BeginTabBar**) : commandes d'enregistrement (`start [titre]`, `pause`, `resume`, `stop`) et case « inclure les N dernières minutes » (N = tampon configuré) **affichant le nombre de messages disponibles**. Section scènes interrompues : Reprendre / Terminer — **Reprendre désactivé si une scène est déjà active**.
 
-Au premier enregistrement, un rappel unique : prévenir les autres joueurs. Bouton pour **copier** une phrase toute faite, sans l'envoyer.
+Liste triée de la plus récente à la plus ancienne, **chargée en arrière-plan, jamais dans `Draw()`** : numéro de version, un résultat périmé est jeté ; une erreur s'affiche **sans nouvel essai à chaque image**. Recherche (titre, lieu, participant — noms **et alias** — sans tenir compte des accents ni de la casse). Filtre par dates à **presets** (Tout / 7 / 30 derniers jours) : **jours calendaires en heure locale, aujourd'hui inclus**, `TimeZoneInfo` et `TimeProvider` injectés.
+
+**Renommage (titre ET lieu)** : flush puis lecture ; **refusé sur la scène active** (sa copie en mémoire écraserait la modification) et sur une scène avec des entrées en attente — **bouton désactivé** dans ces cas. **Suppression avec confirmation** : « active » et « entrées en attente » vérifiés **dans le sémaphore du writer**, pas seulement avant ; passe par `SceneWriter` (`DeleteSceneAsync` sur `ISceneWriteQueue`), qui retire les métadonnées en attente. **Dossiers illisibles signalés, sans bouton de suppression.** **Boutons désactivés pendant une opération.**
+
+Domain pur : filtre/tri/recherche et use cases renommage/suppression, tests d'abord.
 
 `feat(scenelog): add scene library window`
 
+### Lot 5.2 — Réglages et rappel
+
+Réglages dans `MainWindow` : un toggle par `SceneChannel` (Linkshell et CrossLinkshell = un toggle chacun, les 8 index couverts), durée du tampon (via `SetBufferMinutes`), options de nettoyage par défaut. **`EnabledChannels` vaut null au départ : la liste est créée à partir des défauts à la première modification.** **Avertissement à l'activation des tells.** **Sauvegarde au changement, pas à chaque image.**
+
+Au premier enregistrement, un **rappel unique** (flag dans `Configuration`) : prévenir les autres joueurs, avec un bouton **copier** (presse-papiers, rien n'est envoyé). Phrase : « (Je garde une trace écrite de la scène. Dites-moi si vous préférez ne pas y figurer.) »
+
+`feat(scenelog): add settings and recording reminder`
+
+### Lot 5.3 — Choix des participants
+
+Séquencement : **après validation de 5.2**. Tests d'abord.
+
+**Domain**
+
+- `Scene.ParticipantMode` : `Everyone` (défaut) ou `Selected`. `Scene.SelectedParticipants` : `List<Speaker>`. Copiés dans `CopyScene`, sauvegardés (la reprise après un crash garde le choix). Une ancienne `scene.json` se lit en `Everyone`. SchemaVersion reste à 1.
+- Filtre dans `SceneRecorder`, **sous le verrou** : en mode `Selected`, un message hors sélection n'est **pas enregistré** — ni Id, ni file, ni disque. `Speaker` null = hors sélection.
+- Comparaison : **une seule fonction du Domain** (`Speaker.Matches(other)`), testée — par nom + monde, par nom seul si l'un des mondes est inconnu. Ne modifie **ni `Key` ni l'égalité du record**.
+- Le joueur local est **toujours** enregistré, sans pouvoir être retiré.
+- Tampon : à l'arrêt, aucune scène n'existe donc aucune sélection — le tampon garde tout, **en mémoire seulement**. **Filtre à la promotion, au démarrage** : en Selected, les messages hors sélection sont jetés avec le reste du tampon, jamais écrits. `StartedAt` = première entrée **retenue** ; s'il n'y en a aucune, l'heure du démarrage.
+- Modifiable en cours de scène, effet immédiat : ajouter quelqu'un ne récupère pas le passé ; retirer quelqu'un garde ses lignes déjà écrites.
+- Personnes ayant parlé hors sélection : liste de noms **en mémoire seulement**, sans texte, vidée à l'arrêt.
+
+**Plugin**
+
+- Libellés : « **Participants enregistrés** » (capture) ; le lot 6 utilise « **Masqués à la lecture** » pour `ExcludedSpeakers`. Au démarrage et pendant la scène : « Tout le monde » ou « Participants choisis ».
+- **Démarrage en Selected : depuis la fenêtre uniquement** — le mode et la liste se règlent avant de cliquer sur Démarrer et passent par `StartScene`. `/scenelog start` reste en « Tout le monde ». **Chaque nouvelle scène repart sur « Tout le monde ».** Démarrer en Selected avec une liste **vide** est permis : seul le joueur local est enregistré, et la fenêtre le signale.
+- Ajout depuis : équipe, personnages autour, personnes ayant déjà parlé. Personnages autour : lecture **sur le fil du jeu, au clic seulement** (ouverture de la liste, bouton Actualiser), pas à chaque image. Nom + monde d'origine, triés par distance, avec recherche. **Copier noms, mondes et distances — ne garder aucune référence aux objets du jeu.** Rien n'est sauvegardé tant que la personne n'est pas choisie.
+- Section « Ont parlé hors sélection » avec un bouton Ajouter, et la mention que leurs messages précédents ne sont pas récupérables.
+- API Dalamud (`IObjectTable`, `IPartyList`) : **vérifier les membres dans les sources, ne rien inventer**.
+
+**Tests** : hors sélection jamais dans la file ni sur disque ; Id continus ; joueur local toujours présent ; ajout et retrait en cours de scène ; tampon filtré ; reprise après crash ; ancien fichier.
+
+`feat(scenelog): add participant selection`
+
 ### Lot 6 — Lecture et nettoyage
 
-`SceneWindow` : texte nettoyé, recherche dans la scène, bascule « afficher les lignes masquées » (grisées, avec la raison), masquer et restaurer au clic droit, participants à exclure ou renommer, **canaux à masquer** (à côté des participants à exclure), options de nettoyage de la scène.
+`SceneWindow` : texte nettoyé, recherche dans la scène, bascule « afficher les lignes masquées » (grisées, avec la raison), masquer et restaurer au clic droit, « **Masqués à la lecture** » (`ExcludedSpeakers`) : exclure ou renommer, **canaux à masquer** (à côté), options de nettoyage de la scène.
 
 - La vue nettoyée est calculée hors de `Draw()` et mise en cache. Elle n'est recalculée que si les entrées, les réglages ou les choix manuels changent. Un résultat périmé est jeté (numéro de version).
 - Seules les lignes visibles sont dessinées. Si leur hauteur varie (texte sur plusieurs lignes), mettre les hauteurs en cache par largeur de fenêtre.
