@@ -94,4 +94,72 @@ public sealed class ConfigurationTests
 
         reloaded!.BufferMinutes.Should().Be(25);
     }
+
+    // ---------------------------------------------------------------- Lot 5.2 : canaux et rappel
+
+    [Fact]
+    public void WithChannel_NullList_MaterializesDefaultsThenToggles()
+    {
+        var settings = new SceneSettings(); // EnabledChannels null = jamais réglé
+
+        var updated = settings.WithChannel(SceneChannel.Yell, enabled: false);
+
+        updated.Should().NotContain(SceneChannel.Yell);
+        updated.Should().Contain(SceneChannel.Say); // les autres défauts sont conservés
+        settings.EnabledChannels.Should().BeNull("WithChannel ne modifie pas l'original en place");
+    }
+
+    [Fact]
+    public void WithChannel_NeverMutatesTheReturnedListInPlace()
+    {
+        var settings = new SceneSettings();
+        var before = settings.GetEnabledChannels();
+
+        var updated = settings.WithChannel(SceneChannel.Party, enabled: false);
+
+        before.Should().Contain(SceneChannel.Party, "la liste lue par la capture ne doit pas être modifiée en place");
+        updated.Should().NotContain(SceneChannel.Party);
+        updated.Should().NotBeSameAs(before);
+    }
+
+    [Fact]
+    public void WithChannel_EmptySavedList_StaysMinimal()
+    {
+        var settings = new SceneSettings { EnabledChannels = new HashSet<SceneChannel>() };
+
+        var updated = settings.WithChannel(SceneChannel.Say, enabled: true);
+
+        updated.Should().ContainSingle().Which.Should().Be(SceneChannel.Say);
+    }
+
+    [Fact]
+    public void WithChannel_TogglingOnAddsTheChannel()
+    {
+        var settings = new SceneSettings { EnabledChannels = new HashSet<SceneChannel> { SceneChannel.Say } };
+
+        var updated = settings.WithChannel(SceneChannel.TellIncoming, enabled: true);
+
+        updated.Should().BeEquivalentTo(new[] { SceneChannel.Say, SceneChannel.TellIncoming });
+    }
+
+    [Fact]
+    public void ReminderSeen_DefaultsToFalse_AndRoundTrips()
+    {
+        var settings = new SceneSettings();
+        settings.ReminderSeen.Should().BeFalse();
+
+        settings.ReminderSeen = true;
+        var json = JsonConvert.SerializeObject(settings, NewtonsoftSettings);
+        var reloaded = JsonConvert.DeserializeObject<SceneSettings>(json, NewtonsoftSettings);
+
+        reloaded!.ReminderSeen.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ReminderSeen_AbsentFromOldConfig_ReloadsAsFalse()
+    {
+        var reloaded = JsonConvert.DeserializeObject<SceneSettings>("{}", NewtonsoftSettings);
+
+        reloaded!.ReminderSeen.Should().BeFalse();
+    }
 }

@@ -11,6 +11,7 @@ public sealed class FakeSceneWriteQueue : ISceneWriteQueue
 {
     public List<string> Events { get; } = [];
     public List<Scene> EnqueuedScenes { get; } = [];
+    public List<Guid> DeletedScenes { get; } = [];
     public string? LastError { get; set; }
 
     /// <summary>Si défini, le flush ne complète que quand ce TaskCompletionSource est résolu.</summary>
@@ -35,5 +36,13 @@ public sealed class FakeSceneWriteQueue : ISceneWriteQueue
         Trace?.Add("Flush");
         OnFlush?.Invoke();
         return PendingFlush?.Task ?? Task.CompletedTask;
+    }
+
+    public Task DeleteSceneAsync(Guid sceneId)
+    {
+        Events.Add($"Delete:{sceneId}");
+        Trace?.Add($"Delete:{sceneId}");
+        DeletedScenes.Add(sceneId);
+        return Task.CompletedTask;
     }
 }

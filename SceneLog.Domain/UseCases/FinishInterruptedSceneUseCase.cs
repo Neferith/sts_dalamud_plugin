@@ -37,19 +37,19 @@ public sealed class FinishInterruptedSceneUseCase : IFinishInterruptedSceneUseCa
     public async Task ExecuteAsync(Guid sceneId)
     {
         if (_recorder.ActiveSceneId == sceneId)
-            throw new InvalidOperationException($"La scène {sceneId} est en cours dans l'enregistreur : arrêtez-la plutôt que de la terminer ici.");
+            throw new SceneRefusedException(sceneId, "Cette scène est en cours : arrête-la plutôt que de la terminer ici.");
 
         // Flush d'abord : ce qui peut être écrit doit l'être avant toute décision.
         await _writeQueue.FlushAsync();
 
         var scene = await _repository.LoadSceneAsync(sceneId);
         if (scene is null)
-            throw new InvalidOperationException($"Scène {sceneId} introuvable.");
+            throw new SceneRefusedException(sceneId, "Cette scène est introuvable : recharge la bibliothèque.");
         if (scene.Status == SceneStatus.Finished)
-            throw new InvalidOperationException($"La scène {sceneId} est déjà terminée.");
+            throw new SceneRefusedException(sceneId, "Cette scène est déjà terminée.");
 
         if (_recorder.PeekPending().Any(p => p.SceneId == sceneId))
-            throw new InvalidOperationException($"La scène {sceneId} a encore des entrées en attente d'écriture : réessayez après le prochain cycle.");
+            throw new SceneRefusedException(sceneId, "Cette scène a encore des entrées en attente d'écriture : réessaye dans quelques secondes.");
 
         var entries = await _repository.LoadEntriesAsync(sceneId);
 
@@ -60,7 +60,7 @@ public sealed class FinishInterruptedSceneUseCase : IFinishInterruptedSceneUseCa
 
         // Revérification juste avant l'écriture : la scène a pu devenir active entre-temps.
         if (_recorder.ActiveSceneId == sceneId)
-            throw new InvalidOperationException($"La scène {sceneId} est devenue active entre-temps : opération annulée.");
+            throw new SceneRefusedException(sceneId, "Cette scène est en cours : opération annulée.");
 
         // Via la file d'écriture, jamais directement par le repository.
         _writeQueue.EnqueueScene(scene);

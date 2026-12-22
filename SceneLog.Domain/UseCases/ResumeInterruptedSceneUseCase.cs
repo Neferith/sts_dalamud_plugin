@@ -38,14 +38,14 @@ public sealed class ResumeInterruptedSceneUseCase : IResumeInterruptedSceneUseCa
 
         var scene = await _repository.LoadSceneAsync(sceneId);
         if (scene is null)
-            throw new InvalidOperationException($"Scène {sceneId} introuvable.");
+            throw new SceneRefusedException(sceneId, "Cette scène est introuvable : recharge la bibliothèque.");
         if (scene.Status == SceneStatus.Finished)
-            throw new InvalidOperationException($"La scène {sceneId} est terminée : on ne peut pas la reprendre.");
+            throw new SceneRefusedException(sceneId, "Cette scène est terminée : on ne peut pas la reprendre.");
 
         // S'il reste des entrées de cette scène en attente, les ré-écrire après une
         // reprise recalculerait les Id : refus pour éviter les doublons.
         if (_recorder.PeekPending().Any(p => p.SceneId == sceneId))
-            throw new InvalidOperationException($"La scène {sceneId} a encore des entrées en attente d'écriture : réessayez après le prochain cycle.");
+            throw new SceneRefusedException(sceneId, "Cette scène a encore des entrées en attente d'écriture : réessaye dans quelques secondes.");
 
         var entries = await _repository.LoadEntriesAsync(sceneId);
 

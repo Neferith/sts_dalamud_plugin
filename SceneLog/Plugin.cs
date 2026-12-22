@@ -9,6 +9,7 @@ using Dalamud.Plugin.Services;
 using Lumina.Excel.Sheets;
 using SceneLog.Chat;
 using SceneLog.Domain.Capture;
+using SceneLog.Domain.Repositories;
 using SceneLog.Domain.Services;
 using SceneLog.Domain.UseCases;
 using SceneLog.Repository;
@@ -52,6 +53,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private string? _lastCommandError;
     private string? _startupWarning;
+    private int _pendingOperations;
     private string _lastDtrText = string.Empty;
     private RecorderState _lastDtrState = RecorderState.Idle;
     private int _lastDtrUpdateMs;
@@ -85,6 +87,10 @@ public sealed class Plugin : IDalamudPlugin
     public IResumeInterruptedSceneUseCase ResumeInterruptedScene { get; }
     /// <summary>Termine une scène interrompue.</summary>
     public IFinishInterruptedSceneUseCase FinishInterruptedScene { get; }
+    /// <summary>Renomme une scène de la bibliothèque (titre et lieu).</summary>
+    public IRenameSceneUseCase RenameScene { get; }
+    /// <summary>Supprime une scène de la bibliothèque.</summary>
+    public IDeleteSceneUseCase DeleteScene { get; }
 
     /// <summary>Initialise le plugin : stockage, enregistreur, writer, use cases, UI, DTR.</summary>
     public Plugin()
@@ -103,6 +109,8 @@ public sealed class Plugin : IDalamudPlugin
         ListInterruptedScenes = new ListInterruptedScenesUseCase(_repository, _recorder);
         ResumeInterruptedScene = new ResumeInterruptedSceneUseCase(_recorder, _writer, _repository);
         FinishInterruptedScene = new FinishInterruptedSceneUseCase(_repository, _writer, _recorder);
+        RenameScene = new RenameSceneUseCase(_repository, _writer, _recorder);
+        DeleteScene = new DeleteSceneUseCase(_writer, _recorder);
 
         _captureService = new ChatCaptureService(ChatGui, PlayerState, _recorder, () => Configuration.GetEnabledChannels(), Log);
         _mainWindow = new MainWindow(this);
@@ -120,6 +128,7 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.Draw += DrawUi;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
         Framework.Update += OnFrameworkUpdate;
+        ClientState.TerritoryChanged += OnTerritoryChanged;
     }
 
     /// <inheritdoc/>
@@ -135,6 +144,7 @@ public sealed class Plugin : IDalamudPlugin
 
         // 2. Retirer l'interface.
         Framework.Update -= OnFrameworkUpdate;
+        ClientState.TerritoryChanged -= OnTerritoryChanged;
         PluginInterface.UiBuilder.Draw -= DrawUi;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
         CommandManager.RemoveHandler(CmdMain);
@@ -214,7 +224,7 @@ public sealed class Plugin : IDalamudPlugin
         switch (verb)
         {
             case "start":
-                RunCommand(() => StartScene.ExecuteAsync(rest, GetCurrentPlace(), includeRecentBuffer: false, Configuration.Cleaning));
+                RunCommand(() => StartScene.ExecuteAsync(rest, GetCurrentPlace(), includeRecentBuffer: false, Configuration.Cleaning), NotifySceneStarted);
                 break;
             case "pause":
                 RunCommand(() => PauseScene.ExecuteAsync());
@@ -223,7 +233,7 @@ public sealed class Plugin : IDalamudPlugin
                 RunCommand(() => ResumeScene.ExecuteAsync());
                 break;
             case "stop":
-                RunCommand(() => StopScene.ExecuteAsync());
+                RunCommand(() => StopScene.ExecuteAsync(), ReloadLibraryIfOpen);
                 break;
             default:
                 ToggleMainUi();
@@ -231,33 +241,75 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
+    /// <summary>Une opération (commande ou action UI) est en cours : les boutons sont désactivés.</summary>
+    public bool OperationInProgress => _pendingOperations > 0;
+
+    /// <summary>Charge la bibliothèque depuis le disque. À appeler hors du fil du jeu.</summary>
+    public Task<SceneLibrary> LoadLibraryAsync() => _repository.ListScenesAsync();
+
+    /// <summary>Exécute une action déclenchée par l'interface, avec la même gestion d'erreur que les commandes.</summary>
+    /// <param name="action">Action à exécuter.</param>
+    /// <param name="onSuccess">Rappel optionnel sur le fil du jeu après un succès.</param>
+    public void RunUiAction(Func<Task> action, System.Action? onSuccess = null) => RunCommand(action, onSuccess);
+
     /// <summary>
     /// Exécute une commande : le changement d'état est synchrone sur le fil du jeu,
     /// le flush disque continue en arrière-plan. Toute erreur ouvre la fenêtre avec
     /// le motif — jamais de message dans le chat.
     /// </summary>
-    private void RunCommand(Func<Task> action)
+    private void RunCommand(Func<Task> action, System.Action? onSuccess = null)
     {
         _lastCommandError = null;
         try
         {
             var task = action();
-            _ = task.ContinueWith(
-                t => Framework.RunOnTick(() => ShowError(t.Exception!.GetBaseException().Message)),
-                TaskContinuationOptions.OnlyOnFaulted);
+            _pendingOperations++;
+            _ = task.ContinueWith(t => Framework.RunOnTick(() =>
+            {
+                _pendingOperations--;
+                if (t.IsFaulted)
+                    ShowError(t.Exception!.GetBaseException());
+                else if (!t.IsCanceled)
+                    onSuccess?.Invoke();
+            }));
         }
         catch (Exception ex)
         {
-            ShowError(ex.Message);
+            ShowError(ex);
         }
     }
 
-    private void ShowError(string message)
+    private void ShowError(Exception ex)
     {
-        _lastCommandError = message;
-        Log.Warning("[SceneLog] {0}", message);
+        _lastCommandError = ex.Message;
+        // L'identifiant de la scène reste dans le log, jamais affiché au joueur.
+        if (ex is SceneRefusedException refused)
+            Log.Warning("[SceneLog] {0} (scène {1})", ex.Message, refused.SceneId);
+        else
+            Log.Warning("[SceneLog] {0}", ex.Message);
         _mainWindow.IsOpen = true;
     }
+
+    /// <summary>Recharge la bibliothèque si la fenêtre est ouverte (commandes start/stop).</summary>
+    private void ReloadLibraryIfOpen()
+    {
+        if (_mainWindow.IsOpen)
+            _mainWindow.ReloadLibrary();
+    }
+
+    /// <summary>
+    /// Appelé après un démarrage réussi (fenêtre ou commande) : recharge la bibliothèque
+    /// et affiche le rappel de première scène s'il n'a jamais été fermé par le joueur.
+    /// </summary>
+    public void NotifySceneStarted()
+    {
+        ReloadLibraryIfOpen();
+        if (!Configuration.ReminderSeen)
+            _mainWindow.ShowReminder();
+    }
+
+    /// <summary>Changement de zone : la fenêtre préremplit le lieu si le joueur n'a pas saisi le sien.</summary>
+    private void OnTerritoryChanged(uint territoryId) => _mainWindow.OnTerritoryChanged();
 
     /// <summary>
     /// Met à jour l'indicateur DTR. Texte modifié uniquement s'il change ; durée =

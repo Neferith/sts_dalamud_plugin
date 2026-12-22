@@ -7,6 +7,7 @@ using SceneLog.Domain.Capture;
 using SceneLog.Domain.Models;
 using SceneLog.Domain.Repositories;
 using SceneLog.Domain.Services;
+using SceneLog.Domain.UseCases;
 
 namespace SceneLog.Services;
 
@@ -66,6 +67,39 @@ public sealed class SceneWriter : ISceneWriteQueue, IDisposable
     /// sur le fil de l'appelant (fil du jeu), même si le sémaphore est libre.
     /// </remarks>
     public Task FlushAsync() => Task.Run(RunCycleAsync);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// Dispatché sur le pool de threads comme <see cref="FlushAsync"/> : aucune I/O sur
+    /// le fil de l'appelant. Les vérifications (scène active, entrées en attente) sont
+    /// faites **dans le sémaphore** : l'état a pu changer entre l'appel et l'exécution.
+    /// </remarks>
+    public Task DeleteSceneAsync(Guid sceneId) => Task.Run(() => DeleteSceneCoreAsync(sceneId));
+
+    private async Task DeleteSceneCoreAsync(Guid sceneId)
+    {
+        await _semaphore.WaitAsync();
+        try
+        {
+            if (_recorder.ActiveSceneId == sceneId)
+                throw new SceneRefusedException(sceneId, "Cette scène est en cours : arrête-la avant de la supprimer.");
+
+            if (_recorder.PeekPending().Any(p => p.SceneId == sceneId))
+                throw new SceneRefusedException(sceneId, "Cette scène a encore des entrées en attente d'écriture : réessaye dans quelques secondes.");
+
+            // Métadonnées en attente de cette scène : retirées, jamais écrites après suppression.
+            lock (_lock)
+            {
+                _pendingScenes.Remove(sceneId);
+            }
+
+            await _repository.DeleteSceneAsync(sceneId);
+        }
+        finally
+        {
+            _semaphore.Release();
+        }
+    }
 
     /// <inheritdoc/>
     public void Dispose()

@@ -1,5 +1,7 @@
 namespace SceneLog.Resources;
 
+using SceneLog.Domain.Models;
+
 /// <summary>
 /// Libellés affichés par le plugin. Tous les textes visible par le joueur
 /// passent par cette classe pour permettre une traduction future.
@@ -27,10 +29,154 @@ public static class Strings
     /// <summary>Libellé du compteur d'entrées.</summary>
     public const string EntriesLabel = "Entrées";
 
+    /// <summary>Unité du nombre de lignes d'une scène dans la liste.</summary>
+    public const string LinesLabel = "ligne(s)";
+
     /// <summary>Aide de la commande /scenelog.</summary>
     public const string CommandHelp = "Ouvre/ferme SceneLog. \"/scenelog start [titre]\" démarre une scène, \"pause\", \"resume\", \"stop\" la pilotent.";
 
     /// <summary>Avertissement affiché quand des noms de canaux connus sont absents de XivChatType.</summary>
     public const string UnknownChannelsWarning = "Canaux de chat inconnus de cette version de Dalamud :";
 
+    /// <summary>Titre de la section enregistrement.</summary>
+    public const string SectionRecording = "Enregistrement";
+
+    /// <summary>Titre de la section des scènes interrompues.</summary>
+    public const string SectionInterrupted = "Scènes interrompues";
+
+    /// <summary>Titre de la section bibliothèque.</summary>
+    public const string SectionLibrary = "Bibliothèque";
+
+    /// <summary>Libellé du champ titre.</summary>
+    public const string TitleLabel = "Titre";
+
+    /// <summary>Libellé du champ lieu.</summary>
+    public const string PlaceLabel = "Lieu";
+
+    /// <summary>Bouton démarrer.</summary>
+    public const string StartButton = "Démarrer";
+
+    /// <summary>Bouton pause.</summary>
+    public const string PauseButton = "Pause";
+
+    /// <summary>Bouton reprendre.</summary>
+    public const string ResumeButton = "Reprendre";
+
+    /// <summary>Bouton arrêter.</summary>
+    public const string StopButton = "Arrêter";
+
+    /// <summary>Bouton terminer (scène interrompue).</summary>
+    public const string FinishButton = "Terminer";
+
+    /// <summary>Case à cocher d'inclusion du tampon. {0} = minutes, {1} = nombre de messages.</summary>
+    public const string IncludeRecentLabel = "Inclure les {0} dernières minutes ({1} message(s) en tampon)";
+
+    /// <summary>Libellé du champ de recherche.</summary>
+    public const string SearchLabel = "Recherche";
+
+    /// <summary>Bouton de rechargement de la bibliothèque.</summary>
+    public const string RefreshButton = "Actualiser";
+
+    /// <summary>Libellé du filtre par dates.</summary>
+    public const string DateFilterLabel = "Dates";
+
+    /// <summary>Preset de dates : tout.</summary>
+    public const string PresetAll = "Tout";
+
+    /// <summary>Preset de dates : 7 derniers jours.</summary>
+    public const string Preset7Days = "7 derniers jours";
+
+    /// <summary>Preset de dates : 30 derniers jours.</summary>
+    public const string Preset30Days = "30 derniers jours";
+
+    /// <summary>Bouton renommer.</summary>
+    public const string RenameButton = "Renommer";
+
+    /// <summary>Bouton supprimer.</summary>
+    public const string DeleteButton = "Supprimer";
+
+    /// <summary>Bouton valider.</summary>
+    public const string ValidateButton = "Valider";
+
+    /// <summary>Bouton annuler.</summary>
+    public const string CancelButton = "Annuler";
+
+    /// <summary>Bouton confirmer.</summary>
+    public const string ConfirmButton = "Confirmer";
+
+    /// <summary>Titre de la modale de confirmation de suppression.</summary>
+    public const string DeleteConfirmTitle = "Supprimer la scène";
+
+    /// <summary>Texte de la modale de confirmation. {0} = titre de la scène.</summary>
+    public const string DeleteConfirmText = "Supprimer définitivement « {0} » et toutes ses lignes ?";
+
+    /// <summary>En-tête des dossiers illisibles.</summary>
+    public const string UnreadableHeader = "Dossiers illisibles (aucune action possible) :";
+
+    /// <summary>Texte affiché pendant le chargement de la bibliothèque.</summary>
+    public const string LoadingLabel = "Chargement…";
+
+    /// <summary>Texte affiché quand la bibliothèque est vide.</summary>
+    public const string NoScenesLabel = "Aucune scène.";
+
+    /// <summary>Texte affiché quand aucune scène n'est interrompue.</summary>
+    public const string NoInterruptedLabel = "Aucune scène interrompue.";
+
+    /// <summary>Onglet des scènes.</summary>
+    public const string TabScenes = "Scènes";
+
+    /// <summary>Onglet des réglages.</summary>
+    public const string TabSettings = "Réglages";
+
+    /// <summary>En-tête des réglages de canaux.</summary>
+    public const string SettingsChannelsHeader = "Canaux capturés";
+
+    /// <summary>Avertissement affiché quand les tells sont activés.</summary>
+    public const string TellsWarning = "Attention : les chuchotements (tells) peuvent contenir des conversations privées.";
+
+    /// <summary>Libellé du réglage de durée du tampon.</summary>
+    public const string BufferMinutesLabel = "Durée du tampon (minutes)";
+
+    /// <summary>Note sous le réglage du tampon.</summary>
+    public const string BufferHintLabel = "Réduire la durée efface les messages les plus anciens du tampon.";
+
+    /// <summary>En-tête des options de nettoyage.</summary>
+    public const string CleaningHeader = "Options de nettoyage (nouvelles scènes seulement)";
+
+    /// <summary>Option : garder les jets.</summary>
+    public const string KeepRollsLabel = "Garder les jets";
+
+    /// <summary>Option : masquer les messages entre parenthèses simples.</summary>
+    public const string CleanSimpleParenthesesLabel = "Masquer les messages entièrement entre parenthèses";
+
+    /// <summary>Ligne d'introduction du rappel de première scène.</summary>
+    public const string ReminderIntroLabel = "Pense à prévenir les autres joueurs que tu enregistres. Tu peux copier cette phrase :";
+
+    /// <summary>Phrase du rappel de première scène (copiée telle quelle dans le presse-papiers).</summary>
+    public const string ReminderText = "(Je garde une trace écrite de la scène. Dites-moi si vous préférez ne pas y figurer.)";
+
+    /// <summary>Bouton copier du rappel.</summary>
+    public const string ReminderCopyButton = "Copier";
+
+    /// <summary>Bouton fermer du rappel (note le rappel comme vu).</summary>
+    public const string ReminderCloseButton = "Fermer";
+
+    /// <summary>Libellé français d'un canal pour les réglages.</summary>
+    public static string ChannelLabel(SceneChannel channel) => channel switch
+    {
+        SceneChannel.Say => "Dire",
+        SceneChannel.Emote => "Émote",
+        SceneChannel.StandardEmote => "Émote standard",
+        SceneChannel.Yell => "Crier",
+        SceneChannel.Shout => "Chuchoter",
+        SceneChannel.Party => "Équipe",
+        SceneChannel.Alliance => "Alliance",
+        SceneChannel.FreeCompany => "Compagnie libre",
+        SceneChannel.Linkshell => "Linkshell (1 à 8)",
+        SceneChannel.CrossLinkshell => "Linkshell inter-serveurs (1 à 8)",
+        SceneChannel.TellIncoming => "Chuchotement reçu",
+        SceneChannel.TellOutgoing => "Chuchotement envoyé",
+        SceneChannel.Random => "Jet de dés",
+        _ => channel.ToString(),
+    };
 }

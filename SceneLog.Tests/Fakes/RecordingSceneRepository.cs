@@ -93,6 +93,7 @@ public sealed class RecordingSceneRepository : ISceneRepository
     {
         lock (Calls)
         {
+            Record($"Delete:{sceneId}");
             Scenes.Remove(sceneId);
             Entries.Remove(sceneId);
         }

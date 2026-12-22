@@ -54,6 +54,7 @@ SceneLog.Domain/     net10.0, aucune dépendance (ni Dalamud, ni STS.*)
 ├── Capture/         SceneRecorder, tampon, TextSanitizer
 ├── Cleaning/        SceneCleaner et ses étapes
 ├── Export/          ISceneExporter + 3 implémentations
+├── Library/         SceneLibraryFilter (recherche, dates, tri — lot 5.1)
 ├── Repositories/    ISceneRepository (interface seule)
 └── UseCases/
 
@@ -367,9 +368,9 @@ Domain pur : filtre/tri/recherche et use cases renommage/suppression, tests d'ab
 
 ### Lot 5.2 — Réglages et rappel
 
-Réglages dans `MainWindow` : un toggle par `SceneChannel` (Linkshell et CrossLinkshell = un toggle chacun, les 8 index couverts), durée du tampon (via `SetBufferMinutes`), options de nettoyage par défaut. **`EnabledChannels` vaut null au départ : la liste est créée à partir des défauts à la première modification.** **Avertissement à l'activation des tells.** **Sauvegarde au changement, pas à chaque image.**
+Réglages dans `MainWindow`, dans un **onglet géré à la main** (`_activeTab`, pas de BeginTabBar) : un toggle par `SceneChannel` (Linkshell et CrossLinkshell = un toggle chacun, les 8 index couverts), durée du tampon (via `SetBufferMinutes`, appliquée au `IsItemDeactivatedAfterEdit` — pas à chaque valeur intermédiaire ; réduire efface des messages), options de nettoyage par défaut (**nouvelles scènes seulement**). **`EnabledChannels` vaut null au départ : la liste est créée à partir des défauts à la première modification, via `WithChannel` qui retourne une NOUVELLE liste (jamais de modification en place — la capture lit `GetEnabledChannels()` à chaque message).** **Avertissement à l'activation des tells.** **Sauvegarde au changement, pas à chaque image.**
 
-Au premier enregistrement, un **rappel unique** (flag dans `Configuration`) : prévenir les autres joueurs, avec un bouton **copier** (presse-papiers, rien n'est envoyé). Phrase : « (Je garde une trace écrite de la scène. Dites-moi si vous préférez ne pas y figurer.) »
+Au premier enregistrement, un **rappel unique** (flag `ReminderSeen` dans `Configuration`) : prévenir les autres joueurs, avec un bouton **copier** (presse-papiers, rien n'est envoyé). **Noté comme vu quand le joueur le ferme, pas quand il s'affiche. Ne bloque pas le démarrage. Même rappel après `/scenelog start`.** Phrase : « (Je garde une trace écrite de la scène. Dites-moi si vous préférez ne pas y figurer.) »
 
 `feat(scenelog): add settings and recording reminder`
 

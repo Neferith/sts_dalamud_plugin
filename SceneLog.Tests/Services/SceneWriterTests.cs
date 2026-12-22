@@ -300,4 +300,86 @@ public sealed class SceneWriterTests
 
         stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5)); // 3 s max + marge
     }
+
+    // ---------------------------------------------------------------- Suppression (lot 5.1)
+
+    [Fact]
+    public async Task Delete_ActiveScene_RefusedInsideWriter()
+    {
+        using var temp = new TempDirectory();
+        var repo = new FileSceneRepository(temp.Path);
+        var (recorder, _) = MakeRecorder();
+        using var writer = MakeWriter(repo, recorder);
+
+        recorder.Start("Active", "L", includeRecentBuffer: false);
+        var activeId = recorder.CurrentScene!.Id;
+
+        // Appel direct du writer, sans use case : les vérifications sont DANS le writer.
+        var act = () => writer.DeleteSceneAsync(activeId);
+        var refusal = (await act.Should().ThrowAsync<InvalidOperationException>()).Which;
+        refusal.Message.Should().NotContain(activeId.ToString());
+    }
+
+    [Fact]
+    public async Task Delete_SceneWithPendingEntries_RefusedInsideWriter()
+    {
+        using var temp = new TempDirectory();
+        var repo = new FileSceneRepository(temp.Path);
+        var (recorder, _) = MakeRecorder();
+        using var writer = MakeWriter(repo, recorder);
+
+        recorder.Start("A", "L", includeRecentBuffer: false);
+        recorder.Capture(SceneChannel.Say, null, Alice, "pas encore écrit");
+        var id = recorder.CurrentScene!.Id;
+        recorder.Stop(); // entrées toujours en attente (aucun flush)
+
+        var act = () => writer.DeleteSceneAsync(id);
+        var refusal = (await act.Should().ThrowAsync<InvalidOperationException>()).Which;
+        refusal.Message.Should().NotContain(id.ToString());
+    }
+
+    [Fact]
+    public async Task Delete_Success_RemovesSceneDirectory()
+    {
+        using var temp = new TempDirectory();
+        var repo = new FileSceneRepository(temp.Path);
+        var (recorder, _) = MakeRecorder(); // idle
+        using var writer = MakeWriter(repo, recorder);
+
+        var id = Guid.NewGuid();
+        await repo.SaveSceneAsync(new Scene { Id = id, Title = "S", StartedAt = T0, Status = SceneStatus.Finished });
+        await repo.AppendEntriesAsync(id, [new SceneEntry(1, T0, SceneChannel.Say, null, Alice, "un")]);
+        Directory.Exists(temp.SceneDir(id)).Should().BeTrue();
+
+        await writer.DeleteSceneAsync(id);
+
+        Directory.Exists(temp.SceneDir(id)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Delete_DropsPendingMetadata_AndKeepsOtherScenes()
+    {
+        using var temp = new TempDirectory();
+        var repo = new FileSceneRepository(temp.Path);
+        var (recorder, _) = MakeRecorder(); // idle, rien en attente
+        using var writer = MakeWriter(repo, recorder);
+
+        var idA = Guid.NewGuid();
+        var idB = Guid.NewGuid();
+        var sceneA = new Scene { Id = idA, Title = "A", StartedAt = T0, Status = SceneStatus.Finished };
+        var sceneB = new Scene { Id = idB, Title = "B", StartedAt = T0, Status = SceneStatus.Finished };
+        await repo.SaveSceneAsync(sceneA);
+        await repo.SaveSceneAsync(sceneB);
+
+        // Métadonnées en attente pour A et B.
+        writer.EnqueueScene(sceneA);
+        writer.EnqueueScene(sceneB);
+
+        await writer.DeleteSceneAsync(idB);
+        await writer.FlushAsync();
+
+        // A : métadonnées écrites. B : dossier supprimé et métadonnées en attente retirées → pas recréé.
+        File.Exists(Path.Combine(temp.SceneDir(idA), "scene.json")).Should().BeTrue();
+        Directory.Exists(temp.SceneDir(idB)).Should().BeFalse();
+    }
 }

@@ -24,6 +24,9 @@ public class SceneSettings
     /// <summary>Options de nettoyage appliquées aux nouvelles scènes.</summary>
     public CleaningOptions Cleaning { get; set; } = new();
 
+    /// <summary>Rappel « prévenir les autres joueurs » déjà vu (fermé par le joueur).</summary>
+    public bool ReminderSeen { get; set; }
+
     /// <summary>Canaux capturés par défaut (plan § 3).</summary>
     public static HashSet<SceneChannel> DefaultEnabledChannels() => new()
     {
@@ -43,4 +46,20 @@ public class SceneSettings
 
     /// <summary>Durée du tampon bornée entre 0 et 60 minutes, pour la création du SceneRecorder.</summary>
     public int GetClampedBufferMinutes() => Math.Clamp(BufferMinutes, 0, 60);
+
+    /// <summary>
+    /// Retourne une NOUVELLE liste de canaux avec le canal activé ou désactivé — jamais
+    /// de modification en place : la capture lit <see cref="GetEnabledChannels"/> à chaque
+    /// message et ne doit jamais voir une liste en cours de modification. Si la liste
+    /// sauvegardée est null (jamais réglé), les défauts sont matérialisés.
+    /// </summary>
+    public HashSet<SceneChannel> WithChannel(SceneChannel channel, bool enabled)
+    {
+        var updated = new HashSet<SceneChannel>(GetEnabledChannels());
+        if (enabled)
+            updated.Add(channel);
+        else
+            updated.Remove(channel);
+        return updated;
+    }
 }

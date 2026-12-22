@@ -24,4 +24,13 @@ public interface ISceneWriteQueue
 
     /// <summary>Dernière erreur d'écriture rencontrée, null si le dernier cycle a réussi. Pour affichage.</summary>
     string? LastError { get; }
+
+    /// <summary>
+    /// Supprime une scène : vérifie **dans le sémaphore du writer** qu'elle n'est ni
+    /// active ni avec des entrées en attente (exception sinon), retire ses métadonnées
+    /// en attente, puis supprime son dossier via le repository. Aucune I/O sur le fil
+    /// de l'appelant.
+    /// </summary>
+    /// <param name="sceneId">Identifiant de la scène à supprimer.</param>
+    Task DeleteSceneAsync(Guid sceneId);
 }
