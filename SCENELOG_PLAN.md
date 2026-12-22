@@ -519,7 +519,61 @@ Découpage du lot 6 validé : **6.1** lecture seule, **6.2** modifications. Test
 
 ### Lot 6.2 — Modifications dans la vue lecture
 
-Masquer/restaurer (choix manuels), « **Masqués à la lecture** » (`ExcludedSpeakers` : exclure ou renommer), **canaux à masquer** (en excluant PlaceChange, lot 5.4), options de nettoyage de la scène. Spec détaillée à valider avant de commencer ; ne pas commencer sans feu vert explicite.
+**ÉCRITURE**
+- Un seul use case, `UpdateSceneReadingUseCase(sceneId, Action<Scene>)`, qui ne touche qu'à Overrides, ExcludedSpeakers, ExcludedChannels, Aliases et Cleaning. entries.jsonl n'est jamais modifié.
+- Scène active : UpdateCurrentScene puis EnqueueScene. Vérifier l'Id SOUS le verrou, la scène a pu changer.
+- Autre scène : même chemin que RenameSceneUseCase (flush, lecture disque, revérification, EnqueueScene, flush).
+- Modifications exécutées une par une : deux clics rapides ne doivent pas se perdre.
+
+**LECTURE DES MÉTADONNÉES (SceneWindow)**
+- Recorder.CurrentScene seulement si la scène est ACTIVE. Le recorder garde la dernière scène arrêtée : sa copie masquerait les modifications écrites sur le disque. Scène arrêtée : flush, puis disque.
+- Après une modification réussie, recalculer la vue même sans nouvelle entrée. Sans relire tout le journal, et sans bouger le défilement.
+
+**CLIC DROIT SUR UNE LIGNE**
+- Ligne visible : « Masquer cette ligne ».
+- Ligne masquée : « Afficher cette ligne ».
+- Ligne avec un choix manuel : « Revenir au choix automatique » (retire l'Override).
+- Ligne recollée : le choix s'applique à TOUS ses SourceIds (ajoutés à SceneDisplayRow).
+- Si la ligne a un locuteur : « Masquer cette personne » et « Renommer ».
+- Identifiant ImGui par PositionId. Le menu garde les Ids et la scène du clic, même si la liste change pendant qu'il est ouvert.
+
+**PANNEAU « OPTIONS DE LECTURE » (repliable, au-dessus des lignes)**
+- « Masqués à la lecture » : une case par Scene.Speakers. Préciser que les messages restent enregistrés, pour ne pas confondre avec les participants enregistrés du 5.3.
+- Alias : un champ par personne, enregistré à la validation et non à chaque lettre. Vide ou blanc = alias retiré. Clé = Speaker.Key.
+- Canaux à masquer : seulement ceux présents dans la scène, jamais PlaceChange.
+- « Garder les jets » et « Masquer les messages entre parenthèses ».
+- Ces réglages ne concernent que cette scène, pas les réglages par défaut.
+
+**AU PASSAGE**
+- Au dernier rafraîchissement d'une scène qui s'arrête, suivre aussi le bas si le joueur y était.
+
+**ERREURS**
+- Affichées dans SceneWindow. Boutons désactivés pendant l'opération.
+
+**TESTS**
+- scène active, terminée, supprimée entre-temps, devenue inactive
+- deux modifications simultanées : les deux sont conservées
+- modification d'une scène tout juste arrêtée, puis relecture
+- choix manuel sur ligne recollée, puis retour à l'automatique
+- alias vide retiré ; entries.jsonl identique à l'octet près
+
+`feat(scenelog): add scene cleaning controls`
+
+**Retouches 6.2 (validées, codées)**
+1. Renommer : le clic dans le menu pose un drapeau ; OpenPopup est appelé après le EndPopup du menu, au même niveau que BeginPopupModal (l'identifiant dépend de la fenêtre courante).
+2. Cases : cochée = affiché. Titres « Personnes affichées » et « Canaux affichés », texte d'aide adapté.
+3. Chargements et modifications séparés dans `SceneViewCoordinator` (Domain, pur, testé sans Dalamud ni ImGui) : un chargement met à jour entrées/offset/illisibles, une modification met à jour la scène ; chacun demande un recalcul avec SON numéro de version, seul le dernier est affiché ; un chargement ne remplace pas la scène si une modification a été lancée ou terminée depuis son départ.
+4. Clean + BuildRows en arrière-plan ; seule l'affectation passe par RunOnTick.
+5. Brouillon d'alias retiré après une modification réussie (panneau et « Renommer »), conservé en cas d'échec.
+6. Panneau dans un BeginChild de hauteur fixe (~220) ; canaux présents recalculés quand les entrées changent (EntriesVersion).
+Tests du coordinateur : modification pendant un chargement (entrées ET modification présentes), chargement sans nouvelle entrée pendant une modification, modification pendant le dernier rafraîchissement, deux recalculs (seul le dernier appliqué), changement de scène pendant un recalcul (résultat jeté), chargement périmé, chargement parti après le begin d'une modification (scène périmée ignorée).
+
+**Dernières retouches 6.2 (validées, codées)**
+1. Suivi du bas : la demande est portée par SceneViewCoordinator (RequestFollowBottom / FollowBottomRequested), posée au chargement appliqué et consommée SEULEMENT par le recalcul réellement appliqué (TryCompleteRecalc → out followBottom) ; un recalcul périmé ne la consomme pas (conservée pour celui qui le remplace) ; OpenScene l'efface.
+2. « Chargement… » affiché tant qu'un chargement OU un recalcul est en cours (_recalcInProgress) ; un recalcul en échec libère l'état.
+3. Erreurs séparées : _loadError (chargement/recalcul, effacée par un chargement ou recalcul réussi) et _modError (modification, effacée seulement par une modification réussie).
+4. Code mort retiré : SceneReading.IsStaleResult et ses tests.
+Tests du suivi : pas de défilement avant la fin du recalcul, suivi conservé si une modification remplace le recalcul du chargement, modification seule sans défilement, changement de scène efface la demande.
 
 ### Lot 7 — Export
 

@@ -53,7 +53,9 @@ public static class SceneReading
                 Channel: line.Channel,
                 DisplayName: line.DisplayName,
                 Text: line.Text,
-                IsPlaceChange: line.Channel == SceneChannel.PlaceChange));
+                IsPlaceChange: line.Channel == SceneChannel.PlaceChange,
+                SourceIds: line.SourceIds,
+                Speaker: line.Speaker));
         }
 
         if (showHidden)
@@ -76,7 +78,9 @@ public static class SceneReading
                     Channel: raw.Channel,
                     DisplayName: DisplayNameResolver.Resolve(scene, raw.Speaker),
                     Text: raw.Text,
-                    IsPlaceChange: raw.Channel == SceneChannel.PlaceChange));
+                    IsPlaceChange: raw.Channel == SceneChannel.PlaceChange,
+                    SourceIds: [hidden.Id],
+                    Speaker: raw.Speaker));
             }
         }
 
@@ -99,13 +103,4 @@ public static class SceneReading
                      || SceneLibraryFilter.Normalize(r.DisplayName).Contains(normalized, StringComparison.Ordinal))
             .ToList();
     }
-
-    /// <summary>
-    /// Indique si un résultat de chargement est périmé : numéro de version dépassé,
-    /// autre scène demandée entre-temps, ou fenêtre fermée. Un résultat périmé est jeté.
-    /// </summary>
-    public static bool IsStaleResult(int resultVersion, int currentVersion, Guid resultSceneId, Guid currentSceneId, bool isWindowOpen)
-        => resultVersion != currentVersion
-           || resultSceneId != currentSceneId
-           || !isWindowOpen;
 }

@@ -103,6 +103,8 @@ public sealed class Plugin : IDalamudPlugin
     public IDeleteSceneUseCase DeleteScene { get; }
     /// <summary>Modifie le choix des participants de la scène en cours.</summary>
     public IUpdateSceneSelectionUseCase UpdateSceneSelection { get; }
+    /// <summary>Modifie les métadonnées de lecture d'une scène (lot 6.2).</summary>
+    public IUpdateSceneReadingUseCase UpdateSceneReading { get; }
 
     /// <summary>Initialise le plugin : stockage, enregistreur, writer, use cases, UI, DTR.</summary>
     public Plugin()
@@ -124,6 +126,7 @@ public sealed class Plugin : IDalamudPlugin
         RenameScene = new RenameSceneUseCase(_repository, _writer, _recorder);
         DeleteScene = new DeleteSceneUseCase(_writer, _recorder);
         UpdateSceneSelection = new UpdateSceneSelectionUseCase(_recorder, _writer);
+        UpdateSceneReading = new UpdateSceneReadingUseCase(_repository, _writer, _recorder);
 
         _captureService = new ChatCaptureService(ChatGui, PlayerState, _recorder, () => Configuration.GetEnabledChannels(), () => _cachedGamePlace, Log);
         _playerReader = new GamePlayerReader(ObjectTable, PartyList, Log);

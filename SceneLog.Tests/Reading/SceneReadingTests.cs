@@ -163,6 +163,34 @@ public sealed class SceneReadingTests
     }
 
     [Fact]
+    public void BuildRows_RejoinedLine_KeepsAllSourceIds()
+    {
+        // Lot 6.2 : le choix manuel d'une ligne recollée s'applique à TOUS ses SourceIds.
+        var entries = new[] { E(1, "un", Alice), E(2, "deux", Alice) };
+        var cleaned = new CleanedScene(
+            Lines: [new SceneLine([1, 2], T0, SceneChannel.Say, Alice, "Alice", "un deux", false)],
+            Hidden: []);
+
+        var rows = SceneReading.BuildRows(new Scene(), cleaned, entries, showHidden: false);
+
+        rows.Should().ContainSingle();
+        rows[0].SourceIds.Should().Equal(1, 2);
+    }
+
+    [Fact]
+    public void BuildRows_HiddenRow_SourceIdsIsItsOwnId()
+    {
+        var entries = new[] { E(1, "un", Alice), E(2, "caché", Bob) };
+        var cleaned = new CleanedScene(
+            Lines: [Line(1, "un", Alice)],
+            Hidden: [new HiddenEntry(2, HiddenReason.Manual)]);
+
+        var rows = SceneReading.BuildRows(new Scene(), cleaned, entries, showHidden: true);
+
+        rows[1].SourceIds.Should().Equal(2);
+    }
+
+    [Fact]
     public void BuildRows_PlaceChangeLine_FlaggedAsSeparator()
     {
         var entries = new[] { E(1, "Ul'dah", channel: SceneChannel.PlaceChange), E(2, "bonjour", Alice) };
@@ -222,44 +250,11 @@ public sealed class SceneReadingTests
         // Le nom (alias compris) d'une ligne masquée est pris en compte dans la recherche.
         var rows = new[]
         {
-            new SceneDisplayRow(1, true, HiddenReason.Manual, T0, SceneChannel.Say, "Bobby", "texte brut", false),
+            new SceneDisplayRow(1, true, HiddenReason.Manual, T0, SceneChannel.Say, "Bobby", "texte brut", false, [1], Bob),
             Row(2, "autre", "Alice"),
         };
 
         SceneReading.FilterRows(rows, "bobby").Select(r => r.PositionId).Should().Equal(1);
-    }
-
-    // ---------------------------------------------------------------- Résultat périmé
-
-    [Fact]
-    public void IsStaleResult_VersionMismatch_IsStale()
-    {
-        var id = Guid.NewGuid();
-        SceneReading.IsStaleResult(resultVersion: 1, currentVersion: 2, resultSceneId: id, currentSceneId: id, isWindowOpen: true)
-            .Should().BeTrue();
-    }
-
-    [Fact]
-    public void IsStaleResult_OtherScene_IsStale()
-    {
-        SceneReading.IsStaleResult(resultVersion: 1, currentVersion: 1, resultSceneId: Guid.NewGuid(), currentSceneId: Guid.NewGuid(), isWindowOpen: true)
-            .Should().BeTrue();
-    }
-
-    [Fact]
-    public void IsStaleResult_WindowClosed_IsStale()
-    {
-        var id = Guid.NewGuid();
-        SceneReading.IsStaleResult(resultVersion: 1, currentVersion: 1, resultSceneId: id, currentSceneId: id, isWindowOpen: false)
-            .Should().BeTrue();
-    }
-
-    [Fact]
-    public void IsStaleResult_CurrentAndOpen_IsNotStale()
-    {
-        var id = Guid.NewGuid();
-        SceneReading.IsStaleResult(resultVersion: 3, currentVersion: 3, resultSceneId: id, currentSceneId: id, isWindowOpen: true)
-            .Should().BeFalse();
     }
 
     // ---------------------------------------------------------------- Helpers
@@ -268,5 +263,5 @@ public sealed class SceneReadingTests
         => new([id], T0.AddSeconds(id * 10), SceneChannel.Say, speaker, speaker.Name, text, false);
 
     private static SceneDisplayRow Row(int id, string text, string displayName)
-        => new(id, false, null, T0, SceneChannel.Say, displayName, text, false);
+        => new(id, false, null, T0, SceneChannel.Say, displayName, text, false, [id], null);
 }

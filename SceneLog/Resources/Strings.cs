@@ -227,6 +227,45 @@ public static class Strings
     /// <summary>Séparateur de changement de lieu. {0} = nom du lieu.</summary>
     public const string PlaceChangeSeparator = "— {0} —";
 
+    /// <summary>En-tête du panneau repliable des options de lecture (lot 6.2).</summary>
+    public const string ReadingOptionsHeader = "Options de lecture";
+
+    /// <summary>Rappel : les options de lecture ne concernent que cette scène.</summary>
+    public const string ReadingOptionsHint = "Ces réglages ne concernent que cette scène, pas les réglages par défaut.";
+
+    /// <summary>En-tête des personnes AFFICHÉES (case cochée = affichée).</summary>
+    public const string DisplayedSpeakersHeader = "Personnes affichées";
+
+    /// <summary>Précision : décocher masque à la lecture seulement, les messages restent enregistrés.</summary>
+    public const string DisplayedSpeakersHint = "Décocher masque la personne à la lecture seulement : ses messages restent enregistrés. À ne pas confondre avec les participants enregistrés (capture).";
+
+    /// <summary>En-tête des alias (validation par Entrée).</summary>
+    public const string AliasesHeader = "Alias (Entrée pour valider, vide = retirer)";
+
+    /// <summary>En-tête des canaux AFFICHÉS (case cochée = affiché).</summary>
+    public const string DisplayedChannelsHeader = "Canaux affichés";
+
+    /// <summary>Menu contextuel : masquer la ligne.</summary>
+    public const string MenuHideLine = "Masquer cette ligne";
+
+    /// <summary>Menu contextuel : afficher la ligne.</summary>
+    public const string MenuShowLine = "Afficher cette ligne";
+
+    /// <summary>Menu contextuel : revenir au choix automatique.</summary>
+    public const string MenuAutoChoice = "Revenir au choix automatique";
+
+    /// <summary>Menu contextuel : masquer la personne.</summary>
+    public const string MenuHidePerson = "Masquer cette personne";
+
+    /// <summary>Menu contextuel : renommer (alias).</summary>
+    public const string MenuRename = "Renommer";
+
+    /// <summary>Titre de la popup de renommage.</summary>
+    public const string RenameAliasTitle = "Renommer (alias, vide = retirer)";
+
+    /// <summary>Libellé du champ alias.</summary>
+    public const string AliasLabel = "Alias";
+
     /// <summary>Raison d'un masquage, en français, pour la vue lecture.</summary>
     public static string HiddenReasonLabel(Domain.Cleaning.HiddenReason reason) => reason switch
     {

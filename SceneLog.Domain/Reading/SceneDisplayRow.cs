@@ -16,6 +16,8 @@ namespace SceneLog.Domain.Reading;
 /// <param name="DisplayName">Nom affiché, "" si sans objet (jamais de nom vide affiché).</param>
 /// <param name="Text">Texte nettoyé (ligne visible) ou brut (ligne masquée).</param>
 /// <param name="IsPlaceChange">Indique un séparateur de lieu (« — Lieu — »).</param>
+/// <param name="SourceIds">Ids des entrées d'origine (tous, pour une ligne recollée — lot 6.2).</param>
+/// <param name="Speaker">Locuteur (lot 6.2 : clé pour masquer la personne, renommer).</param>
 public sealed record SceneDisplayRow(
     int PositionId,
     bool IsHidden,
@@ -24,4 +26,6 @@ public sealed record SceneDisplayRow(
     SceneChannel Channel,
     string DisplayName,
     string Text,
-    bool IsPlaceChange);
+    bool IsPlaceChange,
+    IReadOnlyList<int> SourceIds,
+    Speaker? Speaker);
