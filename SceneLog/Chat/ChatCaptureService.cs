@@ -73,7 +73,7 @@ public sealed class ChatCaptureService : IDisposable
             if (mapped is null)
                 return;
 
-            _recorder.Capture(mapped.Channel, mapped.ChannelIndex, mapped.Speaker, mapped.Text);
+            _recorder.Capture(mapped.Channel, mapped.ChannelIndex, mapped.Speaker, mapped.Text, mapped.IsLocal);
         }
         catch (Exception ex)
         {

@@ -61,6 +61,7 @@ SceneLog.Domain/     net10.0, aucune dépendance (ni Dalamud, ni STS.*)
 SceneLog/            Plugin Dalamud
 ├── Plugin.cs, Configuration.cs, SceneLog.json
 ├── Chat/            ChatCaptureService, ChatMessageMapper
+├── Players/         PlayerCandidate, PlayerCatalog (pur), GamePlayerReader (lot 5.3)
 ├── Repository/      FileSceneRepository, AtomicFile
 ├── Services/        SceneWriter (écriture en arrière-plan)
 ├── Windows/         MainWindow, SceneWindow, ExportWindow
@@ -397,6 +398,21 @@ Séquencement : **après validation de 5.2**. Tests d'abord.
 - API Dalamud (`IObjectTable`, `IPartyList`) : **vérifier les membres dans les sources, ne rien inventer**.
 
 **Tests** : hors sélection jamais dans la file ni sur disque ; Id continus ; joueur local toujours présent ; ajout et retrait en cours de scène ; tampon filtré ; reprise après crash ; ancien fichier.
+
+**Précisions validées (relecture)** :
+
+1. **Joueur local** : l'enregistreur ne connaît pas le personnage. Le mapper indique `IsLocal` (il le sait déjà), transmis à `Capture` et conservé dans le tampon. Pas de comparaison de noms dans l'enregistreur. `IsLocal` n'est jamais écrit sur disque.
+2. **« Ont parlé hors sélection »** : une personne une seule fois, 50 au maximum, de la plus récente à la plus ancienne. Vidée à l'arrêt et au démarrage. Ajouter quelqu'un à la sélection le retire de cette liste.
+3. **Modifier la sélection pendant une scène** : `UpdateCurrentScene` puis `EnqueueScene` (use case dédié), pour que le choix survive à un crash.
+4. **Personnages autour** : joueurs uniquement (`IPlayerCharacter`, sans PNJ), sans mon personnage, sans doublon avec les personnes déjà choisies.
+5. **Sélection faite avant le démarrage** : vidée après un démarrage réussi. La scène suivante repart sur « Tout le monde ».
+
+**Retouches (relecture 5.3)** :
+
+6. `DrawParticipantsSection` parcourt une **copie** de la liste (avant le démarrage, `remove` modifie `_pendingParticipants` pendant le `foreach`).
+7. **Passage Everyone → Selected pendant une scène** : si la liste est vide, **préremplir avec `Scene.Speakers`, sans le joueur local, dans la même opération sous le verrou** (dans `UpdateSceneSelectionUseCase`, qui reçoit le joueur local) — aucun message d'une personne ayant déjà parlé n'est perdu. Si la liste n'est pas vide, la garder. Déjà en Selected, vider la liste ne préremplit pas.
+8. **Source « Ont parlé récemment » avant le démarrage** : `SceneRecorder.RecentBufferSpeakers` — noms distincts du tampon, du plus récent au plus ancien, sans le joueur local (flag isLocal), sans texte, lecture seule. Les personnes déjà choisies sont filtrées dans la fenêtre (la sélection d'avant-démarrage y vit).
+9. **Listes de candidats dans un `BeginChild` de hauteur fixe** (~150).
 
 `feat(scenelog): add participant selection`
 

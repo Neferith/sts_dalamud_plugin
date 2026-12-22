@@ -14,4 +14,20 @@ public sealed record Speaker(string Name, string? World)
     /// Recalculée à la lecture : jamais écrite dans le JSON.</summary>
     [JsonIgnore]
     public string Key => World is null ? Name : $"{Name}@{World}";
+
+    /// <summary>
+    /// Comparaison de personnes pour le choix des participants : même nom, et même monde
+    /// sauf si l'un des deux est inconnu (comparaison par nom seul dans ce cas).
+    /// Ne modifie ni <see cref="Key"/> ni l'égalité du record.
+    /// </summary>
+    /// <param name="other">Autre personne, null = pas de correspondance.</param>
+    public bool Matches(Speaker? other)
+    {
+        if (other is null)
+            return false;
+        if (!string.Equals(Name, other.Name, StringComparison.Ordinal))
+            return false;
+        return World is null || other.World is null
+            || string.Equals(World, other.World, StringComparison.Ordinal);
+    }
 }

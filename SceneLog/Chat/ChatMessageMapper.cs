@@ -68,7 +68,12 @@ public sealed record ChatMessageDescriptor(
 /// <param name="ChannelIndex">Index du canal (linkshells), null si sans objet.</param>
 /// <param name="Speaker">Locuteur, null si indéterminé.</param>
 /// <param name="Text">Texte nettoyé (TextSanitizer).</param>
-public sealed record MappedChatMessage(SceneChannel Channel, int? ChannelIndex, Speaker? Speaker, string Text);
+/// <param name="IsLocal">
+/// True si le locuteur est le joueur local (le mapper le sait : SourceKind, TellOutgoing,
+/// comparaison du nom du Sender après nettoyage). Transmis à la capture, jamais réécrit
+/// sur disque, jamais recomparé dans l'enregistreur.
+/// </param>
+public sealed record MappedChatMessage(SceneChannel Channel, int? ChannelIndex, Speaker? Speaker, string Text, bool IsLocal);
 
 /// <summary>
 /// Mapping pur d'un message de chat vers une entrée de scène : canal, locuteur, texte.
@@ -140,65 +145,72 @@ public static class ChatMessageMapper
         if (text.Length == 0)
             return null;
 
+        var (speaker, isLocal) = ResolveSpeaker(channel.Value.Channel, message);
+
         return new MappedChatMessage(
             channel.Value.Channel,
             channel.Value.Index,
-            ResolveSpeaker(channel.Value.Channel, message),
-            text);
+            speaker,
+            text,
+            isLocal);
     }
 
     /// <summary>
-    /// Locuteur, dans l'ordre (règles issues des relevés solo et à plusieurs) :
-    /// TellOutgoing → joueur local (le Sender affiché est le destinataire) ;
-    /// Random → joueur local si SourceKind = LocalPlayer, sinon premier PlayerPayload
-    /// de Message (null s'il n'y en a pas) ; PlayerPayload dans Sender ; sinon nom du
-    /// Sender (textes avant l'icône CrossWorld éventuelle, nettoyés) : joueur local si
-    /// le nom correspond (comparé après nettoyage), StandardEmote → monde du Sender s'il
-    /// est porté par l'icône CrossWorld, sinon PlayerPayload de Message au même nom ;
-    /// enfin nom + monde du Sender, ou CurrentWorld en dernier recours.
+    /// Locuteur et flag « joueur local », dans l'ordre (règles issues des relevés solo
+    /// et à plusieurs) : TellOutgoing → joueur local (le Sender affiché est le
+    /// destinataire) ; Random → joueur local si SourceKind = LocalPlayer, sinon premier
+    /// PlayerPayload de Message (null s'il n'y en a pas) ; PlayerPayload dans Sender ;
+    /// sinon nom du Sender (textes avant l'icône CrossWorld éventuelle, nettoyés) :
+    /// joueur local si le nom correspond (comparé après nettoyage), StandardEmote →
+    /// monde du Sender s'il est porté par l'icône CrossWorld, sinon PlayerPayload de
+    /// Message au même nom ; enfin nom + monde du Sender, ou CurrentWorld en dernier
+    /// recours. Le flag IsLocal est posé ICI, une seule fois : l'enregistreur ne
+    /// recompara jamais les noms.
     /// </summary>
-    private static Speaker? ResolveSpeaker(SceneChannel channel, ChatMessageDescriptor message)
+    private static (Speaker? Speaker, bool IsLocal) ResolveSpeaker(SceneChannel channel, ChatMessageDescriptor message)
     {
         var local = message.LocalPlayer;
 
         if (channel == SceneChannel.TellOutgoing)
-            return LocalSpeaker(local);
+            return (LocalSpeaker(local), true);
 
         if (channel == SceneChannel.Random)
         {
             if (message.SourceIsLocalPlayer)
-                return LocalSpeaker(local);
+                return (LocalSpeaker(local), true);
 
             var randomPlayer = FirstPlayer(message.Message);
-            return randomPlayer is null ? null : new Speaker(randomPlayer.PlayerName!, randomPlayer.World);
+            return randomPlayer is null
+                ? (null, false)
+                : (new Speaker(randomPlayer.PlayerName!, randomPlayer.World), false);
         }
 
         var senderPlayer = FirstPlayer(message.Sender);
         if (senderPlayer is not null)
-            return new Speaker(senderPlayer.PlayerName!, senderPlayer.World);
+            return (new Speaker(senderPlayer.PlayerName!, senderPlayer.World), false);
 
         var (senderName, senderWorld) = SenderIdentity(message.Sender);
         if (senderName.Length == 0)
-            return null;
+            return (null, false);
 
         if (senderName == local.Name)
-            return LocalSpeaker(local);
+            return (LocalSpeaker(local), true);
 
         if (channel == SceneChannel.StandardEmote)
         {
             // Le Sender porte le monde (icône CrossWorld) : il fait foi, même si Message
             // contient un PlayerPayload.
             if (senderWorld is not null)
-                return new Speaker(senderName, senderWorld);
+                return (new Speaker(senderName, senderWorld), false);
 
             var match = message.Message.FirstOrDefault(p =>
                 p.Kind == ChatPayloadKind.Player && p.PlayerName == senderName);
             if (match is not null)
-                return new Speaker(match.PlayerName!, match.World);
+                return (new Speaker(match.PlayerName!, match.World), false);
         }
 
         // Monde du Sender s'il est connu (icône CrossWorld), sinon monde courant en dernier recours.
-        return new Speaker(senderName, senderWorld ?? local.CurrentWorld);
+        return (new Speaker(senderName, senderWorld ?? local.CurrentWorld), false);
     }
 
     private static Speaker LocalSpeaker(LocalPlayerDescriptor local) => new(local.Name, local.HomeWorld);

@@ -18,7 +18,15 @@ public interface IStartSceneUseCase
     /// <param name="place">Lieu de la scène.</param>
     /// <param name="includeRecentBuffer">Inclure les dernières minutes du tampon.</param>
     /// <param name="defaultCleaning">Options de nettoyage par défaut, copiées dans la scène.</param>
-    Task ExecuteAsync(string title, string place, bool includeRecentBuffer, CleaningOptions defaultCleaning);
+    /// <param name="participantMode">Mode de choix des participants (Everyone par défaut).</param>
+    /// <param name="selectedParticipants">Participants choisis en mode Selected, copiés dans la scène.</param>
+    Task ExecuteAsync(
+        string title,
+        string place,
+        bool includeRecentBuffer,
+        CleaningOptions defaultCleaning,
+        ParticipantMode participantMode = ParticipantMode.Everyone,
+        IReadOnlyList<Speaker>? selectedParticipants = null);
 }
 
 /// <inheritdoc/>
@@ -38,10 +46,16 @@ public sealed class StartSceneUseCase : IStartSceneUseCase
     }
 
     /// <inheritdoc/>
-    public Task ExecuteAsync(string title, string place, bool includeRecentBuffer, CleaningOptions defaultCleaning)
+    public Task ExecuteAsync(
+        string title,
+        string place,
+        bool includeRecentBuffer,
+        CleaningOptions defaultCleaning,
+        ParticipantMode participantMode = ParticipantMode.Everyone,
+        IReadOnlyList<Speaker>? selectedParticipants = null)
     {
         // Synchrone : l'état change avant tout await. Exception directe si la transition est invalide.
-        _recorder.Start(ResolveTitle(title), place, includeRecentBuffer);
+        _recorder.Start(ResolveTitle(title), place, includeRecentBuffer, participantMode, selectedParticipants);
 
         // Copie des options par défaut : modifier la configuration ensuite ne change pas la scène.
         _recorder.UpdateCurrentScene(s => s.Cleaning = defaultCleaning.Copy());

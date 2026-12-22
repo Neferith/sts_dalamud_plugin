@@ -97,6 +97,59 @@ public sealed class FileSceneRepositoryTests
     }
 
     [Fact]
+    public async Task SaveAndLoadScene_ParticipantSelection_RoundTrip()
+    {
+        using var temp = new TempDirectory();
+        var repo = new FileSceneRepository(temp.Path);
+        var scene = MakeScene(Guid.NewGuid());
+        scene.ParticipantMode = ParticipantMode.Selected;
+        scene.SelectedParticipants = [Alice, new Speaker("Bob", null)];
+
+        await repo.SaveSceneAsync(scene);
+        var loaded = await repo.LoadSceneAsync(scene.Id);
+
+        loaded.Should().NotBeNull();
+        loaded!.ParticipantMode.Should().Be(ParticipantMode.Selected);
+        loaded.SelectedParticipants.Should().BeEquivalentTo(scene.SelectedParticipants);
+    }
+
+    [Fact]
+    public async Task LoadScene_OldFileWithoutParticipantFields_ReadsEveryone()
+    {
+        using var temp = new TempDirectory();
+        var repo = new FileSceneRepository(temp.Path);
+        var id = Guid.NewGuid();
+        Directory.CreateDirectory(temp.SceneDir(id));
+
+        // scene.json écrit avant l'ajout de ParticipantMode/SelectedParticipants : absents.
+        var json = """
+        {
+          "SchemaVersion": 1,
+          "Id": "ID_PLACEHOLDER",
+          "Title": "Ancienne scène",
+          "Place": "",
+          "StartedAt": "2026-12-21T20:00:00+00:00",
+          "EndedAt": "2026-12-21T21:00:00+00:00",
+          "Status": "Finished",
+          "EntryCount": 0,
+          "Speakers": [],
+          "ExcludedSpeakers": [],
+          "ExcludedChannels": [],
+          "Aliases": {},
+          "Overrides": {},
+          "Cleaning": { "KeepRolls": true, "CleanSimpleParentheses": false }
+        }
+        """.Replace("ID_PLACEHOLDER", id.ToString());
+        await File.WriteAllTextAsync(System.IO.Path.Combine(temp.SceneDir(id), "scene.json"), json);
+
+        var loaded = await repo.LoadSceneAsync(id);
+
+        loaded.Should().NotBeNull();
+        loaded!.ParticipantMode.Should().Be(ParticipantMode.Everyone);
+        loaded.SelectedParticipants.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task LoadScene_MissingScene_ReturnsNull()
     {
         using var temp = new TempDirectory();

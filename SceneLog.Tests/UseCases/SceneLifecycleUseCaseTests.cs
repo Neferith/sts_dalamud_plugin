@@ -132,6 +132,52 @@ public sealed class SceneLifecycleUseCaseTests
         recorder.CurrentScene!.Title.Should().Be("Ma scène RP");
     }
 
+    [Fact]
+    public async Task Start_SelectedMode_SetsModeAndParticipants()
+    {
+        var (recorder, clock) = MakeRecorder();
+        var writeQueue = new FakeSceneWriteQueue();
+        var useCase = MakeStart(recorder, writeQueue, clock);
+        var bob = new Speaker("Bob", "MondeB");
+
+        await useCase.ExecuteAsync("Scène", "Ul'dah", includeRecentBuffer: false, new CleaningOptions(),
+            ParticipantMode.Selected, [Alice, bob]);
+
+        recorder.CurrentScene!.ParticipantMode.Should().Be(ParticipantMode.Selected);
+        recorder.CurrentScene.SelectedParticipants.Should().Equal(Alice, bob);
+        // Les métadonnées mises en file portent aussi le choix (survie à un crash).
+        writeQueue.EnqueuedScenes.Should().ContainSingle()
+            .Which.ParticipantMode.Should().Be(ParticipantMode.Selected);
+    }
+
+    [Fact]
+    public async Task Start_CopiesParticipantsList_LaterChangesDoNotAffectScene()
+    {
+        var (recorder, clock) = MakeRecorder();
+        var writeQueue = new FakeSceneWriteQueue();
+        var useCase = MakeStart(recorder, writeQueue, clock);
+        var participants = new List<Speaker> { Alice };
+
+        await useCase.ExecuteAsync("Scène", "Ul'dah", includeRecentBuffer: false, new CleaningOptions(),
+            ParticipantMode.Selected, participants);
+        participants.Add(new Speaker("Bob", "MondeB"));
+
+        recorder.CurrentScene!.SelectedParticipants.Should().ContainSingle().Which.Should().Be(Alice);
+    }
+
+    [Fact]
+    public async Task Start_DefaultMode_IsEveryoneWithEmptySelection()
+    {
+        var (recorder, clock) = MakeRecorder();
+        var writeQueue = new FakeSceneWriteQueue();
+        var useCase = MakeStart(recorder, writeQueue, clock);
+
+        await useCase.ExecuteAsync("Scène", "Ul'dah", includeRecentBuffer: false, new CleaningOptions());
+
+        recorder.CurrentScene!.ParticipantMode.Should().Be(ParticipantMode.Everyone);
+        recorder.CurrentScene.SelectedParticipants.Should().BeEmpty();
+    }
+
     // ---------------------------------------------------------------- Pause
 
     [Fact]

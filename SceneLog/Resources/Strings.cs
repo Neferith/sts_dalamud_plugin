@@ -161,6 +161,48 @@ public static class Strings
     /// <summary>Bouton fermer du rappel (note le rappel comme vu).</summary>
     public const string ReminderCloseButton = "Fermer";
 
+    /// <summary>En-tête du choix des participants (capture, lot 5.3).</summary>
+    public const string ParticipantsHeader = "Participants enregistrés";
+
+    /// <summary>Libellé du combo de mode de participants.</summary>
+    public const string ParticipantsComboLabel = "Participants";
+
+    /// <summary>Mode : tout le monde est enregistré.</summary>
+    public const string ModeEveryoneLabel = "Tout le monde";
+
+    /// <summary>Mode : seuls les participants choisis (et le joueur local) sont enregistrés.</summary>
+    public const string ModeSelectedLabel = "Participants choisis";
+
+    /// <summary>Avertissement : démarrer en Selected avec une liste vide.</summary>
+    public const string OnlyLocalHint = "Liste vide : seul le joueur local sera enregistré.";
+
+    /// <summary>Bouton d'ajout d'un participant.</summary>
+    public const string AddButton = "Ajouter";
+
+    /// <summary>Bouton de retrait d'un participant.</summary>
+    public const string RemoveButton = "Retirer";
+
+    /// <summary>Bouton affichant les membres de l'équipe (lecture au clic).</summary>
+    public const string PartyCandidatesButton = "Équipe";
+
+    /// <summary>Bouton affichant les personnages autour (lecture au clic).</summary>
+    public const string NearbyCandidatesButton = "Personnages autour";
+
+    /// <summary>En-tête des personnes ayant parlé hors sélection.</summary>
+    public const string OutOfSelectionHeader = "Ont parlé hors sélection";
+
+    /// <summary>En-tête des personnes ayant parlé récemment (tampon, avant démarrage).</summary>
+    public const string RecentSpeakersHeader = "Ont parlé récemment";
+
+    /// <summary>Mention sous la liste des personnes ayant parlé hors sélection.</summary>
+    public const string OutOfSelectionHint = "Leurs messages précédents ne sont pas récupérables.";
+
+    /// <summary>Texte affiché quand aucun candidat n'est à afficher.</summary>
+    public const string NoCandidateLabel = "Personne à ajouter.";
+
+    /// <summary>Étiquette apposée au joueur local dans les listes.</summary>
+    public const string LocalPlayerTag = "(vous)";
+
     /// <summary>Libellé français d'un canal pour les réglages.</summary>
     public static string ChannelLabel(SceneChannel channel) => channel switch
     {

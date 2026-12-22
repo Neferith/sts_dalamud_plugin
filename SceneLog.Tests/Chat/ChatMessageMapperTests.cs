@@ -378,4 +378,104 @@ public sealed class ChatMessageMapperTests
 
         mapped.Should().BeNull();
     }
+
+    // ---------------------------------------------------------------- IsLocal (lot 5.3)
+
+    [Fact]
+    public void IsLocal_SayLocalPlayer_IsTrue()
+    {
+        var mapped = ChatMessageMapper.Map(Message("Say",
+            [Text("Lia Corven")],
+            [Text("Bonjour !")]));
+
+        mapped.Should().NotBeNull();
+        mapped!.IsLocal.Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsLocal_SayOtherPlayer_IsFalse()
+    {
+        var mapped = ChatMessageMapper.Map(Message("Say",
+            [Player("Aria Volte", "Ragnarok")],
+            [Text("Bonsoir.")]));
+
+        mapped.Should().NotBeNull();
+        mapped!.IsLocal.Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsLocal_PartyLocalPlayer_WithTeamSymbol_IsTrue()
+    {
+        var mapped = ChatMessageMapper.Map(Message("Party",
+            [Text("\uE0E1"), Text("Lia Corven")],
+            [Text("On y va ?")]));
+
+        mapped.Should().NotBeNull();
+        mapped!.IsLocal.Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsLocal_TellOutgoing_IsTrue()
+    {
+        var mapped = ChatMessageMapper.Map(Message("TellOutgoing",
+            [Player("Aria Volte", "Ragnarok")],
+            [Text("J'arrive.")]));
+
+        mapped.Should().NotBeNull();
+        mapped!.IsLocal.Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsLocal_TellIncoming_IsFalse()
+    {
+        var mapped = ChatMessageMapper.Map(Message("TellIncoming",
+            [Player("Aria Volte", "Ragnarok")],
+            [Text("Tu es là ?")]));
+
+        mapped.Should().NotBeNull();
+        mapped!.IsLocal.Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsLocal_StandardEmoteLocalPlayer_IsTrue()
+    {
+        var mapped = ChatMessageMapper.Map(Message("StandardEmote",
+            [Text("Lia Corven")],
+            [Text("Vous affichez un sourire vicieux.")]));
+
+        mapped.Should().NotBeNull();
+        mapped!.IsLocal.Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsLocal_RandomLocalPlayer_IsTrue()
+    {
+        var mapped = ChatMessageMapper.Map(Message("RandomNumber",
+            [],
+            [Text("Vous jetez les dés et obtenez 832!")],
+            sourceIsLocalPlayer: true));
+
+        mapped.Should().NotBeNull();
+        mapped!.IsLocal.Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsLocal_RandomOtherPlayer_IsFalse()
+    {
+        var mapped = ChatMessageMapper.Map(Message("RandomNumber",
+            [],
+            [Player("Aria Volte", "Ragnarok"), Text("Aria Volte"), Text(" jette les dés.")]));
+
+        mapped.Should().NotBeNull();
+        mapped!.IsLocal.Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsLocal_UnknownSender_IsFalse()
+    {
+        var mapped = ChatMessageMapper.Map(Message("Say", [], [Text("Bonjour.")]));
+
+        mapped.Should().NotBeNull();
+        mapped!.IsLocal.Should().BeFalse();
+    }
 }

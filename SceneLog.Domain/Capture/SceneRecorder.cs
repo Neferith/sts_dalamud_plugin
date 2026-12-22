@@ -10,12 +10,20 @@ namespace SceneLog.Domain.Capture;
 /// </summary>
 public sealed class SceneRecorder
 {
+    /// <summary>Nombre maximum de personnes dans la liste « ont parlé hors sélection ».</summary>
+    private const int MaxOutOfSelection = 50;
+
     private readonly TimeProvider _timeProvider;
     private readonly int _maxBufferEntries;
     private readonly object _lock = new();
 
-    private readonly List<SceneEntry> _buffer = [];
+    /// <summary>Entrée du tampon : le flag IsLocal (posé par le mapper) y est conservé
+    /// jusqu'à la promotion, sans jamais être écrit sur disque.</summary>
+    private sealed record BufferedEntry(SceneEntry Entry, bool IsLocal);
+
+    private readonly List<BufferedEntry> _buffer = [];
     private readonly List<PendingEntry> _pending = [];
+    private readonly List<Speaker> _outOfSelection = [];
     private RecorderState _state = RecorderState.Idle;
     private Scene? _currentScene;
     private int _nextId = 1;
@@ -72,18 +80,72 @@ public sealed class SceneRecorder
     }
 
     /// <summary>
+    /// Personnes ayant parlé hors sélection pendant la scène en cours (noms seulement,
+    /// en mémoire, sans texte) : une personne une seule fois, de la plus récente à la
+    /// plus ancienne, 50 au maximum. Vidée à l'arrêt et au démarrage. Une personne
+    /// ajoutée à la sélection en disparaît ; la liste est vide hors mode Selected.
+    /// </summary>
+    public IReadOnlyList<Speaker> OutOfSelectionSpeakers
+    {
+        get
+        {
+            lock (_lock)
+            {
+                if (_currentScene is null || _currentScene.ParticipantMode != ParticipantMode.Selected)
+                    return [];
+
+                return _outOfSelection.Where(s => !IsInSelection(s)).ToArray();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Personnes ayant parlé récemment (contenu du tampon), utile AVANT le démarrage :
+    /// noms distincts (par clé), du plus récent au plus ancien, sans le joueur local
+    /// (flag isLocal posé par le mapper) ni les messages sans locuteur. Sans texte,
+    /// en mémoire seulement, lecture seule. La sélection d'avant-démarrage vivant dans
+    /// la fenêtre, le filtrage des personnes déjà choisies se fait à l'affichage.
+    /// </summary>
+    public IReadOnlyList<Speaker> RecentBufferSpeakers
+    {
+        get
+        {
+            lock (_lock)
+            {
+                var seen = new HashSet<string>();
+                var result = new List<Speaker>();
+                for (var i = _buffer.Count - 1; i >= 0; i--)
+                {
+                    var buffered = _buffer[i];
+                    if (buffered.IsLocal || buffered.Entry.Speaker is null)
+                        continue;
+                    if (seen.Add(buffered.Entry.Speaker.Key))
+                        result.Add(buffered.Entry.Speaker);
+                }
+                return result;
+            }
+        }
+    }
+
+    /// <summary>
     /// Traite un message capturé, horodaté à l'heure courante.
     /// Le texte est nettoyé ; un texte vide après nettoyage n'est pas enregistré.
     /// </summary>
-    public void Capture(SceneChannel channel, int? channelIndex, Speaker? speaker, string text)
-        => Capture(channel, channelIndex, speaker, text, _timeProvider.GetUtcNow());
+    /// <param name="isLocal">
+    /// Flag posé par le mapper (il sait qui est le joueur local) : le joueur local est
+    /// toujours enregistré, sans comparaison de noms ici. Jamais écrit sur disque.
+    /// </param>
+    public void Capture(SceneChannel channel, int? channelIndex, Speaker? speaker, string text, bool isLocal = false)
+        => Capture(channel, channelIndex, speaker, text, _timeProvider.GetUtcNow(), isLocal);
 
     /// <summary>
     /// Traite un message capturé à une heure donnée. En <see cref="RecorderState.Idle"/>,
     /// le message rejoint le tampon (si actif) ; en <see cref="RecorderState.Recording"/>,
     /// il reçoit un Id et rejoint la file d'écriture ; en pause, il est ignoré.
+    /// En mode Selected, un message hors sélection n'est PAS enregistré : ni Id, ni file,
+    /// ni disque (Speaker null = hors sélection ; isLocal = toujours enregistré).
     /// </summary>
-    public void Capture(SceneChannel channel, int? channelIndex, Speaker? speaker, string text, DateTimeOffset at)
+    public void Capture(SceneChannel channel, int? channelIndex, Speaker? speaker, string text, DateTimeOffset at, bool isLocal = false)
     {
         lock (_lock)
         {
@@ -96,6 +158,12 @@ public sealed class SceneRecorder
 
             if (_state == RecorderState.Recording)
             {
+                if (!IsAllowed(speaker, isLocal))
+                {
+                    TrackOutOfSelection(speaker, isLocal);
+                    return;
+                }
+
                 var entry = new SceneEntry(_nextId++, at, channel, channelIndex, speaker, sanitized);
                 _pending.Add(new PendingEntry(_currentScene!.Id, entry));
                 _currentScene.EntryCount++;
@@ -103,26 +171,39 @@ public sealed class SceneRecorder
                 return;
             }
 
-            // Idle : tampon, si actif.
+            // Idle : tampon, si actif. Aucune scène n'existe donc aucune sélection :
+            // le tampon garde tout, en mémoire seulement (filtre à la promotion).
             if (_bufferMinutes == 0)
                 return;
 
             PurgeExpiredBuffer(at);
-            _buffer.Add(new SceneEntry(0, at, channel, channelIndex, speaker, sanitized));
+            _buffer.Add(new BufferedEntry(new SceneEntry(0, at, channel, channelIndex, speaker, sanitized), isLocal));
             if (_buffer.Count > _maxBufferEntries)
                 _buffer.RemoveRange(0, _buffer.Count - _maxBufferEntries);
         }
     }
 
     /// <summary>Démarre une nouvelle scène. Le tampon est vidé dans tous les cas ;
-    /// la file d'écriture, elle, n'est jamais vidée.</summary>
+    /// la file d'écriture, elle, n'est jamais vidée. La liste « ont parlé hors
+    /// sélection » est vidée.</summary>
     /// <param name="title">Titre de la scène.</param>
     /// <param name="place">Lieu de la scène.</param>
     /// <param name="includeRecentBuffer">
     /// Si true, le contenu du tampon devient le début de la scène et
-    /// <see cref="Scene.StartedAt"/> prend l'heure de la première entrée.
+    /// <see cref="Scene.StartedAt"/> prend l'heure de la première entrée RETENUE
+    /// (l'heure du démarrage s'il n'y en a aucune).
     /// </param>
-    public void Start(string title, string place, bool includeRecentBuffer)
+    /// <param name="participantMode">Mode de choix des participants (Everyone par défaut).</param>
+    /// <param name="selectedParticipants">
+    /// Participants choisis en mode Selected, COPIÉS dans la scène. En Selected, le tampon
+    /// est filtré à la promotion : les messages hors sélection sont jetés, jamais écrits.
+    /// </param>
+    public void Start(
+        string title,
+        string place,
+        bool includeRecentBuffer,
+        ParticipantMode participantMode = ParticipantMode.Everyone,
+        IReadOnlyList<Speaker>? selectedParticipants = null)
     {
         lock (_lock)
         {
@@ -138,21 +219,29 @@ public sealed class SceneRecorder
                 Place = place,
                 Status = SceneStatus.Recording,
                 StartedAt = _timeProvider.GetUtcNow(),
+                ParticipantMode = participantMode,
+                SelectedParticipants = selectedParticipants?.ToList() ?? [],
             };
 
             _currentScene = scene;
             _nextId = 1;
+            _outOfSelection.Clear();
 
             if (includeRecentBuffer && _buffer.Count > 0)
             {
-                scene.StartedAt = _buffer[0].At;
-                foreach (var buffered in _buffer)
+                // Filtre à la promotion : en Selected, les messages hors sélection sont
+                // jetés avec le reste du tampon, jamais écrits.
+                var retained = _buffer.Where(b => IsAllowed(b.Entry.Speaker, b.IsLocal)).ToList();
+                if (retained.Count > 0)
+                    scene.StartedAt = retained[0].Entry.At;
+
+                foreach (var buffered in retained)
                 {
-                    var promoted = buffered with { Id = _nextId++ };
+                    var promoted = buffered.Entry with { Id = _nextId++ };
                     _pending.Add(new PendingEntry(scene.Id, promoted));
                     RegisterSpeaker(promoted.Speaker);
                 }
-                scene.EntryCount = _buffer.Count;
+                scene.EntryCount = retained.Count;
             }
 
             _buffer.Clear();
@@ -186,7 +275,8 @@ public sealed class SceneRecorder
         }
     }
 
-    /// <summary>Termine la scène en cours et repasse à l'état idle.</summary>
+    /// <summary>Termine la scène en cours et repasse à l'état idle.
+    /// La liste « ont parlé hors sélection » est vidée.</summary>
     public void Stop()
     {
         lock (_lock)
@@ -197,6 +287,7 @@ public sealed class SceneRecorder
             _currentScene!.Status = SceneStatus.Finished;
             _currentScene.EndedAt = _timeProvider.GetUtcNow();
             _state = RecorderState.Idle;
+            _outOfSelection.Clear();
         }
     }
 
@@ -216,6 +307,7 @@ public sealed class SceneRecorder
                 throw new InvalidOperationException("Une scène est déjà en cours.");
 
             _buffer.Clear();
+            _outOfSelection.Clear();
 
             var copy = CopyScene(scene);
             copy.Status = SceneStatus.Recording;
@@ -299,7 +391,46 @@ public sealed class SceneRecorder
             return;
 
         var threshold = reference - TimeSpan.FromMinutes(_bufferMinutes);
-        _buffer.RemoveAll(e => e.At < threshold);
+        _buffer.RemoveAll(e => e.Entry.At < threshold);
+    }
+
+    /// <summary>
+    /// Filtre de capture, sous le verrou : le joueur local (flag isLocal posé par le
+    /// mapper) est toujours enregistré ; en Everyone tout est enregistré ; en Selected,
+    /// un message hors sélection (Speaker null inclus) ne l'est pas. Aucune comparaison
+    /// de noms avec le joueur local n'est faite ici.
+    /// </summary>
+    private bool IsAllowed(Speaker? speaker, bool isLocal)
+    {
+        if (isLocal)
+            return true;
+        if (_currentScene is null || _currentScene.ParticipantMode == ParticipantMode.Everyone)
+            return true;
+        return speaker is not null && IsInSelection(speaker);
+    }
+
+    private bool IsInSelection(Speaker speaker)
+        => _currentScene is not null
+           && _currentScene.ParticipantMode == ParticipantMode.Selected
+           && _currentScene.SelectedParticipants.Any(p => p.Matches(speaker));
+
+    /// <summary>
+    /// Suit les personnes ayant parlé hors sélection : une personne une seule fois
+    /// (par clé), de la plus récente à la plus ancienne, 50 au maximum. Noms seulement,
+    /// en mémoire, sans texte. Le joueur local et les messages sans locuteur ne sont
+    /// pas suivis.
+    /// </summary>
+    private void TrackOutOfSelection(Speaker? speaker, bool isLocal)
+    {
+        if (speaker is null || isLocal)
+            return;
+        if (_currentScene is null || _currentScene.ParticipantMode != ParticipantMode.Selected)
+            return;
+
+        _outOfSelection.RemoveAll(s => s.Key == speaker.Key);
+        _outOfSelection.Insert(0, speaker);
+        if (_outOfSelection.Count > MaxOutOfSelection)
+            _outOfSelection.RemoveAt(_outOfSelection.Count - 1);
     }
 
     private void RegisterSpeaker(Speaker? speaker)
@@ -324,6 +455,8 @@ public sealed class SceneRecorder
         Speakers = new List<Speaker>(source.Speakers),
         ExcludedSpeakers = new HashSet<string>(source.ExcludedSpeakers),
         ExcludedChannels = new HashSet<SceneChannel>(source.ExcludedChannels),
+        ParticipantMode = source.ParticipantMode,
+        SelectedParticipants = new List<Speaker>(source.SelectedParticipants),
         Aliases = new Dictionary<string, string>(source.Aliases),
         Overrides = new Dictionary<int, EntryOverride>(source.Overrides),
         Cleaning = source.Cleaning.Copy(),

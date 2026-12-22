@@ -4,6 +4,7 @@ using SceneLog.Domain.Capture;
 using SceneLog.Domain.Library;
 using SceneLog.Domain.Models;
 using SceneLog.Domain.Repositories;
+using SceneLog.Players;
 using SceneLog.Resources;
 using System;
 using System.Collections.Generic;
@@ -59,7 +60,20 @@ public sealed class MainWindow : Window
     private bool _reminderVisible;
     private int _bufferDraft;
 
+    // Choix des participants fait AVANT le démarrage (lot 5.3) : vidé après un
+    // démarrage réussi, la scène suivante repart sur « Tout le monde ».
+    private ParticipantMode _pendingMode = ParticipantMode.Everyone;
+    private readonly List<Speaker> _pendingParticipants = [];
+    private IReadOnlyList<PlayerCandidate> _partyCandidates = [];
+    private bool _partyShown;
+    private IReadOnlyList<PlayerCandidate> _nearbyCandidates = [];
+    private bool _nearbyShown;
+    private string _candidateQuery = string.Empty;
+
     private enum MainTab { Scenes, Settings }
+
+    /// <summary>Contexte de la section participants : avant le démarrage ou pendant la scène.</summary>
+    private enum ParticipantContext { BeforeStart, DuringScene }
 
     /// <summary>Initialise une nouvelle instance de la fenêtre principale.</summary>
     /// <param name="plugin">Plugin propriétaire, pour lire l'état et exécuter les actions.</param>
@@ -160,13 +174,30 @@ public sealed class MainWindow : Window
                 recorder.BufferedCount) + "###include_recent";
             ImGui.Checkbox(includeLabel, ref _includeRecent);
 
+            // Choix des participants avant le démarrage (fenêtre uniquement :
+            // /scenelog start reste en « Tout le monde »).
+            DrawParticipantsSection(
+                _pendingMode,
+                _pendingParticipants,
+                setMode: m => _pendingMode = m,
+                add: s =>
+                {
+                    if (!_pendingParticipants.Any(p => p.Matches(s)))
+                        _pendingParticipants.Add(s);
+                },
+                remove: s => _pendingParticipants.RemoveAll(p => p.Matches(s)),
+                busy,
+                ParticipantContext.BeforeStart);
+
             DisabledButton(Strings.StartButton, busy, () =>
             {
                 var title = _startTitle;
                 var place = _startPlace;
                 var include = _includeRecent;
+                var mode = _pendingMode;
+                var participants = _pendingParticipants.ToList();
                 _plugin.RunUiAction(
-                    () => _plugin.StartScene.ExecuteAsync(title, place, include, _plugin.Configuration.Cleaning),
+                    () => _plugin.StartScene.ExecuteAsync(title, place, include, _plugin.Configuration.Cleaning, mode, participants),
                     () =>
                     {
                         // Vider le titre seulement après un démarrage réussi ; le lieu est
@@ -174,6 +205,14 @@ public sealed class MainWindow : Window
                         _startTitle = string.Empty;
                         _placeTouched = false;
                         RefreshStartPlace();
+                        // Sélection d'avant-démarrage vidée : la scène suivante repart
+                        // sur « Tout le monde ».
+                        _pendingMode = ParticipantMode.Everyone;
+                        _pendingParticipants.Clear();
+                        _partyShown = false;
+                        _nearbyShown = false;
+                        _partyCandidates = [];
+                        _nearbyCandidates = [];
                         _plugin.NotifySceneStarted();
                     });
             });
@@ -191,6 +230,209 @@ public sealed class MainWindow : Window
 
         ImGui.SameLine();
         DisabledButton(Strings.StopButton, busy, () => _plugin.RunUiAction(() => _plugin.StopScene.ExecuteAsync(), RequestLoad));
+
+        // Choix des participants pendant la scène : effet immédiat, et UpdateCurrentScene
+        // puis EnqueueScene (via le use case) pour que le choix survive à un crash.
+        if (scene is not null)
+        {
+            DrawParticipantsSection(
+                scene.ParticipantMode,
+                scene.SelectedParticipants,
+                setMode: m => ApplySelection(m, scene.SelectedParticipants),
+                add: s =>
+                {
+                    var list = scene.SelectedParticipants.ToList();
+                    if (!list.Any(p => p.Matches(s)))
+                        list.Add(s);
+                    ApplySelection(ParticipantMode.Selected, list);
+                },
+                remove: s => ApplySelection(
+                    scene.ParticipantMode,
+                    scene.SelectedParticipants.Where(p => !p.Matches(s)).ToList()),
+                busy,
+                ParticipantContext.DuringScene);
+        }
+    }
+
+    /// <summary>Applique un changement de participants à la scène active (use case).
+    /// Le joueur local est transmis pour le préremplissage Everyone → Selected.</summary>
+    private void ApplySelection(ParticipantMode mode, IReadOnlyList<Speaker> participants)
+        => _plugin.RunUiAction(() => _plugin.UpdateSceneSelection.ExecuteAsync(mode, participants, _plugin.GetLocalPlayerSpeaker()));
+
+    // ---------------------------------------------------------------- Participants (lot 5.3)
+
+    /// <summary>
+    /// Section « Participants enregistrés » : combo de mode, liste des choisis (le joueur
+    /// local n'en est pas retirable), ajout depuis l'équipe, les personnages autour, les
+    /// personnes ayant parlé récemment (avant démarrage) ou hors sélection (pendant la
+    /// scène). Les listes de candidats sont lues sur le fil du jeu AU CLIC SEULEMENT
+    /// (bouton d'ouverture, Actualiser), pas à chaque image.
+    /// </summary>
+    private void DrawParticipantsSection(
+        ParticipantMode mode,
+        IReadOnlyList<Speaker> participants,
+        Action<ParticipantMode> setMode,
+        Action<Speaker> add,
+        Action<Speaker> remove,
+        bool busy,
+        ParticipantContext context)
+    {
+        ImGui.Text(Strings.ParticipantsHeader);
+
+        var modeLabel = mode == ParticipantMode.Everyone ? Strings.ModeEveryoneLabel : Strings.ModeSelectedLabel;
+        if (ImGui.BeginCombo(Strings.ParticipantsComboLabel, modeLabel))
+        {
+            if (ImGui.Selectable(Strings.ModeEveryoneLabel, mode == ParticipantMode.Everyone))
+                setMode(ParticipantMode.Everyone);
+            if (ImGui.Selectable(Strings.ModeSelectedLabel, mode == ParticipantMode.Selected))
+                setMode(ParticipantMode.Selected);
+            ImGui.EndCombo();
+        }
+
+        if (mode != ParticipantMode.Selected)
+            return;
+
+        // Démarrer en Selected avec une liste vide est permis : seul le joueur local
+        // est enregistré, et la fenêtre le signale.
+        if (participants.Count == 0)
+            ImGui.TextWrapped(Strings.OnlyLocalHint);
+
+        var local = _plugin.GetLocalPlayerSpeaker();
+
+        // COPIE : avant le démarrage, remove modifie _pendingParticipants pendant
+        // l'énumération (« Collection was modified » dans Draw()).
+        foreach (var participant in participants.ToList())
+        {
+            ImGui.PushID($"part-{participant.Key}");
+            var isLocal = participant.Matches(local);
+            ImGui.Text(isLocal ? $"{participant.Key} {Strings.LocalPlayerTag}" : participant.Key);
+            if (!isLocal)
+            {
+                ImGui.SameLine();
+                DisabledButton(Strings.RemoveButton, busy, () => remove(participant));
+            }
+            ImGui.PopID();
+        }
+
+        DrawCandidateSources(participants, add, busy);
+
+        if (context == ParticipantContext.DuringScene)
+            DrawOutOfSelection(add, busy);
+        else
+            DrawRecentBufferSpeakers(participants, add, busy);
+    }
+
+    /// <summary>Sources d'ajout : équipe et personnages autour, lus au clic seulement.</summary>
+    private void DrawCandidateSources(IReadOnlyList<Speaker> chosen, Action<Speaker> add, bool busy)
+    {
+        var local = _plugin.GetLocalPlayerSpeaker();
+
+        if (ImGui.Button(Strings.PartyCandidatesButton))
+        {
+            // Lecture sur le fil du jeu, au clic seulement.
+            _partyCandidates = _plugin.GetPartyMembers();
+            _partyShown = !_partyShown;
+            if (!_partyShown)
+                _partyCandidates = [];
+        }
+
+        ImGui.SameLine();
+        if (ImGui.Button(Strings.NearbyCandidatesButton))
+        {
+            _nearbyShown = !_nearbyShown;
+            _nearbyCandidates = _nearbyShown ? _plugin.GetNearbyPlayers() : [];
+        }
+
+        if (_partyShown || _nearbyShown)
+        {
+            ImGui.InputText(Strings.SearchLabel, ref _candidateQuery, 100);
+
+            if (_nearbyShown && ImGui.Button(Strings.RefreshButton))
+                _nearbyCandidates = _plugin.GetNearbyPlayers();
+        }
+
+        if (_partyShown)
+            DrawCandidateList(
+                "party",
+                PlayerCatalog.FilterParty(_partyCandidates, local, chosen, _candidateQuery),
+                add, busy);
+
+        if (_nearbyShown)
+            DrawCandidateList(
+                "nearby",
+                PlayerCatalog.FilterNearby(_nearbyCandidates, local, chosen, _candidateQuery),
+                add, busy);
+    }
+
+    private void DrawCandidateList(string id, IReadOnlyList<PlayerCandidate> candidates, Action<Speaker> add, bool busy)
+    {
+        // Hauteur fixe : la liste défile sans pousser les commandes hors de la fenêtre.
+        if (ImGui.BeginChild($"##cand_{id}", new Vector2(0, 150), true))
+        {
+            if (candidates.Count == 0)
+            {
+                ImGui.Text(Strings.NoCandidateLabel);
+            }
+            else
+            {
+                foreach (var candidate in candidates)
+                {
+                    ImGui.PushID($"cand-{candidate.Name}-{candidate.World}");
+                    var label = candidate.World is null ? candidate.Name : $"{candidate.Name}@{candidate.World}";
+                    if (candidate.Distance is not null)
+                        label += $" ({candidate.Distance.Value:0} m)";
+                    ImGui.Text(label);
+                    ImGui.SameLine();
+                    DisabledButton(Strings.AddButton, busy, () => add(new Speaker(candidate.Name, candidate.World)));
+                    ImGui.PopID();
+                }
+            }
+        }
+        ImGui.EndChild();
+    }
+
+    /// <summary>
+    /// Source « Ont parlé récemment » (avant le démarrage) : noms distincts du tampon,
+    /// du plus récent au plus ancien. Le recorder exclut le joueur local ; la sélection
+    /// d'avant-démarrage vivant dans la fenêtre, les personnes déjà choisies sont
+    /// filtrées ici.
+    /// </summary>
+    private void DrawRecentBufferSpeakers(IReadOnlyList<Speaker> chosen, Action<Speaker> add, bool busy)
+    {
+        var recent = _plugin.Recorder.RecentBufferSpeakers
+            .Where(s => !chosen.Any(p => p.Matches(s)))
+            .ToList();
+        if (recent.Count == 0)
+            return;
+
+        ImGui.Text(Strings.RecentSpeakersHeader);
+        foreach (var speaker in recent)
+        {
+            ImGui.PushID($"recent-{speaker.Key}");
+            ImGui.Text(speaker.Key);
+            ImGui.SameLine();
+            DisabledButton(Strings.AddButton, busy, () => add(speaker));
+            ImGui.PopID();
+        }
+    }
+
+    /// <summary>Personnes ayant parlé hors sélection : noms en mémoire seulement.</summary>
+    private void DrawOutOfSelection(Action<Speaker> add, bool busy)
+    {
+        var outOfSelection = _plugin.Recorder.OutOfSelectionSpeakers;
+        if (outOfSelection.Count == 0)
+            return;
+
+        ImGui.Text(Strings.OutOfSelectionHeader);
+        ImGui.TextWrapped(Strings.OutOfSelectionHint);
+        foreach (var speaker in outOfSelection)
+        {
+            ImGui.PushID($"oos-{speaker.Key}");
+            ImGui.Text(speaker.Key);
+            ImGui.SameLine();
+            DisabledButton(Strings.AddButton, busy, () => add(speaker));
+            ImGui.PopID();
+        }
     }
 
     // ---------------------------------------------------------------- Scènes interrompues

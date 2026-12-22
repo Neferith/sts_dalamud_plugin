@@ -9,9 +9,11 @@ using Dalamud.Plugin.Services;
 using Lumina.Excel.Sheets;
 using SceneLog.Chat;
 using SceneLog.Domain.Capture;
+using SceneLog.Domain.Models;
 using SceneLog.Domain.Repositories;
 using SceneLog.Domain.Services;
 using SceneLog.Domain.UseCases;
+using SceneLog.Players;
 using SceneLog.Repository;
 using SceneLog.Resources;
 using SceneLog.Services;
@@ -42,10 +44,13 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IDtrBar DtrBar { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
+    [PluginService] internal static IObjectTable ObjectTable { get; private set; } = null!;
+    [PluginService] internal static IPartyList PartyList { get; private set; } = null!;
 
     private readonly WindowSystem _windowSystem = new("SceneLog");
     private readonly MainWindow _mainWindow;
     private readonly ChatCaptureService _captureService;
+    private readonly GamePlayerReader _playerReader;
     private readonly SceneRecorder _recorder;
     private readonly FileSceneRepository _repository;
     private readonly SceneWriter _writer;
@@ -91,6 +96,8 @@ public sealed class Plugin : IDalamudPlugin
     public IRenameSceneUseCase RenameScene { get; }
     /// <summary>Supprime une scène de la bibliothèque.</summary>
     public IDeleteSceneUseCase DeleteScene { get; }
+    /// <summary>Modifie le choix des participants de la scène en cours.</summary>
+    public IUpdateSceneSelectionUseCase UpdateSceneSelection { get; }
 
     /// <summary>Initialise le plugin : stockage, enregistreur, writer, use cases, UI, DTR.</summary>
     public Plugin()
@@ -111,8 +118,10 @@ public sealed class Plugin : IDalamudPlugin
         FinishInterruptedScene = new FinishInterruptedSceneUseCase(_repository, _writer, _recorder);
         RenameScene = new RenameSceneUseCase(_repository, _writer, _recorder);
         DeleteScene = new DeleteSceneUseCase(_writer, _recorder);
+        UpdateSceneSelection = new UpdateSceneSelectionUseCase(_recorder, _writer);
 
         _captureService = new ChatCaptureService(ChatGui, PlayerState, _recorder, () => Configuration.GetEnabledChannels(), Log);
+        _playerReader = new GamePlayerReader(ObjectTable, PartyList, Log);
         _mainWindow = new MainWindow(this);
         _windowSystem.AddWindow(_mainWindow);
 
@@ -214,6 +223,25 @@ public sealed class Plugin : IDalamudPlugin
         Configuration.Save();
     }
 
+    /// <summary>
+    /// Joueur local, pour les comparaisons de personnes hors de l'enregistreur
+    /// (interface uniquement). Lu sur le fil du jeu.
+    /// </summary>
+    public Speaker GetLocalPlayerSpeaker() => new(
+        PlayerState.CharacterName ?? string.Empty,
+        PlayerState.HomeWorld.ValueNullable?.Name.ExtractText());
+
+    /// <summary>
+    /// Joueurs autour, lus sur le fil du jeu, AU CLIC SEULEMENT (ouverture de la liste,
+    /// bouton Actualiser). Copies pures, aucune référence aux objets du jeu conservée.
+    /// </summary>
+    public IReadOnlyList<PlayerCandidate> GetNearbyPlayers() => _playerReader.ReadNearbyPlayers();
+
+    /// <summary>
+    /// Membres de l'équipe, lus sur le fil du jeu, au clic seulement. Copies pures.
+    /// </summary>
+    public IReadOnlyList<PlayerCandidate> GetPartyMembers() => _playerReader.ReadPartyMembers();
+
     private void OnCommand(string command, string args)
     {
         var trimmed = args.Trim();
@@ -224,7 +252,10 @@ public sealed class Plugin : IDalamudPlugin
         switch (verb)
         {
             case "start":
-                RunCommand(() => StartScene.ExecuteAsync(rest, GetCurrentPlace(), includeRecentBuffer: false, Configuration.Cleaning), NotifySceneStarted);
+                // La commande reste en « Tout le monde » : le mode Selected se règle
+                // dans la fenêtre, avant de cliquer sur Démarrer.
+                RunCommand(() => StartScene.ExecuteAsync(rest, GetCurrentPlace(), includeRecentBuffer: false, Configuration.Cleaning,
+                    ParticipantMode.Everyone, []), NotifySceneStarted);
                 break;
             case "pause":
                 RunCommand(() => PauseScene.ExecuteAsync());

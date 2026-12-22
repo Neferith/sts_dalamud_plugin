@@ -38,6 +38,12 @@ public sealed class Scene
     /// <summary>Canaux masqués dans la vue nettoyée. Vide par défaut (tout est visible).</summary>
     public HashSet<SceneChannel> ExcludedChannels { get; set; } = [];
 
+    /// <summary>Mode de choix des participants. Everyone par défaut (anciens fichiers inclus).</summary>
+    public ParticipantMode ParticipantMode { get; set; } = ParticipantMode.Everyone;
+
+    /// <summary>Participants choisis en mode Selected. Le joueur local est toujours enregistré.</summary>
+    public List<Speaker> SelectedParticipants { get; set; } = [];
+
     /// <summary>Alias d'affichage : clé du locuteur → nom affiché.</summary>
     public Dictionary<string, string> Aliases { get; set; } = [];
 
