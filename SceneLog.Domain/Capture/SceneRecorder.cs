@@ -323,6 +323,7 @@ public sealed class SceneRecorder
         EntryCount = source.EntryCount,
         Speakers = new List<Speaker>(source.Speakers),
         ExcludedSpeakers = new HashSet<string>(source.ExcludedSpeakers),
+        ExcludedChannels = new HashSet<SceneChannel>(source.ExcludedChannels),
         Aliases = new Dictionary<string, string>(source.Aliases),
         Overrides = new Dictionary<int, EntryOverride>(source.Overrides),
         Cleaning = source.Cleaning.Copy(),

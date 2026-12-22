@@ -35,6 +35,9 @@ public sealed class Scene
     /// <summary>Clés (<see cref="Speaker.Key"/>) des participants masqués dans la vue nettoyée.</summary>
     public HashSet<string> ExcludedSpeakers { get; set; } = [];
 
+    /// <summary>Canaux masqués dans la vue nettoyée. Vide par défaut (tout est visible).</summary>
+    public HashSet<SceneChannel> ExcludedChannels { get; set; } = [];
+
     /// <summary>Alias d'affichage : clé du locuteur → nom affiché.</summary>
     public Dictionary<string, string> Aliases { get; set; } = [];
 

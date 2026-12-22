@@ -22,6 +22,7 @@ public sealed class FileSceneRepositoryTests
         EntryCount = 2,
         Speakers = [Alice, new Speaker("Bob", null)],
         ExcludedSpeakers = ["Bob"],
+        ExcludedChannels = [SceneChannel.Party],
         Aliases = { ["Alice@MondeA"] = "Ali" },
         Overrides = { [1] = EntryOverride.Hide },
         Cleaning = new CleaningOptions { KeepRolls = false, CleanSimpleParentheses = true },
@@ -52,11 +53,47 @@ public sealed class FileSceneRepositoryTests
         loaded.EntryCount.Should().Be(2);
         loaded.Speakers.Should().BeEquivalentTo(scene.Speakers);
         loaded.ExcludedSpeakers.Should().BeEquivalentTo("Bob");
+        loaded.ExcludedChannels.Should().BeEquivalentTo(new[] { SceneChannel.Party });
         loaded.Aliases.Should().Equal(scene.Aliases);
         loaded.Overrides.Should().Equal(scene.Overrides);
         loaded.Cleaning.KeepRolls.Should().BeFalse();
         loaded.Cleaning.CleanSimpleParentheses.Should().BeTrue();
         File.Exists(System.IO.Path.Combine(temp.SceneDir(scene.Id), "scene.json")).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task LoadScene_OldFileWithoutExcludedChannels_ReadsEmptyList()
+    {
+        using var temp = new TempDirectory();
+        var repo = new FileSceneRepository(temp.Path);
+        var id = Guid.NewGuid();
+        Directory.CreateDirectory(temp.SceneDir(id));
+
+        // scene.json écrit avant l'ajout d'ExcludedChannels : le champ est absent.
+        var json = """
+        {
+          "SchemaVersion": 1,
+          "Id": "ID_PLACEHOLDER",
+          "Title": "Ancienne scène",
+          "Place": "",
+          "StartedAt": "2026-12-21T20:00:00+00:00",
+          "EndedAt": "2026-12-21T21:00:00+00:00",
+          "Status": "Finished",
+          "EntryCount": 0,
+          "Speakers": [],
+          "ExcludedSpeakers": [],
+          "Aliases": {},
+          "Overrides": {},
+          "Cleaning": { "KeepRolls": true, "CleanSimpleParentheses": false }
+        }
+        """.Replace("ID_PLACEHOLDER", id.ToString());
+        await File.WriteAllTextAsync(System.IO.Path.Combine(temp.SceneDir(id), "scene.json"), json);
+
+        var loaded = await repo.LoadSceneAsync(id);
+
+        loaded.Should().NotBeNull();
+        loaded!.Title.Should().Be("Ancienne scène");
+        loaded.ExcludedChannels.Should().BeEmpty();
     }
 
     [Fact]

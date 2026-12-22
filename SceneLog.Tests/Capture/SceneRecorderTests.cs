@@ -319,6 +319,7 @@ public sealed class SceneRecorderTests
         copy.Title = "Modifié";
         copy.Speakers.Add(new Speaker("Intrus", null));
         copy.ExcludedSpeakers.Add("X");
+        copy.ExcludedChannels.Add(SceneChannel.Party);
         copy.Aliases["k"] = "v";
         copy.Overrides[1] = EntryOverride.Hide;
         copy.Cleaning.KeepRolls = false;
@@ -328,10 +329,25 @@ public sealed class SceneRecorderTests
         fresh.Title.Should().Be("Original");
         fresh.Speakers.Select(s => s.Key).Should().BeEquivalentTo("Alice@MondeA");
         fresh.ExcludedSpeakers.Should().BeEmpty();
+        fresh.ExcludedChannels.Should().BeEmpty();
         fresh.Aliases.Should().BeEmpty();
         fresh.Overrides.Should().BeEmpty();
         fresh.Cleaning.KeepRolls.Should().BeTrue();
         fresh.EntryCount.Should().Be(1);
+    }
+
+    [Fact]
+    public void CurrentScene_CopiesExcludedChannels_DeepCopy()
+    {
+        var (recorder, _) = MakeRecorder();
+        recorder.Start("Scène", "Lieu", includeRecentBuffer: false);
+        recorder.UpdateCurrentScene(s => s.ExcludedChannels.Add(SceneChannel.Party));
+
+        var copy = recorder.CurrentScene!;
+        copy.ExcludedChannels.Should().BeEquivalentTo(new[] { SceneChannel.Party });
+
+        copy.ExcludedChannels.Clear();
+        recorder.CurrentScene!.ExcludedChannels.Should().BeEquivalentTo(new[] { SceneChannel.Party });
     }
 
     [Fact]

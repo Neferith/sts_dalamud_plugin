@@ -12,12 +12,6 @@ public static class Strings
     /// <summary>Texte affiché dans la fenêtre tant qu'aucune scène n'est en cours.</summary>
     public const string MainWindowPlaceholder = "Aucune scène en cours. \"/scenelog start [titre]\" pour démarrer.";
 
-    /// <summary>Libellé affiché quand la sonde de chat est active.</summary>
-    public const string ProbeActive = "Sonde active";
-
-    /// <summary>Libellé affiché quand la sonde de chat est inactive.</summary>
-    public const string ProbeInactive = "Sonde inactive";
-
     /// <summary>Préfixe de l'indicateur DTR en enregistrement (suivi de la durée).</summary>
     public const string DtrRecordingPrefix = "REC ";
 
@@ -34,5 +28,9 @@ public static class Strings
     public const string EntriesLabel = "Entrées";
 
     /// <summary>Aide de la commande /scenelog.</summary>
-    public const string CommandHelp = "Ouvre/ferme SceneLog. \"/scenelog start [titre]\" démarre une scène, \"pause\", \"resume\", \"stop\" la pilotent. \"/scenelog probe\" bascule la sonde de chat (temporaire).";
+    public const string CommandHelp = "Ouvre/ferme SceneLog. \"/scenelog start [titre]\" démarre une scène, \"pause\", \"resume\", \"stop\" la pilotent.";
+
+    /// <summary>Avertissement affiché quand des noms de canaux connus sont absents de XivChatType.</summary>
+    public const string UnknownChannelsWarning = "Canaux de chat inconnus de cette version de Dalamud :";
+
 }

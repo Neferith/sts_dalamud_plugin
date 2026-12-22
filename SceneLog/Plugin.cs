@@ -1,5 +1,6 @@
 using Dalamud.Game.Command;
 using Dalamud.Game.Gui.Dtr;
+using Dalamud.Game.Text;
 using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
@@ -15,6 +16,8 @@ using SceneLog.Resources;
 using SceneLog.Services;
 using SceneLog.Windows;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 
 namespace SceneLog;
@@ -41,13 +44,14 @@ public sealed class Plugin : IDalamudPlugin
 
     private readonly WindowSystem _windowSystem = new("SceneLog");
     private readonly MainWindow _mainWindow;
-    private readonly ChatProbeService _probeService;
+    private readonly ChatCaptureService _captureService;
     private readonly SceneRecorder _recorder;
     private readonly FileSceneRepository _repository;
     private readonly SceneWriter _writer;
     private readonly IDtrBarEntry _dtrEntry;
 
     private string? _lastCommandError;
+    private string? _startupWarning;
     private string _lastDtrText = string.Empty;
     private RecorderState _lastDtrState = RecorderState.Idle;
     private int _lastDtrUpdateMs;
@@ -61,11 +65,11 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>File d'écriture (métadonnées et flush disque).</summary>
     public ISceneWriteQueue WriteQueue => _writer;
 
-    /// <summary>Sonde de chat temporaire (retirée au lot 3.2).</summary>
-    public ChatProbeService Probe => _probeService;
-
     /// <summary>Dernière erreur de commande, affichée dans la fenêtre.</summary>
     public string? LastCommandError => _lastCommandError;
+
+    /// <summary>Avertissement de démarrage (noms de canaux inconnus de Dans), affiché dans la fenêtre.</summary>
+    public string? StartupWarning => _startupWarning;
 
     /// <summary>Démarre une scène.</summary>
     public IStartSceneUseCase StartScene { get; }
@@ -86,6 +90,7 @@ public sealed class Plugin : IDalamudPlugin
     public Plugin()
     {
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        ValidateChannelNames();
 
         _repository = new FileSceneRepository(PluginInterface.ConfigDirectory.FullName);
         _recorder = new SceneRecorder(TimeProvider.System, Configuration.GetClampedBufferMinutes());
@@ -99,7 +104,7 @@ public sealed class Plugin : IDalamudPlugin
         ResumeInterruptedScene = new ResumeInterruptedSceneUseCase(_recorder, _writer, _repository);
         FinishInterruptedScene = new FinishInterruptedSceneUseCase(_repository, _writer, _recorder);
 
-        _probeService = new ChatProbeService(ChatGui, PlayerState, Log);
+        _captureService = new ChatCaptureService(ChatGui, PlayerState, _recorder, () => Configuration.GetEnabledChannels(), Log);
         _mainWindow = new MainWindow(this);
         _windowSystem.AddWindow(_mainWindow);
 
@@ -125,8 +130,8 @@ public sealed class Plugin : IDalamudPlugin
     /// </remarks>
     public void Dispose()
     {
-        // 1. Arrêter de recevoir les messages (la sonde tant que la capture 3.2 n'est pas là).
-        _probeService.Dispose();
+        // 1. Arrêter de recevoir les messages.
+        _captureService.Dispose();
 
         // 2. Retirer l'interface.
         Framework.Update -= OnFrameworkUpdate;
@@ -142,6 +147,22 @@ public sealed class Plugin : IDalamudPlugin
 
         // 4. Dernier flush du writer (3 s maximum).
         _writer.Dispose();
+    }
+
+    /// <summary>
+    /// Vérifie au démarrage que chaque nom connu de <see cref="ChatMessageMapper.MapChannel"/>
+    /// existe encore dans <see cref="XivChatType"/> (le mapping se fait par nom). Sinon :
+    /// avertissement dans le log et dans la fenêtre.
+    /// </summary>
+    private void ValidateChannelNames()
+    {
+        var existing = new HashSet<string>(Enum.GetNames(typeof(XivChatType)));
+        var missing = ChatMessageMapper.KnownChannelNames.Where(n => !existing.Contains(n)).ToList();
+        if (missing.Count == 0)
+            return;
+
+        _startupWarning = $"{Strings.UnknownChannelsWarning} {string.Join(", ", missing)}";
+        Log.Warning("[SceneLog] {0}", _startupWarning);
     }
 
     /// <summary>
@@ -192,9 +213,6 @@ public sealed class Plugin : IDalamudPlugin
 
         switch (verb)
         {
-            case "probe":
-                _probeService.Toggle();
-                break;
             case "start":
                 RunCommand(() => StartScene.ExecuteAsync(rest, GetCurrentPlace(), includeRecentBuffer: false, Configuration.Cleaning));
                 break;

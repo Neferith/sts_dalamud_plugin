@@ -105,6 +105,7 @@ public sealed class Scene   // métadonnées et réglages, SANS les entrées
     public int EntryCount { get; set; }
     public List<Speaker> Speakers { get; set; } = [];
     public HashSet<string> ExcludedSpeakers { get; set; } = [];        // Speaker.Key
+    public HashSet<SceneChannel> ExcludedChannels { get; set; } = [];   // canaux masqués dans la vue nettoyée
     public Dictionary<string, string> Aliases { get; set; } = [];      // Key → nom affiché
     public Dictionary<int, EntryOverride> Overrides { get; set; } = [];
     public CleaningOptions Cleaning { get; set; } = new();
@@ -132,7 +133,7 @@ public sealed class Scene   // métadonnées et réglages, SANS les entrées
 - S'abonner à `IChatGui.ChatMessageUnhandled` (`void Handler(IChatMessage message)`) : on ignore ainsi ce qu'un autre plugin a masqué. **Se désabonner au `Dispose`.**
 - L'objet `IChatMessage` est **réutilisé** par Dalamud. Extraire tout le texte de façon synchrone dans le handler ; ne jamais le garder ni le passer à une `Task`.
 - Une exception du handler ne doit jamais remonter : `try/catch` + log **sans le texte du message**.
-- `Timestamp` est un `int` (secondes Unix). S'il est ≤ 0, prendre l'heure courante.
+- `Timestamp` est un `int` (secondes Unix). **Relevés solo (22/12/2026) : il vaut 0 dans tous les cas** → prendre l'heure de réception.
 
 ### Canaux
 
@@ -152,19 +153,22 @@ Tout autre type est ignoré. Attention : `CrossLinkShell1` vaut 37, mais `2` à 
 
 ### Interlocuteur
 
-Dans l'ordre :
+`SourceKind`/`TargetKind` sont des `XivChatRelationKind` (`Dalamud.Game.Text`, clone de build de `EntityRelationKind` de FFXIVClientStructs) : `None`, `LocalPlayer`, `PartyMember`, `AllianceMember`, `OtherPlayer`…
 
-1. `Random` : `Speaker = null` (le nom est dans la phrase).
-2. `TellOutgoing` : l'expéditeur affiché est le **destinataire**. Le locuteur est le joueur local.
-3. `PlayerPayload` présent dans `Sender` : prendre `PlayerName` et `World.ValueNullable?.Name.ExtractText()`.
-4. Sinon, nettoyer `Sender.TextValue`. Si le nom est celui du joueur local : `IPlayerState.CharacterName` + `HomeWorld`.
-5. Sinon : nom nettoyé + `IPlayerState.CurrentWorld`.
+Dans l'ordre (relevés solo **et** à plusieurs) :
 
-Les messages du joueur local n'ont **pas** de `PlayerPayload`, et leur nom peut porter un préfixe de numéro d'équipe.
+1. `TellOutgoing` : le `Sender` affiché est le **destinataire** → `Speaker = joueur local` (`CharacterName` + `HomeWorld`).
+2. `Random` : `Sender` vide. Si `SourceKind == LocalPlayer` → joueur local ; sinon **premier `PlayerPayload` de `Message`**, `null` s'il n'y en a pas.
+3. `PlayerPayload` présent dans `Sender` (**confirmé** pour Say, CustomEmote, Party, TellIncoming) : `PlayerName` + `World.ValueNullable?.Name.ExtractText()`.
+4. Sinon, nom du `Sender` = textes **avant** l'icône CrossWorld éventuelle, monde = textes **après** (nettoyés). `StandardEmote` d'un autre joueur : si le Sender porte l'icône CrossWorld, ce monde **fait foi** (même si `Message` contient un `PlayerPayload`) ; sinon prendre dans `Message` le `PlayerPayload` dont le nom est celui du `Sender`.
+5. Joueur local : nom en `TextPayload` dans `Sender` (avant l'icône CrossWorld éventuelle), **précédé en équipe d'un symbole** (`\uE0E1`, `\uE091`…) → comparer **après nettoyage** ; `Speaker = CharacterName + HomeWorld`.
+6. Sinon : nom nettoyé + monde du Sender s'il est connu (icône CrossWorld), sinon `CurrentWorld` en dernier recours.
 
 ### Texte
 
-`TextSanitizer` retire les caractères privés du jeu (`U+E000`–`U+F8FF`) et les caractères de contrôle, puis réduit les espaces multiples. Il conserve accents, guillemets, tirets et apostrophes **tels quels**. Un texte vide après nettoyage n'est pas enregistré.
+Le texte est construit **payload par payload** depuis `Message` (pas `TextValue`) : tout payload portant du texte lisible (`ITextProvider` : `TextPayload`, `AutoTranslatePayload`, `NewLinePayload`, `SeHyphenPayload`…) → son texte ; `IconPayload` **CrossWorld** (`BitmapFontIcon.CrossWorld`) → « `@` » à sa place, sinon nom et monde seraient collés — **non observé en jeu, à tester** ; autres icônes (dé…) et `PlayerPayload` → rien (le nom est porté par le payload texte voisin).
+
+Puis `TextSanitizer` retire les caractères privés du jeu (`U+E000`–`U+F8FF` : marqueurs d'auto-traduction `\uE040`/`\uE041`, symboles d'équipe) et les caractères de contrôle (`\r` `\n` `\t` → espace), puis réduit les espaces multiples. Il conserve accents, guillemets, tirets et apostrophes **tels quels**. Un texte vide après nettoyage n'est pas enregistré.
 
 ### Jets STS
 
@@ -210,7 +214,7 @@ public sealed record SceneLine(
     IReadOnlyList<int> SourceIds, DateTimeOffset At, SceneChannel Channel,
     Speaker? Speaker, string DisplayName, string Text, bool IsRoll);
 
-public enum HiddenReason { Manual, ExcludedSpeaker, OutOfCharacter, RollsDisabled }
+public enum HiddenReason { Manual, ExcludedSpeaker, ExcludedChannel, OutOfCharacter, RollsDisabled }
 public sealed record HiddenEntry(int Id, HiddenReason Reason);
 public sealed record CleanedScene(
     IReadOnlyList<SceneLine> Lines, IReadOnlyList<HiddenEntry> Hidden);
@@ -218,11 +222,12 @@ public sealed record CleanedScene(
 
 Ordre des étapes :
 
-1. **Choix manuel.** `Hide` masque. `Show` garde le texte brut et saute les étapes 2 à 4, mais la ligne peut être recollée.
+1. **Choix manuel.** `Hide` masque. `Show` garde le texte brut et saute les étapes 2 à 5, mais la ligne peut être recollée.
 2. **Participants exclus.**
-3. **Jets**, si l'option « garder les jets » est désactivée.
-4. **HRP.**
-5. **Recollage.**
+3. **Canaux exclus.** `Scene.ExcludedChannels` masque tout le canal (raison `ExcludedChannel`). Vide par défaut ; un ancien `scene.json` sans ce champ se lit avec une liste vide (SchemaVersion reste à 1).
+4. **Jets**, si l'option « garder les jets » est désactivée.
+5. **HRP.**
+6. **Recollage.**
 
 ### HRP
 
@@ -230,11 +235,12 @@ Ordre des étapes :
 |---|---|
 | `((je reviens))` | masqué |
 | `Elle sourit. ((brb))` | `Elle sourit.` |
-| `((message long` puis, même personne et même canal, `la suite))` en 60 s ou moins | les deux masqués |
+| `((message long` puis, même personne et même canal, `la suite))` en 60 s ou moins | les deux masqués **ainsi que les messages intermédiaires de la même personne, du même canal et du même index** |
 | `((jamais refermé` | texte retiré à partir de `((` ; les messages suivants sont intacts |
-| `je reviens ))` sans ouverture | masqué |
+| `je reviens ))` sans ouverture | masqué — **sauf** si ces parenthèses ferment des « ( » simples restés ouverts dans le même message (ex. « Elle sourit (un peu (beaucoup)) » reste intact) |
 | `haha :))` ou `:((` | **intact** : `((` et `))` sont ignorés après `:` `;` `=` `^` |
-| `(elle hésite)` | intact, sauf option « parenthèses simples », désactivée par défaut |
+| `(elle hésite)` | intact |
+| `(Fais une émote)` | **masqué** si l'option « parenthèses simples » est activée (**activée par défaut**) : le message est entièrement entouré d'UN groupe « ( … ) » dont la première parenthèse se ferme sur la dernière — typiquement de l'OOC. Chaque parenthèse compte ; un smiley (précédé de `:` `;` `=` `^`) ne compte pas, **sauf s'il termine le message avec un seul groupe ouvert : il le ferme** (« (merci :) » masqué, « (a) texte :) » intact). Une parenthèse dans une phrase reste intacte ; « (1/3) » ou « (suite) » seuls ne sont pas du HRP |
 
 Une entrée dont il ne reste rien est masquée avec `OutOfCharacter`.
 
@@ -242,13 +248,13 @@ Une entrée dont il ne reste rien est masquée avec `OutOfCharacter`.
 
 Deux messages se recollent s'ils ont la **même personne**, le **même canal**, **120 secondes d'écart au plus**, et l'un de ces indices :
 
-1. Numérotation qui se suit : `(1/3)` puis `(2/3)`, ou `1/3` puis `2/3`, en début ou en fin de texte, même total.
+1. Numérotation qui se suit : `(1/3)` puis `(2/3)`, ou `1/3` puis `2/3`, en début ou en fin de texte, même total. **Valide seulement si 1 ≤ n ≤ total** (« 24/12 », une date, n'en est pas une).
 2. Le premier finit par `>`, `>>`, `→`, `+`, `[…]`, `[...]` ou `(suite)`.
 3. Le second commence par `>`, `→`, `[…]`, `[...]` ou `(suite)`.
 4. Le premier fait au moins 400 octets UTF-8 et ne finit ni par `.` `!` `?` `…`, ni par un guillemet fermant.
 
 - Des messages d'autres personnes peuvent s'intercaler. Le résultat prend la place et l'heure du **premier** morceau.
-- Les marqueurs sont retirés **seulement** des messages recollés. Jointure par une espace.
+- Les marqueurs sont retirés **seulement** des messages recollés. La numérotation n'est retirée que des morceaux recollés **grâce à elle** (un long message recollé par sa longueur garde son « 3/4 »). Jointure par une espace.
 - `…` ou `...` seuls ne sont pas des marqueurs.
 - Jamais de recollage pour les jets, `StandardEmote` et `Random`.
 - Une chaîne peut compter plus de deux messages ; l'écart se mesure entre morceaux voisins.
@@ -274,9 +280,11 @@ public interface ISceneExporter
 |---|---|
 | Say, Party, etc. | `**Eleanor** : Bonsoir.` |
 | Emote | `**Eleanor** pose son arme.` |
-| StandardEmote | `_Eleanor salue Adrila._` (le nom est déjà dans le texte) |
+| StandardEmote | `_Eleanor salue Adrila._` |
 | Jet STS | `> **Eleanor** — [STS] …` |
 | Random | `> texte du jeu` |
+
+Pour `StandardEmote` et `Random`, si le texte ne contient pas le nom du `Speaker` (ex. « Vous affichez… », « Vous jetez les dés… »), **préfixer par « `DisplayName` — »**. Ne pas réécrire la phrase. Rien à préfixer si `Speaker` est null.
 
 Le style **Journal** ajoute `[21:43]` en tête et le canal s'il n'est ni Say ni Emote. Heures en fuseau local, `TimeZoneInfo` injecté pour les tests.
 
@@ -345,7 +353,7 @@ Au premier enregistrement, un rappel unique : prévenir les autres joueurs. Bout
 
 ### Lot 6 — Lecture et nettoyage
 
-`SceneWindow` : texte nettoyé, recherche dans la scène, bascule « afficher les lignes masquées » (grisées, avec la raison), masquer et restaurer au clic droit, participants à exclure ou renommer, options de nettoyage de la scène.
+`SceneWindow` : texte nettoyé, recherche dans la scène, bascule « afficher les lignes masquées » (grisées, avec la raison), masquer et restaurer au clic droit, participants à exclure ou renommer, **canaux à masquer** (à côté des participants à exclure), options de nettoyage de la scène.
 
 - La vue nettoyée est calculée hors de `Draw()` et mise en cache. Elle n'est recalculée que si les entrées, les réglages ou les choix manuels changent. Un résultat périmé est jeté (numéro de version).
 - Seules les lignes visibles sont dessinées. Si leur hauteur varie (texte sur plusieurs lignes), mettre les hauteurs en cache par largeur de fenêtre.

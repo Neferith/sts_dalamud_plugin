@@ -7,8 +7,8 @@ using System.Numerics;
 namespace SceneLog.Windows;
 
 /// <summary>
-/// Fenêtre principale du plugin : état de la scène en cours, erreurs et état de
-/// la sonde. Les erreurs s'affichent ici, jamais dans le chat.
+/// Fenêtre principale du plugin : état de la scène en cours et erreurs.
+/// Les erreurs s'affichent ici, jamais dans le chat.
 /// </summary>
 public sealed class MainWindow : Window
 {
@@ -49,11 +49,11 @@ public sealed class MainWindow : Window
             ImGui.Text($"{Strings.EntriesLabel} : {scene?.EntryCount ?? 0}");
         }
 
-        ImGui.Text(_plugin.Probe.IsActive ? Strings.ProbeActive : Strings.ProbeInactive);
-
         // Erreurs dans la fenêtre, jamais dans le chat.
         if (!string.IsNullOrEmpty(_plugin.LastCommandError))
             ImGui.TextColored(ColError, _plugin.LastCommandError);
+        if (!string.IsNullOrEmpty(_plugin.StartupWarning))
+            ImGui.TextColored(ColError, _plugin.StartupWarning);
         if (!string.IsNullOrEmpty(_plugin.WriteQueue.LastError))
             ImGui.TextColored(ColError, _plugin.WriteQueue.LastError);
     }
