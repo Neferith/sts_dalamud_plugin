@@ -293,12 +293,7 @@ public sealed class FileSceneRepository : ISceneRepository
             Status = SceneStatus.Recording,
             StartedAt = entries[0].At,
             EntryCount = entries.Count,
-            Speakers = entries
-                .Where(e => e.Speaker is not null)
-                .Select(e => e.Speaker!)
-                .GroupBy(s => s.Key)
-                .Select(g => g.First())
-                .ToList(),
+            Speakers = SceneSpeakers.FromEntries(entries),
         };
     }
 

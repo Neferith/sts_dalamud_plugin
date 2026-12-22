@@ -17,6 +17,15 @@ public sealed class RecordingSceneRepository : ISceneRepository
     public int MaxConcurrency { get; private set; }
     public TimeSpan AppendDelay { get; set; } = TimeSpan.Zero;
 
+    /// <summary>Trace partagée optionnelle pour vérifier l'ordre avec d'autres fakes.</summary>
+    public List<string>? Trace { get; set; }
+
+    private void Record(string call)
+    {
+        Calls.Add(call);
+        Trace?.Add(call);
+    }
+
     public async Task AppendEntriesAsync(Guid sceneId, IReadOnlyList<SceneEntry> entries)
     {
         var concurrent = Interlocked.Increment(ref _currentConcurrency);
@@ -30,7 +39,7 @@ public sealed class RecordingSceneRepository : ISceneRepository
 
             lock (Calls)
             {
-                Calls.Add($"Append:{sceneId}:{string.Join(",", entries.Select(e => e.Id))}");
+                Record($"Append:{sceneId}:{string.Join(",", entries.Select(e => e.Id))}");
                 if (!Entries.TryGetValue(sceneId, out var list))
                     Entries[sceneId] = list = [];
                 list.AddRange(entries);
@@ -46,7 +55,7 @@ public sealed class RecordingSceneRepository : ISceneRepository
     {
         lock (Calls)
         {
-            Calls.Add($"Save:{scene.Id}");
+            Record($"Save:{scene.Id}");
             Scenes[scene.Id] = scene;
         }
         return Task.CompletedTask;
@@ -55,20 +64,29 @@ public sealed class RecordingSceneRepository : ISceneRepository
     public Task<SceneLibrary> ListScenesAsync()
     {
         lock (Calls)
+        {
+            Record("ListScenes");
             return Task.FromResult(new SceneLibrary(Scenes.Values.ToList(), []));
+        }
     }
 
     public Task<Scene?> LoadSceneAsync(Guid sceneId)
     {
         lock (Calls)
+        {
+            Record($"LoadScene:{sceneId}");
             return Task.FromResult(Scenes.TryGetValue(sceneId, out var scene) ? scene : null);
+        }
     }
 
     public Task<SceneEntriesResult> LoadEntriesAsync(Guid sceneId)
     {
         lock (Calls)
+        {
+            Record($"LoadEntries:{sceneId}");
             return Task.FromResult(new SceneEntriesResult(
                 Entries.TryGetValue(sceneId, out var entries) ? entries.ToList() : [], 0));
+        }
     }
 
     public Task DeleteSceneAsync(Guid sceneId)

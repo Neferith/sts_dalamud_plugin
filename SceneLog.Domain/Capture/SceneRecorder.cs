@@ -53,6 +53,12 @@ public sealed class SceneRecorder
         get { lock (_lock) return _currentScene is null ? null : CopyScene(_currentScene); }
     }
 
+    /// <summary>Id de la scène active (Recording ou Paused), null si l'enregistreur est idle.</summary>
+    public Guid? ActiveSceneId
+    {
+        get { lock (_lock) return _state == RecorderState.Idle ? null : _currentScene?.Id; }
+    }
+
     /// <summary>Nombre d'entrées actuellement dans le tampon.</summary>
     public int BufferedCount
     {
@@ -214,12 +220,7 @@ public sealed class SceneRecorder
             var copy = CopyScene(scene);
             copy.Status = SceneStatus.Recording;
             copy.EntryCount = existingEntries.Count;
-            copy.Speakers = existingEntries
-                .Where(e => e.Speaker is not null)
-                .Select(e => e.Speaker!)
-                .GroupBy(s => s.Key)
-                .Select(g => g.First())
-                .ToList();
+            copy.Speakers = SceneSpeakers.FromEntries(existingEntries);
 
             _currentScene = copy;
             _nextId = existingEntries.Count == 0 ? 1 : existingEntries.Max(e => e.Id) + 1;
@@ -324,10 +325,6 @@ public sealed class SceneRecorder
         ExcludedSpeakers = new HashSet<string>(source.ExcludedSpeakers),
         Aliases = new Dictionary<string, string>(source.Aliases),
         Overrides = new Dictionary<int, EntryOverride>(source.Overrides),
-        Cleaning = new CleaningOptions
-        {
-            KeepRolls = source.Cleaning.KeepRolls,
-            CleanSimpleParentheses = source.Cleaning.CleanSimpleParentheses,
-        },
+        Cleaning = source.Cleaning.Copy(),
     };
 }

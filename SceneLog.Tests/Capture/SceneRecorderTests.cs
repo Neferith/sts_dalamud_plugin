@@ -600,6 +600,19 @@ public sealed class SceneRecorderTests
     }
 
     [Fact]
+    public void ActiveSceneId_NullWhenIdle_ThenSetWhenRecording_ThenNullAfterStop()
+    {
+        var (recorder, _) = MakeRecorder();
+        recorder.ActiveSceneId.Should().BeNull();
+
+        recorder.Start("Scène", "Ul'dah", includeRecentBuffer: false);
+        recorder.ActiveSceneId.Should().Be(recorder.CurrentScene!.Id);
+
+        recorder.Stop();
+        recorder.ActiveSceneId.Should().BeNull();
+    }
+
+    [Fact]
     public void ResumeInterrupted_WhenNotIdle_Throws()
     {
         var (recorder, _) = MakeRecorder();

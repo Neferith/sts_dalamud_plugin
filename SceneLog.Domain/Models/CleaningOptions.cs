@@ -8,4 +8,11 @@ public sealed class CleaningOptions
 
     /// <summary>Traiter aussi les parenthèses simples « (… ) » comme du HRP. Désactivé par défaut.</summary>
     public bool CleanSimpleParentheses { get; set; } = false;
+
+    /// <summary>Retourne une copie indépendante de ces options.</summary>
+    public CleaningOptions Copy() => new()
+    {
+        KeepRolls = KeepRolls,
+        CleanSimpleParentheses = CleanSimpleParentheses,
+    };
 }

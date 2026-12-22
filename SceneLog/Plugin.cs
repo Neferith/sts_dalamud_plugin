@@ -1,39 +1,111 @@
 using Dalamud.Game.Command;
+using Dalamud.Game.Gui.Dtr;
+using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
+using Lumina.Excel.Sheets;
 using SceneLog.Chat;
+using SceneLog.Domain.Capture;
+using SceneLog.Domain.Services;
+using SceneLog.Domain.UseCases;
+using SceneLog.Repository;
 using SceneLog.Resources;
+using SceneLog.Services;
 using SceneLog.Windows;
+using System;
+using System.Threading.Tasks;
 
 namespace SceneLog;
 
 /// <summary>
 /// Point d'entrée du plugin SceneLog. Enregistre des scènes RP depuis le chat,
-/// les nettoie et les exporte. 100 % local.
+/// les nettoie et les exporte. 100 % local. Aucune I/O sur le fil du jeu :
+/// le travail disque passe par le SceneWriter, en arrière-plan.
 /// </summary>
 public sealed class Plugin : IDalamudPlugin
 {
     private const string CmdMain = "/scenelog";
+    private const string DtrTitle = "SceneLog";
 
     [PluginService] internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
     [PluginService] internal static ICommandManager CommandManager { get; private set; } = null!;
     [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
     [PluginService] internal static IPlayerState PlayerState { get; private set; } = null!;
+    [PluginService] internal static IClientState ClientState { get; private set; } = null!;
+    [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
+    [PluginService] internal static IDtrBar DtrBar { get; private set; } = null!;
+    [PluginService] internal static IFramework Framework { get; private set; } = null!;
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
 
     private readonly WindowSystem _windowSystem = new("SceneLog");
     private readonly MainWindow _mainWindow;
     private readonly ChatProbeService _probeService;
+    private readonly SceneRecorder _recorder;
+    private readonly FileSceneRepository _repository;
+    private readonly SceneWriter _writer;
+    private readonly IDtrBarEntry _dtrEntry;
 
-    /// <summary>Initialise le plugin : fenêtre, commande, sonde et branchements UI.</summary>
+    private string? _lastCommandError;
+    private string _lastDtrText = string.Empty;
+    private RecorderState _lastDtrState = RecorderState.Idle;
+    private int _lastDtrUpdateMs;
+
+    /// <summary>Configuration persistée du plugin.</summary>
+    public Configuration Configuration { get; }
+
+    /// <summary>Enregistreur de scènes.</summary>
+    public SceneRecorder Recorder => _recorder;
+
+    /// <summary>File d'écriture (métadonnées et flush disque).</summary>
+    public ISceneWriteQueue WriteQueue => _writer;
+
+    /// <summary>Sonde de chat temporaire (retirée au lot 3.2).</summary>
+    public ChatProbeService Probe => _probeService;
+
+    /// <summary>Dernière erreur de commande, affichée dans la fenêtre.</summary>
+    public string? LastCommandError => _lastCommandError;
+
+    /// <summary>Démarre une scène.</summary>
+    public IStartSceneUseCase StartScene { get; }
+    /// <summary>Met la scène en pause.</summary>
+    public IPauseSceneUseCase PauseScene { get; }
+    /// <summary>Reprend une scène en pause.</summary>
+    public IResumeSceneUseCase ResumeScene { get; }
+    /// <summary>Arrête la scène.</summary>
+    public IStopSceneUseCase StopScene { get; }
+    /// <summary>Liste les scènes interrompues.</summary>
+    public IListInterruptedScenesUseCase ListInterruptedScenes { get; }
+    /// <summary>Reprend une scène interrompue.</summary>
+    public IResumeInterruptedSceneUseCase ResumeInterruptedScene { get; }
+    /// <summary>Termine une scène interrompue.</summary>
+    public IFinishInterruptedSceneUseCase FinishInterruptedScene { get; }
+
+    /// <summary>Initialise le plugin : stockage, enregistreur, writer, use cases, UI, DTR.</summary>
     public Plugin()
     {
-        _probeService = new ChatProbeService(ChatGui, PlayerState, Log);
+        Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
 
-        _mainWindow = new MainWindow(_probeService);
+        _repository = new FileSceneRepository(PluginInterface.ConfigDirectory.FullName);
+        _recorder = new SceneRecorder(TimeProvider.System, Configuration.GetClampedBufferMinutes());
+        _writer = new SceneWriter(_repository, _recorder);
+
+        StartScene = new StartSceneUseCase(_recorder, _writer, TimeProvider.System, TimeZoneInfo.Local);
+        PauseScene = new PauseSceneUseCase(_recorder, _writer);
+        ResumeScene = new ResumeSceneUseCase(_recorder, _writer);
+        StopScene = new StopSceneUseCase(_recorder, _writer);
+        ListInterruptedScenes = new ListInterruptedScenesUseCase(_repository, _recorder);
+        ResumeInterruptedScene = new ResumeInterruptedSceneUseCase(_recorder, _writer, _repository);
+        FinishInterruptedScene = new FinishInterruptedSceneUseCase(_repository, _writer, _recorder);
+
+        _probeService = new ChatProbeService(ChatGui, PlayerState, Log);
+        _mainWindow = new MainWindow(this);
         _windowSystem.AddWindow(_mainWindow);
+
+        _dtrEntry = DtrBar.Get(DtrTitle, new SeStringBuilder().AddText(string.Empty).Build());
+        _dtrEntry.OnClick = _ => ToggleMainUi();
+        _dtrEntry.Shown = false;
 
         CommandManager.AddHandler(CmdMain, new CommandInfo(OnCommand)
         {
@@ -42,30 +114,166 @@ public sealed class Plugin : IDalamudPlugin
 
         PluginInterface.UiBuilder.Draw += DrawUi;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
+        Framework.Update += OnFrameworkUpdate;
     }
 
     /// <inheritdoc/>
+    /// <remarks>
+    /// Ordre imposé : arrêter de recevoir les messages, retirer l'interface,
+    /// mettre en file la scène active, puis disposer le writer (dernier flush).
+    /// Une déconnexion du jeu ne termine pas la scène : rien n'y est abonné.
+    /// </remarks>
     public void Dispose()
     {
+        // 1. Arrêter de recevoir les messages (la sonde tant que la capture 3.2 n'est pas là).
+        _probeService.Dispose();
+
+        // 2. Retirer l'interface.
+        Framework.Update -= OnFrameworkUpdate;
         PluginInterface.UiBuilder.Draw -= DrawUi;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
-
-        _probeService.Dispose();
         CommandManager.RemoveHandler(CmdMain);
+        _dtrEntry.Remove();
         _windowSystem.RemoveAllWindows();
+
+        // 3. Métadonnées de la scène active en file, avant la fermeture du writer.
+        if (_recorder.ActiveSceneId is not null && _recorder.CurrentScene is { } active)
+            _writer.EnqueueScene(active);
+
+        // 4. Dernier flush du writer (3 s maximum).
+        _writer.Dispose();
+    }
+
+    /// <summary>
+    /// Lieu courant, lu sur le fil du jeu. Vide si introuvable, jamais d'exception.
+    /// </summary>
+    public string GetCurrentPlace()
+    {
+        try
+        {
+            var territoryId = ClientState.TerritoryType;
+            if (territoryId == 0)
+                return string.Empty;
+
+            var sheet = DataManager.GetExcelSheet<TerritoryType>();
+            if (sheet is null)
+                return string.Empty;
+
+            var row = sheet.GetRowOrDefault(territoryId);
+            if (row is null)
+                return string.Empty;
+
+            return row.Value.PlaceName.ValueNullable?.Name.ExtractText() ?? string.Empty;
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "[SceneLog] Lieu introuvable.");
+            return string.Empty;
+        }
+    }
+
+    /// <summary>
+    /// Change la durée du tampon : applique <see cref="SceneRecorder.SetBufferMinutes"/>
+    /// (bornes et purge immédiate), puis persiste. Exception si hors bornes, sans modifier la configuration.
+    /// </summary>
+    public void SetBufferMinutes(int minutes)
+    {
+        _recorder.SetBufferMinutes(minutes);
+        Configuration.BufferMinutes = minutes;
+        Configuration.Save();
     }
 
     private void OnCommand(string command, string args)
     {
-        switch (args.Trim().ToLowerInvariant())
+        var trimmed = args.Trim();
+        var spaceIndex = trimmed.IndexOf(' ');
+        var verb = (spaceIndex < 0 ? trimmed : trimmed[..spaceIndex]).ToLowerInvariant();
+        var rest = spaceIndex < 0 ? string.Empty : trimmed[(spaceIndex + 1)..].Trim();
+
+        switch (verb)
         {
             case "probe":
                 _probeService.Toggle();
+                break;
+            case "start":
+                RunCommand(() => StartScene.ExecuteAsync(rest, GetCurrentPlace(), includeRecentBuffer: false, Configuration.Cleaning));
+                break;
+            case "pause":
+                RunCommand(() => PauseScene.ExecuteAsync());
+                break;
+            case "resume":
+                RunCommand(() => ResumeScene.ExecuteAsync());
+                break;
+            case "stop":
+                RunCommand(() => StopScene.ExecuteAsync());
                 break;
             default:
                 ToggleMainUi();
                 break;
         }
+    }
+
+    /// <summary>
+    /// Exécute une commande : le changement d'état est synchrone sur le fil du jeu,
+    /// le flush disque continue en arrière-plan. Toute erreur ouvre la fenêtre avec
+    /// le motif — jamais de message dans le chat.
+    /// </summary>
+    private void RunCommand(Func<Task> action)
+    {
+        _lastCommandError = null;
+        try
+        {
+            var task = action();
+            _ = task.ContinueWith(
+                t => Framework.RunOnTick(() => ShowError(t.Exception!.GetBaseException().Message)),
+                TaskContinuationOptions.OnlyOnFaulted);
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex.Message);
+        }
+    }
+
+    private void ShowError(string message)
+    {
+        _lastCommandError = message;
+        Log.Warning("[SceneLog] {0}", message);
+        _mainWindow.IsOpen = true;
+    }
+
+    /// <summary>
+    /// Met à jour l'indicateur DTR. Texte modifié uniquement s'il change ; durée =
+    /// temps écoulé depuis StartedAt. Recalcul limité à 2 Hz hors changement d'état.
+    /// </summary>
+    private void OnFrameworkUpdate(IFramework framework)
+    {
+        var state = _recorder.State;
+        var nowMs = Environment.TickCount;
+        var stateChanged = state != _lastDtrState;
+
+        if (!stateChanged && nowMs - _lastDtrUpdateMs < 500)
+            return;
+
+        _lastDtrState = state;
+        _lastDtrUpdateMs = nowMs;
+
+        var shown = state != RecorderState.Idle;
+        var text = string.Empty;
+        if (state != RecorderState.Idle)
+        {
+            var scene = _recorder.CurrentScene;
+            var elapsed = scene is null ? TimeSpan.Zero : DateTimeOffset.UtcNow - scene.StartedAt;
+            text = SceneLogFormat.FormatDtrText(state, elapsed);
+        }
+
+        if (text != _lastDtrText)
+        {
+            _lastDtrText = text;
+            _dtrEntry.Text = new SeStringBuilder().AddText(text).Build();
+        }
+
+        if (_dtrEntry.Shown != shown)
+            _dtrEntry.Shown = shown;
     }
 
     private void DrawUi() => _windowSystem.Draw();

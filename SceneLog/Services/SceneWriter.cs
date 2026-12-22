@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using SceneLog.Domain.Capture;
 using SceneLog.Domain.Models;
 using SceneLog.Domain.Repositories;
+using SceneLog.Domain.Services;
 
 namespace SceneLog.Services;
 
@@ -17,7 +18,7 @@ namespace SceneLog.Services;
 /// groupe réussi — jamais avant. Les entrées sont écrites avant les métadonnées :
 /// en cas de crash entre les deux, le journal fait foi. Aucun type Dalamud.
 /// </summary>
-public sealed class SceneWriter : IDisposable
+public sealed class SceneWriter : ISceneWriteQueue, IDisposable
 {
     private static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan DisposeTimeout = TimeSpan.FromSeconds(3);
@@ -44,18 +45,13 @@ public sealed class SceneWriter : IDisposable
         _loop = Task.Run(() => LoopAsync(_cts.Token));
     }
 
-    /// <summary>Dernière erreur d'écriture rencontrée, null si le dernier cycle a réussi. Pour affichage par le plugin.</summary>
+    /// <inheritdoc/>
     public string? LastError
     {
         get { lock (_lock) return _lastError; }
     }
 
-    /// <summary>
-    /// Met les métadonnées d'une scène en attente d'écriture. Seule la dernière
-    /// version envoyée pour une scène est conservée. En cas d'échec, la scène
-    /// reste en attente et sera réessayée au cycle suivant.
-    /// </summary>
-    /// <param name="scene">Instantané des métadonnées (ne plus modifier ensuite).</param>
+    /// <inheritdoc/>
     public void EnqueueScene(Scene scene)
     {
         lock (_lock)
@@ -64,8 +60,12 @@ public sealed class SceneWriter : IDisposable
         }
     }
 
-    /// <summary>Lance un cycle d'écriture immédiat (pause, arrêt).</summary>
-    public Task FlushAsync() => RunCycleAsync();
+    /// <inheritdoc/>
+    /// <remarks>
+    /// Le cycle est dispatché sur le pool de threads : aucune I/O ne s'exécute
+    /// sur le fil de l'appelant (fil du jeu), même si le sémaphore est libre.
+    /// </remarks>
+    public Task FlushAsync() => Task.Run(RunCycleAsync);
 
     /// <inheritdoc/>
     public void Dispose()
