@@ -19,21 +19,22 @@ public sealed class MarkdownExporter : ISceneExporter
 
     /// <inheritdoc/>
     public string Export(Scene scene, CleanedScene cleaned, ExportOptions options)
+        => ExportPrepared(_preparer.Prepare(scene, cleaned, options));
+
+    /// <inheritdoc/>
+    public string ExportPrepared(PreparedExport prepared)
     {
-        var prepared = _preparer.Prepare(scene, cleaned, options);
         var blocks = new List<string>();
 
-        if (options.IncludeHeader)
+        // En-tête déduit de Date (remplie seulement si l'en-tête est demandé).
+        if (prepared.Date is not null)
         {
             if (!string.IsNullOrWhiteSpace(prepared.Title))
                 blocks.Add("# " + MarkdownRender.Escape(prepared.Title, discord: false));
-            if (prepared.Date is not null)
-            {
-                blocks.Add(prepared.Place is null
-                    ? MarkdownRender.Escape(prepared.Date, discord: false)
-                    : MarkdownRender.Escape(prepared.Date, discord: false) + " — "
-                      + MarkdownRender.Escape(prepared.Place, discord: false));
-            }
+            blocks.Add(prepared.Place is null
+                ? MarkdownRender.Escape(prepared.Date, discord: false)
+                : MarkdownRender.Escape(prepared.Date, discord: false) + " — "
+                  + MarkdownRender.Escape(prepared.Place, discord: false));
             if (prepared.Participants.Count > 0)
             {
                 blocks.Add("Participants : " + string.Join(", ",

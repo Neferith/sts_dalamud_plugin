@@ -198,4 +198,45 @@ public sealed class DiscordExporterTests
         blocks[0].Should().NotEndWith("*");
         blocks[1].Should().StartWith("**");
     }
+
+    [Fact]
+    public async Task Split_EtoilesMalAppariees_FinGarantie()
+    {
+        // 5 000 caractères d'étoiles mal appariées : la découpe ne doit JAMAIS
+        // boucler sans fin. Garde-fou temporel : le test ÉCHOUE au lieu de
+        // suspendre le runner si une régression réintroduit la boucle.
+        // (a) mix « * ** » avec espaces (spec) ; (b) alternance sans espaces de
+        // marqueurs différents — c'est elle qui bouclait avant le fix CutLine.
+        var inputs = new[]
+        {
+            MixStars(withSpaces: true),
+            MixStars(withSpaces: false),
+        };
+
+        foreach (var line in inputs)
+        {
+            var task = Task.Run(() => Exporter().Split(line));
+            var finished = await Task.WhenAny(task, Task.Delay(TimeSpan.FromSeconds(10)));
+            finished.Should().Be(task, "la découpe ne doit jamais boucler sans fin");
+
+            var blocks = await task;
+            blocks.Should().OnlyContain(b => b.Length <= 1900);
+            blocks.Should().OnlyContain(b => b.Length > 0);
+            blocks.Count.Should().BeLessThan(100);
+        }
+    }
+
+    private static string MixStars(bool withSpaces)
+    {
+        var sb = new System.Text.StringBuilder();
+        var rnd = new Random(42);
+        while (sb.Length < 5000)
+        {
+            // Marqueurs différents alternés : la pile de mise en forme grandit
+            // sans jamais se vider (jamais de dépilement).
+            sb.Append(rnd.Next(2) == 0 ? "*" : "**");
+            sb.Append(withSpaces ? " " : "_");
+        }
+        return sb.ToString(0, 5000);
+    }
 }

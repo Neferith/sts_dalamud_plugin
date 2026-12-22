@@ -27,6 +27,9 @@ public class SceneSettings
     /// <summary>Rappel « prévenir les autres joueurs » déjà vu (fermé par le joueur).</summary>
     public bool ReminderSeen { get; set; }
 
+    /// <summary>Dernier dossier d'enregistrement d'un export (lot 7.2). Null = jamais choisi.</summary>
+    public string? LastExportDirectory { get; set; }
+
     /// <summary>Canaux capturés par défaut (plan § 3).</summary>
     public static HashSet<SceneChannel> DefaultEnabledChannels() => new()
     {

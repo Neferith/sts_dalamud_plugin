@@ -40,9 +40,11 @@ public sealed class HtmlExporter : ISceneExporter
 
     /// <inheritdoc/>
     public string Export(Scene scene, CleanedScene cleaned, ExportOptions options)
-    {
-        var prepared = _preparer.Prepare(scene, cleaned, options);
+        => ExportPrepared(_preparer.Prepare(scene, cleaned, options));
 
+    /// <inheritdoc/>
+    public string ExportPrepared(PreparedExport prepared)
+    {
         // Couleur des noms selon l'ordre d'apparition (jamais GetHashCode).
         var colorIndex = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var line in prepared.Lines)
@@ -56,17 +58,15 @@ public sealed class HtmlExporter : ISceneExporter
           .Append(Encode(prepared.Title))
           .Append("</title>\n<style>\n").Append(Css).Append("\n</style>\n</head>\n<body>\n");
 
-        if (options.IncludeHeader)
+        // En-tête déduit de Date (remplie seulement si l'en-tête est demandé).
+        if (prepared.Date is not null)
         {
             if (!string.IsNullOrWhiteSpace(prepared.Title))
                 sb.Append("<h1>").Append(Encode(prepared.Title)).Append("</h1>\n");
-            if (prepared.Date is not null)
-            {
-                sb.Append("<p class=\"meta\">").Append(Encode(prepared.Date));
-                if (prepared.Place is not null)
-                    sb.Append(" — ").Append(Encode(prepared.Place));
-                sb.Append("</p>\n");
-            }
+            sb.Append("<p class=\"meta\">").Append(Encode(prepared.Date));
+            if (prepared.Place is not null)
+                sb.Append(" — ").Append(Encode(prepared.Place));
+            sb.Append("</p>\n");
             if (prepared.Participants.Count > 0)
             {
                 sb.Append("<p class=\"participants\">Participants : ")

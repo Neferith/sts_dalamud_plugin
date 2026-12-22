@@ -2,6 +2,7 @@ using Dalamud.Game.Command;
 using Dalamud.Game.Gui.Dtr;
 using Dalamud.Game.Text;
 using Dalamud.Game.Text.SeStringHandling;
+using Dalamud.Interface.ImGuiFileDialog;
 using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
 using Dalamud.Plugin;
@@ -9,7 +10,9 @@ using Dalamud.Plugin.Services;
 using Lumina.Excel.Sheets;
 using SceneLog.Chat;
 using SceneLog.Domain.Capture;
+using SceneLog.Domain.Export;
 using SceneLog.Domain.Models;
+using SceneLog.Domain.Reading;
 using SceneLog.Domain.Repositories;
 using SceneLog.Domain.Services;
 using SceneLog.Domain.UseCases;
@@ -50,6 +53,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WindowSystem _windowSystem = new("SceneLog");
     private readonly MainWindow _mainWindow;
     private readonly SceneWindow _sceneWindow;
+    private readonly ExportWindow _exportWindow;
+    private readonly FileDialogManager _fileDialogManager = new();
     private readonly ChatCaptureService _captureService;
     private readonly GamePlayerReader _playerReader;
     private readonly SceneRecorder _recorder;
@@ -105,6 +110,14 @@ public sealed class Plugin : IDalamudPlugin
     public IUpdateSceneSelectionUseCase UpdateSceneSelection { get; }
     /// <summary>Modifie les métadonnées de lecture d'une scène (lot 6.2).</summary>
     public IUpdateSceneReadingUseCase UpdateSceneReading { get; }
+    /// <summary>Lecture partagée d'une scène : vue lecture et export (lot 7.2).</summary>
+    public ISceneReader SceneReader { get; }
+    /// <summary>Prépare l'export d'une scène (lot 7.2).</summary>
+    public IPrepareSceneExportUseCase PrepareSceneExport { get; }
+    /// <summary>Écrit un export vers un fichier (lot 7.2).</summary>
+    public ISceneExportWriter ExportWriter { get; }
+    /// <summary>Dialogue de fichiers (lot 7.2) : Draw() appelé à chaque image, même fenêtre masquée.</summary>
+    internal FileDialogManager FileDialogManager => _fileDialogManager;
 
     /// <summary>Initialise le plugin : stockage, enregistreur, writer, use cases, UI, DTR.</summary>
     public Plugin()
@@ -127,13 +140,18 @@ public sealed class Plugin : IDalamudPlugin
         DeleteScene = new DeleteSceneUseCase(_writer, _recorder);
         UpdateSceneSelection = new UpdateSceneSelectionUseCase(_recorder, _writer);
         UpdateSceneReading = new UpdateSceneReadingUseCase(_repository, _writer, _recorder);
+        SceneReader = new SceneSnapshotReader(_repository, _writer, _recorder);
+        PrepareSceneExport = new PrepareSceneExportUseCase(SceneReader, TimeZoneInfo.Local, Strings.ExportChannelLabels);
+        ExportWriter = new SceneExportWriter();
 
         _captureService = new ChatCaptureService(ChatGui, PlayerState, _recorder, () => Configuration.GetEnabledChannels(), () => _cachedGamePlace, Log);
         _playerReader = new GamePlayerReader(ObjectTable, PartyList, Log);
         _mainWindow = new MainWindow(this);
         _sceneWindow = new SceneWindow(this);
+        _exportWindow = new ExportWindow(this);
         _windowSystem.AddWindow(_mainWindow);
         _windowSystem.AddWindow(_sceneWindow);
+        _windowSystem.AddWindow(_exportWindow);
 
         _dtrEntry = DtrBar.Get(DtrTitle, new SeStringBuilder().AddText(string.Empty).Build());
         _dtrEntry.OnClick = _ => ToggleMainUi();
@@ -301,6 +319,9 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>Ouvre la vue lecture sur une scène (lot 6.1, lecture seule).</summary>
     public void OpenSceneReader(Guid sceneId, string title) => _sceneWindow.OpenScene(sceneId, title);
 
+    /// <summary>Ouvre la fenêtre d'export sur une scène (lot 7.2, état du moment).</summary>
+    public void OpenSceneExport(Guid sceneId, string title) => _exportWindow.OpenScene(sceneId, title);
+
     /// <summary>Charge les métadonnées d'une scène. À appeler hors du fil du jeu.</summary>
     public Task<Scene?> LoadSceneAsync(Guid sceneId) => _repository.LoadSceneAsync(sceneId);
 
@@ -425,7 +446,13 @@ public sealed class Plugin : IDalamudPlugin
             _dtrEntry.Shown = shown;
     }
 
-    private void DrawUi() => _windowSystem.Draw();
+    private void DrawUi()
+    {
+        _windowSystem.Draw();
+        // Draw() du dialogue de fichiers À CHAQUE image, même quand la fenêtre
+        // d'export est masquée pendant le choix (lot 7.2).
+        _fileDialogManager.Draw();
+    }
 
     private void ToggleMainUi() => _mainWindow.Toggle();
 

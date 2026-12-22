@@ -1,6 +1,7 @@
 namespace SceneLog.Resources;
 
 using SceneLog.Domain.Models;
+using System.Collections.Generic;
 
 /// <summary>
 /// Libellés affichés par le plugin. Tous les textes visible par le joueur
@@ -298,4 +299,109 @@ public static class Strings
         SceneChannel.PlaceChange => "Changement de lieu",
         _ => channel.ToString(),
     };
+
+    // ---- Export (lot 7.2) ----
+
+    /// <summary>Bouton d'ouverture de la fenêtre d'export.</summary>
+    public const string ExportButton = "Exporter";
+
+    /// <summary>Titre de la fenêtre d'export.</summary>
+    public const string ExportWindowTitle = "SceneLog — Export";
+
+    /// <summary>Libellé du choix de format.</summary>
+    public const string ExportFormatLabel = "Format :";
+
+    /// <summary>Libellé du format Markdown.</summary>
+    public const string ExportFormatMarkdown = "Markdown";
+
+    /// <summary>Libellé du format HTML.</summary>
+    public const string ExportFormatHtml = "HTML";
+
+    /// <summary>Libellé du format Discord.</summary>
+    public const string ExportFormatDiscord = "Discord";
+
+    /// <summary>Libellé du choix de style.</summary>
+    public const string ExportStyleLabel = "Style :";
+
+    /// <summary>Libellé du style Récit.</summary>
+    public const string ExportStyleNarrative = "Récit";
+
+    /// <summary>Libellé du style Journal.</summary>
+    public const string ExportStyleJournal = "Journal";
+
+    /// <summary>Case « avec en-tête ».</summary>
+    public const string ExportHeaderLabel = "Avec en-tête";
+
+    /// <summary>Case « avec le monde ».</summary>
+    public const string ExportWorldLabel = "Avec le monde";
+
+    /// <summary>Message permanent sur les alias et les prénoms.</summary>
+    public const string ExportAliasNote = "Les alias remplacent les noms complets, mais un prénom ou un surnom écrit par un joueur reste tel quel.";
+
+    /// <summary>Mention d'aperçu tronqué.</summary>
+    public const string ExportPreviewLimited = "Aperçu limité aux 200 premières lignes.";
+
+    /// <summary>Mention pour l'aperçu HTML (version Markdown).</summary>
+    public const string ExportHtmlPreviewNote = "Aperçu en Markdown : la mise en page se voit dans le navigateur.";
+
+    /// <summary>Message quand aucune ligne n'est visible.</summary>
+    public const string ExportNoVisibleLines = "Aucune ligne visible dans cette scène : rien à exporter.";
+
+    /// <summary>Bouton d'enregistrement.</summary>
+    public const string ExportSaveButton = "Enregistrer…";
+
+    /// <summary>Bouton « copier tout » (Markdown, HTML).</summary>
+    public const string ExportCopyAllButton = "Copier tout";
+
+    /// <summary>Marque d'un bloc Discord déjà copié.</summary>
+    public const string ExportCopiedMark = "✓";
+
+    /// <summary>Message de succès de copie.</summary>
+    public const string ExportCopiedMessage = "Copié.";
+
+    /// <summary>Message de succès d'enregistrement.</summary>
+    public const string ExportSavedMessage = "Fichier enregistré.";
+
+    /// <summary>Message pendant la génération.</summary>
+    public const string ExportGeneratingLabel = "Génération…";
+
+    /// <summary>Titre de la confirmation d'écrasement.</summary>
+    public const string ExportOverwriteTitle = "Ce fichier existe déjà. L'écraser ?";
+
+    /// <summary>Bouton de confirmation d'écrasement.</summary>
+    public const string ExportOverwriteConfirm = "Écraser";
+
+    /// <summary>Bouton d'annulation d'écrasement.</summary>
+    public const string ExportOverwriteCancel = "Annuler";
+
+    /// <summary>Titre du dialogue d'enregistrement.</summary>
+    public const string ExportDialogTitle = "Enregistrer l'export";
+
+    /// <summary>Erreur quand la scène n'existe plus.</summary>
+    public const string ExportSceneDeletedError = "Cette scène n'existe plus : recharge la bibliothèque.";
+
+    /// <summary>Libellé d'un bouton de copie de bloc Discord. {0} = index, {1} = total.</summary>
+    public static string ExportCopyBlockLabel(int index, int total) => $"Copier {index}/{total}";
+
+    /// <summary>
+    /// Libellés courts des canaux, propres à l'export (lot 7.1) : « Linkshell »,
+    /// pas « Linkshell (1 à 8) ». PlaceChange n'y figure jamais.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<SceneChannel, string> ExportChannelLabels =
+        new Dictionary<SceneChannel, string>
+        {
+            [SceneChannel.Say] = "Dire",
+            [SceneChannel.Emote] = "Émote",
+            [SceneChannel.StandardEmote] = "Émote std",
+            [SceneChannel.Yell] = "Crier",
+            [SceneChannel.Shout] = "Hurler",
+            [SceneChannel.Party] = "Équipe",
+            [SceneChannel.Alliance] = "Alliance",
+            [SceneChannel.FreeCompany] = "CL",
+            [SceneChannel.Linkshell] = "Linkshell",
+            [SceneChannel.CrossLinkshell] = "Linkshell inter",
+            [SceneChannel.TellIncoming] = "Chuchotement reçu",
+            [SceneChannel.TellOutgoing] = "Chuchotement envoyé",
+            [SceneChannel.Random] = "Dé",
+        };
 }

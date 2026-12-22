@@ -33,21 +33,21 @@ public sealed class DiscordExporter : ISceneExporter
 
     /// <inheritdoc/>
     public string Export(Scene scene, CleanedScene cleaned, ExportOptions options)
+        => ExportPrepared(_preparer.Prepare(scene, cleaned, options));
+
+    /// <inheritdoc/>
+    public string ExportPrepared(PreparedExport prepared)
     {
-        var prepared = _preparer.Prepare(scene, cleaned, options);
         var blocks = new List<string>();
 
-        if (options.IncludeHeader)
+        if (prepared.Date is not null)
         {
             if (!string.IsNullOrWhiteSpace(prepared.Title))
                 blocks.Add("# " + MarkdownRender.Escape(prepared.Title, discord: true));
-            if (prepared.Date is not null)
-            {
-                blocks.Add(prepared.Place is null
-                    ? MarkdownRender.Escape(prepared.Date, discord: true)
-                    : MarkdownRender.Escape(prepared.Date, discord: true) + " — "
-                      + MarkdownRender.Escape(prepared.Place, discord: true));
-            }
+            blocks.Add(prepared.Place is null
+                ? MarkdownRender.Escape(prepared.Date, discord: true)
+                : MarkdownRender.Escape(prepared.Date, discord: true) + " — "
+                  + MarkdownRender.Escape(prepared.Place, discord: true));
             if (prepared.Participants.Count > 0)
             {
                 blocks.Add("Participants : " + string.Join(", ",
@@ -101,7 +101,13 @@ public sealed class DiscordExporter : ISceneExporter
         return blocks;
     }
 
-    /// <summary>Coupe une ligne trop longue en (partie, reste), mise en forme préservée.</summary>
+    /// <summary>
+    /// Coupe une ligne trop longue en (partie, reste), mise en forme préservée.
+    /// SÉCURITÉ anti-boucle : si le reste n'est pas STRICTEMENT plus court que la
+    /// ligne (pile de mise en forme qui grandit sans fin sur des marqueurs mal
+    /// appariés), coupe franche SANS refermer ni rouvrir — le reste rétrécit
+    /// toujours, la découpe terminate garantit.
+    /// </summary>
     private static (string Part, string Remaining) CutLine(string line)
     {
         var (cut, atSpace) = FindCut(line, MaxBlockLength);
@@ -113,8 +119,12 @@ public sealed class DiscordExporter : ISceneExporter
             {
                 var part = line[..cut] + closers;
                 var remaining = (quote ? "> " : "") + string.Concat(stack)
-                           + (atSpace ? line[(cut + 1)..] : line[cut..]);
-                return (part, remaining);
+                               + (atSpace ? line[(cut + 1)..] : line[cut..]);
+                if (remaining.Length < line.Length)
+                    return (part, remaining);
+
+                // Coupe franche de secours : le reste rétrécit strictement.
+                return (line[..cut], atSpace ? line[(cut + 1)..] : line[cut..]);
             }
             // Refermer la mise en forme dépasserait la limite : couper plus court.
             (cut, atSpace) = FindCut(line, cut - 1);
@@ -135,7 +145,7 @@ public sealed class DiscordExporter : ISceneExporter
                 return (s, true);
         }
 
-        var cut = Math.Min(limit, line.Length - 1);
+        var cut = Math.Max(1, Math.Min(limit, line.Length - 1)); // jamais 0 : le reste doit rétrécir
         // Ne jamais couper entre « \ » et son caractère, dans une paire de
         // substitution, ni entre les deux étoiles de « ** ».
         while (cut > 1

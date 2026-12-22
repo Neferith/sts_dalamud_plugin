@@ -162,6 +162,11 @@ public sealed class SceneWindow : Window
             ImGui.TextUnformatted(Strings.CurrentSceneTag);
         }
 
+        // Export de la scène affichée (lot 7.2) : prend l'état du moment.
+        ImGui.SameLine();
+        if (ImGui.Button(Strings.ExportButton))
+            _plugin.OpenSceneExport(sceneId, _sceneTitle);
+
         ImGui.InputText(Strings.SearchLabel, ref _searchQuery, 100);
         ImGui.SameLine();
         ImGui.Checkbox(Strings.ShowHiddenLabel, ref _showHidden);
@@ -211,9 +216,9 @@ public sealed class SceneWindow : Window
     /// <summary>
     /// Lance un chargement en arrière-plan. En incrémental (rafraîchissement), part de
     /// l'offset et des entrées déjà lues (capturés par le ticket du coordinateur) ;
-    /// sinon relit tout (ouverture de la vue). Métadonnées : copie mémoire SEULEMENT si
-    /// la scène est active (le recorder garde la dernière scène arrêtée, dont la copie
-    /// masquerait le disque) ; sinon flush puis disque. L'application passe par le
+    /// sinon relit tout (ouverture de la vue). La lecture (file avant disque,
+    /// métadonnées mémoire si active sinon flush puis disque) est PARTAGÉE avec
+    /// l'export via <see cref="ISceneReader"/>. L'application passe par le
     /// coordinateur : les entrées sont toujours appliquées, la scène ne remplace pas
     /// celle d'une modification intervenue depuis le départ du chargement.
     /// </summary>
@@ -229,29 +234,13 @@ public sealed class SceneWindow : Window
         {
             try
             {
-                // 1. PeekPending AVANT le disque, pour TOUTE scène : une scène qui vient
-                //    de s'arrêter peut encore avoir des entrées en file. Une entrée écrite
-                //    entre les deux lectures ne doit pas disparaître.
-                var pending = _plugin.Recorder.PeekPending()
-                    .Where(p => p.SceneId == sceneId).Select(p => p.Entry).ToList();
-                // 2. Disque, par page incrémentale (ne relit pas tout le fichier).
-                var page = await _plugin.LoadEntriesPageAsync(sceneId, ticket.Offset);
-                // 3. Métadonnées.
-                Scene? scene;
-                if (_plugin.Recorder.ActiveSceneId == sceneId)
-                {
-                    // Scène ACTIVE : copie mémoire (une scène qui vient de démarrer n'a
-                    // peut-être rien sur le disque).
-                    var mem = _plugin.Recorder.CurrentScene;
-                    scene = mem is not null && mem.Id == sceneId ? mem : null;
-                }
-                else
-                {
-                    // Scène arrêtée : flush, puis disque (la copie mémoire du recorder,
-                    // qui garde la dernière scène, masquerait les modifications écrites).
-                    await _plugin.WriteQueue.FlushAsync();
-                    scene = await _plugin.LoadSceneAsync(sceneId);
-                }
+                // Lecture PARTAGÉE avec l'export (lot 7.2) : PeekPending AVANT le
+                // disque, métadonnées mémoire seulement si la scène est active,
+                // sinon flush puis disque.
+                var read = await _plugin.SceneReader.ReadAsync(sceneId, ticket.Offset);
+                var pending = read.Pending;
+                var page = read.Page;
+                var scene = read.Scene;
 
                 _ = Plugin.Framework.RunOnTick(() =>
                 {

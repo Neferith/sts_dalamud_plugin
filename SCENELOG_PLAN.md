@@ -628,7 +628,43 @@ Références .md/.txt corrigées à la main (lignes de citation Journal), pas r�
 
 ### Lot 7.2 — ExportWindow, enregistrement, copie
 
-`ExportWindow` : format, style, options, aperçu, enregistrement par `FileDialogManager`, copie. Pour Discord, un bouton « Copier » par bloc (`1/4`, `2/4`…). La fenêtre indique qu'un prénom seul écrit par un joueur n'est pas remplacé par un alias. I/O hors de `Draw()`, sur le fil du jeu uniquement pour les lectures d'état. Le nom de fichier utilise le titre APRÈS remplacement d'alias (`PreparedExport.Title`).
+**OUVERTURE**
+- Bouton « Exporter » dans la bibliothèque et dans SceneWindow, scène en cours comprise (l'export prend l'état du moment).
+- Une seule ExportWindow, qui change de scène.
+
+**LOGIQUE (Domain, testée)**
+- `PrepareSceneExportUseCase(sceneId, format, options)` : lit les entrées et les métadonnées, nettoie, exporte. Retourne le texte, le nom de fichier et, pour Discord, les blocs.
+- Mêmes règles que SceneWindow : PeekPending avant le disque, copie mémoire seulement si la scène est active, sinon flush puis disque. Lecture mise en commun (`SceneSnapshotReader`) plutôt que recopiée.
+- Nom de fichier : titre après remplacement des alias (`PreparedExport.Title`).
+- Aucune modification de la scène.
+- Les exporteurs gagnent `ExportPrepared(PreparedExport)` (interface § 6 étendue) pour éviter une double préparation ; `Export(scene, cleaned, options)` reste et délègue.
+
+**ENREGISTREMENT**
+- Interface `ISceneExportWriter` dans le Domain, implémentation dans le plugin. UTF-8 sans BOM, écriture atomique (AtomicFile).
+- `FileDialogManager` : instancié par le plugin (`new FileDialogManager()`, pas un service injectable — vérifié par réflexion et dans les sources). `SaveFileDialog(title, filters, defaultFileName, defaultExtension, callback[, startPath, isModal])`, callback `Action<bool, string>` (isOk, chemin) ; annuler = isOk false, aucun message d'erreur. `Draw()` appelé à chaque image, même fenêtre masquée.
+- **Confirmation d'écrasement : ABSENTE du dialogue Dalamud** (`SaveFileDialog` passe `ImGuiFileDialogFlags.None`, vérifié dans FileDialogManager.cs ; le popup « Would you like to Overwrite it ? » de FileDialog.UI.cs n'apparaît qu'avec le flag `ConfirmOverwrite`). Confirmation propre à ExportWindow avant d'écrire si le fichier existe.
+- Le contenu enregistré est celui affiché au moment du clic, même si une option change pendant que le dialogue est ouvert.
+- Rouvrir dans le dernier dossier utilisé (Configuration.LastExportDirectory) ; s'il n'existe plus, Documents.
+
+**FENÊTRE**
+- Format (Markdown, HTML, Discord), style (Récit, Journal), en-tête, monde. Par défaut : Markdown, Récit, avec en-tête, sans monde.
+- Tout changement régénère en arrière-plan, avec un numéro de version (`LatestResult<T>`) : seul le dernier résultat est affiché. « Enregistrer » et « Copier » désactivés pendant ce temps.
+- Aperçu : 200 premières lignes au plus, zone défilante, mention « aperçu limité » si besoin. TextUnformatted.
+- HTML : l'aperçu montre la version Markdown (`PreviewText`), avec la mention que la mise en page se voit dans le navigateur.
+- Markdown et HTML : « Copier tout ». Discord : un bouton par bloc (« Copier 1/4 »…), marque sur les blocs copiés, effacée si le texte change.
+- Message permanent : les alias remplacent les noms complets, mais un prénom ou un surnom écrit par un joueur reste tel quel.
+- Aucune ligne visible : le dire et désactiver les boutons.
+- Succès et erreurs affichés dans la fenêtre. Jamais le contenu dans le log.
+
+**DÉCOUPE DISCORD (sécurité)**
+- CutLine : si le reste n'est pas strictement plus court que la ligne, couper sans refermer ni rouvrir la mise en forme. Un texte rempli d'étoiles mal appariées ne doit jamais provoquer de boucle sans fin. FindCut garantit cut ≥ 1.
+
+**TESTS**
+- scène active avec entrées en file ; scène arrêtée ; scène supprimée
+- nom de fichier avec alias dans le titre
+- options changées pendant la génération : seul le dernier résultat
+- écriture réelle dans un dossier temporaire, écrasement compris
+- découpe : 5 000 caractères de « * ** » mélangés, blocs ≤ 1 900 et fin garantie
 
 `feat(scenelog): add export window and file saving`
 

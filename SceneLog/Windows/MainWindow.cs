@@ -238,6 +238,10 @@ public sealed class MainWindow : Window
             ImGui.SameLine();
             if (ImGui.Button(Strings.ReadButton))
                 _plugin.OpenSceneReader(scene.Id, scene.Title);
+            // Export de la scène en cours (lot 7.2) : prend l'état du moment.
+            ImGui.SameLine();
+            if (ImGui.Button(Strings.ExportButton))
+                _plugin.OpenSceneExport(scene.Id, scene.Title);
         }
 
         // Choix des participants pendant la scène : effet immédiat, et UpdateCurrentScene
@@ -544,6 +548,9 @@ public sealed class MainWindow : Window
         ImGui.SameLine();
         if (ImGui.Button(Strings.ReadButton))
             _plugin.OpenSceneReader(scene.Id, scene.Title);
+        ImGui.SameLine();
+        if (ImGui.Button(Strings.ExportButton))
+            _plugin.OpenSceneExport(scene.Id, scene.Title);
         ImGui.SameLine();
         DisabledButton(Strings.RenameButton, blocked, () =>
         {
