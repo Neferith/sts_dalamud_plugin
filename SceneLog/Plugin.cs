@@ -49,6 +49,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private readonly WindowSystem _windowSystem = new("SceneLog");
     private readonly MainWindow _mainWindow;
+    private readonly SceneWindow _sceneWindow;
     private readonly ChatCaptureService _captureService;
     private readonly GamePlayerReader _playerReader;
     private readonly SceneRecorder _recorder;
@@ -127,7 +128,9 @@ public sealed class Plugin : IDalamudPlugin
         _captureService = new ChatCaptureService(ChatGui, PlayerState, _recorder, () => Configuration.GetEnabledChannels(), () => _cachedGamePlace, Log);
         _playerReader = new GamePlayerReader(ObjectTable, PartyList, Log);
         _mainWindow = new MainWindow(this);
+        _sceneWindow = new SceneWindow(this);
         _windowSystem.AddWindow(_mainWindow);
+        _windowSystem.AddWindow(_sceneWindow);
 
         _dtrEntry = DtrBar.Get(DtrTitle, new SeStringBuilder().AddText(string.Empty).Build());
         _dtrEntry.OnClick = _ => ToggleMainUi();
@@ -291,6 +294,15 @@ public sealed class Plugin : IDalamudPlugin
 
     /// <summary>Charge la bibliothèque depuis le disque. À appeler hors du fil du jeu.</summary>
     public Task<SceneLibrary> LoadLibraryAsync() => _repository.ListScenesAsync();
+
+    /// <summary>Ouvre la vue lecture sur une scène (lot 6.1, lecture seule).</summary>
+    public void OpenSceneReader(Guid sceneId, string title) => _sceneWindow.OpenScene(sceneId, title);
+
+    /// <summary>Charge les métadonnées d'une scène. À appeler hors du fil du jeu.</summary>
+    public Task<Scene?> LoadSceneAsync(Guid sceneId) => _repository.LoadSceneAsync(sceneId);
+
+    /// <summary>Lecture incrémentale du journal d'une scène. À appeler hors du fil du jeu.</summary>
+    public Task<SceneEntriesPage> LoadEntriesPageAsync(Guid sceneId, long offset) => _repository.LoadEntriesPageAsync(sceneId, offset);
 
     /// <summary>Exécute une action déclenchée par l'interface, avec la même gestion d'erreur que les commandes.</summary>
     /// <param name="action">Action à exécuter.</param>

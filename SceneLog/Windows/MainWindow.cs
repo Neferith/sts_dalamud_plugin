@@ -232,6 +232,14 @@ public sealed class MainWindow : Window
         ImGui.SameLine();
         DisabledButton(Strings.StopButton, busy, () => _plugin.RunUiAction(() => _plugin.StopScene.ExecuteAsync(), RequestLoad));
 
+        // Vue lecture de la scène en cours (lot 6.1).
+        if (scene is not null)
+        {
+            ImGui.SameLine();
+            if (ImGui.Button(Strings.ReadButton))
+                _plugin.OpenSceneReader(scene.Id, scene.Title);
+        }
+
         // Choix des participants pendant la scène : effet immédiat, et UpdateCurrentScene
         // puis EnqueueScene (via le use case) pour que le choix survive à un crash.
         if (scene is not null)
@@ -533,6 +541,9 @@ public sealed class MainWindow : Window
 
         // Renommer/supprimer refusés sur la scène active ou avec des entrées en attente.
         var blocked = busy || activeId == scene.Id || pendingIds.Contains(scene.Id);
+        ImGui.SameLine();
+        if (ImGui.Button(Strings.ReadButton))
+            _plugin.OpenSceneReader(scene.Id, scene.Title);
         ImGui.SameLine();
         DisabledButton(Strings.RenameButton, blocked, () =>
         {

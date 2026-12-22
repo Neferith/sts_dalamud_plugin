@@ -38,6 +38,13 @@ public sealed class FileSceneRepository : ISceneRepository
 
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
+    /// <summary>
+    /// Mode de partage d'ouverture de scene.json en lecture (retouches 6.1) :
+    /// ReadWrite | Delete pour ne pas bloquer le remplacement atomique (AtomicFile)
+    /// ni un writer concurrent.
+    /// </summary>
+    public const FileShare SceneJsonReadShare = FileShare.ReadWrite | FileShare.Delete;
+
     private readonly string _scenesRoot;
     private readonly Func<string, FileMode, FileAccess, FileShare, Stream>? _streamFactory;
 
@@ -105,6 +112,65 @@ public sealed class FileSceneRepository : ISceneRepository
 
         // Pas de scene.json : reconstruction depuis le journal (none écriture).
         return await ReconstructFromJournalAsync(sceneId);
+    }
+
+    /// <inheritdoc/>
+    public async Task<SceneEntriesPage> LoadEntriesPageAsync(Guid sceneId, long offset)
+    {
+        var path = EntriesPath(sceneId);
+        if (!File.Exists(path))
+            return new SceneEntriesPage([], 0, offset);
+
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        if (offset < 0 || offset > stream.Length)
+            offset = 0; // défensif (fichier remplacé) : relire depuis le début, la fusion déduplique par Id
+        stream.Seek(offset, SeekOrigin.Begin);
+
+        using var reader = new StreamReader(stream, Utf8NoBom);
+        var text = await reader.ReadToEndAsync();
+
+        var entries = new List<SceneEntry>();
+        var ignored = 0;
+        var seenIds = new HashSet<int>();
+        var consumedBytes = 0L;
+
+        var endsWithNewline = text.EndsWith('\n');
+        var lines = text.Split('\n');
+        // Si le texte finit par « \n », le dernier élément du split est un artefact vide.
+        var lineCount = lines.Length - (endsWithNewline ? 1 : 0);
+
+        for (var i = 0; i < lineCount; i++)
+        {
+            var line = lines[i];
+            var terminated = endsWithNewline || i < lineCount - 1;
+
+            if (line.Length == 0)
+            {
+                if (terminated)
+                    consumedBytes += 1; // le « \n » seul
+                continue;
+            }
+
+            if (TryParseEntry(line, out var entry))
+            {
+                if (seenIds.Add(entry!.Id))
+                    entries.Add(entry);
+
+                // Une ligne valide NON terminée est incluse, mais l'offset ne la dépasse
+                // pas : elle sera relue à la page suivante (dédupliquée par Id à la fusion).
+                if (terminated)
+                    consumedBytes += Utf8NoBom.GetByteCount(line) + 1;
+            }
+            else if (terminated)
+            {
+                // Ligne invalide terminée : sautée et comptée. Une ligne tronquée non
+                // terminée n'est ni comptée ni consommée (règle de la lecture complète).
+                ignored++;
+                consumedBytes += Utf8NoBom.GetByteCount(line) + 1;
+            }
+        }
+
+        return new SceneEntriesPage(entries, ignored, offset + consumedBytes);
     }
 
     /// <inheritdoc/>
@@ -247,7 +313,10 @@ public sealed class FileSceneRepository : ISceneRepository
         string json;
         try
         {
-            json = await File.ReadAllTextAsync(path);
+            // Partage large : ne bloque pas le remplacement atomique ni un writer concurrent.
+            await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, SceneJsonReadShare);
+            using var reader = new StreamReader(stream, Utf8NoBom);
+            json = await reader.ReadToEndAsync();
         }
         catch (Exception ex)
         {

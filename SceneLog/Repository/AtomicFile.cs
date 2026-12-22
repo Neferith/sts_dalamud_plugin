@@ -5,8 +5,13 @@ namespace SceneLog.Repository;
 
 /// <summary>
 /// Utilitaire d'écriture atomique de fichiers : écrit dans un fichier temporaire
-/// puis renomme vers la destination. En cas de crash en plein write, le fichier
+/// puis remplace la destination. En cas de crash en plein write, le fichier
 /// original reste intact. Comportement reprise de STS.Api, sans référencer le projet.
+/// Le remplacement utilise <see cref="File.Replace"/> quand la destination existe :
+/// sous Windows, File.Move avec écrasement ÉCHOUE tant qu'un handle est ouvert sur
+/// la destination (même avec FileShare.Delete), alors que File.Replace fonctionne
+/// avec un lecteur concurrent ouvrant en FileShare.ReadWrite | FileShare.Delete
+/// (vue lecture, lot 6.1) — vérifié empiriquement.
 /// </summary>
 public static class AtomicFile
 {
@@ -21,6 +26,9 @@ public static class AtomicFile
 
         var tempPath = path + ".tmp";
         await File.WriteAllTextAsync(tempPath, content);
-        File.Move(tempPath, path, overwrite: true);
+        if (File.Exists(path))
+            File.Replace(tempPath, path, null);
+        else
+            File.Move(tempPath, path);
     }
 }

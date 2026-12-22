@@ -474,15 +474,52 @@ Séquencement : **après validation de 5.2**. Tests d'abord.
 
 `feat(scenelog): add place change markers`
 
-### Lot 6 — Lecture et nettoyage
+### Lot 6.1 — SceneWindow en lecture seule
 
-`SceneWindow` : texte nettoyé, recherche dans la scène, bascule « afficher les lignes masquées » (grisées, avec la raison), masquer et restaurer au clic droit, « **Masqués à la lecture** » (`ExcludedSpeakers`) : exclure ou renommer, **canaux à masquer** (à côté), options de nettoyage de la scène.
+Découpage du lot 6 validé : **6.1** lecture seule, **6.2** modifications. Tests d'abord.
 
-- La vue nettoyée est calculée hors de `Draw()` et mise en cache. Elle n'est recalculée que si les entrées, les réglages ou les choix manuels changent. Un résultat périmé est jeté (numéro de version).
-- Seules les lignes visibles sont dessinées. Si leur hauteur varie (texte sur plusieurs lignes), mettre les hauteurs en cache par largeur de fenêtre.
-- La scène en cours est consultable pendant l'enregistrement.
+**Ouverture**
+- Bouton « Lire » dans la bibliothèque, et pour la scène en cours.
+- Une seule SceneWindow, qui change de scène.
+
+**Contenu**
+- Lignes de `SceneCleaner.Clean` : heure locale, nom affiché, texte.
+- PlaceChange : séparateur « — Lieu — », sans heure ni nom.
+- Locuteur null hors PlaceChange : texte seul, sans nom vide.
+- Texte affiché tel quel : jamais interprété comme format ImGui (attention aux « % ») → `TextUnformatted`.
+- Recherche dans la scène (texte et nom), sans casse ni accents : réutiliser la normalisation de `SceneLibraryFilter`, ne pas la recopier.
+- Bascule « Afficher les lignes masquées » : grisées, à leur place selon l'Id, texte brut et raison en français (Strings.cs).
+- Indiquer le nombre de lignes illisibles (IgnoredLines) s'il y en a.
+
+**Données**
+- Chargement et nettoyage hors de Draw(), en arrière-plan, sur des copies.
+- Numéro de version : un résultat périmé (autre scène, fenêtre fermée) est jeté. Un échec est affiché et mémorisé, sans nouvel essai à chaque image.
+- Scène en cours : entrées du disque + PeekPending de CETTE scène, sans doublon d'Id (une entrée peut être écrite mais pas encore acquittée). Lire PeekPending AVANT le disque, sinon une entrée écrite entre les deux lectures disparaît.
+- Scène en cours : rafraîchir au plus une fois par seconde, et seulement si de nouvelles entrées existent. Ne pas relire tout le fichier à chaque fois : garder les entrées déjà lues (lecture incrémentale par offset d'octets, `LoadEntriesPageAsync`).
+- Scène supprimée pendant la lecture : message clair, pas d'exception.
+
+**Affichage**
+- Seules les lignes visibles (dans le viewport) sont dessinées : liste virtualisée. Hauteurs en cache, recalculées si la largeur, la police ou les données changent.
+- Scène en cours : suivre le bas seulement si le joueur y est déjà.
+
+**Code et tests**
+- Logique pure et testée hors de la fenêtre : fusion disque + file, recherche, insertion des lignes masquées, version périmée (`SceneLog.Domain/Reading/`).
+- Aucune modification de scène ni écriture disque dans ce lot.
+
+**Retouches (avant commit, choix 1-5 validés)** :
+1. Suivi du bas : `SetScrollY(_totalHeight)` (ImGui borne à l'image suivante), pas `GetScrollMaxY()` (image précédente). Première ouverture de la scène en cours : toujours en bas ; ensuite seulement si le joueur y était.
+2. scene.json : scène en cours → copie `Recorder.CurrentScene` (Id vérifié, repli disque sinon) ; autres scènes → ouverture en `FileShare.ReadWrite | FileShare.Delete`. **Découverte de test** : sous Windows, `File.Move(overwrite)` échoue tant qu'un handle est ouvert (même avec Delete) ; `AtomicFile` utilise donc `File.Replace` quand la destination existe (sinon `File.Move`).
+3. `ApplyNothing` efface aussi `_error` (le chargement a réussi).
+4. Fin de scène : PeekPending lu pour TOUTE scène ; dernier rafraîchissement quand la scène affichée cesse d'être en cours, après le chargement en cours s'il y en a un.
+5. Le try couvre lectures + fusion + Clean + BuildRows ; exception journalisée sans texte des messages.
+6. Largeur mesurée DANS le BeginChild, avec `AlwaysVerticalScrollbar`.
+7. Lignes masquées : nom du locuteur via `DisplayNameResolver` (alias compris), pris en compte dans la recherche ; `BuildRows` par dictionnaire d'Id.
 
 `feat(scenelog): add scene reading view`
+
+### Lot 6.2 — Modifications dans la vue lecture
+
+Masquer/restaurer (choix manuels), « **Masqués à la lecture** » (`ExcludedSpeakers` : exclure ou renommer), **canaux à masquer** (en excluant PlaceChange, lot 5.4), options de nettoyage de la scène. Spec détaillée à valider avant de commencer ; ne pas commencer sans feu vert explicite.
 
 ### Lot 7 — Export
 

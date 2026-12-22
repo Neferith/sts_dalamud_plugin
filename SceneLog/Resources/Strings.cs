@@ -203,6 +203,43 @@ public static class Strings
     /// <summary>Étiquette apposée au joueur local dans les listes.</summary>
     public const string LocalPlayerTag = "(vous)";
 
+    /// <summary>Titre de la vue lecture (identifiant ImGui fixe, une seule fenêtre).</summary>
+    public const string SceneReaderTitle = "Lecture de scène###scenelog_reader";
+
+    /// <summary>Bouton ouvrant la vue lecture d'une scène.</summary>
+    public const string ReadButton = "Lire";
+
+    /// <summary>Étiquette indiquant que la scène lue est en cours d'enregistrement.</summary>
+    public const string CurrentSceneTag = "(en cours)";
+
+    /// <summary>Bascule affichant les lignes masquées (grisées).</summary>
+    public const string ShowHiddenLabel = "Afficher les lignes masquées";
+
+    /// <summary>Nombre de lignes illisibles du journal. {0} = nombre.</summary>
+    public const string IgnoredLinesLabel = "{0} ligne(s) illisible(s) dans le journal";
+
+    /// <summary>Erreur affichée quand la scène lue n'existe plus (supprimée pendant la lecture).</summary>
+    public const string SceneNotFoundError = "Cette scène est introuvable : elle a peut-être été supprimée.";
+
+    /// <summary>Texte affiché quand la vue lecture n'a aucune ligne.</summary>
+    public const string NoRowsLabel = "Aucune ligne à afficher.";
+
+    /// <summary>Séparateur de changement de lieu. {0} = nom du lieu.</summary>
+    public const string PlaceChangeSeparator = "— {0} —";
+
+    /// <summary>Raison d'un masquage, en français, pour la vue lecture.</summary>
+    public static string HiddenReasonLabel(Domain.Cleaning.HiddenReason reason) => reason switch
+    {
+        Domain.Cleaning.HiddenReason.Manual => "masqué manuellement",
+        Domain.Cleaning.HiddenReason.ExcludedSpeaker => "participant exclu",
+        Domain.Cleaning.HiddenReason.ExcludedChannel => "canal masqué",
+        Domain.Cleaning.HiddenReason.OutOfCharacter => "hors personnage (HRP)",
+        Domain.Cleaning.HiddenReason.RollsDisabled => "jet masqué (option désactivée)",
+        Domain.Cleaning.HiddenReason.OrphanPlaceChange => "lieu sans ligne visible après",
+        Domain.Cleaning.HiddenReason.DuplicatePlaceChange => "lieu déjà affiché",
+        _ => reason.ToString(),
+    };
+
     /// <summary>Libellé français d'un canal pour les réglages.</summary>
     public static string ChannelLabel(SceneChannel channel) => channel switch
     {

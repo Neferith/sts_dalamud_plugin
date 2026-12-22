@@ -1,5 +1,6 @@
 using FluentAssertions;
 using SceneLog.Domain.Models;
+using SceneLog.Domain.Reading;
 using SceneLog.Repository;
 using SceneLog.Tests.Fakes;
 using Xunit;
@@ -694,5 +695,146 @@ public sealed class FileSceneRepositoryTests
         sceneJson.Should().NotContain("\\u00E9");
         entriesJson.Should().Contain("Noël à l'aube");
         entriesJson.Should().NotContain("\\u00EB");
+    }
+
+    // ---------------------------------------------------------------- Lecture incrémentale par pages (lot 6.1)
+
+    [Fact]
+    public async Task LoadEntriesPage_FromZero_ReturnsAll_ThenEmptyPageAtSameOffset()
+    {
+        using var temp = new TempDirectory();
+        var repo = new FileSceneRepository(temp.Path);
+        var id = Guid.NewGuid();
+        await repo.AppendEntriesAsync(id, [MakeEntry(1), MakeEntry(2)]);
+        var path = Path.Combine(temp.SceneDir(id), "entries.jsonl");
+
+        var page1 = await repo.LoadEntriesPageAsync(id, 0);
+
+        page1.Entries.Select(e => e.Id).Should().Equal(1, 2);
+        page1.IgnoredLines.Should().Be(0);
+        page1.NextOffset.Should().Be(new FileInfo(path).Length);
+
+        var page2 = await repo.LoadEntriesPageAsync(id, page1.NextOffset);
+        page2.Entries.Should().BeEmpty();
+        page2.IgnoredLines.Should().Be(0);
+        page2.NextOffset.Should().Be(page1.NextOffset);
+    }
+
+    [Fact]
+    public async Task LoadEntriesPage_AfterAppend_ReturnsOnlyNewEntries()
+    {
+        using var temp = new TempDirectory();
+        var repo = new FileSceneRepository(temp.Path);
+        var id = Guid.NewGuid();
+        await repo.AppendEntriesAsync(id, [MakeEntry(1), MakeEntry(2)]);
+
+        var page1 = await repo.LoadEntriesPageAsync(id, 0);
+        await repo.AppendEntriesAsync(id, [MakeEntry(3), MakeEntry(4)]);
+
+        var page2 = await repo.LoadEntriesPageAsync(id, page1.NextOffset);
+
+        // Ne relit pas tout le fichier : seulement les nouvelles entrées.
+        page2.Entries.Select(e => e.Id).Should().Equal(3, 4);
+    }
+
+    [Fact]
+    public async Task LoadEntriesPage_UnterminatedValidLastLine_IncludedButOffsetNotPastIt()
+    {
+        using var temp = new TempDirectory();
+        var repo = new FileSceneRepository(temp.Path);
+        var id = Guid.NewGuid();
+        await repo.AppendEntriesAsync(id, [MakeEntry(1), MakeEntry(2)]);
+        var path = Path.Combine(temp.SceneDir(id), "entries.jsonl");
+
+        // Dernière ligne valide SANS \n (crash entre l'écriture et le retour à la ligne).
+        var content = await File.ReadAllTextAsync(path);
+        await File.WriteAllTextAsync(path, content.TrimEnd('\n'));
+
+        var page1 = await repo.LoadEntriesPageAsync(id, 0);
+
+        page1.Entries.Select(e => e.Id).Should().Equal(1, 2); // incluse
+        page1.NextOffset.Should().BeLessThan(new FileInfo(path).Length); // l'offset ne la dépasse pas
+
+        // Après un ajout (qui rétablit le \n), la page suivante RELIT cette ligne :
+        // la fusion déduplique par Id (SceneReading.MergeEntries).
+        await repo.AppendEntriesAsync(id, [MakeEntry(3)]);
+        var page2 = await repo.LoadEntriesPageAsync(id, page1.NextOffset);
+
+        page2.Entries.Select(e => e.Id).Should().Equal(2, 3);
+        var merged = SceneReading.MergeEntries(page1.Entries, page2.Entries);
+        merged.Select(e => e.Id).Should().Equal(1, 2, 3);
+    }
+
+    [Fact]
+    public async Task LoadEntriesPage_InvalidCompleteLine_CountedAsIgnored()
+    {
+        using var temp = new TempDirectory();
+        var repo = new FileSceneRepository(temp.Path);
+        var id = Guid.NewGuid();
+        await repo.AppendEntriesAsync(id, [MakeEntry(1)]);
+        var path = Path.Combine(temp.SceneDir(id), "entries.jsonl");
+        await File.AppendAllTextAsync(path, "{\"Id\":2\" invalide\n");
+
+        var page = await repo.LoadEntriesPageAsync(id, 0);
+
+        page.Entries.Select(e => e.Id).Should().Equal(1);
+        page.IgnoredLines.Should().Be(1);
+        page.NextOffset.Should().Be(new FileInfo(path).Length);
+    }
+
+    [Fact]
+    public async Task LoadEntriesPage_MissingFile_ReturnsEmptyPage()
+    {
+        using var temp = new TempDirectory();
+        var repo = new FileSceneRepository(temp.Path);
+
+        var page = await repo.LoadEntriesPageAsync(Guid.NewGuid(), 0);
+
+        page.Entries.Should().BeEmpty();
+        page.IgnoredLines.Should().Be(0);
+        page.NextOffset.Should().Be(0);
+    }
+
+    // ---------------------------------------------------------------- Partage de scene.json (retouches 6.1)
+
+    [Fact]
+    public async Task LoadSceneAsync_WhileWriterHoldsFileOpen_Succeeds()
+    {
+        using var temp = new TempDirectory();
+        var repo = new FileSceneRepository(temp.Path);
+        var scene = MakeScene(Guid.NewGuid());
+        await repo.SaveSceneAsync(scene);
+        var path = Path.Combine(temp.SceneDir(scene.Id), "scene.json");
+
+        // Un writer (remplacement atomique) tient le fichier ouvert EN ÉCRITURE :
+        // la lecture ne doit pas échouer (sinon le partage est trop strict).
+        await using var writer = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileSceneRepository.SceneJsonReadShare);
+
+        var loaded = await repo.LoadSceneAsync(scene.Id);
+
+        loaded.Should().NotBeNull();
+        loaded!.Id.Should().Be(scene.Id);
+    }
+
+    [Fact]
+    public async Task AtomicFileReplacement_WhileReaderHoldsSceneJsonOpen_Succeeds()
+    {
+        using var temp = new TempDirectory();
+        var repo = new FileSceneRepository(temp.Path);
+        var scene = MakeScene(Guid.NewGuid());
+        await repo.SaveSceneAsync(scene);
+        var path = Path.Combine(temp.SceneDir(scene.Id), "scene.json");
+
+        // Un lecteur (la vue lecture) tient scene.json ouvert avec le mode de partage
+        // du repository : le remplacement atomique ne doit PAS être bloqué.
+        // Éprouve le vrai chemin de production (AtomicFile), pas une simulation.
+        await using var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileSceneRepository.SceneJsonReadShare);
+        var content = await File.ReadAllTextAsync(path);
+        var newContent = content.Replace("\"Scène\"", "\"Scène remplacée\"");
+
+        await AtomicFile.WriteAllTextAsync(path, newContent); // ne doit pas lever d'exception
+
+        var loaded = await repo.LoadSceneAsync(scene.Id);
+        loaded!.Title.Should().Be("Scène remplacée");
     }
 }

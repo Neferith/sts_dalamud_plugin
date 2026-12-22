@@ -89,6 +89,18 @@ public sealed class RecordingSceneRepository : ISceneRepository
         }
     }
 
+    /// <summary>Fake : l'offset est interprété comme un INDEX dans la liste (simplification).</summary>
+    public Task<SceneEntriesPage> LoadEntriesPageAsync(Guid sceneId, long offset)
+    {
+        lock (Calls)
+        {
+            Record($"LoadPage:{sceneId}");
+            var entries = Entries.TryGetValue(sceneId, out var list) ? list : [];
+            var page = entries.Skip((int)offset).ToList();
+            return Task.FromResult(new SceneEntriesPage(page, 0, entries.Count));
+        }
+    }
+
     public Task DeleteSceneAsync(Guid sceneId)
     {
         lock (Calls)
