@@ -575,13 +575,62 @@ Tests du coordinateur : modification pendant un chargement (entrées ET modifica
 4. Code mort retiré : SceneReading.IsStaleResult et ses tests.
 Tests du suivi : pas de défilement avant la fin du recalcul, suivi conservé si une modification remplace le recalcul du chargement, modification seule sans défilement, changement de scène efface la demande.
 
-### Lot 7 — Export
+### Lot 7.1 — Exporteurs Markdown, HTML, Discord et nom de fichier (Domain pur)
 
-Les trois exporteurs, l'export vers fichier et `ExportWindow` : format, style, options, aperçu, enregistrement par `FileDialogManager`, copie. Pour Discord, un bouton « Copier » par bloc (`1/4`, `2/4`…).
+Le § 6 reste la référence. Domain pur : aucune I/O, aucune fenêtre, aucune dépendance ajoutée. Tests d'abord.
 
-Tests : comparaison avec des fichiers de référence pour chaque format et style ; `<script>` dans un message et dans un nom ; `@everyone` ; `*` en nombre impair ; ligne de 5 000 caractères ; titres `CON`, `a/b:c`, vide ; avec un alias, le vrai nom n'apparaît nulle part dans l'export (nom, emote standard, `/random`).
+**SOURCE**
+- Exporter uniquement `CleanedScene.Lines` : jamais une ligne masquée.
+- En-tête : titre, date locale, lieu, participants. La liste des participants vient des lignes VISIBLES, avec les noms affichés, pas de `Scene.Speakers` : une personne masquée n'y apparaît pas.
+- PlaceChange : séparateur « — Lieu — », sans heure, ni nom, ni canal.
+- Locuteur null : texte seul, sans nom vide.
 
-`feat(scenelog): add markdown, html and discord export`
+**ALIAS (confidentialité, le plus important)**
+- Une seule classe partagée par les trois formats (`AliasReplacer`), appliquée AVANT l'échappement.
+- Remplacer dans le texte de TOUTES les lignes le nom complet de chaque personne ayant un alias, pas seulement celui du locuteur : une emote peut citer quelqu'un d'autre.
+- « Nom@Monde » est remplacé en entier : le monde ne doit pas rester.
+- Un seul passage, noms les plus longs d'abord, sur des mots entiers. Un alias contenant le nom d'un autre n'est pas remplacé à nouveau.
+- Deux personnes de même nom sur deux mondes : utiliser le monde s'il est dans le texte, sinon le locuteur de la ligne si c'est l'une d'elles. Sinon, prendre l'alias de l'une plutôt que laisser le vrai nom.
+- Sans alias et sans IncludeWorld : « Nom@Monde » d'une personne connue devient « Nom ».
+- Un prénom seul écrit par un joueur n'est pas remplacé (on ne matche que le nom complet) ; le lot 7.2 l'indiquera dans la fenêtre.
+
+**LIGNES « VOUS… »**
+- StandardEmote et Random sans le nom du locuteur dans le texte : « DisplayName — texte ». Test fait sur le texte d'origine, AVANT le remplacement par l'alias. Rien à préfixer si Speaker est null.
+
+**MARKDOWN ET DISCORD**
+- Échapper aussi le contenu des noms, alias, titres et lieux.
+- Échapper en plus « ~ » et « | » (barré et spoiler de Discord).
+- Une ligne sans locuteur ne doit pas devenir un titre, une liste ou une citation (#, -, +, >, « 1. » en tête).
+- Un retour à la ligne dans un texte devient une espace.
+
+**DÉCOUPE DISCORD**
+- 1 900 caractères au maximum, U+200B et échappements compris.
+- Ne jamais couper une paire de substitution (emoji) ni une séquence d'échappement. Sans espace où couper, couper quand même.
+- Une ligne coupée garde sa mise en forme : refermer puis rouvrir _ ou **, répéter « > ».
+- Aucun bloc vide.
+
+**STYLE JOURNAL**
+- Le Domain ne connaît pas Strings.cs : passer les libellés de canaux au constructeur. Libellés courts, propres à l'export (« Linkshell », pas « Linkshell (1 à 8) »).
+
+**TESTS**
+Ceux du § 7 (fichiers de référence pour chaque format et style, `<script>` dans un message et dans un nom, `@everyone`, `*` en nombre impair, ligne de 5 000 caractères, titres `CON`, `a/b:c`, vide, alias : le vrai nom n'apparaît nulle part), plus : personne masquée absente de l'en-tête, alias d'une personne citée par une autre, « Nom@Monde » avec alias, deux homonymes, alias contenant un autre nom, emoji à la limite d'un bloc, scène sans aucune ligne visible. Noms inventés uniquement dans les fichiers de référence.
+
+`feat(scenelog): add markdown, html and discord exporters`
+
+**Retouches 7.1 (validées, codées)**
+1. Fuite du vrai nom : le pattern reconnaît « Nom » suivi éventuellement de « @ » + lettres, décision au remplacement — monde connu → personne exacte (alias, ou nom selon IncludeWorld) ; monde inconnu + au moins un alias pour ce nom → le tout remplacé par l'alias, monde compris ; « Nom@ » sans monde → traité comme « Nom ».
+2. Homonymes : locuteur de la ligne parmi eux SANS alias → son nom est gardé (ne jamais attribuer l'alias d'un autre) ; l'alias « de l'un d'eux » ne sert que si le locuteur n'est aucun d'eux.
+3. Ordre du préfixe « Vous… » : tester le nom sur le texte d'origine → remplacer les alias → ajouter le préfixe.
+4. Titre et lieu : remplacement d'alias aussi (titre HTML compris) ; `PreparedExport.Title` expose le titre remplacé pour le nom de fichier du lot 7.2.
+5. Citations en style Journal : « > » en début de ligne, devant le préfixe (« > [20:48] [Dé] … »), Markdown et Discord.
+6. Détails : ligne sans locuteur — protéger aussi « * » + espace et « 1) » ; découpe Discord — suivre l'italique « *…* » joueur et ne pas couper entre les deux étoiles de « ** » ; ExportFileName — ne pas couper un emoji à 80 caractères, retirer les espaces en tête.
+Références .md/.txt corrigées à la main (lignes de citation Journal), pas régénérées.
+
+### Lot 7.2 — ExportWindow, enregistrement, copie
+
+`ExportWindow` : format, style, options, aperçu, enregistrement par `FileDialogManager`, copie. Pour Discord, un bouton « Copier » par bloc (`1/4`, `2/4`…). La fenêtre indique qu'un prénom seul écrit par un joueur n'est pas remplacé par un alias. I/O hors de `Draw()`, sur le fil du jeu uniquement pour les lectures d'état. Le nom de fichier utilise le titre APRÈS remplacement d'alias (`PreparedExport.Title`).
+
+`feat(scenelog): add export window and file saving`
 
 ### Lot 8 — Publication
 

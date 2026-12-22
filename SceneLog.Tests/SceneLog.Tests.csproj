@@ -24,4 +24,8 @@
     <ProjectReference Include="..\SceneLog\SceneLog.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="Export\References\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
