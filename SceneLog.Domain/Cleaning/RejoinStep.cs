@@ -36,9 +36,16 @@ public sealed class RejoinStep
     /// Retourne des groupes dans l'ordre des Id du premier morceau. Les entrées non
     /// recollables forment des groupes d'un seul morceau, texte intact.
     /// </summary>
-    public List<RejoinGroup> Apply(Scene scene, List<CleaningEntry> entries)
+    /// <param name="scene">Scène (réglages), en lecture seule.</param>
+    /// <param name="entries">Entrées visibles, dans l'ordre des Id.</param>
+    /// <param name="interruptingIds">
+    /// Ids d'entrées qui INTERROMPE un recollage (changements de lieu, visibles ou non) :
+    /// deux messages de part et d'autre d'un tel Id ne sont jamais recollés.
+    /// </param>
+    public List<RejoinGroup> Apply(Scene scene, List<CleaningEntry> entries, IReadOnlyCollection<int>? interruptingIds = null)
     {
         var result = new List<RejoinGroup>();
+        var interrupting = interruptingIds is null ? null : interruptingIds.OrderBy(i => i).ToList();
 
         // Chaînes par locuteur/canal/index : les messages d'autres personnes peuvent s'intercaler.
         foreach (var group in entries.Where(CanRejoin).GroupBy(KeyOf))
@@ -51,7 +58,7 @@ public sealed class RejoinStep
                 {
                     var last = chain[^1];
                     var gap = e.Entry.At - last.Entry.At;
-                    var link = (gap > MaxGap || gap < TimeSpan.Zero)
+                    var link = (gap > MaxGap || gap < TimeSpan.Zero || IsInterrupted(interrupting, last.Entry.Id, e.Entry.Id))
                         ? new Link(RejoinCause.None, false, false)
                         : GetLink(last, e);
 
@@ -81,6 +88,21 @@ public sealed class RejoinStep
 
     private static string KeyOf(CleaningEntry e)
         => $"{e.Entry.Speaker!.Key}|{e.Entry.Channel}|{e.Entry.ChannelIndex?.ToString() ?? "-"}";
+
+    /// <summary>Vrai si un Id interruptif (changement de lieu) se trouve strictement entre deux Ids.</summary>
+    private static bool IsInterrupted(List<int>? sorted, int afterId, int beforeId)
+    {
+        if (sorted is null || sorted.Count == 0)
+            return false;
+
+        var index = sorted.BinarySearch(afterId);
+        if (index < 0)
+            index = ~index;
+        else
+            index++; // strictement après afterId
+
+        return index < sorted.Count && sorted[index] < beforeId;
+    }
 
     private static bool CanRejoin(CleaningEntry e)
     {

@@ -196,8 +196,9 @@ public sealed class MainWindow : Window
                 var include = _includeRecent;
                 var mode = _pendingMode;
                 var participants = _pendingParticipants.ToList();
+                var gamePlace = _plugin.GamePlace;
                 _plugin.RunUiAction(
-                    () => _plugin.StartScene.ExecuteAsync(title, place, include, _plugin.Configuration.Cleaning, mode, participants),
+                    () => _plugin.StartScene.ExecuteAsync(title, place, include, _plugin.Configuration.Cleaning, mode, participants, gamePlace),
                     () =>
                     {
                         // Vider le titre seulement après un démarrage réussi ; le lieu est
@@ -724,7 +725,9 @@ public sealed class MainWindow : Window
         var config = _plugin.Configuration;
 
         ImGui.Text(Strings.SettingsChannelsHeader);
-        foreach (var channel in Enum.GetValues<SceneChannel>())
+        // PlaceChange (lot 5.4) est exclu des réglages : ce n'est pas un canal de chat.
+        // Même règle pour les canaux à masquer du lot 6.
+        foreach (var channel in Enum.GetValues<SceneChannel>().Where(c => c != SceneChannel.PlaceChange))
         {
             var enabled = config.GetEnabledChannels().Contains(channel);
             if (ImGui.Checkbox(Strings.ChannelLabel(channel), ref enabled))

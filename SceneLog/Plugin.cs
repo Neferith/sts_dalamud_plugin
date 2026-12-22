@@ -58,6 +58,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private string? _lastCommandError;
     private string? _startupWarning;
+    private string? _cachedGamePlace;
     private int _pendingOperations;
     private string _lastDtrText = string.Empty;
     private RecorderState _lastDtrState = RecorderState.Idle;
@@ -77,6 +78,9 @@ public sealed class Plugin : IDalamudPlugin
 
     /// <summary>Avertissement de démarrage (noms de canaux inconnus de Dans), affiché dans la fenêtre.</summary>
     public string? StartupWarning => _startupWarning;
+
+    /// <summary>Lieu du jeu en cache (lot 5.4), mis à jour au chargement, à la connexion et au changement de zone. Lu sur le fil du jeu.</summary>
+    public string? GamePlace => _cachedGamePlace;
 
     /// <summary>Démarre une scène.</summary>
     public IStartSceneUseCase StartScene { get; }
@@ -120,7 +124,7 @@ public sealed class Plugin : IDalamudPlugin
         DeleteScene = new DeleteSceneUseCase(_writer, _recorder);
         UpdateSceneSelection = new UpdateSceneSelectionUseCase(_recorder, _writer);
 
-        _captureService = new ChatCaptureService(ChatGui, PlayerState, _recorder, () => Configuration.GetEnabledChannels(), Log);
+        _captureService = new ChatCaptureService(ChatGui, PlayerState, _recorder, () => Configuration.GetEnabledChannels(), () => _cachedGamePlace, Log);
         _playerReader = new GamePlayerReader(ObjectTable, PartyList, Log);
         _mainWindow = new MainWindow(this);
         _windowSystem.AddWindow(_mainWindow);
@@ -139,6 +143,10 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.OpenConfigUi += OpenSettings;
         Framework.Update += OnFrameworkUpdate;
         ClientState.TerritoryChanged += OnTerritoryChanged;
+        ClientState.Login += OnLogin;
+
+        // Lieu du jeu en cache au chargement (lot 5.4).
+        RefreshGamePlaceCache();
     }
 
     /// <inheritdoc/>
@@ -155,6 +163,7 @@ public sealed class Plugin : IDalamudPlugin
         // 2. Retirer l'interface.
         Framework.Update -= OnFrameworkUpdate;
         ClientState.TerritoryChanged -= OnTerritoryChanged;
+        ClientState.Login -= OnLogin;
         PluginInterface.UiBuilder.Draw -= DrawUi;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
         PluginInterface.UiBuilder.OpenConfigUi -= OpenSettings;
@@ -257,7 +266,7 @@ public sealed class Plugin : IDalamudPlugin
                 // La commande reste en « Tout le monde » : le mode Selected se règle
                 // dans la fenêtre, avant de cliquer sur Démarrer.
                 RunCommand(() => StartScene.ExecuteAsync(rest, GetCurrentPlace(), includeRecentBuffer: false, Configuration.Cleaning,
-                    ParticipantMode.Everyone, []), NotifySceneStarted);
+                    ParticipantMode.Everyone, [], _cachedGamePlace), NotifySceneStarted);
                 break;
             case "pause":
                 RunCommand(() => PauseScene.ExecuteAsync());
@@ -344,8 +353,27 @@ public sealed class Plugin : IDalamudPlugin
             _mainWindow.ShowReminder();
     }
 
-    /// <summary>Changement de zone : la fenêtre préremplit le lieu si le joueur n'a pas saisi le sien.</summary>
-    private void OnTerritoryChanged(uint territoryId) => _mainWindow.OnTerritoryChanged();
+    /// <summary>Changement de zone : met à jour le lieu en cache (lot 5.4, n'écrit rien)
+    /// et préremplit le lieu de la fenêtre si le joueur n'a pas saisi le sien.</summary>
+    private void OnTerritoryChanged(uint territoryId)
+    {
+        RefreshGamePlaceCache();
+        _mainWindow.OnTerritoryChanged();
+    }
+
+    /// <summary>Connexion : remet à jour le lieu en cache (lot 5.4).</summary>
+    private void OnLogin() => RefreshGamePlaceCache();
+
+    /// <summary>
+    /// Met à jour le lieu du jeu en cache (lot 5.4). Lu sur le fil du jeu, au chargement,
+    /// à la connexion et au changement de zone — jamais à chaque message. Vide si
+    /// introuvable, jamais d'exception (GetCurrentPlace garanti).
+    /// </summary>
+    private void RefreshGamePlaceCache()
+    {
+        var place = GetCurrentPlace();
+        _cachedGamePlace = string.IsNullOrEmpty(place) ? null : place;
+    }
 
     /// <summary>
     /// Met à jour l'indicateur DTR. Texte modifié uniquement s'il change ; durée =

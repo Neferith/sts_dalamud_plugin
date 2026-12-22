@@ -20,13 +20,15 @@ public interface IStartSceneUseCase
     /// <param name="defaultCleaning">Options de nettoyage par défaut, copiées dans la scène.</param>
     /// <param name="participantMode">Mode de choix des participants (Everyone par défaut).</param>
     /// <param name="selectedParticipants">Participants choisis en mode Selected, copiés dans la scène.</param>
+    /// <param name="gamePlace">Lieu du JEU au démarrage (lot 5.4), null si inconnu.</param>
     Task ExecuteAsync(
         string title,
         string place,
         bool includeRecentBuffer,
         CleaningOptions defaultCleaning,
         ParticipantMode participantMode = ParticipantMode.Everyone,
-        IReadOnlyList<Speaker>? selectedParticipants = null);
+        IReadOnlyList<Speaker>? selectedParticipants = null,
+        string? gamePlace = null);
 }
 
 /// <inheritdoc/>
@@ -52,10 +54,11 @@ public sealed class StartSceneUseCase : IStartSceneUseCase
         bool includeRecentBuffer,
         CleaningOptions defaultCleaning,
         ParticipantMode participantMode = ParticipantMode.Everyone,
-        IReadOnlyList<Speaker>? selectedParticipants = null)
+        IReadOnlyList<Speaker>? selectedParticipants = null,
+        string? gamePlace = null)
     {
         // Synchrone : l'état change avant tout await. Exception directe si la transition est invalide.
-        _recorder.Start(ResolveTitle(title), place, includeRecentBuffer, participantMode, selectedParticipants);
+        _recorder.Start(ResolveTitle(title), place, includeRecentBuffer, participantMode, selectedParticipants, gamePlace);
 
         // Copie des options par défaut : modifier la configuration ensuite ne change pas la scène.
         _recorder.UpdateCurrentScene(s => s.Cleaning = defaultCleaning.Copy());

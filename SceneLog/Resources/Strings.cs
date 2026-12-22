@@ -210,7 +210,7 @@ public static class Strings
         SceneChannel.Emote => "Émote",
         SceneChannel.StandardEmote => "Émote standard",
         SceneChannel.Yell => "Crier",
-        SceneChannel.Shout => "Chuchoter",
+        SceneChannel.Shout => "Hurler",
         SceneChannel.Party => "Équipe",
         SceneChannel.Alliance => "Alliance",
         SceneChannel.FreeCompany => "Compagnie libre",
@@ -219,6 +219,7 @@ public static class Strings
         SceneChannel.TellIncoming => "Chuchotement reçu",
         SceneChannel.TellOutgoing => "Chuchotement envoyé",
         SceneChannel.Random => "Jet de dés",
+        SceneChannel.PlaceChange => "Changement de lieu",
         _ => channel.ToString(),
     };
 }

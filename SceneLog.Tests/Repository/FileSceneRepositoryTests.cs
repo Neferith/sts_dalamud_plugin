@@ -150,6 +150,82 @@ public sealed class FileSceneRepositoryTests
     }
 
     [Fact]
+    public async Task SaveAndLoadScene_StartGamePlace_RoundTrip()
+    {
+        using var temp = new TempDirectory();
+        var repo = new FileSceneRepository(temp.Path);
+        var scene = MakeScene(Guid.NewGuid());
+        scene.StartGamePlace = "Ul'dah - Hall des marché";
+
+        await repo.SaveSceneAsync(scene);
+        var loaded = await repo.LoadSceneAsync(scene.Id);
+
+        loaded.Should().NotBeNull();
+        loaded!.StartGamePlace.Should().Be("Ul'dah - Hall des marché");
+    }
+
+    [Fact]
+    public async Task LoadScene_OldFileWithoutStartGamePlace_ReadsNull()
+    {
+        using var temp = new TempDirectory();
+        var repo = new FileSceneRepository(temp.Path);
+        var id = Guid.NewGuid();
+        Directory.CreateDirectory(temp.SceneDir(id));
+
+        // scene.json écrit avant l'ajout de StartGamePlace : le champ est absent.
+        var json = """
+        {
+          "SchemaVersion": 1,
+          "Id": "ID_PLACEHOLDER",
+          "Title": "Ancienne scène",
+          "Place": "",
+          "StartedAt": "2026-12-21T20:00:00+00:00",
+          "EndedAt": "2026-12-21T21:00:00+00:00",
+          "Status": "Finished",
+          "EntryCount": 0,
+          "Speakers": [],
+          "ExcludedSpeakers": [],
+          "ExcludedChannels": [],
+          "Aliases": {},
+          "Overrides": {},
+          "Cleaning": { "KeepRolls": true, "CleanSimpleParentheses": false }
+        }
+        """.Replace("ID_PLACEHOLDER", id.ToString());
+        await File.WriteAllTextAsync(System.IO.Path.Combine(temp.SceneDir(id), "scene.json"), json);
+
+        var loaded = await repo.LoadSceneAsync(id);
+
+        loaded.Should().NotBeNull();
+        loaded!.StartGamePlace.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task LoadScene_WithoutSceneJson_ReconstructionEntryCountExcludesPlaceChange()
+    {
+        using var temp = new TempDirectory();
+        var repo = new FileSceneRepository(temp.Path);
+        var id = Guid.NewGuid();
+        Directory.CreateDirectory(temp.SceneDir(id));
+
+        // Journal sans scene.json : message, PlaceChange, message.
+        await repo.AppendEntriesAsync(id,
+        [
+            new SceneEntry(1, T0, SceneChannel.Say, null, Alice, "un"),
+            new SceneEntry(2, T0.AddMinutes(5), SceneChannel.PlaceChange, null, null, "B"),
+            new SceneEntry(3, T0.AddMinutes(5), SceneChannel.Say, null, Alice, "deux"),
+        ]);
+
+        var loaded = await repo.LoadSceneAsync(id);
+
+        loaded.Should().NotBeNull();
+        loaded!.EntryCount.Should().Be(2); // messages seulement
+        loaded.Speakers.Select(s => s.Key).Should().BeEquivalentTo("Alice@MondeA");
+        loaded.StartedAt.Should().Be(T0);
+        // Rien n'est écrit à la lecture.
+        File.Exists(System.IO.Path.Combine(temp.SceneDir(id), "scene.json")).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task LoadScene_MissingScene_ReturnsNull()
     {
         using var temp = new TempDirectory();

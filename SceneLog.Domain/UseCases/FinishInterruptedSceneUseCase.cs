@@ -53,7 +53,8 @@ public sealed class FinishInterruptedSceneUseCase : IFinishInterruptedSceneUseCa
 
         var entries = await _repository.LoadEntriesAsync(sceneId);
 
-        scene.EntryCount = entries.Entries.Count;
+        // EntryCount ne compte jamais les PlaceChange (lot 5.4) ; EndedAt = dernière entrée.
+        scene.EntryCount = entries.Entries.Count(e => e.Channel != SceneChannel.PlaceChange);
         scene.Speakers = SceneSpeakers.FromEntries(entries.Entries);
         scene.EndedAt = entries.Entries.Count > 0 ? entries.Entries[^1].At : scene.StartedAt;
         scene.Status = SceneStatus.Finished;

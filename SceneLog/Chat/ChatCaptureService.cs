@@ -26,6 +26,7 @@ public sealed class ChatCaptureService : IDisposable
     private readonly IPlayerState _playerState;
     private readonly SceneRecorder _recorder;
     private readonly Func<IReadOnlyCollection<SceneChannel>> _enabledChannels;
+    private readonly Func<string?> _gamePlace;
     private readonly IPluginLog _log;
 
     /// <summary>Initialise la capture et s'abonne au chat.</summary>
@@ -33,18 +34,21 @@ public sealed class ChatCaptureService : IDisposable
     /// <param name="playerState">État du joueur local.</param>
     /// <param name="recorder">Enregistreur destinataire des entrées.</param>
     /// <param name="enabledChannels">Canaux capturés (configuration), relu à chaque message.</param>
+    /// <param name="gamePlace">Lieu du jeu (cache du plugin, mis à jour au changement de zone), relu à chaque message.</param>
     /// <param name="log">Journal Dalamud.</param>
     public ChatCaptureService(
         IChatGui chatGui,
         IPlayerState playerState,
         SceneRecorder recorder,
         Func<IReadOnlyCollection<SceneChannel>> enabledChannels,
+        Func<string?> gamePlace,
         IPluginLog log)
     {
         _chatGui = chatGui;
         _playerState = playerState;
         _recorder = recorder;
         _enabledChannels = enabledChannels;
+        _gamePlace = gamePlace;
         _log = log;
 
         _chatGui.ChatMessageUnhandled += OnChatMessage;
@@ -73,7 +77,9 @@ public sealed class ChatCaptureService : IDisposable
             if (mapped is null)
                 return;
 
-            _recorder.Capture(mapped.Channel, mapped.ChannelIndex, mapped.Speaker, mapped.Text, mapped.IsLocal);
+            // Le lieu du jeu est lu dans le cache du plugin (mis à jour au changement
+            // de zone) : aucune lecture de table à chaque message.
+            _recorder.Capture(mapped.Channel, mapped.ChannelIndex, mapped.Speaker, mapped.Text, mapped.IsLocal, _gamePlace());
         }
         catch (Exception ex)
         {

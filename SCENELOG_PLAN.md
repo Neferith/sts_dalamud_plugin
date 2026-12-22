@@ -81,7 +81,8 @@ SceneLog.Tests/      net10.0-windows7.0, référence les deux projets
 public enum SceneChannel
 {
     Say, Emote, StandardEmote, Yell, Shout, Party, Alliance,
-    FreeCompany, Linkshell, CrossLinkshell, TellIncoming, TellOutgoing, Random
+    FreeCompany, Linkshell, CrossLinkshell, TellIncoming, TellOutgoing, Random,
+    PlaceChange   // lot 5.4, ajouté en dernier : séparateur de lieu, jamais un message
 }
 
 /// Key = "Nom@Monde", ou "Nom" si le monde est inconnu.
@@ -102,6 +103,7 @@ public sealed class Scene   // métadonnées et réglages, SANS les entrées
     public Guid Id { get; set; }
     public string Title { get; set; } = "";
     public string Place { get; set; } = "";
+    public string? StartGamePlace { get; set; }   // lieu du JEU au démarrage (lot 5.4), null dans les anciens fichiers
     public DateTimeOffset StartedAt { get; set; }
     public DateTimeOffset? EndedAt { get; set; }
     public SceneStatus Status { get; set; }
@@ -415,6 +417,62 @@ Séquencement : **après validation de 5.2**. Tests d'abord.
 9. **Listes de candidats dans un `BeginChild` de hauteur fixe** (~150).
 
 `feat(scenelog): add participant selection`
+
+### Lot 5.4 — Changements de lieu
+
+**BUT** : une scène peut traverser plusieurs lieux. Le journal garde une ligne « changement de lieu », que la lecture (lot 6) et l'export (lot 7) afficheront comme séparateur « — Lieu — ».
+
+**ENTRÉE**
+- Nouveau `SceneChannel.PlaceChange`, ajouté EN DERNIER dans l'enum.
+- `SceneEntry` normale : Channel = PlaceChange, ChannelIndex = null, Speaker = null, Text = nom du lieu, At = heure du message qui suit. Elle a son propre Id, juste avant celui de ce message.
+- Pas de nouveau champ dans `SceneEntry`. `ChatMessageMapper` ne change pas.
+
+**DÉCLENCHEMENT**
+- Aucun message système, et `TerritoryChanged` n'écrit rien : il met seulement à jour le nom du lieu en cache dans le plugin (lu aussi au chargement et à la connexion).
+- `ChatCaptureService` passe ce lieu (string?) à `Capture`.
+- `SceneRecorder` garde `_lastGamePlace`. Quand un message est RÉELLEMENT enregistré et que son lieu diffère, il écrit d'abord PlaceChange, puis le message, sous le même verrou.
+- Lieu null ou vide : ignoré, `_lastGamePlace` ne change pas.
+- Message en pause, vide ou hors sélection : aucun PlaceChange. Traverser une zone sans rien enregistrer n'écrit donc rien.
+
+**DÉMARRAGE ET TAMPON**
+- `Start` reçoit `gamePlace`, le lieu du jeu. Ne pas comparer à `Scene.Place` : le joueur peut le modifier.
+- Nouveau champ `Scene.StartGamePlace` (string?), rempli au Start, copié dans `CopyScene`. Null dans les anciens fichiers.
+- Au Start, `_lastGamePlace = gamePlace`.
+- `BufferedEntry` garde le lieu, en mémoire seulement. À la promotion, même règle que pour un message normal, sur les seules entrées retenues. Si la première vient d'un autre lieu, la scène commence par un PlaceChange.
+
+**REPRISE APRÈS CRASH**
+- `_lastGamePlace` = texte du dernier PlaceChange, sinon `StartGamePlace`.
+- Si les deux sont absents (ancien fichier), le premier message fixe `_lastGamePlace` sans rien écrire.
+
+**COMPTEURS**
+- `EntryCount` ne compte jamais les PlaceChange, aux quatre endroits : Capture et Start, `ResumeInterrupted`, `FinishInterruptedSceneUseCase`, reconstruction dans `FileSceneRepository`.
+- Le prochain Id tient compte de TOUTES les entrées.
+- PlaceChange n'entre jamais dans Speakers, `RecentBufferSpeakers` ni `OutOfSelectionSpeakers`.
+
+**NETTOYAGE**
+- Jamais recollé, jamais HRP, jamais jet. Il interrompt un recollage : ne pas recoller deux messages de part et d'autre.
+- Masqué s'il n'est suivi d'aucune ligne visible avant le PlaceChange suivant ou la fin.
+- Masqué aussi si son lieu est déjà le dernier affiché (`StartGamePlace` au départ). Exemple : A, puis B sans ligne visible, puis A = aucun séparateur.
+- Calcul fait en dernier, après les choix manuels.
+
+**FENÊTRE**
+- PlaceChange absent des réglages de canaux : la boucle `Enum.GetValues<SceneChannel>()` de MainWindow doit l'exclure. Même règle pour les canaux à masquer du lot 6.
+- Pas d'affichage des séparateurs dans ce lot.
+
+**CORRECTION AU PASSAGE**
+- Strings.cs : `SceneChannel.Shout` est libellé « Chuchoter ». C'est « Hurler » (/shout).
+
+**TESTS**
+- changement puis message : 2 entrées, Ids continus, EntryCount +1
+- trois zones traversées sans message : rien
+- pause, hors sélection, lieu null : rien
+- tampon sur deux lieux ; première entrée retenue venue d'un autre lieu
+- Scene.Place modifié par le joueur : aucun PlaceChange
+- reprise avec PlaceChange, sans, et avec un ancien fichier
+- les quatre calculs d'EntryCount
+- nettoyage : recollage interrompu, lieu sans ligne visible, A-B-A
+
+`feat(scenelog): add place change markers`
 
 ### Lot 6 — Lecture et nettoyage
 

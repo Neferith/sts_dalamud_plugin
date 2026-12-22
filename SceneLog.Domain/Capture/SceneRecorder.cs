@@ -17,9 +17,9 @@ public sealed class SceneRecorder
     private readonly int _maxBufferEntries;
     private readonly object _lock = new();
 
-    /// <summary>Entrée du tampon : le flag IsLocal (posé par le mapper) y est conservé
-    /// jusqu'à la promotion, sans jamais être écrit sur disque.</summary>
-    private sealed record BufferedEntry(SceneEntry Entry, bool IsLocal);
+    /// <summary>Entrée du tampon : le flag IsLocal (posé par le mapper) et le lieu du jeu
+    /// y sont conservés jusqu'à la promotion, sans jamais être écrits sur disque.</summary>
+    private sealed record BufferedEntry(SceneEntry Entry, bool IsLocal, string? GamePlace);
 
     private readonly List<BufferedEntry> _buffer = [];
     private readonly List<PendingEntry> _pending = [];
@@ -28,6 +28,7 @@ public sealed class SceneRecorder
     private Scene? _currentScene;
     private int _nextId = 1;
     private int _bufferMinutes;
+    private string? _lastGamePlace;
 
     /// <summary>Initialise l'enregistreur.</summary>
     /// <param name="timeProvider">Horloge utilisée pour l'heure courante (tests).</param>
@@ -135,8 +136,9 @@ public sealed class SceneRecorder
     /// Flag posé par le mapper (il sait qui est le joueur local) : le joueur local est
     /// toujours enregistré, sans comparaison de noms ici. Jamais écrit sur disque.
     /// </param>
-    public void Capture(SceneChannel channel, int? channelIndex, Speaker? speaker, string text, bool isLocal = false)
-        => Capture(channel, channelIndex, speaker, text, _timeProvider.GetUtcNow(), isLocal);
+    /// <param name="gamePlace">Lieu du jeu au moment du message (cache du plugin), null si inconnu.</param>
+    public void Capture(SceneChannel channel, int? channelIndex, Speaker? speaker, string text, bool isLocal = false, string? gamePlace = null)
+        => Capture(channel, channelIndex, speaker, text, _timeProvider.GetUtcNow(), isLocal, gamePlace);
 
     /// <summary>
     /// Traite un message capturé à une heure donnée. En <see cref="RecorderState.Idle"/>,
@@ -144,8 +146,12 @@ public sealed class SceneRecorder
     /// il reçoit un Id et rejoint la file d'écriture ; en pause, il est ignoré.
     /// En mode Selected, un message hors sélection n'est PAS enregistré : ni Id, ni file,
     /// ni disque (Speaker null = hors sélection ; isLocal = toujours enregistré).
+    /// Quand le message est RÉELLEMENT enregistré et que son lieu diffère de
+    /// <c>_lastGamePlace</c>, une entrée PlaceChange est écrite AVANT lui, sous le même
+    /// verrou (lot 5.4). Lieu null ou vide : ignoré. Pause, vide, hors sélection :
+    /// aucun PlaceChange.
     /// </summary>
-    public void Capture(SceneChannel channel, int? channelIndex, Speaker? speaker, string text, DateTimeOffset at, bool isLocal = false)
+    public void Capture(SceneChannel channel, int? channelIndex, Speaker? speaker, string text, DateTimeOffset at, bool isLocal = false, string? gamePlace = null)
     {
         lock (_lock)
         {
@@ -164,6 +170,8 @@ public sealed class SceneRecorder
                     return;
                 }
 
+                WritePlaceChangeIfNeeded(gamePlace, at);
+
                 var entry = new SceneEntry(_nextId++, at, channel, channelIndex, speaker, sanitized);
                 _pending.Add(new PendingEntry(_currentScene!.Id, entry));
                 _currentScene.EntryCount++;
@@ -177,10 +185,37 @@ public sealed class SceneRecorder
                 return;
 
             PurgeExpiredBuffer(at);
-            _buffer.Add(new BufferedEntry(new SceneEntry(0, at, channel, channelIndex, speaker, sanitized), isLocal));
+            _buffer.Add(new BufferedEntry(new SceneEntry(0, at, channel, channelIndex, speaker, sanitized), isLocal, gamePlace));
             if (_buffer.Count > _maxBufferEntries)
                 _buffer.RemoveRange(0, _buffer.Count - _maxBufferEntries);
         }
+    }
+
+    /// <summary>
+    /// Écrit une entrée PlaceChange si le lieu du message diffère du dernier lieu connu
+    /// (lot 5.4). Appelé sous le verrou, juste avant l'enregistrement du message :
+    /// l'entrée PlaceChange prend l'Id juste avant celui du message et la même heure.
+    /// Lieu null ou vide : ignoré, _lastGamePlace ne change pas. Si _lastGamePlace est
+    /// null (ancien fichier, départ sans lieu), le premier message le fixe SANS rien écrire.
+    /// EntryCount n'est pas incrémenté : un PlaceChange ne compte pas.
+    /// </summary>
+    private void WritePlaceChangeIfNeeded(string? gamePlace, DateTimeOffset at)
+    {
+        if (string.IsNullOrEmpty(gamePlace))
+            return;
+
+        if (_lastGamePlace is null)
+        {
+            _lastGamePlace = gamePlace;
+            return;
+        }
+
+        if (gamePlace == _lastGamePlace)
+            return;
+
+        _pending.Add(new PendingEntry(_currentScene!.Id,
+            new SceneEntry(_nextId++, at, SceneChannel.PlaceChange, null, null, gamePlace)));
+        _lastGamePlace = gamePlace;
     }
 
     /// <summary>Démarre une nouvelle scène. Le tampon est vidé dans tous les cas ;
@@ -198,12 +233,18 @@ public sealed class SceneRecorder
     /// Participants choisis en mode Selected, COPIÉS dans la scène. En Selected, le tampon
     /// est filtré à la promotion : les messages hors sélection sont jetés, jamais écrits.
     /// </param>
+    /// <param name="gamePlace">
+    /// Lieu du JEU au démarrage (lot 5.4), distinct de <paramref name="place"/> que le
+    /// joueur peut modifier. Remplit <see cref="Scene.StartGamePlace"/> et initialise
+    /// le dernier lieu connu pour la détection des changements de lieu.
+    /// </param>
     public void Start(
         string title,
         string place,
         bool includeRecentBuffer,
         ParticipantMode participantMode = ParticipantMode.Everyone,
-        IReadOnlyList<Speaker>? selectedParticipants = null)
+        IReadOnlyList<Speaker>? selectedParticipants = null,
+        string? gamePlace = null)
     {
         lock (_lock)
         {
@@ -221,10 +262,12 @@ public sealed class SceneRecorder
                 StartedAt = _timeProvider.GetUtcNow(),
                 ParticipantMode = participantMode,
                 SelectedParticipants = selectedParticipants?.ToList() ?? [],
+                StartGamePlace = gamePlace,
             };
 
             _currentScene = scene;
             _nextId = 1;
+            _lastGamePlace = gamePlace;
             _outOfSelection.Clear();
 
             if (includeRecentBuffer && _buffer.Count > 0)
@@ -237,6 +280,11 @@ public sealed class SceneRecorder
 
                 foreach (var buffered in retained)
                 {
+                    // Même règle de lieu que pour un message normal, sur les seules
+                    // entrées retenues : si la première vient d'un autre lieu, la scène
+                    // commence par un PlaceChange.
+                    WritePlaceChangeIfNeeded(buffered.GamePlace, buffered.Entry.At);
+
                     var promoted = buffered.Entry with { Id = _nextId++ };
                     _pending.Add(new PendingEntry(scene.Id, promoted));
                     RegisterSpeaker(promoted.Speaker);
@@ -311,8 +359,16 @@ public sealed class SceneRecorder
 
             var copy = CopyScene(scene);
             copy.Status = SceneStatus.Recording;
-            copy.EntryCount = existingEntries.Count;
+            // EntryCount ne compte jamais les PlaceChange ; le prochain Id compte TOUTES
+            // les entrées (déjà le cas via Max).
+            copy.EntryCount = existingEntries.Count(e => e.Channel != SceneChannel.PlaceChange);
             copy.Speakers = SceneSpeakers.FromEntries(existingEntries);
+
+            // Dernier lieu connu : texte du dernier PlaceChange, sinon StartGamePlace,
+            // sinon null (ancien fichier : le premier message le fixera sans rien écrire).
+            _lastGamePlace = existingEntries
+                .LastOrDefault(e => e.Channel == SceneChannel.PlaceChange)?.Text
+                ?? copy.StartGamePlace;
 
             _currentScene = copy;
             _nextId = existingEntries.Count == 0 ? 1 : existingEntries.Max(e => e.Id) + 1;
@@ -448,6 +504,7 @@ public sealed class SceneRecorder
         Id = source.Id,
         Title = source.Title,
         Place = source.Place,
+        StartGamePlace = source.StartGamePlace,
         StartedAt = source.StartedAt,
         EndedAt = source.EndedAt,
         Status = source.Status,

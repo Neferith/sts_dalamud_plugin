@@ -292,7 +292,8 @@ public sealed class FileSceneRepository : ISceneRepository
             Title = "Scène récupérée",
             Status = SceneStatus.Recording,
             StartedAt = entries[0].At,
-            EntryCount = entries.Count,
+            // EntryCount ne compte jamais les PlaceChange (lot 5.4).
+            EntryCount = entries.Count(e => e.Channel != SceneChannel.PlaceChange),
             Speakers = SceneSpeakers.FromEntries(entries),
         };
     }

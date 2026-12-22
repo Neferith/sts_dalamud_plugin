@@ -188,6 +188,31 @@ public sealed class InterruptedScenesUseCaseTests
     }
 
     [Fact]
+    public async Task FinishInterrupted_EntryCountExcludesPlaceChange()
+    {
+        var repo = new RecordingSceneRepository();
+        var writeQueue = new FakeSceneWriteQueue();
+        var recorder = MakeRecorder();
+        var id = Guid.NewGuid();
+        repo.Scenes[id] = MakeScene(id, SceneStatus.Recording);
+        repo.Entries[id] =
+        [
+            new SceneEntry(1, T0, SceneChannel.Say, null, Alice, "un"),
+            new SceneEntry(2, T0.AddMinutes(5), SceneChannel.PlaceChange, null, null, "B"),
+            new SceneEntry(3, T0.AddMinutes(5), SceneChannel.Say, null, Bob, "deux"),
+        ];
+
+        var useCase = new FinishInterruptedSceneUseCase(repo, writeQueue, recorder);
+        await useCase.ExecuteAsync(id);
+
+        var enqueued = writeQueue.EnqueuedScenes.Should().ContainSingle().Which;
+        // EntryCount ne compte jamais les PlaceChange ; EndedAt = dernière entrée.
+        enqueued.EntryCount.Should().Be(2);
+        enqueued.EndedAt.Should().Be(T0.AddMinutes(5));
+        enqueued.Speakers.Select(s => s.Key).Should().BeEquivalentTo("Alice@MondeA", "Bob");
+    }
+
+    [Fact]
     public async Task FinishInterrupted_FinishedScene_Refused()
     {
         var repo = new RecordingSceneRepository();

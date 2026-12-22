@@ -29,4 +29,7 @@ public enum SceneChannel
     TellOutgoing,
     /// <summary>Jet de dés du jeu (/random) uniquement. Les jets STS gardent leur canal d'origine.</summary>
     Random,
+
+    /// <summary>Changement de lieu (lot 5.4) : séparateur « — Lieu — », jamais un message.</summary>
+    PlaceChange,
 }

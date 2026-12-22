@@ -178,6 +178,23 @@ public sealed class SceneLifecycleUseCaseTests
         recorder.CurrentScene.SelectedParticipants.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task Start_PassesGamePlace_ToSceneAndQueue()
+    {
+        var (recorder, clock) = MakeRecorder();
+        var writeQueue = new FakeSceneWriteQueue();
+        var useCase = MakeStart(recorder, writeQueue, clock);
+
+        await useCase.ExecuteAsync("Scène", "Ul'dah", includeRecentBuffer: false, new CleaningOptions(),
+            gamePlace: "Ul'dah - Hall des marché");
+
+        // StartGamePlace = lieu du JEU, distinct de Scene.Place (modifiable par le joueur).
+        recorder.CurrentScene!.StartGamePlace.Should().Be("Ul'dah - Hall des marché");
+        recorder.CurrentScene.Place.Should().Be("Ul'dah");
+        writeQueue.EnqueuedScenes.Should().ContainSingle()
+            .Which.StartGamePlace.Should().Be("Ul'dah - Hall des marché");
+    }
+
     // ---------------------------------------------------------------- Pause
 
     [Fact]

@@ -17,6 +17,9 @@ public sealed class Scene
     /// <summary>Lieu de la scène.</summary>
     public string Place { get; set; } = "";
 
+    /// <summary>Lieu du JEU au démarrage (lot 5.4), distinct de <see cref="Place"/> que le joueur peut modifier. Null dans les anciens fichiers.</summary>
+    public string? StartGamePlace { get; set; }
+
     /// <summary>Début de la scène.</summary>
     public DateTimeOffset StartedAt { get; set; }
 

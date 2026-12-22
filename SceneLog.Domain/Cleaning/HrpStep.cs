@@ -30,6 +30,10 @@ public sealed class HrpStep : ICleaningStep
             if (e.IsHidden || e.ForceShow)
                 continue;
 
+            // Un changement de lieu n'est jamais du HRP.
+            if (e.Entry.Channel == SceneChannel.PlaceChange)
+                continue;
+
             var text = e.Entry.Text;
             var (pairs, orphanOpens, orphanCloses) = PairUp(HrpParser.ParseDouble(text));
 
