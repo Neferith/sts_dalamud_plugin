@@ -82,15 +82,20 @@ public sealed class MainWindow : Window
     private ParticipantMode _pendingMode = ParticipantMode.Everyone;
     private readonly List<Speaker> _pendingParticipants = [];
     private IReadOnlyList<PlayerCandidate> _partyCandidates = [];
-    private bool _partyShown;
     private IReadOnlyList<PlayerCandidate> _nearbyCandidates = [];
-    private bool _nearbyShown;
     private string _candidateQuery = string.Empty;
+
+    // Source de candidats de la colonne « Ajouter » (lot 8.2) : un seul actif,
+    // « Ont parlé » par défaut. Autour et Équipe ne sont lus qu'au clic.
+    private CandidateSource _candidateSource = CandidateSource.Spoken;
 
     private enum MainTab { Recording, Library, Settings }
 
     /// <summary>Contexte de la section participants : avant le démarrage ou pendant la scène.</summary>
     private enum ParticipantContext { BeforeStart, DuringScene }
+
+    /// <summary>Source de la liste d'ajout de participants (lot 8.2).</summary>
+    private enum CandidateSource { Spoken, Nearby, Party }
 
     /// <summary>Initialise une nouvelle instance de la fenêtre principale.</summary>
     /// <param name="plugin">Plugin propriétaire, pour lire l'état et exécuter les actions.</param>
@@ -182,7 +187,10 @@ public sealed class MainWindow : Window
 
         DrawReminder();
         DrawTabs();
-        DrawBanner(busy);
+        // 12 px sous les onglets, avant le bandeau ou le contenu (lot 8.2, finitions 8.1).
+        ImGui.Dummy(new Vector2(0, 12f * ImGuiHelpers.GlobalScale));
+        if (DrawBanner(busy))
+            ImGui.Dummy(new Vector2(0, 12f * ImGuiHelpers.GlobalScale));
 
         switch (_activeTab)
         {
@@ -275,14 +283,14 @@ public sealed class MainWindow : Window
     /// sur UNE ligne : point centré verticalement sur la hauteur d'un bouton, durée
     /// et titre (même calcul que le DTR via <see cref="SceneLogFormat.Elapsed"/>),
     /// puis les boutons collés à droite via <see cref="UiTheme.AlignRight"/>. « Arrêter »
-    /// porte les couleurs du bouton principal.
+    /// porte les couleurs du bouton principal. Retourne vrai si le bandeau est dessiné.
     /// </summary>
-    private void DrawBanner(bool busy)
+    private bool DrawBanner(bool busy)
     {
         var recorder = _plugin.Recorder;
         var scene = recorder.CurrentScene;
         if (recorder.ActiveSceneId is not { } activeId || scene is null || scene.Id != activeId)
-            return;
+            return false;
 
         var state = recorder.State;
         var s = ImGuiHelpers.GlobalScale;
@@ -332,6 +340,7 @@ public sealed class MainWindow : Window
         ImGui.EndChild();
         ImGui.PopStyleVar();
         ImGui.PopStyleColor();
+        return true;
     }
 
     /// <summary>Rayon du point du bandeau et du tableau (mis à l'échelle).</summary>
@@ -403,7 +412,8 @@ public sealed class MainWindow : Window
                         scene.ParticipantMode,
                         scene.SelectedParticipants.Where(p => !p.Matches(s)).ToList()),
                     busy,
-                    ParticipantContext.DuringScene);
+                    ParticipantContext.DuringScene,
+                    reservedBottom: 0f);
             }
             return;
         }
@@ -419,10 +429,7 @@ public sealed class MainWindow : Window
         var last = MainWindowModel.LastFinishedScene(_scenes);
         if (last is not null)
         {
-            var style = ImGui.GetStyle();
-            var blockHeight = ImGui.GetTextLineHeightWithSpacing()
-                + ImGui.GetFrameHeightWithSpacing()
-                + style.ItemSpacing.Y;
+            var blockHeight = LastSceneBlockHeight();
             var availY = ImGui.GetContentRegionAvail().Y;
             if (availY > blockHeight + 14f * scale)
                 ImGui.SetCursorPosY(ImGui.GetCursorPosY() + availY - blockHeight);
@@ -504,10 +511,30 @@ public sealed class MainWindow : Window
         if (ImGui.InputText("##start_place", ref _startPlace, 100))
             _placeTouched = true;
 
-        // Case du tampon : masquée si le tampon est vide ; dans ce cas, démarrer
-        // sans le reprendre. PAS de Dummy quand elle est masquée : un seul espace
-        // de 14 px sépare alors Titre/Lieu des participants.
+        VSpace(s);
+
+        // Colonnes de participants (lot 8.2) : tout l'espace restant MOINS la place
+        // réservée en bas (case de rattrapage, bouton « Démarrer », « Dernière scène »),
+        // pour que ces commandes restent visibles à 760 x 600.
         var buffered = recorder.BufferedCount;
+        var hasLastScene = MainWindowModel.LastFinishedScene(_scenes) is not null;
+        DrawParticipantsSection(
+            _pendingMode,
+            _pendingParticipants,
+            setMode: m => _pendingMode = m,
+            add: sp =>
+            {
+                if (!_pendingParticipants.Any(p => p.Matches(sp)))
+                    _pendingParticipants.Add(sp);
+            },
+            remove: sp => _pendingParticipants.RemoveAll(p => p.Matches(sp)),
+            busy,
+            ParticipantContext.BeforeStart,
+            ReservedBottomHeight(buffered > 0, hasLastScene));
+
+        // Case du tampon APRÈS les colonnes (sa place est réservée en bas). Masquée si
+        // le tampon est vide ; dans ce cas, démarrer sans le reprendre, et PAS de Dummy
+        // en trop : un seul espace de 14 px avant le bouton.
         if (buffered > 0)
         {
             VSpace(s);
@@ -517,29 +544,13 @@ public sealed class MainWindow : Window
                 _plugin.Configuration.GetClampedBufferMinutes(),
                 MainWindowModel.CountLabel(buffered, Strings.MessageSingular, Strings.MessagePlural)) + "###include_recent";
             ImGui.Checkbox(label, ref _includeRecent);
+            VSpace(s);
         }
         else
         {
             _includeRecent = false;
+            VSpace(s);
         }
-
-        VSpace(s);
-
-        // Choix des participants avant le démarrage (section inchangée, lot 8.2).
-        DrawParticipantsSection(
-            _pendingMode,
-            _pendingParticipants,
-            setMode: m => _pendingMode = m,
-            add: s2 =>
-            {
-                if (!_pendingParticipants.Any(p => p.Matches(s2)))
-                    _pendingParticipants.Add(s2);
-            },
-            remove: s2 => _pendingParticipants.RemoveAll(p => p.Matches(s2)),
-            busy,
-            ParticipantContext.BeforeStart);
-
-        VSpace(s);
 
         // Bouton principal : rouge foncé, pleine largeur, 44 px de haut (à l'échelle),
         // un seul par écran.
@@ -548,6 +559,37 @@ public sealed class MainWindow : Window
         ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiColors.MainButtonActive);
         DisabledButton(Strings.StartRecordingButton, busy, StartScene, new Vector2(ImGui.GetContentRegionAvail().X, 44f * s));
         ImGui.PopStyleColor(3);
+    }
+
+    /// <summary>
+    /// Hauteur réservée EN BAS de l'onglet Enregistrement avant le démarrage : case de
+    /// rattrapage (si visible), bouton « Démarrer » et bloc « Dernière scène » (s'il y
+    /// en a une). Les colonnes de participants prennent tout l'espace restant moins
+    /// cette réserve (200 px au minimum), pour que ces commandes restent visibles.
+    /// </summary>
+    private float ReservedBottomHeight(bool bufferVisible, bool hasLastScene)
+    {
+        var s = ImGuiHelpers.GlobalScale;
+        var style = ImGui.GetStyle();
+        // VSpace = Dummy de 14 px : il consomme 14 px PLUS ItemSpacing.Y.
+        var vSpace = 14f * s + style.ItemSpacing.Y;
+
+        var height = vSpace; // espace avant la case (ou avant le bouton s'il n'y en a pas)
+        if (bufferVisible)
+            height += ImGui.GetFrameHeightWithSpacing() + vSpace; // case + espace
+        height += 44f * s + style.ItemSpacing.Y; // bouton Démarrer + espacement
+        if (hasLastScene)
+            height += LastSceneBlockHeight();
+        return height;
+    }
+
+    /// <summary>Hauteur du bloc « Dernière scène » : HSeparator (Dummy + espacement), en-tête, ligne de boutons.</summary>
+    private static float LastSceneBlockHeight()
+    {
+        var style = ImGui.GetStyle();
+        return 2f * style.ItemSpacing.Y
+            + ImGui.GetTextLineHeightWithSpacing()
+            + ImGui.GetFrameHeightWithSpacing();
     }
 
     private void StartScene()
@@ -571,19 +613,18 @@ public sealed class MainWindow : Window
                 // sur « Tout le monde ».
                 _pendingMode = ParticipantMode.Everyone;
                 _pendingParticipants.Clear();
-                _partyShown = false;
-                _nearbyShown = false;
+                _candidateSource = CandidateSource.Spoken;
                 _partyCandidates = [];
                 _nearbyCandidates = [];
                 _plugin.NotifySceneStarted();
             });
     }
 
-    /// <summary>« Dernière scène » : séparateur, libellé #B9B9C2, titre et compteur, boutons collés à droite.</summary>
+    /// <summary>« Dernière scène » : séparateur aux marges du contenu, libellé #B9B9C2, titre et compteur, boutons collés à droite.</summary>
     private void DrawLastScene(Scene last)
     {
         var style = ImGui.GetStyle();
-        ImGui.Separator();
+        HSeparator();
         ImGui.TextColored(UiColors.LabelText, Strings.LastSceneHeader);
 
         var buttonsWidth = MeasureButtonsWidth(Strings.ReadButton, Strings.ExportButton);
@@ -607,14 +648,15 @@ public sealed class MainWindow : Window
     private void ApplySelection(ParticipantMode mode, IReadOnlyList<Speaker> participants)
         => _plugin.RunUiAction(() => _plugin.UpdateSceneSelection.ExecuteAsync(mode, participants, _plugin.GetLocalPlayerSpeaker()));
 
-    // ---------------------------------------------------------------- Participants (lot 5.3, inchangé)
+    // ---------------------------------------------------------------- Participants (lot 8.2)
 
     /// <summary>
-    /// Section « Participants enregistrés » : combo de mode, liste des choisis (le joueur
-    /// local n'en est pas retirable), ajout depuis l'équipe, les personnages autour, les
-    /// personnes ayant parlé récemment (avant démarrage) ou hors sélection (pendant la
-    /// scène). Les listes de candidats sont lues sur le fil du jeu AU CLIC SEULEMENT
-    /// (bouton d'ouverture, Actualiser), pas à chaque image.
+    /// Section « Qui enregistrer ? » (lot 8.2) : libellé #B9B9C2 puis deux boutons
+    /// radio (« Tout le monde », « Seulement les participants choisis ») qui remplacent
+    /// l'ancienne liste déroulante — sur UNE ligne pendant une scène, l'un sous l'autre
+    /// avant le démarrage. En mode « choisis », deux colonnes : « Enregistrés (N) » à
+    /// gauche, « Ajouter » à droite. Comportement inchangé : passer en « choisis »
+    /// pendant une scène préremplit la liste (use case, joueur local transmis).
     /// </summary>
     private void DrawParticipantsSection(
         ParticipantMode mode,
@@ -623,174 +665,317 @@ public sealed class MainWindow : Window
         Action<Speaker> add,
         Action<Speaker> remove,
         bool busy,
-        ParticipantContext context)
+        ParticipantContext context,
+        float reservedBottom)
     {
-        ImGui.Text(Strings.ParticipantsHeader);
+        ImGui.TextColored(UiColors.LabelText, Strings.WhoRecordLabel);
 
-        var modeLabel = mode == ParticipantMode.Everyone ? Strings.ModeEveryoneLabel : Strings.ModeSelectedLabel;
-        if (ImGui.BeginCombo(Strings.ParticipantsComboLabel, modeLabel))
+        if (context == ParticipantContext.DuringScene)
         {
-            if (ImGui.Selectable(Strings.ModeEveryoneLabel, mode == ParticipantMode.Everyone))
+            // Sur UNE ligne pendant une scène.
+            if (UiTheme.Radio("##mode_everyone", Strings.ModeEveryoneLabel, mode == ParticipantMode.Everyone))
                 setMode(ParticipantMode.Everyone);
-            if (ImGui.Selectable(Strings.ModeSelectedLabel, mode == ParticipantMode.Selected))
+            ImGui.SameLine();
+            if (UiTheme.Radio("##mode_selected", Strings.ModeSelectedLabel, mode == ParticipantMode.Selected))
                 setMode(ParticipantMode.Selected);
-            ImGui.EndCombo();
+        }
+        else
+        {
+            // L'un sous l'autre avant le démarrage.
+            if (UiTheme.Radio("##mode_everyone", Strings.ModeEveryoneLabel, mode == ParticipantMode.Everyone))
+                setMode(ParticipantMode.Everyone);
+            if (UiTheme.Radio("##mode_selected", Strings.ModeSelectedLabel, mode == ParticipantMode.Selected))
+                setMode(ParticipantMode.Selected);
         }
 
         if (mode != ParticipantMode.Selected)
             return;
 
-        // Démarrer en Selected avec une liste vide est permis : seul le joueur local
-        // est enregistré, et la fenêtre le signale.
-        if (participants.Count == 0)
-            ImGui.TextWrapped(Strings.OnlyLocalHint);
+        // Deux colonnes : tout l'espace restant moins la réserve du bas, 200 px minimum.
+        // Marge de 2 px anti-arrondi : sans elle, un dépassement d'une fraction de pixel
+        // afficherait une barre de défilement sur la fenêtre (760 x 600).
+        var s = ImGuiHelpers.GlobalScale;
+        var columnsHeight = Math.Max(200f * s, ImGui.GetContentRegionAvail().Y - reservedBottom - 2f * s);
+        DrawParticipantColumns(participants, add, remove, busy, context, columnsHeight);
+    }
 
-        var local = _plugin.GetLocalPlayerSpeaker();
+    /// <summary>
+    /// Deux colonnes de même largeur (fond #1B1B1E, marges 14 x 12, 14 px entre les
+    /// deux) : « Enregistrés (N) » à gauche, « Ajouter » à droite. Les listes défilent
+    /// dans leur colonne ; titres et textes du bas restent fixes.
+    /// </summary>
+    private void DrawParticipantColumns(
+        IReadOnlyList<Speaker> participants,
+        Action<Speaker> add,
+        Action<Speaker> remove,
+        bool busy,
+        ParticipantContext context,
+        float height)
+    {
+        var s = ImGuiHelpers.GlobalScale;
+        var colWidth = (ImGui.GetContentRegionAvail().X - 14f * s) / 2f;
 
-        // COPIE : avant le démarrage, remove modifie _pendingParticipants pendant
-        // l'énumération (« Collection was modified » dans Draw()).
-        foreach (var participant in participants.ToList())
+        ImGui.PushStyleColor(ImGuiCol.ChildBg, UiColors.ColumnBackground);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(14, 12) * s);
+
+        if (ImGui.BeginChild("##enrolled_col", new Vector2(colWidth, height), false, ImGuiWindowFlags.AlwaysUseWindowPadding))
+            DrawEnrolledColumn(participants, remove, busy);
+        ImGui.EndChild();
+
+        ImGui.SameLine(0f, 14f * s);
+
+        if (ImGui.BeginChild("##add_col", new Vector2(colWidth, height), false, ImGuiWindowFlags.AlwaysUseWindowPadding))
+            DrawAddColumn(participants, add, busy, context);
+        ImGui.EndChild();
+
+        ImGui.PopStyleVar();
+        ImGui.PopStyleColor();
+    }
+
+    /// <summary>
+    /// Colonne gauche « Enregistrés (N) » : première ligne TOUJOURS le joueur local
+    /// (avec « vous », sans bouton, compté dans N, même absent de la liste ou inconnu
+    /// hors connexion), puis chaque participant avec « Retirer » à droite. En bas,
+    /// fixe : « Les autres messages ne sont pas gardés. ». Seul le milieu défile.
+    /// </summary>
+    private void DrawEnrolledColumn(IReadOnlyList<Speaker> participants, Action<Speaker> remove, bool busy)
+    {
+        var style = ImGui.GetStyle();
+        var contentHeight = ImGui.GetContentRegionAvail().Y;
+        var contentWidth = ImGui.GetContentRegionAvail().X;
+        var rows = ParticipantsModel.BuildEnrolledRows(participants, _plugin.GetLocalPlayerSpeaker());
+
+        // Titre fixe (blanc).
+        var header = string.Format(Strings.EnrolledHeader, rows.Count);
+        ImGui.TextColored(UiColors.CellTitleText, header);
+        var headerHeight = ImGui.CalcTextSize(header).Y + style.ItemSpacing.Y;
+
+        // Pied fixe (#B9B9C2), hauteur mesurée avec retour à la ligne.
+        var footerHeight = ImGui.CalcTextSize(Strings.EnrolledFooterHint, false, contentWidth).Y + style.ItemSpacing.Y;
+
+        // Liste défilante entre les deux.
+        var listHeight = Math.Max(0f, contentHeight - headerHeight - footerHeight);
+        if (ImGui.BeginChild("##enrolled_list", new Vector2(0, listHeight), false))
         {
-            ImGui.PushID($"part-{participant.Key}");
-            var isLocal = participant.Matches(local);
-            ImGui.Text(isLocal ? $"{participant.Key} {Strings.LocalPlayerTag}" : participant.Key);
-            if (!isLocal)
+            foreach (var row in rows)
             {
-                ImGui.SameLine();
-                DisabledButton(Strings.RemoveButton, busy, () => remove(participant));
+                var removable = row.CanRemove && row.Speaker is not null;
+                DrawPersonRow(
+                    // Identifiant par Speaker.Key (« Nom@Monde ») : deux homonymes de
+                    // mondes différents ne partagent plus le même identifiant ImGui.
+                    row.Speaker is not null ? $"enrolled-{row.Speaker.Key}" : "enrolled-local",
+                    row.DisplayName,
+                    row.World,
+                    dimSuffix: null,
+                    removable ? Strings.RemoveButton : null,
+                    busy,
+                    removable ? () => remove(row.Speaker!) : null);
             }
-            ImGui.PopID();
         }
+        ImGui.EndChild();
 
-        DrawCandidateSources(participants, add, busy);
-
-        if (context == ParticipantContext.DuringScene)
-            DrawOutOfSelection(add, busy);
-        else
-            DrawRecentBufferSpeakers(participants, add, busy);
+        ImGui.PushStyleColor(ImGuiCol.Text, UiColors.LabelText);
+        ImGui.TextWrapped(Strings.EnrolledFooterHint);
+        ImGui.PopStyleColor();
     }
 
-    /// <summary>Sources d'ajout : équipe et personnages autour, lus au clic seulement.</summary>
-    private void DrawCandidateSources(IReadOnlyList<Speaker> chosen, Action<Speaker> add, bool busy)
+    /// <summary>
+    /// Colonne droite « Ajouter » : trois boutons de source (« Ont parlé », « Autour »,
+    /// « Équipe » — un seul actif, fond #5B5B64, « Ont parlé » par défaut), recherche
+    /// au-dessus de la liste pour les trois sources, icône Actualiser. Autour et Équipe
+    /// sont lus sur le fil du jeu AU CLIC (source ou Actualiser), jamais à chaque image.
+    /// Chaque personne : nom, monde, distance pour « Autour », « Ajouter » à droite ;
+    /// les personnes déjà choisies n'y sont pas. Liste vide : « Personne à ajouter. ».
+    /// Pendant une scène, sous « Ont parlé » : « Leurs messages passés ne sont pas
+    /// récupérables. » (texte fixe).
+    /// </summary>
+    private void DrawAddColumn(IReadOnlyList<Speaker> chosen, Action<Speaker> add, bool busy, ParticipantContext context)
     {
-        var local = _plugin.GetLocalPlayerSpeaker();
+        var style = ImGui.GetStyle();
+        var contentHeight = ImGui.GetContentRegionAvail().Y;
+        var contentWidth = ImGui.GetContentRegionAvail().X;
+        var fixedHeight = 0f;
 
-        if (ImGui.Button(Strings.PartyCandidatesButton))
-        {
-            // Lecture sur le fil du jeu, au clic seulement.
-            _partyCandidates = _plugin.GetPartyMembers();
-            _partyShown = !_partyShown;
-            if (!_partyShown)
-                _partyCandidates = [];
-        }
+        // Titre fixe (blanc).
+        ImGui.TextColored(UiColors.CellTitleText, Strings.AddColumnHeader);
+        fixedHeight += ImGui.CalcTextSize(Strings.AddColumnHeader).Y + style.ItemSpacing.Y;
 
+        // Trois boutons de source, un seul actif.
+        DrawSourceButton(CandidateSource.Spoken, Strings.SourceSpokenLabel);
         ImGui.SameLine();
-        if (ImGui.Button(Strings.NearbyCandidatesButton))
+        DrawSourceButton(CandidateSource.Nearby, Strings.SourceNearbyLabel);
+        ImGui.SameLine();
+        DrawSourceButton(CandidateSource.Party, Strings.SourcePartyLabel);
+        fixedHeight += ImGui.GetFrameHeightWithSpacing();
+
+        // Pendant une scène, sous « Ont parlé » : avertissement fixe.
+        if (context == ParticipantContext.DuringScene && _candidateSource == CandidateSource.Spoken)
         {
-            _nearbyShown = !_nearbyShown;
-            _nearbyCandidates = _nearbyShown ? _plugin.GetNearbyPlayers() : [];
+            fixedHeight += ImGui.CalcTextSize(Strings.OutOfSelectionHint, false, contentWidth).Y + style.ItemSpacing.Y;
+            ImGui.PushStyleColor(ImGuiCol.Text, UiColors.LabelText);
+            ImGui.TextWrapped(Strings.OutOfSelectionHint);
+            ImGui.PopStyleColor();
         }
 
-        if (_partyShown || _nearbyShown)
+        // Recherche au-dessus de la liste (trois sources) + icône Actualiser.
+        var iconSize = ImGui.GetFrameHeight();
+        ImGui.SetNextItemWidth(contentWidth - iconSize - style.ItemSpacing.X);
+        ImGui.InputTextWithHint("##candidate_search", Strings.CandidateSearchHint, ref _candidateQuery, 100);
+        ImGui.SameLine();
+        if (ImGuiComponents.IconButton("##refresh_candidates", FontAwesomeIcon.SyncAlt, new Vector2(iconSize)))
+            LoadCandidates();
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip(Strings.RefreshButton);
+        fixedHeight += ImGui.GetFrameHeightWithSpacing();
+
+        // Liste défilante.
+        var listHeight = Math.Max(0f, contentHeight - fixedHeight);
+        if (ImGui.BeginChild("##candidate_list", new Vector2(0, listHeight), false))
         {
-            ImGui.InputText(Strings.SearchLabel, ref _candidateQuery, 100);
-
-            if (_nearbyShown && ImGui.Button(Strings.RefreshButton))
-                _nearbyCandidates = _plugin.GetNearbyPlayers();
-        }
-
-        if (_partyShown)
-            DrawCandidateList(
-                "party",
-                PlayerCatalog.FilterParty(_partyCandidates, local, chosen, _candidateQuery),
-                add, busy);
-
-        if (_nearbyShown)
-            DrawCandidateList(
-                "nearby",
-                PlayerCatalog.FilterNearby(_nearbyCandidates, local, chosen, _candidateQuery),
-                add, busy);
-    }
-
-    private void DrawCandidateList(string id, IReadOnlyList<PlayerCandidate> candidates, Action<Speaker> add, bool busy)
-    {
-        // Hauteur fixe : la liste défile sans pousser les commandes hors de la fenêtre.
-        if (ImGui.BeginChild($"##cand_{id}", new Vector2(0, 150), true))
-        {
+            var candidates = CurrentCandidates(chosen, context);
             if (candidates.Count == 0)
             {
-                ImGui.Text(Strings.NoCandidateLabel);
+                ImGui.PushStyleColor(ImGuiCol.Text, UiColors.LabelText);
+                ImGui.TextUnformatted(Strings.NoCandidateLabel);
+                ImGui.PopStyleColor();
             }
             else
             {
                 foreach (var candidate in candidates)
                 {
-                    ImGui.PushID($"cand-{candidate.Name}-{candidate.World}");
-                    var label = candidate.World is null ? candidate.Name : $"{candidate.Name}@{candidate.World}";
-                    if (candidate.Distance is not null)
-                        label += $" ({candidate.Distance.Value:0} m)";
-                    ImGui.Text(label);
-                    ImGui.SameLine();
-                    DisabledButton(Strings.AddButton, busy, () => add(new Speaker(candidate.Name, candidate.World)));
-                    ImGui.PopID();
+                    DrawPersonRow(
+                        $"cand-{candidate.Speaker.Key}",
+                        candidate.Speaker.Name,
+                        candidate.Speaker.World,
+                        candidate.Distance is not null ? $"{candidate.Distance.Value:0} m" : null,
+                        Strings.AddButton,
+                        busy,
+                        () => add(candidate.Speaker));
                 }
             }
         }
         ImGui.EndChild();
     }
 
-    /// <summary>
-    /// Source « Ont parlé récemment » (avant le démarrage) : noms distincts du tampon,
-    /// du plus récent au plus ancien. Le recorder exclut le joueur local ; la sélection
-    /// d'avant-démarrage vivant dans la fenêtre, les personnes déjà choisies sont
-    /// filtrées ici.
-    /// </summary>
-    private void DrawRecentBufferSpeakers(IReadOnlyList<Speaker> chosen, Action<Speaker> add, bool busy)
+    /// <summary>Bouton de source : un seul actif (fond #5B5B64). Clic = change de source et recharge.</summary>
+    private void DrawSourceButton(CandidateSource source, string label)
     {
-        var recent = _plugin.Recorder.RecentBufferSpeakers
-            .Where(s => !chosen.Any(p => p.Matches(s)))
-            .ToList();
-        if (recent.Count == 0)
-            return;
-
-        ImGui.Text(Strings.RecentSpeakersHeader);
-        // Zone défilante à hauteur fixe, comme les autres listes.
-        if (ImGui.BeginChild("##recent_list", new Vector2(0, 150), true))
+        var active = _candidateSource == source;
+        if (active)
+            ImGui.PushStyleColor(ImGuiCol.Button, UiColors.SourceActiveBackground);
+        if (ImGui.Button(label))
         {
-            foreach (var speaker in recent)
-            {
-                ImGui.PushID($"recent-{speaker.Key}");
-                ImGui.Text(speaker.Key);
-                ImGui.SameLine();
-                DisabledButton(Strings.AddButton, busy, () => add(speaker));
-                ImGui.PopID();
-            }
+            _candidateSource = source;
+            LoadCandidates();
         }
-        ImGui.EndChild();
+        if (active)
+            ImGui.PopStyleColor();
     }
 
-    /// <summary>Personnes ayant parlé hors sélection : noms en mémoire seulement.</summary>
-    private void DrawOutOfSelection(Action<Speaker> add, bool busy)
+    /// <summary>
+    /// Recharge les candidats de la source courante. Autour et Équipe : lecture sur le
+    /// fil du jeu, AU CLIC SEULEMENT (bouton de source ou icône Actualiser), jamais à
+    /// chaque image ; copies pures, aucune référence aux objets du jeu conservée.
+    /// « Ont parlé » lit les listes en mémoire du recorder.
+    /// </summary>
+    private void LoadCandidates()
     {
-        var outOfSelection = _plugin.Recorder.OutOfSelectionSpeakers;
-        if (outOfSelection.Count == 0)
-            return;
-
-        ImGui.Text(Strings.OutOfSelectionHeader);
-        ImGui.TextWrapped(Strings.OutOfSelectionHint);
-        // Zone défilante à hauteur fixe, comme les autres listes.
-        if (ImGui.BeginChild("##oos_list", new Vector2(0, 150), true))
+        switch (_candidateSource)
         {
-            foreach (var speaker in outOfSelection)
-            {
-                ImGui.PushID($"oos-{speaker.Key}");
-                ImGui.Text(speaker.Key);
-                ImGui.SameLine();
-                DisabledButton(Strings.AddButton, busy, () => add(speaker));
-                ImGui.PopID();
-            }
+            case CandidateSource.Nearby:
+                _nearbyCandidates = _plugin.GetNearbyPlayers();
+                break;
+            case CandidateSource.Party:
+                _partyCandidates = _plugin.GetPartyMembers();
+                break;
         }
-        ImGui.EndChild();
+    }
+
+    /// <summary>Candidat affiché dans la colonne « Ajouter ».</summary>
+    private sealed record CandidateRow(Speaker Speaker, float? Distance);
+
+    /// <summary>Candidats de la source courante, déjà filtrés (choisis exclus, recherche sans accents).</summary>
+    private List<CandidateRow> CurrentCandidates(IReadOnlyList<Speaker> chosen, ParticipantContext context)
+    {
+        var local = _plugin.GetLocalPlayerSpeaker();
+        switch (_candidateSource)
+        {
+            case CandidateSource.Spoken:
+                // Avant le démarrage : personnes du tampon. Pendant la scène : hors sélection.
+                var spoken = context == ParticipantContext.DuringScene
+                    ? _plugin.Recorder.OutOfSelectionSpeakers
+                    : _plugin.Recorder.RecentBufferSpeakers;
+                return ParticipantsModel.FilterSpokenCandidates(spoken, chosen, _candidateQuery)
+                    .Select(sp => new CandidateRow(sp, null))
+                    .ToList();
+            case CandidateSource.Nearby:
+                return PlayerCatalog.FilterNearby(_nearbyCandidates, local, chosen, _candidateQuery)
+                    .Select(c => new CandidateRow(new Speaker(c.Name, c.World), c.Distance))
+                    .ToList();
+            default:
+                return PlayerCatalog.FilterParty(_partyCandidates, local, chosen, _candidateQuery)
+                    .Select(c => new CandidateRow(new Speaker(c.Name, c.World), null))
+                    .ToList();
+        }
+    }
+
+    /// <summary>
+    /// Ligne d'une personne dans une colonne : AlignTextToFramePadding, nom long coupé
+    /// avec « … » (nom complet au survol), monde en #B9B9C2, suffixe en retrait
+    /// (distance), bouton à droite, trait fin dessous sur toute la largeur.
+    /// </summary>
+    private static void DrawPersonRow(
+        string id,
+        string displayName,
+        string? world,
+        string? dimSuffix,
+        string? buttonLabel,
+        bool buttonDisabled,
+        Action? onButton)
+    {
+        var style = ImGui.GetStyle();
+        ImGui.PushID(id);
+        var rowStart = ImGui.GetCursorScreenPos();
+        var rowWidth = ImGui.GetContentRegionAvail().X;
+
+        var buttonWidth = buttonLabel is null ? 0f : MeasureButtonsWidth(buttonLabel);
+        var worldWidth = world is null ? 0f : ImGui.CalcTextSize(world).X + style.ItemSpacing.X;
+        var suffixWidth = dimSuffix is null ? 0f : ImGui.CalcTextSize(dimSuffix).X + style.ItemSpacing.X;
+        var nameWidth = rowWidth - buttonWidth - worldWidth - suffixWidth
+            - (buttonLabel is null ? 0f : style.ItemSpacing.X);
+
+        ImGui.AlignTextToFramePadding();
+        var fitted = MainWindowModel.FitText(displayName, Math.Max(0f, nameWidth), t => ImGui.CalcTextSize(t).X);
+        ImGui.TextUnformatted(fitted);
+        if (fitted != displayName && ImGui.IsItemHovered())
+            ImGui.SetTooltip(displayName);
+
+        if (world is not null)
+        {
+            ImGui.SameLine();
+            ImGui.TextColored(UiColors.LabelText, world);
+        }
+        if (dimSuffix is not null)
+        {
+            ImGui.SameLine();
+            ImGui.TextColored(UiColors.LabelText, dimSuffix);
+        }
+
+        if (buttonLabel is not null && onButton is not null)
+        {
+            UiTheme.AlignRight(buttonWidth);
+            DisabledButton(buttonLabel, buttonDisabled, onButton);
+        }
+
+        // Trait fin dessous.
+        var lineY = ImGui.GetItemRectMax().Y + 2f;
+        ImGui.GetWindowDrawList().AddLine(
+            new Vector2(rowStart.X, lineY),
+            new Vector2(rowStart.X + rowWidth, lineY),
+            ImGui.GetColorU32(ImGuiCol.Separator),
+            1f);
+
+        ImGui.PopID();
     }
 
     // ---------------------------------------------------------------- Onglet Bibliothèque (lot 8.1)
@@ -847,16 +1032,19 @@ public sealed class MainWindow : Window
         var avail = ImGui.GetContentRegionAvail();
 
         // Table : en-tête fixe (ScrollY), défilement, hauteur restante moins la
-        // zone réservée, colonnes redimensionnables. BordersInnerH (lignes), pas de
-        // BordersInnerV. Colonne Actions à la largeur EXACTE des boutons (lire,
-        // exporter, icône « … » carrée = hauteur de frame, + padding des cellules),
-        // le reste au titre et au lieu.
+        // zone réservée, colonnes redimensionnables. BordersInnerH (lignes
+        // horizontales) + NoBordersInBody (Resizable force des traits verticaux dans
+        // le corps ; ce flag les retire). Si les traits horizontaux disparaissent
+        // aussi, les redessiner au draw list — à vérifier en jeu. Colonne Actions à
+        // la largeur EXACTE des boutons (lire, exporter, icône « … » carrée = hauteur
+        // de frame, + padding des cellules), le reste au titre et au lieu.
         var actionsWidth = MeasureButtonsWidth(Strings.ReadButton, Strings.ExportButton)
             + 2f * style.ItemSpacing.X
             + ImGui.GetFrameHeight()
             + 2f * style.CellPadding.X;
         var tableFlags = ImGuiTableFlags.Resizable | ImGuiTableFlags.ScrollY
-            | ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH;
+            | ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH
+            | ImGuiTableFlags.NoBordersInBody;
         if (ImGui.BeginTable("##library_table", 5, tableFlags, new Vector2(avail.X, avail.Y - reservedHeight)))
         {
             ImGui.TableSetupColumn(Strings.ColDate, ImGuiTableColumnFlags.WidthFixed, 110f * scale, 0);
@@ -1219,54 +1407,121 @@ public sealed class MainWindow : Window
     private void DrawSettingsSection()
     {
         var config = _plugin.Configuration;
+        var s = ImGuiHelpers.GlobalScale;
 
-        ImGui.Text(Strings.SettingsChannelsHeader);
-        // PlaceChange (lot 5.4) est exclu des réglages : ce n'est pas un canal de chat.
-        // Même règle pour les canaux à masquer du lot 6.
-        foreach (var channel in Enum.GetValues<SceneChannel>().Where(c => c != SceneChannel.PlaceChange))
+        // Zone défilante pour tout l'onglet (lot 8.2). Largeur de contenu plafonnée
+        // à 760 px (à l'échelle) : sur une fenêtre très large, cases, curseur et
+        // textes d'aide restent groupés.
+        if (ImGui.BeginChild("##settings_scroll", Vector2.Zero, false))
         {
-            var enabled = config.GetEnabledChannels().Contains(channel);
-            if (ImGui.Checkbox(Strings.ChannelLabel(channel), ref enabled))
+            var contentWidth = Math.Min(ImGui.GetContentRegionAvail().X, 760f * s);
+
+            // ---- Canaux enregistrés : groupes EMPILÉS, cases en table de 3 colonnes ----
+            ImGui.TextColored(UiColors.CellTitleText, Strings.SettingsChannelsHeader);
+            DrawChannelGroups(config, contentWidth);
+
+            SpacedHSeparator(s);
+
+            // ---- Rattrapage en cas d'oubli ----
+            ImGui.TextColored(UiColors.CellTitleText, Strings.BufferSectionTitle);
+
+            // Curseur 0 à 60, valeur affichée DANS le curseur (« %d min »).
+            // Appliqué quand le joueur a fini de régler (IsItemDeactivatedAfterEdit),
+            // borné avant application (Ctrl+clic).
+            ImGui.SetNextItemWidth(contentWidth);
+            ImGui.SliderInt("##buffer_slider", ref _bufferDraft, 0, 60, "%d min");
+            if (ImGui.IsItemDeactivatedAfterEdit())
+                _plugin.SetBufferMinutes(Math.Clamp(_bufferDraft, 0, 60));
+            else if (!ImGui.IsItemActive())
+                _bufferDraft = config.GetClampedBufferMinutes();
+
+            // Aide #B9B9C2, retour à la ligne plafonné à la même largeur.
+            ImGui.PushStyleColor(ImGuiCol.Text, UiColors.LabelText);
+            ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + contentWidth);
+            ImGui.TextWrapped(Strings.BufferHintLabel);
+            ImGui.PopTextWrapPos();
+            ImGui.PopStyleColor();
+
+            SpacedHSeparator(s);
+
+            // ---- Nettoyage des nouvelles scènes ----
+            ImGui.TextColored(UiColors.CellTitleText, Strings.CleaningHeader);
+            var keepRolls = config.Cleaning.KeepRolls;
+            if (ImGui.Checkbox(Strings.KeepRollsLabel, ref keepRolls))
             {
-                // Nouvelle liste créée puis remplacement de la propriété : jamais de
-                // modification en place (la capture lit GetEnabledChannels() à chaque message).
-                config.EnabledChannels = config.WithChannel(channel, enabled);
+                config.Cleaning.KeepRolls = keepRolls;
+                config.Save();
+            }
+            var simpleParentheses = config.Cleaning.CleanSimpleParentheses;
+            if (ImGui.Checkbox(Strings.CleanSimpleParenthesesLabel, ref simpleParentheses))
+            {
+                config.Cleaning.CleanSimpleParentheses = simpleParentheses;
                 config.Save();
             }
         }
+        ImGui.EndChild();
+    }
 
-        if (config.GetEnabledChannels().Contains(SceneChannel.TellIncoming)
-            || config.GetEnabledChannels().Contains(SceneChannel.TellOutgoing))
-            ImGui.TextWrapped(Strings.TellsWarning);
+    /// <summary>
+    /// Les trois groupes de canaux EMPILÉS (lot 8.2, retouche) : pour chacun, le
+    /// sous-titre #B9B9C2 puis ses cases dans un BeginTable de 3 colonnes de même
+    /// largeur (SizingStretchSame) — plus de placement manuel au SetCursorPos, qui
+    /// ne vaut que pour l'élément suivant. Largeur plafonnée (760 px à l'échelle).
+    /// La liste des groupes vient de <see cref="SettingsModel"/> (testée : tout canal
+    /// sauf PlaceChange y figure une seule fois). Nouvelle liste créée puis
+    /// remplacement de la propriété : jamais de modification en place.
+    /// </summary>
+    private static void DrawChannelGroups(Configuration config, float tableWidth)
+    {
+        var groups = SettingsModel.ChannelGroups;
 
-        ImGui.Separator();
-        ImGui.SliderInt(Strings.BufferMinutesLabel, ref _bufferDraft, 0, 60);
-        if (ImGui.IsItemDeactivatedAfterEdit())
+        for (var i = 0; i < groups.Count; i++)
         {
-            // Appliqué quand le joueur a fini de régler, pas à chaque valeur intermédiaire.
-            // Ctrl+clic permet de saisir une valeur hors limites : on borne avant d'appliquer.
-            _plugin.SetBufferMinutes(Math.Clamp(_bufferDraft, 0, 60));
+            var group = groups[i];
+            ImGui.PushID($"chan_group_{i}");
+            ImGui.TextColored(UiColors.LabelText, group.Title);
+            if (ImGui.BeginTable($"##channels_{i}", 3, ImGuiTableFlags.SizingStretchSame, new Vector2(tableWidth, 0)))
+            {
+                foreach (var box in group.Channels)
+                {
+                    ImGui.TableNextColumn();
+                    var enabled = config.GetEnabledChannels().Contains(box.Channel);
+                    if (ImGui.Checkbox(box.Label, ref enabled))
+                    {
+                        config.EnabledChannels = config.WithChannel(box.Channel, enabled);
+                        config.Save();
+                    }
+                }
+                ImGui.EndTable();
+            }
+            ImGui.PopID();
         }
-        else if (!ImGui.IsItemActive())
-        {
-            _bufferDraft = config.GetClampedBufferMinutes();
-        }
-        ImGui.TextWrapped(Strings.BufferHintLabel);
+    }
 
-        ImGui.Separator();
-        ImGui.Text(Strings.CleaningHeader);
-        var keepRolls = config.Cleaning.KeepRolls;
-        if (ImGui.Checkbox(Strings.KeepRollsLabel, ref keepRolls))
-        {
-            config.Cleaning.KeepRolls = keepRolls;
-            config.Save();
-        }
-        var simpleParentheses = config.Cleaning.CleanSimpleParentheses;
-        if (ImGui.Checkbox(Strings.CleanSimpleParenthesesLabel, ref simpleParentheses))
-        {
-            config.Cleaning.CleanSimpleParentheses = simpleParentheses;
-            config.Save();
-        }
+    /// <summary>Séparateur avec 12 px (à l'échelle) avant et après (réglages, lot 8.2).</summary>
+    private static void SpacedHSeparator(float s)
+    {
+        ImGui.Dummy(new Vector2(0, 12f * s));
+        HSeparator();
+        ImGui.Dummy(new Vector2(0, 12f * s));
+    }
+
+    /// <summary>
+    /// Séparateur horizontal aux MÊMES marges que le contenu (tracé au draw list de
+    /// la position du curseur à la largeur disponible), puis avance le curseur.
+    /// </summary>
+    private static void HSeparator()
+    {
+        var style = ImGui.GetStyle();
+        var pos = ImGui.GetCursorScreenPos();
+        var width = ImGui.GetContentRegionAvail().X;
+        var y = pos.Y + style.ItemSpacing.Y * 0.5f;
+        ImGui.GetWindowDrawList().AddLine(
+            new Vector2(pos.X, y),
+            new Vector2(pos.X + width, y),
+            ImGui.GetColorU32(ImGuiCol.Separator),
+            1f);
+        ImGui.Dummy(new Vector2(width, style.ItemSpacing.Y));
     }
 
     /// <summary>Bouton éventuellement désactivé (opération en cours, scène active, entrées en attente).</summary>

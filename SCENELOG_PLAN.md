@@ -700,6 +700,24 @@ Structure, de haut en bas : erreurs et rappel (comme aujourd'hui) ; [Enregistrem
 
 `feat(scenelog): redesign main window`
 
+### Lot 8.2 — Participants et réglages
+
+Présentation uniquement, avec UiTheme et UiColors. UiTheme porte le thème commun (Push/Pop autour du Draw, AlignRight, Radio dessiné à la main) ; UiColors porte toutes les couleurs.
+
+**Finitions 8.1** — 12 px sous les onglets et sous le bandeau ; table avec `ImGuiTableFlags.NoBordersInBody` (Resizable force des traits verticaux ; BordersInnerH conservé, traits horizontaux à vérifier en jeu, sinon redessinés au draw list) ; séparateur de « Dernière scène » tracé aux marges du contenu (helper HSeparator).
+
+**1. Qui enregistrer ?** — libellé #B9B9C2 puis deux boutons radio « Tout le monde » / « Seulement les participants choisis » (UiTheme.Radio, dessiné à la main) qui remplacent la liste déroulante : sur UNE ligne pendant une scène, l'un sous l'autre avant le démarrage. Comportement inchangé : passer en « choisis » pendant une scène préremplit la liste.
+
+**2. Deux colonnes** (seulement en « participants choisis ») — deux BeginChild de même largeur, fond #1B1B1E, marges 14 x 12, 14 px entre les deux. Gauche « Enregistrés (N) » : première ligne TOUJOURS le joueur local (avec « vous », sans bouton, comptée dans N, même absent de la liste ou inconnu hors connexion → ligne « Vous »), puis chaque participant (nom, monde #B9B9C2, « Retirer » à droite), pied fixe « Les autres messages ne sont pas gardés. ». Droite « Ajouter » : trois boutons de source « Ont parlé » / « Autour » / « Équipe » (un seul actif, fond #5B5B64, « Ont parlé » par défaut) ; Ont parlé = RecentBufferSpeakers avant le démarrage, OutOfSelectionSpeakers pendant la scène ; Autour et Équipe lus sur le fil du jeu AU CLIC (source ou icône Actualiser), jamais à chaque image, distance affichée pour Autour ; recherche au-dessus de la liste pour les trois sources (sans accents, nom et monde) ; chaque personne : nom, monde, « Ajouter » à droite, déjà choisis exclus ; liste vide : « Personne à ajouter. » ; pendant une scène sous « Ont parlé » : « Leurs messages passés ne sont pas récupérables. ». Chaque ligne : AlignTextToFramePadding, trait fin dessous, nom long coupé avec le nom complet au survol ; les listes défilent, titres et textes du bas fixes. Hauteur : tout l'espace restant, 200 px au minimum ; avant le démarrage, ReservedBottomHeight réserve la case de rattrapage, le bouton « Démarrer » et « Dernière scène » (hauteurs EXACTES, ItemSpacing.Y compris — VSpace = Dummy de 14 px + ItemSpacing.Y), plus 2 px anti-arrondi : aucune barre de défilement à 760 x 600.
+
+**3. Réglages** (zone défilante) — « Canaux enregistrés » : les trois groupes EMPILÉS, chacun avec son sous-titre #B9B9C2 puis ses cases dans un BeginTable de 3 colonnes de même largeur (SizingStretchSame) — PAS de placement manuel au SetCursorPos (ne vaut que pour l'élément suivant, les cases se superposaient). « Autour de vous » : Dire, Émote, Émote standard, Crier, Hurler, Jet de dés ; « Groupes » : Équipe, Alliance, Compagnie libre, Linkshell, Inter-serveurs ; « Privé : ces messages peuvent être confidentiels » : Chuchotement reçu, Chuchotement envoyé (remplace l'avertissement tells). SettingsModel (pur, testé) porte les groupes : tout canal de l'enum sauf PlaceChange doit y figurer une seule fois, sinon le test échoue. Largeur de contenu plafonnée à 760 px (à l'échelle) pour les tables, le curseur et les textes d'aide. « Rattrapage en cas d'oubli » : curseur 0 à 60 avec format « %d min » dans le curseur (pas de texte de valeur en double), aide « Permet de reprendre le début d'une scène si vous démarrez en retard. 0 pour désactiver. Réduire la durée efface les messages les plus anciens. ». « Nettoyage des nouvelles scènes » : les deux cases. 12 px avant et après chaque séparateur entre les trois parties ; titres en blanc, sous-titres et aides #B9B9C2.
+
+**Identifiants** — lignes de participants identifiées par Speaker.Key (« Nom@Monde »), pas par le nom affiché : deux homonymes de mondes différents ne partagent plus le même identifiant ImGui.
+
+**TESTS** (logique pure, hors fenêtre) — ParticipantsModel : lignes de gauche (joueur local présent sans doublon et compté dans N, absent → ligne quand même, inconnu hors connexion → « Vous ») ; candidats (déjà choisis exclus via Speaker.Matches, recherche sans accents ni casse sur nom et monde) ; PlayerCatalog aligné (recherche sans accents, monde). SettingsModel : trois groupes, tout canal sauf PlaceChange dans un groupe une seule fois, PlaceChange nulle part, titres et libellés non vides.
+
+`feat(scenelog): redesign participants and settings`
+
 ### Lot 9 — Publication
 
 Fichiers hors `SceneLog*/` autorisés : `repo.json`, `.github/workflows/build.yml`, `README.md`, `CLAUDE.md`, `STS_ROADMAP.md`.

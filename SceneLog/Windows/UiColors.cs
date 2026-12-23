@@ -57,6 +57,12 @@ public static class UiColors
     /// <summary>Fond du bandeau de la scène en cours (#2B1416, rouge très sombre).</summary>
     public static readonly Vector4 BannerBackground = FromHex(0x2B1416);
 
+    /// <summary>Fond des colonnes de participants (#1B1B1E).</summary>
+    public static readonly Vector4 ColumnBackground = FromHex(0x1B1B1E);
+
+    /// <summary>Fond du bouton de source actif (#5B5B64).</summary>
+    public static readonly Vector4 SourceActiveBackground = FromHex(0x5B5B64);
+
     /// <summary>Convertit un RGB 0xRRGGBB en Vector4 opaque.</summary>
     public static Vector4 FromHex(uint rgb)
         => new(

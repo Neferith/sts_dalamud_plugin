@@ -109,19 +109,31 @@ public static class Strings
     public const string TabSettings = "Réglages";
 
     /// <summary>En-tête des réglages de canaux.</summary>
-    public const string SettingsChannelsHeader = "Canaux capturés";
+    public const string SettingsChannelsHeader = "Canaux enregistrés";
 
-    /// <summary>Avertissement affiché quand les tells sont activés.</summary>
-    public const string TellsWarning = "Attention : les chuchotements (tells) peuvent contenir des conversations privées.";
+    /// <summary>Sous-titre du groupe de canaux « autour de vous ».</summary>
+    public const string GroupAroundLabel = "Autour de vous";
 
-    /// <summary>Libellé du réglage de durée du tampon.</summary>
-    public const string BufferMinutesLabel = "Durée du tampon (minutes)";
+    /// <summary>Sous-titre du groupe de canaux de groupe.</summary>
+    public const string GroupGroupsLabel = "Groupes";
+
+    /// <summary>Sous-titre du groupe de canaux privés (remplace l'ancien avertissement tells).</summary>
+    public const string GroupPrivateLabel = "Privé : ces messages peuvent être confidentiels";
+
+    /// <summary>Libellé court du canal Linkshell dans les réglages.</summary>
+    public const string LinkshellShortLabel = "Linkshell";
+
+    /// <summary>Libellé court du canal inter-serveurs dans les réglages.</summary>
+    public const string CrossLinkshellShortLabel = "Inter-serveurs";
+
+    /// <summary>Titre de la section de rattrapage du tampon.</summary>
+    public const string BufferSectionTitle = "Rattrapage en cas d'oubli";
 
     /// <summary>Note sous le réglage du tampon.</summary>
-    public const string BufferHintLabel = "Réduire la durée efface les messages les plus anciens du tampon.";
+    public const string BufferHintLabel = "Permet de reprendre le début d'une scène si vous démarrez en retard. 0 pour désactiver. Réduire la durée efface les messages les plus anciens.";
 
     /// <summary>En-tête des options de nettoyage.</summary>
-    public const string CleaningHeader = "Options de nettoyage (nouvelles scènes seulement)";
+    public const string CleaningHeader = "Nettoyage des nouvelles scènes";
 
     /// <summary>Option : garder les jets.</summary>
     public const string KeepRollsLabel = "Garder les jets";
@@ -141,20 +153,38 @@ public static class Strings
     /// <summary>Bouton fermer du rappel (note le rappel comme vu).</summary>
     public const string ReminderCloseButton = "Fermer";
 
-    /// <summary>En-tête du choix des participants (capture, lot 5.3).</summary>
-    public const string ParticipantsHeader = "Participants enregistrés";
-
-    /// <summary>Libellé du combo de mode de participants.</summary>
-    public const string ParticipantsComboLabel = "Participants";
+    /// <summary>Libellé du choix « qui enregistrer » (remplace le combo, lot 8.2).</summary>
+    public const string WhoRecordLabel = "Qui enregistrer ?";
 
     /// <summary>Mode : tout le monde est enregistré.</summary>
     public const string ModeEveryoneLabel = "Tout le monde";
 
     /// <summary>Mode : seuls les participants choisis (et le joueur local) sont enregistrés.</summary>
-    public const string ModeSelectedLabel = "Participants choisis";
+    public const string ModeSelectedLabel = "Seulement les participants choisis";
 
-    /// <summary>Avertissement : démarrer en Selected avec une liste vide.</summary>
-    public const string OnlyLocalHint = "Liste vide : seul le joueur local sera enregistré.";
+    /// <summary>Ligne du joueur local quand son nom est inconnu (hors connexion).</summary>
+    public const string LocalPlayerUnknownLabel = "Vous";
+
+    /// <summary>En-tête de la colonne des participants enregistrés. {0} = nombre de lignes.</summary>
+    public const string EnrolledHeader = "Enregistrés ({0})";
+
+    /// <summary>Pied de la colonne des participants enregistrés.</summary>
+    public const string EnrolledFooterHint = "Les autres messages ne sont pas gardés.";
+
+    /// <summary>En-tête de la colonne d'ajout de participants.</summary>
+    public const string AddColumnHeader = "Ajouter";
+
+    /// <summary>Source de candidats : personnes ayant parlé.</summary>
+    public const string SourceSpokenLabel = "Ont parlé";
+
+    /// <summary>Source de candidats : personnages autour.</summary>
+    public const string SourceNearbyLabel = "Autour";
+
+    /// <summary>Source de candidats : membres de l'équipe.</summary>
+    public const string SourcePartyLabel = "Équipe";
+
+    /// <summary>Aide affichée dans le champ de recherche des candidats.</summary>
+    public const string CandidateSearchHint = "Rechercher un participant";
 
     /// <summary>Bouton d'ajout d'un participant.</summary>
     public const string AddButton = "Ajouter";
@@ -162,20 +192,8 @@ public static class Strings
     /// <summary>Bouton de retrait d'un participant.</summary>
     public const string RemoveButton = "Retirer";
 
-    /// <summary>Bouton affichant les membres de l'équipe (lecture au clic).</summary>
-    public const string PartyCandidatesButton = "Équipe";
-
-    /// <summary>Bouton affichant les personnages autour (lecture au clic).</summary>
-    public const string NearbyCandidatesButton = "Personnages autour";
-
-    /// <summary>En-tête des personnes ayant parlé hors sélection.</summary>
-    public const string OutOfSelectionHeader = "Ont parlé hors sélection";
-
-    /// <summary>En-tête des personnes ayant parlé récemment (tampon, avant démarrage).</summary>
-    public const string RecentSpeakersHeader = "Ont parlé récemment";
-
-    /// <summary>Mention sous la liste des personnes ayant parlé hors sélection.</summary>
-    public const string OutOfSelectionHint = "Leurs messages précédents ne sont pas récupérables.";
+    /// <summary>Mention sous la source « Ont parlé » pendant une scène.</summary>
+    public const string OutOfSelectionHint = "Leurs messages passés ne sont pas récupérables.";
 
     /// <summary>Texte affiché quand aucun candidat n'est à afficher.</summary>
     public const string NoCandidateLabel = "Personne à ajouter.";

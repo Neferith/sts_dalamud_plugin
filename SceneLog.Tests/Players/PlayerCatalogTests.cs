@@ -132,4 +132,32 @@ public sealed class PlayerCatalogTests
 
         result.Should().ContainSingle().Which.Name.Should().Be("Bob");
     }
+
+    [Fact]
+    public void FilterParty_Query_SansAccentsNiCasse()
+    {
+        var candidates = new[]
+        {
+            Cand("Élodie Brasseur", "Lich"),
+            Cand("Bob", "Lich"),
+        };
+
+        PlayerCatalog.FilterParty(candidates, Local, [], "elodie")
+            .Should().ContainSingle().Which.Name.Should().Be("Élodie Brasseur");
+        PlayerCatalog.FilterNearby(candidates, Local, [], "ÉLODIE")
+            .Should().ContainSingle().Which.Name.Should().Be("Élodie Brasseur");
+    }
+
+    [Fact]
+    public void FilterParty_Query_SurLeMondeAussi()
+    {
+        var candidates = new[]
+        {
+            Cand("Élodie Brasseur", "Lich"),
+            Cand("Bob", "Ragnarok"),
+        };
+
+        PlayerCatalog.FilterParty(candidates, Local, [], "ragnarok")
+            .Should().ContainSingle().Which.Name.Should().Be("Bob");
+    }
 }

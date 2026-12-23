@@ -54,6 +54,42 @@ public static class UiTheme
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + free);
     }
 
+    /// <summary>
+    /// Bouton radio dessiné à la main (cercle + texte, pas de widget natif ImGui) :
+    /// cercle vide, disque plein coloré si actif. Retourne vrai au clic.
+    /// </summary>
+    /// <param name="id">Identifiant ImGui unique.</param>
+    /// <param name="label">Texte à droite du cercle.</param>
+    /// <param name="active">État coché.</param>
+    public static bool Radio(string id, string label, bool active)
+    {
+        var s = ImGuiHelpers.GlobalScale;
+        var style = ImGui.GetStyle();
+        var radius = 6f * s;
+        var textSize = ImGui.CalcTextSize(label);
+        var height = ImGui.GetFrameHeight();
+        var width = radius * 2f + style.ItemSpacing.X + textSize.X;
+
+        var pos = ImGui.GetCursorScreenPos();
+        var clicked = ImGui.InvisibleButton(id, new Vector2(width, height));
+        var hovered = ImGui.IsItemHovered();
+
+        var drawList = ImGui.GetWindowDrawList();
+        var center = new Vector2(pos.X + radius, pos.Y + height / 2f);
+        var circleColor = ImGui.GetColorU32(hovered ? UiColors.MainButtonHovered : UiColors.LabelText);
+        drawList.AddCircle(center, radius, circleColor, 0, 1.5f * s);
+        if (active)
+            drawList.AddCircleFilled(center, radius * 0.55f, ImGui.GetColorU32(UiColors.TabUnderline));
+
+        var textColor = ImGui.GetColorU32(active ? UiColors.TabActiveText : UiColors.LabelText);
+        drawList.AddText(
+            new Vector2(pos.X + radius * 2f + style.ItemSpacing.X, pos.Y + (height - textSize.Y) / 2f),
+            textColor,
+            label);
+
+        return clicked;
+    }
+
     private static void Color(ImGuiCol target, uint rgb)
         => ImGui.PushStyleColor(target, UiColors.FromHex(rgb));
 }

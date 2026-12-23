@@ -1,3 +1,4 @@
+using SceneLog.Domain.Library;
 using SceneLog.Domain.Models;
 using System;
 using System.Collections.Generic;
@@ -45,7 +46,9 @@ public static class PlayerCatalog
         IReadOnlyList<Speaker> chosen,
         string query)
     {
-        var trimmed = query.Trim();
+        // Recherche sans accents ni casse, sur le nom et le monde (même normalisation
+        // que la bibliothèque, lot 8.2).
+        var normalized = SceneLibraryFilter.Normalize(query).Trim();
         foreach (var candidate in candidates)
         {
             var speaker = new Speaker(candidate.Name, candidate.World);
@@ -55,7 +58,9 @@ public static class PlayerCatalog
                 continue;
             if (chosen.Any(s => s.Matches(speaker)))
                 continue;
-            if (trimmed.Length > 0 && !candidate.Name.Contains(trimmed, StringComparison.OrdinalIgnoreCase))
+            if (normalized.Length > 0
+                && !SceneLibraryFilter.Normalize(candidate.Name).Contains(normalized, StringComparison.Ordinal)
+                && !SceneLibraryFilter.Normalize(candidate.World).Contains(normalized, StringComparison.Ordinal))
                 continue;
 
             yield return candidate;
