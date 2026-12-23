@@ -26,7 +26,7 @@ namespace SceneLog.Windows;
 public sealed class ExportWindow : Window
 {
     private const int MaxPreviewLines = 200;
-    private static readonly Vector4 ColError = new(0.64f, 0.17f, 0.17f, 1f);
+    private static readonly Vector4 ColError = UiColors.Error;
 
     private readonly Plugin _plugin;
     private readonly LatestResult<PreparedSceneExport> _latest = new();

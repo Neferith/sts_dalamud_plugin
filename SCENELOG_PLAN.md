@@ -674,7 +674,33 @@ Références .md/.txt corrigées à la main (lignes de citation Journal), pas r�
 3. `ExportFileName.SanitizeTitle` réduit les espaces multiples à une seule (« DEMO : la nuit » → « DEMO la nuit »).
 Tests : sans extension, avec, « .HTML », nom contenant un point, pour les trois formats ; espaces multiples.
 
-### Lot 8 — Publication
+### Lot 8 — Revue de l'interface
+
+Découpage : **8.1** fenêtre principale ; **8.2** participants et réglages ; **8.3** lecture ; **8.4** export ; **8.5** aperçu HTML mis en forme (facultatif).
+
+**RÈGLES DU LOT 8**
+- Présentation uniquement : aucun use case, stockage ou capture modifié.
+- Toutes les fonctions actuelles restent accessibles.
+- Pas de BeginTabBar, pas d'emoji. Icônes : FontAwesome.
+- Couleurs communes dans une seule classe (UiColors). Tailles dans Draw() multipliées par ImGuiHelpers.GlobalScale ; NE PAS remettre le facteur sur Size/SizeConstraints du constructeur : Window l'applique déjà (WindowHost.cs).
+- Bouton principal rouge foncé (#9B2C31), un seul par écran.
+- Une popup s'ouvre au même niveau d'identifiants que son BeginPopup. Depuis un menu, poser un drapeau et l'ouvrir après EndPopup.
+
+### Lot 8.1 — Fenêtre principale
+
+Structure, de haut en bas : erreurs et rappel (comme aujourd'hui) ; [Enregistrement] [Bibliothèque] [Réglages] ; bandeau de la scène en cours, s'il y en a une, sur les TROIS onglets ; contenu de l'onglet.
+
+1. **Onglets** — boutons gérés à la main. L'actif : texte blanc, trait rouge dessous. OpenSettings ouvre toujours Réglages. Ouvrir Bibliothèque recharge la liste. Le bouton « Actualiser » devient une icône à côté de la recherche.
+2. **Bandeau** — [point rouge] 00:42 Titre, 128 lignes [Lire] [Exporter] [Pause] [Arrêter]. En pause : point gris, « En pause », [Reprendre] à la place de [Pause]. Même calcul de durée que l'indicateur DTR, sans le recopier (fonction partagée). Titre long coupé par « … », boutons toujours visibles à droite.
+3. **Onglet Enregistrement, sans scène en cours** — scènes interrompues en haut sur fond ambre, SEULEMENT s'il y en a (titre, nombre de lignes, [Reprendre] [Terminer]) ; Titre et Lieu côte à côte, libellés au-dessus des champs ; Participants : section actuelle inchangée (lot 8.2) ; case du tampon « J'ai oublié de démarrer : reprendre les {0} dernières minutes ({1} messages) », masquée si le tampon est vide (démarrer sans le reprendre) ; « Démarrer l'enregistrement » bouton principal pleine largeur ; en bas « Dernière scène » (titre, nombre de lignes, [Lire] [Exporter]), masqué s'il n'y en a aucune. Avec une scène en cours : la section des participants seule.
+4. **Onglet Bibliothèque** — recherche et dates sur une ligne ; BeginTable : Date, Titre, Lieu, Lignes, Actions (en-tête fixe, défilement, toute la hauteur restante, colonnes redimensionnables) ; date courte (jj/mm/aaaa), heure au survol ; textes longs coupés, complets au survol ; point rouge devant la scène en cours ; Actions : [Lire] [Exporter] et icône « … » ouvrant un menu (Renommer, Supprimer en rouge), mêmes blocages qu'aujourd'hui avec le motif au survol ; Renommer dans une popup (titre, lieu) et non plus dans la liste ; dossiers illisibles signalés sous le tableau.
+5. **Taille** : 760 x 600 par défaut, 560 x 420 au minimum, 1600 x 1200 au maximum.
+
+**TESTS** — logique pure hors fenêtre : dernière scène à proposer (la plus récente terminée), texte du bandeau (en cours, en pause, plus d'une heure).
+
+`feat(scenelog): redesign main window`
+
+### Lot 9 — Publication
 
 Fichiers hors `SceneLog*/` autorisés : `repo.json`, `.github/workflows/build.yml`, `README.md`, `CLAUDE.md`, `STS_ROADMAP.md`.
 
@@ -688,7 +714,7 @@ Fichiers hors `SceneLog*/` autorisés : `repo.json`, `.github/workflows/build.ym
 
 ---
 
-## 8. Revue par Claude
+## 10. Revue par Claude
 
 À fournir pour chaque lot : la branche poussée (le dépôt est public) et le rapport de Mistral.
 

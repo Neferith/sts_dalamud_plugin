@@ -432,7 +432,7 @@ public sealed class Plugin : IDalamudPlugin
         if (state != RecorderState.Idle)
         {
             var scene = _recorder.CurrentScene;
-            var elapsed = scene is null ? TimeSpan.Zero : DateTimeOffset.UtcNow - scene.StartedAt;
+            var elapsed = scene is null ? TimeSpan.Zero : SceneLogFormat.Elapsed(scene, TimeProvider.System);
             text = SceneLogFormat.FormatDtrText(state, elapsed);
         }
 

@@ -12,26 +12,26 @@ public static class Strings
     /// <summary>Titre de la fenêtre principale.</summary>
     public const string MainWindowTitle = "SceneLog##scenelog_main";
 
-    /// <summary>Texte affiché dans la fenêtre tant qu'aucune scène n'est en cours.</summary>
-    public const string MainWindowPlaceholder = "Aucune scène en cours. \"/scenelog start [titre]\" pour démarrer.";
-
     /// <summary>Préfixe de l'indicateur DTR en enregistrement (suivi de la durée).</summary>
     public const string DtrRecordingPrefix = "REC ";
 
     /// <summary>Texte de l'indicateur DTR en pause.</summary>
     public const string DtrPaused = "PAUSE";
 
-    /// <summary>Libellé de l'état « enregistrement ».</summary>
-    public const string StateRecording = "Enregistrement";
+    /// <summary>Mot « ligne » au singulier (compteurs : « 0 ligne », « 1 ligne »).</summary>
+    public const string LineSingular = "ligne";
 
-    /// <summary>Libellé de l'état « pause ».</summary>
-    public const string StatePaused = "Pause";
+    /// <summary>Mot « ligne » au pluriel (compteurs : « 2 lignes »).</summary>
+    public const string LinePlural = "lignes";
 
-    /// <summary>Libellé du compteur d'entrées.</summary>
-    public const string EntriesLabel = "Entrées";
+    /// <summary>Mot « message » au singulier (compteurs : « 1 message »).</summary>
+    public const string MessageSingular = "message";
 
-    /// <summary>Unité du nombre de lignes d'une scène dans la liste.</summary>
-    public const string LinesLabel = "ligne(s)";
+    /// <summary>Mot « message » au pluriel (compteurs : « 24 messages »).</summary>
+    public const string MessagePlural = "messages";
+
+    /// <summary>Ligne d'une scène interrompue. {0} = titre, {1} = compteur de lignes (« 128 lignes »).</summary>
+    public const string InterruptedRowLabel = "Scène interrompue : « {0} », {1}";
 
     /// <summary>Aide de la commande /scenelog.</summary>
     public const string CommandHelp = "Ouvre/ferme SceneLog. \"/scenelog start [titre]\" démarre une scène, \"pause\", \"resume\", \"stop\" la pilotent, \"config\" ouvre les réglages.";
@@ -39,23 +39,11 @@ public static class Strings
     /// <summary>Avertissement affiché quand des noms de canaux connus sont absents de XivChatType.</summary>
     public const string UnknownChannelsWarning = "Canaux de chat inconnus de cette version de Dalamud :";
 
-    /// <summary>Titre de la section enregistrement.</summary>
-    public const string SectionRecording = "Enregistrement";
-
-    /// <summary>Titre de la section des scènes interrompues.</summary>
-    public const string SectionInterrupted = "Scènes interrompues";
-
-    /// <summary>Titre de la section bibliothèque.</summary>
-    public const string SectionLibrary = "Bibliothèque";
-
     /// <summary>Libellé du champ titre.</summary>
     public const string TitleLabel = "Titre";
 
     /// <summary>Libellé du champ lieu.</summary>
     public const string PlaceLabel = "Lieu";
-
-    /// <summary>Bouton démarrer.</summary>
-    public const string StartButton = "Démarrer";
 
     /// <summary>Bouton pause.</summary>
     public const string PauseButton = "Pause";
@@ -69,17 +57,17 @@ public static class Strings
     /// <summary>Bouton terminer (scène interrompue).</summary>
     public const string FinishButton = "Terminer";
 
-    /// <summary>Case à cocher d'inclusion du tampon. {0} = minutes, {1} = nombre de messages.</summary>
-    public const string IncludeRecentLabel = "Inclure les {0} dernières minutes ({1} message(s) en tampon)";
+    /// <summary>Case à cocher d'inclusion du tampon. {0} = minutes, {1} = compteur de messages (« 1 message », « 24 messages »).</summary>
+    public const string IncludeRecentLabel = "J'ai oublié de démarrer : reprendre les {0} dernières minutes ({1})";
 
     /// <summary>Libellé du champ de recherche.</summary>
     public const string SearchLabel = "Recherche";
 
+    /// <summary>Texte d'aide affiché dans le champ de recherche de la bibliothèque.</summary>
+    public const string SearchHint = "Rechercher un titre, un lieu, un participant";
+
     /// <summary>Bouton de rechargement de la bibliothèque.</summary>
     public const string RefreshButton = "Actualiser";
-
-    /// <summary>Libellé du filtre par dates.</summary>
-    public const string DateFilterLabel = "Dates";
 
     /// <summary>Preset de dates : tout.</summary>
     public const string PresetAll = "Tout";
@@ -89,9 +77,6 @@ public static class Strings
 
     /// <summary>Preset de dates : 30 derniers jours.</summary>
     public const string Preset30Days = "30 derniers jours";
-
-    /// <summary>Bouton renommer.</summary>
-    public const string RenameButton = "Renommer";
 
     /// <summary>Bouton supprimer.</summary>
     public const string DeleteButton = "Supprimer";
@@ -119,12 +104,6 @@ public static class Strings
 
     /// <summary>Texte affiché quand la bibliothèque est vide.</summary>
     public const string NoScenesLabel = "Aucune scène.";
-
-    /// <summary>Texte affiché quand aucune scène n'est interrompue.</summary>
-    public const string NoInterruptedLabel = "Aucune scène interrompue.";
-
-    /// <summary>Onglet des scènes.</summary>
-    public const string TabScenes = "Scènes";
 
     /// <summary>Onglet des réglages.</summary>
     public const string TabSettings = "Réglages";
@@ -404,4 +383,51 @@ public static class Strings
             [SceneChannel.TellOutgoing] = "Chuchotement envoyé",
             [SceneChannel.Random] = "Dé",
         };
+
+    // ---- Refonte de la fenêtre principale (lot 8.1) ----
+
+    /// <summary>Onglet Enregistrement.</summary>
+    public const string TabRecording = "Enregistrement";
+
+    /// <summary>Onglet Bibliothèque.</summary>
+    public const string TabLibrary = "Bibliothèque";
+
+    /// <summary>Mention du bandeau quand la scène est en pause.</summary>
+    public const string BannerPaused = "En pause";
+
+    /// <summary>Bouton principal de démarrage (rouge foncé, pleine largeur).</summary>
+    public const string StartRecordingButton = "Démarrer l'enregistrement";
+
+    /// <summary>En-tête de la dernière scène proposée en bas de l'onglet Enregistrement.</summary>
+    public const string LastSceneHeader = "Dernière scène";
+
+    /// <summary>Colonne Date de la table Bibliothèque.</summary>
+    public const string ColDate = "Date";
+
+    /// <summary>Colonne Titre de la table Bibliothèque.</summary>
+    public const string ColTitle = "Titre";
+
+    /// <summary>Colonne Lieu de la table Bibliothèque.</summary>
+    public const string ColPlace = "Lieu";
+
+    /// <summary>Colonne Lignes de la table Bibliothèque.</summary>
+    public const string ColLines = "Lignes";
+
+    /// <summary>Colonne Actions de la table Bibliothèque.</summary>
+    public const string ColActions = "Actions";
+
+    /// <summary>Infobulle du bouton d'actions « … ».</summary>
+    public const string ActionsTooltip = "Actions";
+
+    /// <summary>Titre de la popup de renommage.</summary>
+    public const string RenamePopupTitle = "Renommer la scène";
+
+    /// <summary>Motif de blocage : opération en cours.</summary>
+    public const string BlockedBusy = "Une opération est en cours…";
+
+    /// <summary>Motif de blocage : scène en cours.</summary>
+    public const string BlockedActiveScene = "Cette scène est en cours : arrête-la d'abord.";
+
+    /// <summary>Motif de blocage : entrées en attente d'écriture.</summary>
+    public const string BlockedPendingEntries = "Des entrées sont encore en attente d'écriture : réessaie dans un instant.";
 }

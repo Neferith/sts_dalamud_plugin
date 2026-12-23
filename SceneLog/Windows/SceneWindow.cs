@@ -29,7 +29,7 @@ namespace SceneLog.Windows;
 /// </summary>
 public sealed class SceneWindow : Window
 {
-    private static readonly Vector4 ColError = new(0.64f, 0.17f, 0.17f, 1f);
+    private static readonly Vector4 ColError = UiColors.Error;
     private static readonly Vector4 ColHidden = new(0.55f, 0.55f, 0.55f, 1f);
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(1);
     private const float RowSpacing = 4f;
