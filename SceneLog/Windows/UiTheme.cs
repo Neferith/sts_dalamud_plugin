@@ -44,11 +44,28 @@ public static class UiTheme
         ImGui.PopStyleVar(Vars);
     }
 
-    /// <summary>Place la suite sur la MÊME ligne, collée à droite.</summary>
+    /// <summary>
+    /// Place la suite sur la MÊME ligne, collée à droite.
+    /// NÉCESSITE un élément déjà dessiné sur la ligne : SameLine() remonte dessus
+    /// (sans élément avant, il remonterait sur la ligne précédente). Pour commencer
+    /// une ligne à droite, utiliser <see cref="AlignRightNewLine"/>.
+    /// </summary>
     /// <param name="width">Largeur réservée à droite (boutons à venir).</param>
     public static void AlignRight(float width)
     {
         ImGui.SameLine();
+        var free = ImGui.GetContentRegionAvail().X - width;
+        if (free > 0)
+            ImGui.SetCursorPosX(ImGui.GetCursorPosX() + free);
+    }
+
+    /// <summary>
+    /// Place la suite sur une NOUVELLE ligne, collée à droite (SANS SameLine) :
+    /// à utiliser quand aucun élément n'a encore été dessiné sur la ligne.
+    /// </summary>
+    /// <param name="width">Largeur réservée à droite (boutons à venir).</param>
+    public static void AlignRightNewLine(float width)
+    {
         var free = ImGui.GetContentRegionAvail().X - width;
         if (free > 0)
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + free);

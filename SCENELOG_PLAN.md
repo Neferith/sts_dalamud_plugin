@@ -742,6 +742,28 @@ UiTheme et UiColors comme MainWindow (Push/Pop autour du Draw, marges 16 x 12 en
 
 `feat(scenelog): redesign reading window`
 
+### Lot 8.4 — Fenêtre d'export
+
+UiTheme et UiColors comme les deux autres fenêtres (Push/Pop autour du Draw, marges 16 x 12 en PreDraw/PostDraw, BgAlpha 0.97). NE PAS TOUCHER : les exporteurs, la découpe Discord, SceneExportWriter, les fichiers de référence. Seule extension Domain autorisée : exposer le titre préparé (alias remplacés) dans `PreparedSceneExport` (`Title`, rempli depuis `PreparedExport.Title`).
+
+**1. Disposition** — titre de la scène en haut (alias remplacés, tronqué avec le complet au survol), puis panneau de réglages de 250 px à gauche (fond #1B1B1E, défilant) et résultat à droite ; pied de fenêtre TOUJOURS visible. Défaut 980 x 660, minimum 620 x 420 (pas de facteur GlobalScale sur Size/SizeConstraints).
+
+**2. Réglages (à gauche, défilant)** — « Format » : radios UiTheme.Radio « Page web (HTML) » (PAR DÉFAUT), « Discord », « Markdown » ; « Style » : « Récit », « Journal, avec les heures » ; « Contenu » : cases « Titre et participants », « Monde des personnages » ; séparateurs entre les trois parties. En bas, encadré ambre (fond #3A2C10, texte #FFDF9B, dessiné au draw list avec hauteur mesurée par CalcTextSize) : « Les noms complets sont remplacés par les alias. Un prénom écrit dans un message reste visible. »
+
+**3. Aperçu (HTML et Markdown)** — toute la place disponible, AVEC retour à la ligne (PushTextWrapPos explicite), TextUnformatted. « Aperçu du début » au-dessus si le texte dépasse 200 lignes ; en HTML, garder la mention sur la mise en page. Découper le texte UNE fois à l'application d'un résultat (ExportWindowModel.PreviewLines + cache), pas à chaque image. Pendant une génération : garder l'ancien aperçu grisé (Alpha 0.45) avec « Génération… » au-dessus, pas d'écran vide.
+
+**4. Blocs Discord** — au-dessus : « 6 messages à coller dans l'ordre » (« 1 message à coller » au singulier, ExportWindowModel.BlocksToCopyLabel). Liste défilante, une ligne par bloc : « 3 / 6 », début du texte coupé par « … » (ExportWindowModel.BlockPreview : marques `** _ > \` et U+200B retirées, AFFICHAGE SEUL — le texte copié ne change pas, coupe sans casser une paire de substitution), « Copié » en vert (#7EE2B8, UiColors.CopiedGreen) si fait, puis « Copier » / « Recopier » à droite (AlignRight). Premier bloc non copié mis en avant : fond #2C2C31 (ExportWindowModel.FirstUncopiedBlock) et bouton rouge principal. Marques de copie effacées si le texte change.
+
+**5. Pied de fenêtre (toujours visible)** — HTML et Markdown : à droite « Copier » puis « Enregistrer sous… » en rouge principal. Discord : « 2 messages copiés sur 6 » à gauche (ExportWindowModel.CopiedCountLabel, accord singulier/pluriel), « Enregistrer en .txt » à droite (couleurs normales : le bouton principal est le « Copier » du premier bloc). Messages à gauche : « Copié. », « Enregistré : nom du fichier », erreurs — texte long coupé par « … », complet au survol. Aucune ligne visible : le dire à la place de l'aperçu, boutons désactivés. Boutons désactivés pendant une génération, une sauvegarde ou une demande d'écrasement.
+
+**6. Écrasement** — bande ambre au-dessus du pied : « « Titre.html » existe déjà. » [Annuler] [Remplacer], chemin complet au survol. Si la fenêtre a été fermée pendant le choix du fichier, la ROUVRIR (IsOpen = true dans le callback du dialogue) : sinon la demande est invisible et rien n'est enregistré. Changer de scène ou d'option n'efface PAS la demande (elle garde son contenu et son chemin — ne pas la vider dans OpenScene). Boutons d'enregistrement désactivés tant qu'elle est affichée.
+
+**TESTS** (logique pure, hors fenêtre — ExportWindowModelTests) — premier bloc à copier (aucun, certains, tous copiés) ; début d'un bloc (gras, italique, citation, backslash, U+200B, bloc vide, texte court inchangé, emoji à la coupe non cassé) ; limite de l'aperçu (200 et 201 lignes) ; textes « 1 message » / « 6 messages » et « 1 message copié sur 6 » / « 2 messages copiés sur 6 ».
+
+`feat(scenelog): redesign export window`
+
+**Retouches 8.4** — (1) pied invisible : UiTheme gagne `AlignRightNewLine` (SANS SameLine, pour commencer une ligne à droite quand rien n'a été dessiné avant) ; `AlignRight` documenté « nécessite un élément déjà dessiné sur la ligne » ; le pied l'utilise quand il n'a ni compteur ni message (tous les autres appels vérifiés : ils ont un élément avant) ; (2) BlockPreview : retours à la ligne remplacés par une espace, espaces multiples réduites à une, « # » de tête retirés (en-tête Markdown) — tests en-tête de scène, lignes vides, ligne unique ; (3) lignes des blocs Discord : marge intérieure 10 x 8 fond compris, 6 px entre les lignes, fond #1B1B1E pour les lignes normales et #2C2C31 pour le bloc mis en avant ; (4) texte coupé : une seule fonction, MainWindowModel.FitText (recherche binaire), avec protection des paires de substitution (emoji) ajoutée et testée — Ellipsize d'ExportWindow supprimé ; (5) DrawResultArea copie _generating dans une variable locale (une seule lecture pour le Push et le Pop).
+
 ### Lot 9 — Publication
 
 Fichiers hors `SceneLog*/` autorisés : `repo.json`, `.github/workflows/build.yml`, `README.md`, `CLAUDE.md`, `STS_ROADMAP.md`.

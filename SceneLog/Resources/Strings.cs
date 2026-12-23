@@ -300,7 +300,7 @@ public static class Strings
         _ => channel.ToString(),
     };
 
-    // ---- Export (lot 7.2) ----
+    // ---- Export (lots 7.2 et 8.4) ----
 
     /// <summary>Bouton d'ouverture de la fenêtre d'export.</summary>
     public const string ExportButton = "Exporter";
@@ -309,37 +309,40 @@ public static class Strings
     public const string ExportWindowTitle = "SceneLog — Export";
 
     /// <summary>Libellé du choix de format.</summary>
-    public const string ExportFormatLabel = "Format :";
-
-    /// <summary>Libellé du format Markdown.</summary>
-    public const string ExportFormatMarkdown = "Markdown";
+    public const string ExportFormatLabel = "Format";
 
     /// <summary>Libellé du format HTML.</summary>
-    public const string ExportFormatHtml = "HTML";
+    public const string ExportFormatHtml = "Page web (HTML)";
 
     /// <summary>Libellé du format Discord.</summary>
     public const string ExportFormatDiscord = "Discord";
 
+    /// <summary>Libellé du format Markdown.</summary>
+    public const string ExportFormatMarkdown = "Markdown";
+
     /// <summary>Libellé du choix de style.</summary>
-    public const string ExportStyleLabel = "Style :";
+    public const string ExportStyleLabel = "Style";
 
     /// <summary>Libellé du style Récit.</summary>
     public const string ExportStyleNarrative = "Récit";
 
     /// <summary>Libellé du style Journal.</summary>
-    public const string ExportStyleJournal = "Journal";
+    public const string ExportStyleJournal = "Journal, avec les heures";
 
-    /// <summary>Case « avec en-tête ».</summary>
-    public const string ExportHeaderLabel = "Avec en-tête";
+    /// <summary>Libellé du choix de contenu.</summary>
+    public const string ExportContentLabel = "Contenu";
 
-    /// <summary>Case « avec le monde ».</summary>
-    public const string ExportWorldLabel = "Avec le monde";
+    /// <summary>Case « titre et participants ».</summary>
+    public const string ExportHeaderLabel = "Titre et participants";
+
+    /// <summary>Case « monde des personnages ».</summary>
+    public const string ExportWorldLabel = "Monde des personnages";
 
     /// <summary>Message permanent sur les alias et les prénoms.</summary>
-    public const string ExportAliasNote = "Les alias remplacent les noms complets, mais un prénom ou un surnom écrit par un joueur reste tel quel.";
+    public const string ExportAliasNote = "Les noms complets sont remplacés par les alias. Un prénom écrit dans un message reste visible.";
 
-    /// <summary>Mention d'aperçu tronqué.</summary>
-    public const string ExportPreviewLimited = "Aperçu limité aux 200 premières lignes.";
+    /// <summary>Mention au-dessus d'un aperçu tronqué.</summary>
+    public const string ExportPreviewLimited = "Aperçu du début";
 
     /// <summary>Mention pour l'aperçu HTML (version Markdown).</summary>
     public const string ExportHtmlPreviewNote = "Aperçu en Markdown : la mise en page se voit dans le navigateur.";
@@ -347,29 +350,50 @@ public static class Strings
     /// <summary>Message quand aucune ligne n'est visible.</summary>
     public const string ExportNoVisibleLines = "Aucune ligne visible dans cette scène : rien à exporter.";
 
-    /// <summary>Bouton d'enregistrement.</summary>
-    public const string ExportSaveButton = "Enregistrer…";
+    /// <summary>Message pendant la génération.</summary>
+    public const string ExportGeneratingLabel = "Génération…";
 
-    /// <summary>Bouton « copier tout » (Markdown, HTML).</summary>
-    public const string ExportCopyAllButton = "Copier tout";
+    /// <summary>Au-dessus de la liste des blocs Discord. {0} = « 1 message » / « 6 messages ».</summary>
+    public const string ExportBlocksToCopyLabel = "{0} à coller dans l'ordre";
 
-    /// <summary>Marque d'un bloc Discord déjà copié.</summary>
-    public const string ExportCopiedMark = "✓";
+    /// <summary>Pied de fenêtre Discord. {0} = « 2 messages », {1} = « copiés », {2} = total.</summary>
+    public const string ExportCopiedCountLabel = "{0} {1} sur {2}";
+
+    /// <summary>Accord singulier du pied Discord.</summary>
+    public const string ExportCopiedSingular = "copié";
+
+    /// <summary>Accord pluriel du pied Discord.</summary>
+    public const string ExportCopiedPlural = "copiés";
+
+    /// <summary>Marque verte d'un bloc déjà copié.</summary>
+    public const string ExportCopiedLabel = "Copié";
+
+    /// <summary>Bouton de copie (bloc Discord, ou tout pour HTML/Markdown).</summary>
+    public const string ExportCopyButton = "Copier";
+
+    /// <summary>Bouton de copie d'un bloc déjà copié.</summary>
+    public const string ExportRecopyButton = "Recopier";
+
+    /// <summary>Index d'un bloc dans la liste Discord. {0} = index, {1} = total.</summary>
+    public const string ExportBlockIndexLabel = "{0} / {1}";
+
+    /// <summary>Bouton d'enregistrement (HTML, Markdown).</summary>
+    public const string ExportSaveAsButton = "Enregistrer sous…";
+
+    /// <summary>Bouton d'enregistrement (Discord).</summary>
+    public const string ExportSaveTxtButton = "Enregistrer en .txt";
 
     /// <summary>Message de succès de copie.</summary>
     public const string ExportCopiedMessage = "Copié.";
 
-    /// <summary>Message de succès d'enregistrement.</summary>
-    public const string ExportSavedMessage = "Fichier enregistré.";
+    /// <summary>Message de succès d'enregistrement. {0} = nom du fichier.</summary>
+    public const string ExportSavedFileLabel = "Enregistré : {0}";
 
-    /// <summary>Message pendant la génération.</summary>
-    public const string ExportGeneratingLabel = "Génération…";
-
-    /// <summary>Titre de la confirmation d'écrasement.</summary>
-    public const string ExportOverwriteTitle = "Ce fichier existe déjà. L'écraser ?";
+    /// <summary>Bande d'écrasement. {0} = nom du fichier.</summary>
+    public const string ExportOverwriteBandLabel = "« {0} » existe déjà.";
 
     /// <summary>Bouton de confirmation d'écrasement.</summary>
-    public const string ExportOverwriteConfirm = "Écraser";
+    public const string ExportOverwriteConfirm = "Remplacer";
 
     /// <summary>Bouton d'annulation d'écrasement.</summary>
     public const string ExportOverwriteCancel = "Annuler";
@@ -379,9 +403,6 @@ public static class Strings
 
     /// <summary>Erreur quand la scène n'existe plus.</summary>
     public const string ExportSceneDeletedError = "Cette scène n'existe plus : recharge la bibliothèque.";
-
-    /// <summary>Libellé d'un bouton de copie de bloc Discord. {0} = index, {1} = total.</summary>
-    public static string ExportCopyBlockLabel(int index, int total) => $"Copier {index}/{total}";
 
     /// <summary>
     /// Libellés courts des canaux, propres à l'export (lot 7.1) : « Linkshell »,

@@ -144,4 +144,14 @@ public sealed class MainWindowModelTests
         result.Length.Should().BeLessThan("un titre très long".Length);
         MainWindowModel.FitText(result, 100f, t => t.Length * 10f).Should().Be(result); // idempotent
     }
+
+    [Fact]
+    public void FitText_EmojiALaCoupe_PaireDeSubstitutionPreservee()
+    {
+        // 47 « a » + emoji (2 unités) + « xyz » : à 490 de large, la coupe binaire
+        // tomberait entre les deux moitiés de l'emoji (48 unités + « … » = 490).
+        var text = new string('a', 47) + "😀" + "xyz";
+        var result = MainWindowModel.FitText(text, 490f, t => t.Length * 10f);
+        result.Should().Be(new string('a', 47) + "…");
+    }
 }

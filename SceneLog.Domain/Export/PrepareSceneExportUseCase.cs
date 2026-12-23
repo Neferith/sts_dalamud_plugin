@@ -21,12 +21,14 @@ public enum ExportFormat
 /// <param name="FileName">Nom de fichier proposé (titre APRÈS remplacement d'alias).</param>
 /// <param name="DiscordBlocks">Blocs Discord (vides hors format Discord).</param>
 /// <param name="HasVisibleLines">Indique au moins une ligne visible (sinon boutons désactivés).</param>
+/// <param name="Title">Titre de la scène APRÈS remplacement d'alias (affiché en haut de la fenêtre).</param>
 public sealed record PreparedSceneExport(
     string Text,
     string PreviewText,
     string FileName,
     IReadOnlyList<string> DiscordBlocks,
-    bool HasVisibleLines);
+    bool HasVisibleLines,
+    string Title);
 
 /// <summary>Prépare l'export d'une scène (lot 7.2). Domain pur, testée.</summary>
 public interface IPrepareSceneExportUseCase
@@ -94,6 +96,6 @@ public sealed class PrepareSceneExportUseCase : IPrepareSceneExportUseCase
             ? _discord.Split(text)
             : (IReadOnlyList<string>)[];
 
-        return new PreparedSceneExport(text, previewText, fileName, blocks, cleaned.Lines.Count > 0);
+        return new PreparedSceneExport(text, previewText, fileName, blocks, cleaned.Lines.Count > 0, prepared.Title);
     }
 }

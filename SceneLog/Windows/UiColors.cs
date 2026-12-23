@@ -48,6 +48,9 @@ public static class UiColors
     /// <summary>Point du bandeau quand la scène enregistre.</summary>
     public static readonly Vector4 RecordingDot = FromHex(0xE04B4B);
 
+    /// <summary>Marque « Copié » d'un bloc Discord (#7EE2B8).</summary>
+    public static readonly Vector4 CopiedGreen = FromHex(0x7EE2B8);
+
     /// <summary>Point du bandeau quand la scène est en pause (gris).</summary>
     public static readonly Vector4 PausedDot = new(0.55f, 0.55f, 0.55f, 1f);
 

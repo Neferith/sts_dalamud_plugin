@@ -50,6 +50,7 @@ public static class MainWindowModel
     /// <summary>
     /// Coupe un texte long avec « … » pour tenir dans une largeur donnée.
     /// <paramref name="measure"/> mesure la largeur rendue d'un texte.
+    /// Ne coupe jamais une paire de substitution (emoji) en deux.
     /// </summary>
     public static string FitText(string text, float width, Func<string, float> measure)
     {
@@ -67,6 +68,9 @@ public static class MainWindowModel
             else
                 hi = mid - 1;
         }
+        // La coupe tomberait entre les deux moitiés d'une paire de substitution.
+        if (lo > 0 && char.IsHighSurrogate(text[lo - 1]))
+            lo--;
         return text[..lo] + ellipsis;
     }
 }
