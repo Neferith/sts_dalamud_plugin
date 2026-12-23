@@ -346,38 +346,13 @@ public sealed class MainWindow : Window
     /// <summary>Rayon du point du bandeau et du tableau (mis à l'échelle).</summary>
     private static float BannerDotRadius(float scale) => 4f * scale;
 
-    /// <summary>
-    /// Point coloré dessiné au draw list (AddCircleFilled), centré verticalement sur
-    /// la hauteur d'un bouton : pas de glyphe FontAwesome rendu avec la police du texte.
-    /// Avance le curseur de la largeur du point.
-    /// </summary>
+    /// <summary>Point coloré dessiné au draw list — délégué à <see cref="UiTheme.DrawDot"/> (partagé).</summary>
     private static void DrawDot(Vector4 color, float scale)
-    {
-        var radius = BannerDotRadius(scale);
-        var pos = ImGui.GetCursorScreenPos();
-        var frameHeight = ImGui.GetFrameHeight();
-        var center = new Vector2(pos.X + radius, pos.Y + frameHeight / 2f);
-        ImGui.GetWindowDrawList().AddCircleFilled(center, radius, ImGui.GetColorU32(color));
-        ImGui.Dummy(new Vector2(radius * 2f, frameHeight));
-    }
+        => UiTheme.DrawDot(color, scale);
 
-    /// <summary>
-    /// Largeur exacte de boutons côte à côte : CalcTextSize de chaque
-    /// libellé + FramePadding du style (×2) + ItemSpacing entre les boutons.
-    /// Aucune valeur estimée.
-    /// </summary>
+    /// <summary>Largeur exacte de boutons côte à côte — déléguée à <see cref="UiTheme.MeasureButtonsWidth"/> (partagée).</summary>
     private static float MeasureButtonsWidth(params string[] labels)
-    {
-        var style = ImGui.GetStyle();
-        var width = 0f;
-        for (var i = 0; i < labels.Length; i++)
-        {
-            if (i > 0)
-                width += style.ItemSpacing.X;
-            width += ImGui.CalcTextSize(labels[i]).X + 2f * style.FramePadding.X;
-        }
-        return width;
-    }
+        => UiTheme.MeasureButtonsWidth(labels);
 
     /// <summary>Espace vertical entre les blocs (14 px, à l'échelle).</summary>
     private static void VSpace(float scale)

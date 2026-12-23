@@ -88,19 +88,33 @@ public static class SceneReading
         return rows;
     }
 
+    /// <summary>Nombre de lignes masquées dans les lignes d'affichage (compteur du panneau, lot 8.3).</summary>
+    public static int CountHidden(IReadOnlyList<SceneDisplayRow> rows)
+        => rows.Count(r => r.IsHidden);
+
     /// <summary>
     /// Recherche dans la scène (texte et nom affiché), sans casse ni accents :
     /// réutilise <see cref="SceneLibraryFilter.Normalize"/>. Requête blanche = tout.
     /// </summary>
     public static List<SceneDisplayRow> FilterRows(IReadOnlyList<SceneDisplayRow> rows, string? query)
+        => FilterRows(rows, query, r => r.Text + " " + r.DisplayName);
+
+    /// <summary>
+    /// Recherche dans le texte AFFICHÉ (retouche 8.3) : le sélecteur compose ce que le
+    /// joueur voit (alias compris, préfixes pliés) — la recherche doit trouver ce qui
+    /// est à l'écran, pas le texte brut. Sans casse ni accents ; requête blanche = tout.
+    /// </summary>
+    public static List<SceneDisplayRow> FilterRows(
+        IReadOnlyList<SceneDisplayRow> rows,
+        string? query,
+        Func<SceneDisplayRow, string> displayedText)
     {
         var normalized = SceneLibraryFilter.Normalize(query).Trim();
         if (normalized.Length == 0)
             return rows.ToList();
 
         return rows
-            .Where(r => SceneLibraryFilter.Normalize(r.Text).Contains(normalized, StringComparison.Ordinal)
-                     || SceneLibraryFilter.Normalize(r.DisplayName).Contains(normalized, StringComparison.Ordinal))
+            .Where(r => SceneLibraryFilter.Normalize(displayedText(r)).Contains(normalized, StringComparison.Ordinal))
             .ToList();
     }
 }

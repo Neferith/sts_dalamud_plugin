@@ -92,4 +92,35 @@ public static class UiTheme
 
     private static void Color(ImGuiCol target, uint rgb)
         => ImGui.PushStyleColor(target, UiColors.FromHex(rgb));
+
+    /// <summary>
+    /// Largeur exacte de boutons côte à côte : CalcTextSize de chaque libellé +
+    /// FramePadding du style (×2) + ItemSpacing entre les boutons. Aucune valeur estimée.
+    /// </summary>
+    public static float MeasureButtonsWidth(params string[] labels)
+    {
+        var style = ImGui.GetStyle();
+        var width = 0f;
+        for (var i = 0; i < labels.Length; i++)
+        {
+            if (i > 0)
+                width += style.ItemSpacing.X;
+            width += ImGui.CalcTextSize(labels[i]).X + 2f * style.FramePadding.X;
+        }
+        return width;
+    }
+
+    /// <summary>
+    /// Point coloré dessiné au draw list (AddCircleFilled), centré verticalement sur
+    /// la hauteur d'un bouton. Avance le curseur de la largeur du point.
+    /// </summary>
+    public static void DrawDot(Vector4 color, float scale)
+    {
+        var radius = 4f * scale;
+        var pos = ImGui.GetCursorScreenPos();
+        var frameHeight = ImGui.GetFrameHeight();
+        var center = new Vector2(pos.X + radius, pos.Y + frameHeight / 2f);
+        ImGui.GetWindowDrawList().AddCircleFilled(center, radius, ImGui.GetColorU32(color));
+        ImGui.Dummy(new Vector2(radius * 2f, frameHeight));
+    }
 }

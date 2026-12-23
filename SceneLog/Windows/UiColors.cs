@@ -63,6 +63,12 @@ public static class UiColors
     /// <summary>Fond du bouton de source actif (#5B5B64).</summary>
     public static readonly Vector4 SourceActiveBackground = FromHex(0x5B5B64);
 
+    /// <summary>Fond de la fenêtre de lecture (#131315) — référence des contrastes des couleurs de personnes.</summary>
+    public static readonly Vector4 ReaderBackground = FromHex(0x131315);
+
+    /// <summary>Fond d'une ligne au survol ou menu ouvert (#2C2C31).</summary>
+    public static readonly Vector4 RowHoverBackground = FromHex(0x2C2C31);
+
     /// <summary>Convertit un RGB 0xRRGGBB en Vector4 opaque.</summary>
     public static Vector4 FromHex(uint rgb)
         => new(

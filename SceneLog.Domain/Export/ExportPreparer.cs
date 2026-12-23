@@ -136,65 +136,18 @@ public sealed class ExportPreparer
                 ? label
                 : null;
 
-            var kind = Classify(l);
-            var text = l.Text.Replace("\r\n", " ").Replace("\r", " ").Replace("\n", " ");
-            string? displayName;
+            // Règle de texte PARTAGÉE avec la fenêtre de lecture (lot 8.3) :
+            // LineTextPreparer, extraite d'ici sans changer le comportement.
+            var resolved = LineTextPreparer.Resolve(
+                scene, l.Channel, l.Speaker, l.Text, l.IsRoll, replacer, options.IncludeWorld);
 
-            if (kind is PreparedLineKind.StandardEmote or PreparedLineKind.Random)
-            {
-                // Le nom est dans le texte, ou plié via « DisplayName — » si le texte
-                // ne contient pas le nom du locuteur. ORDRE : tester la présence du nom
-                // sur le texte D'ORIGINE, remplacer les alias dans le texte, PUIS
-                // ajouter le préfixe (un alias contenant le nom d'un autre ne doit pas
-                // être remplacé à nouveau). Rien à préfixer si Speaker est null.
-                displayName = null;
-                var needsPrefix = l.Speaker is not null
-                    && !text.Contains(l.Speaker.Name, StringComparison.Ordinal);
-                text = replacer.Apply(text, l.Speaker);
-                if (needsPrefix)
-                {
-                    text = $"{ResolveDisplayName(scene, l.Speaker, options.IncludeWorld)} — {text}";
-                }
-            }
-            else
-            {
-                displayName = ResolveDisplayName(scene, l.Speaker, options.IncludeWorld);
-                text = replacer.Apply(text, l.Speaker);
-            }
-
-            lines.Add(new PreparedLine(kind, time, channelLabel, displayName, text));
+            lines.Add(new PreparedLine(resolved.Kind, time, channelLabel, resolved.DisplayName, resolved.Text));
         }
 
         return new PreparedExport(title, date, place, participants, lines);
     }
 
-    private static PreparedLineKind Classify(SceneLine l)
-    {
-        if (l.IsRoll)
-        {
-            if (l.Channel == SceneChannel.Random)
-                return PreparedLineKind.Random;
-            // Jet sans locuteur : citation simple, pas de nom vide.
-            return l.Speaker is null ? PreparedLineKind.Random : PreparedLineKind.Roll;
-        }
-        if (l.Channel == SceneChannel.StandardEmote)
-            return PreparedLineKind.StandardEmote;
-        if (l.Speaker is null)
-            return PreparedLineKind.Plain;
-        if (l.Channel == SceneChannel.Emote)
-            return PreparedLineKind.Emote;
-        return PreparedLineKind.Speech;
-    }
-
     /// <summary>Nom affiché : alias s'il existe, sinon « Nom@Monde » si l'option le demande, sinon « Nom ».</summary>
     private static string? ResolveDisplayName(Scene scene, Speaker? speaker, bool includeWorld)
-    {
-        if (speaker is null)
-            return null;
-        if (scene.Aliases.TryGetValue(speaker.Key, out var alias))
-            return alias;
-        if (includeWorld && speaker.World is not null)
-            return $"{speaker.Name}@{speaker.World}";
-        return speaker.Name;
-    }
+        => LineTextPreparer.ResolveDisplayName(scene, speaker, includeWorld);
 }

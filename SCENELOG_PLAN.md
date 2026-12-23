@@ -718,6 +718,30 @@ Présentation uniquement, avec UiTheme et UiColors. UiTheme porte le thème comm
 
 `feat(scenelog): redesign participants and settings`
 
+### Lot 8.3 — Fenêtre de lecture
+
+UiTheme et UiColors comme MainWindow (Push/Pop autour du Draw, marges 16 x 12 en PreDraw/PostDraw, BgAlpha 0.97, fond #131315). NE PAS TOUCHER : SceneViewCoordinator, chargement, recalcul, suivi du bas, UpdateSceneReadingUseCase.
+
+**1. Disposition** — en-tête, puis deux zones : les lignes à gauche, le panneau d'options à droite. Taille par défaut 980 x 660, minimum 620 x 420 (pas de facteur GlobalScale sur Size/SizeConstraints : Window l'applique déjà).
+
+**2. En-tête** — titre en blanc (tronqué si trop long), point rouge + « (en cours) » si la scène est active ; dessous « 20/12/2026, Taverne du Quai, 404 lignes » en #B9B9C2. À droite : recherche (230 px, aide « Rechercher »), « Options » (fond #5B5B64 si le panneau est ouvert), « Exporter » en rouge principal. Dessous, seulement si besoin : erreurs, lignes illisibles.
+
+**3. Panneau d'options** — 290 px, fond #1B1B1E, défilant, ouvert par défaut (remplace le panneau repliable). Dans l'ordre : « Montrer les lignes masquées (N) » (N = SceneReading.CountHidden) ; « Personnes et alias » : une ligne par personne avec la case (cochée = affichée), la pastille de sa couleur (SpeakerColors) et le champ d'alias — le vrai nom sert de texte d'aide, l'alias sauvegardé est affiché en petit au-dessus du champ ; alias enregistré en quittant le champ ou avec Entrée (IsItemDeactivatedAfterEdit), seulement s'il a changé, Échap annule ; « Canaux » : cases sur deux colonnes (BeginTable), seulement ceux présents, jamais PlaceChange ; « Nettoyage » : les deux cases actuelles ; en bas : « Pour cette scène seulement. Rien n'est effacé. ».
+
+**4. Lignes** — colonne d'heure fixe en #B9B9C2, puis le texte ; les lignes suivantes d'un long message s'alignent sous le texte (wrap à textX + TextWidth), pas sous l'heure. Nom en couleur : toute la ligne dessinée en blanc avec retour à la ligne, puis le nom redessiné par-dessus avec AddText à la même position (pas si le nom est plus large que la ligne). 8 px entre les lignes. Fond #2C2C31 au survol (IsMouseHoveringRect sur tout le rectangle de la ligne) et tant que le menu de la ligne est ouvert. Ligne masquée : grisée, raison à la fin en #B9B9C2 (badge en bas à droite, largeur réservée dans TextWidth). Changement de lieu : centré. Le calcul des hauteurs suit exactement ce dessin : ComputeLayout est l'UNIQUE source de vérité pour EnsureHeights et DrawRow (cache de RowLayout par PositionId).
+
+**5. Texte des lignes, comme à l'export** — parole « Nom : texte », emote « Nom texte », émote standard et /random (texte seul, « Nom — » plié si le nom est absent du texte d'origine), jet STS « Nom — texte », locuteur null : texte seul ; alias remplacés dans le nom ET dans le texte. Règle EXTRAITE d'ExportPreparer dans LineTextPreparer (Domain.Export, partagé) + SceneRowText (Domain.Reading) — sans la recopier ; RollDetector gagne une surcharge (canal, texte). Les exports ne changent pas (tests ExportPreparer + références intactes).
+
+**6. Couleurs des personnes** — huit couleurs distinctes dans UiColors/SpeakerColors, contraste WCAG ≥ 4,5 sur #131315 (testé). Attribution selon la position dans Scene.Speakers (par Speaker.Key) : masquer ou filtrer ne change pas les couleurs des autres ; au-delà de 8, la palette cycle ; locuteur inconnu : repli stable dérivé de la clé ; null : pas de couleur. Même couleur dans la liste et dans le panneau.
+
+**7. Menu clic droit** — « Masquer cette ligne » / « Afficher cette ligne », « Revenir au choix automatique », « Masquer {nom} » / « Afficher {nom} » (selon l'état d'exclusion au clic), « Donner un alias à {nom} ». Les popups s'ouvrent AU NIVEAU DE LA FENÊTRE (drapeau posé dans la zone des lignes, OpenPopup après le EndChild) : elles s'affichent aussi quand la liste devient vide.
+
+**TESTS** (logique pure) — SceneRowTextTests : texte de chaque type de ligne, avec et sans alias (nom ET texte), locuteur null, raison des masquées ; SpeakerColorsTests : 8 couleurs distinctes, contraste ≥ 4,5, attribution par position, stabilité quand une personne est masquée ou un canal filtré, cycle au-delà de 8, locuteur inconnu stable, null ; CountHidden.
+
+**Retouches 8.3** — (1) emote : espace ajoutée entre nom et texte si le texte n'en commence pas par une (TextSanitizer la retire à la capture), même règle que EmoteText de MarkdownRender, testée dans les deux cas ; (2) panneau : toujours le VRAI nom sur la ligne de la case, monde en #B9B9C2 si homonyme (PersonNameLabel, testé), plus d'alias au-dessus du champ, texte d'aide « Alias » ; (3) popup « Donner un alias » : vrai nom + monde indiqués, Entrée valide, Échap annule, champ actif à l'ouverture (SetKeyboardFocusHere) ; (4) AliasReplacer appliqué au titre et au lieu du sous-titre de la lecture, comme à l'export ; (5) recherche dans le texte AFFICHÉ (SceneRowText.Format, alias compris) via la surcharge FilterRows(rows, query, displayedText) ; (6) repli SpeakerColors : hash stable FNV-1a sur les caractères au lieu de GetHashCode (verrouillé par un test) ; (7) tests d'alias de bout en bout (AliasEndToEndTests) : SetAlias → SceneViewCoordinator → SceneCleaner → BuildRows → SceneRowText.Format, avec parole, emote sans espace de tête, émote standard, /random, jet STS, ligne masquée et deux homonymes — alias posé (vrai nom absent partout), alias retiré (il revient), alias sur un seul homonyme (l'autre garde son nom, même dans son texte).
+
+`feat(scenelog): redesign reading window`
+
 ### Lot 9 — Publication
 
 Fichiers hors `SceneLog*/` autorisés : `repo.json`, `.github/workflows/build.yml`, `README.md`, `CLAUDE.md`, `STS_ROADMAP.md`.

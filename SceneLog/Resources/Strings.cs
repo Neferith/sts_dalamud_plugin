@@ -60,9 +60,6 @@ public static class Strings
     /// <summary>Case à cocher d'inclusion du tampon. {0} = minutes, {1} = compteur de messages (« 1 message », « 24 messages »).</summary>
     public const string IncludeRecentLabel = "J'ai oublié de démarrer : reprendre les {0} dernières minutes ({1})";
 
-    /// <summary>Libellé du champ de recherche.</summary>
-    public const string SearchLabel = "Recherche";
-
     /// <summary>Texte d'aide affiché dans le champ de recherche de la bibliothèque.</summary>
     public const string SearchHint = "Rechercher un titre, un lieu, un participant";
 
@@ -210,8 +207,26 @@ public static class Strings
     /// <summary>Étiquette indiquant que la scène lue est en cours d'enregistrement.</summary>
     public const string CurrentSceneTag = "(en cours)";
 
-    /// <summary>Bascule affichant les lignes masquées (grisées).</summary>
-    public const string ShowHiddenLabel = "Afficher les lignes masquées";
+    /// <summary>Bascule affichant les lignes masquées, avec leur nombre. {0} = nombre.</summary>
+    public const string ShowHiddenCountLabel = "Montrer les lignes masquées ({0})";
+
+    /// <summary>Texte d'aide du champ de recherche de la vue lecture.</summary>
+    public const string ReaderSearchHint = "Rechercher";
+
+    /// <summary>Bouton ouvrant/fermant le panneau d'options de la vue lecture.</summary>
+    public const string OptionsButton = "Options";
+
+    /// <summary>En-tête de la section personnes et alias du panneau (lot 8.3).</summary>
+    public const string PeopleAndAliasesHeader = "Personnes et alias";
+
+    /// <summary>En-tête de la section canaux du panneau (lot 8.3).</summary>
+    public const string ReadingChannelsHeader = "Canaux";
+
+    /// <summary>En-tête de la section nettoyage du panneau (lot 8.3).</summary>
+    public const string ReadingCleaningHeader = "Nettoyage";
+
+    /// <summary>Pied du panneau d'options (lot 8.3).</summary>
+    public const string ReadingOptionsFooter = "Pour cette scène seulement. Rien n'est effacé.";
 
     /// <summary>Nombre de lignes illisibles du journal. {0} = nombre.</summary>
     public const string IgnoredLinesLabel = "{0} ligne(s) illisible(s) dans le journal";
@@ -225,24 +240,6 @@ public static class Strings
     /// <summary>Séparateur de changement de lieu. {0} = nom du lieu.</summary>
     public const string PlaceChangeSeparator = "— {0} —";
 
-    /// <summary>En-tête du panneau repliable des options de lecture (lot 6.2).</summary>
-    public const string ReadingOptionsHeader = "Options de lecture";
-
-    /// <summary>Rappel : les options de lecture ne concernent que cette scène.</summary>
-    public const string ReadingOptionsHint = "Ces réglages ne concernent que cette scène, pas les réglages par défaut.";
-
-    /// <summary>En-tête des personnes AFFICHÉES (case cochée = affichée).</summary>
-    public const string DisplayedSpeakersHeader = "Personnes affichées";
-
-    /// <summary>Précision : décocher masque à la lecture seulement, les messages restent enregistrés.</summary>
-    public const string DisplayedSpeakersHint = "Décocher masque la personne à la lecture seulement : ses messages restent enregistrés. À ne pas confondre avec les participants enregistrés (capture).";
-
-    /// <summary>En-tête des alias (validation par Entrée).</summary>
-    public const string AliasesHeader = "Alias (Entrée pour valider, vide = retirer)";
-
-    /// <summary>En-tête des canaux AFFICHÉS (case cochée = affiché).</summary>
-    public const string DisplayedChannelsHeader = "Canaux affichés";
-
     /// <summary>Menu contextuel : masquer la ligne.</summary>
     public const string MenuHideLine = "Masquer cette ligne";
 
@@ -252,10 +249,16 @@ public static class Strings
     /// <summary>Menu contextuel : revenir au choix automatique.</summary>
     public const string MenuAutoChoice = "Revenir au choix automatique";
 
-    /// <summary>Menu contextuel : masquer la personne.</summary>
-    public const string MenuHidePerson = "Masquer cette personne";
+    /// <summary>Menu contextuel : masquer la personne. {0} = nom affiché.</summary>
+    public const string MenuHidePersonFormat = "Masquer {0}";
 
-    /// <summary>Menu contextuel : renommer (alias).</summary>
+    /// <summary>Menu contextuel : afficher la personne. {0} = nom affiché.</summary>
+    public const string MenuShowPersonFormat = "Afficher {0}";
+
+    /// <summary>Menu contextuel : donner un alias à la personne. {0} = nom affiché.</summary>
+    public const string MenuAliasPersonFormat = "Donner un alias à {0}";
+
+    /// <summary>Menu contextuel : renommer (bibliothèque, lot 8.1).</summary>
     public const string MenuRename = "Renommer";
 
     /// <summary>Titre de la popup de renommage.</summary>
