@@ -288,14 +288,16 @@ public sealed class ExportWindow : Window
         var content = result.Text;
         var fileName = result.FileName;
         var extension = Path.GetExtension(fileName);
-        var name = Path.GetFileNameWithoutExtension(fileName);
 
+        // Nom COMPLET, extension comprise, comme nom par défaut : avec les filtres
+        // à accolades, le dialogue Dalamud n'ajoute JAMAIS l'extension (fix lot 7.2).
+        // (Un filtre simple « .html » couperait le nom au dernier point.)
         _plugin.FileDialogManager.SaveFileDialog(
             Strings.ExportDialogTitle,
             Filters(_format),
-            name,
+            fileName,
             extension,
-            (isOk, path) => OnDialogResult(isOk, path, content),
+            (isOk, path) => OnDialogResult(isOk, path, content, extension),
             GetStartPath());
     }
 
@@ -315,11 +317,15 @@ public sealed class ExportWindow : Window
         return Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
     }
 
-    private void OnDialogResult(bool isOk, string path, string content)
+    private void OnDialogResult(bool isOk, string path, string content, string extension)
     {
         // Annuler le dialogue : aucun message d'erreur.
         if (!isOk || string.IsNullOrEmpty(path))
             return;
+
+        // Ajouter l'extension si absente (casse ignorée), AVANT File.Exists et
+        // avant l'écriture — le dialogue ne l'ajoute pas avec les filtres à accolades.
+        path = ExportFileName.EnsureExtension(path, extension);
 
         // Le dialogue Dalamud ne confirme PAS l'écrasement (flags.None vérifié dans
         // les sources) : la fenêtre le fait avant d'écrire.

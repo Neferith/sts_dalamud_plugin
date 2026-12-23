@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace SceneLog.Domain.Export;
 
@@ -31,9 +32,22 @@ public static class ExportFileName
     }
 
     /// <summary>
+    /// Garantit l'extension sur un chemin de retour de dialogue (lot 7.2, fix) :
+    /// le dialogue Dalamud n'ajoute JAMAIS l'extension avec les filtres à accolades.
+    /// Ajoute l'extension si le chemin ne se termine pas par elle (sans tenir compte
+    /// de la casse) — à la FIN, sans couper au dernier point (« M. Dupont » reste
+    /// entier). Accepte l'extension avec ou sans le point initial.
+    /// </summary>
+    public static string EnsureExtension(string path, string extension)
+    {
+        var ext = extension.StartsWith('.') ? extension : "." + extension;
+        return path.EndsWith(ext, StringComparison.OrdinalIgnoreCase) ? path : path + ext;
+    }
+
+    /// <summary>
     /// Assainit un titre pour un nom de fichier Windows : caractères interdits retirés,
-    /// points et espaces finaux retirés, 80 caractères maximum, titre vide remplacé,
-    /// nom réservé suffixé d'un « _ ».
+    /// espaces multiples réduits à une seule, points et espaces finaux retirés,
+    /// 80 caractères maximum, titre vide remplacé, nom réservé suffixé d'un « _ ».
     /// </summary>
     public static string SanitizeTitle(string title)
     {
@@ -45,7 +59,9 @@ public static class ExportFileName
             sb.Append(c);
         }
 
-        var sanitized = sb.ToString().TrimStart(' ').TrimEnd(' ', '.');
+        // Espaces multiples réduits à une seule (« DEMO : la nuit » → « DEMO la nuit »).
+        var sanitized = Regex.Replace(sb.ToString(), " {2,}", " ");
+        sanitized = sanitized.TrimStart(' ').TrimEnd(' ', '.');
         if (sanitized.Length > MaxTitleLength)
         {
             sanitized = sanitized[..MaxTitleLength];

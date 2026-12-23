@@ -94,4 +94,47 @@ public sealed class ExportFileNameTests
     {
         ExportFileName.SanitizeTitle("  abc").Should().Be("abc");
     }
+
+    [Fact]
+    public void SanitizeTitle_EspacesMultiples_ReduitsAAuneSeule()
+    {
+        // « : » est retiré, laissant deux espaces : il faut les réduire.
+        ExportFileName.SanitizeTitle("DEMO : la nuit").Should().Be("DEMO la nuit");
+        ExportFileName.SanitizeTitle("a  b   c").Should().Be("a b c");
+    }
+
+    // ---------------------------------------------------------------- EnsureExtension (lot 7.2 fix)
+
+    [Fact]
+    public void EnsureExtension_SansExtension_AjouteLesTroisFormats()
+    {
+        ExportFileName.EnsureExtension("/tmp/scene", "md").Should().Be("/tmp/scene.md");
+        ExportFileName.EnsureExtension("/tmp/scene", "html").Should().Be("/tmp/scene.html");
+        ExportFileName.EnsureExtension("/tmp/scene", "txt").Should().Be("/tmp/scene.txt");
+    }
+
+    [Fact]
+    public void EnsureExtension_AvecExtension_Inchange()
+    {
+        ExportFileName.EnsureExtension("/tmp/scene.md", "md").Should().Be("/tmp/scene.md");
+        ExportFileName.EnsureExtension("/tmp/scene.html", ".html").Should().Be("/tmp/scene.html");
+        ExportFileName.EnsureExtension("/tmp/scene.txt", "txt").Should().Be("/tmp/scene.txt");
+    }
+
+    [Fact]
+    public void EnsureExtension_CasseDifferente_Inchange()
+    {
+        ExportFileName.EnsureExtension("/tmp/scene.HTML", "html").Should().Be("/tmp/scene.HTML");
+        ExportFileName.EnsureExtension("/tmp/scene.Md", "md").Should().Be("/tmp/scene.Md");
+        ExportFileName.EnsureExtension("/tmp/scene.TXT", ".txt").Should().Be("/tmp/scene.TXT");
+    }
+
+    [Fact]
+    public void EnsureExtension_NomContenantUnPoint_AjouteALaFin()
+    {
+        // « M. Dupont » : ne pas couper au dernier point, ajouter l'extension à la fin.
+        ExportFileName.EnsureExtension("/tmp/M. Dupont", "html").Should().Be("/tmp/M. Dupont.html");
+        ExportFileName.EnsureExtension("/tmp/M. Dupont.md", "md").Should().Be("/tmp/M. Dupont.md");
+        ExportFileName.EnsureExtension("/tmp/scene.md", "html").Should().Be("/tmp/scene.md.html");
+    }
 }

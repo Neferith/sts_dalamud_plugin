@@ -668,6 +668,12 @@ Références .md/.txt corrigées à la main (lignes de citation Journal), pas r�
 
 `feat(scenelog): add export window and file saving`
 
+**Fix 7.2 (extension perdue à l'enregistrement)** — `fix(scenelog): keep file extension on export`
+1. Le nom par défaut passé au dialogue est le nom COMPLET, extension comprise (avec les filtres à accolades, FileDialog n'ajoute jamais l'extension ; un filtre simple couperait le nom au dernier point).
+2. Au retour du dialogue, `ExportFileName.EnsureExtension(path, extension)` (Domain pur) ajoute l'extension si absente (casse ignorée), AVANT File.Exists et l'écriture.
+3. `ExportFileName.SanitizeTitle` réduit les espaces multiples à une seule (« DEMO : la nuit » → « DEMO la nuit »).
+Tests : sans extension, avec, « .HTML », nom contenant un point, pour les trois formats ; espaces multiples.
+
 ### Lot 8 — Publication
 
 Fichiers hors `SceneLog*/` autorisés : `repo.json`, `.github/workflows/build.yml`, `README.md`, `CLAUDE.md`, `STS_ROADMAP.md`.
