@@ -784,6 +784,169 @@ BUT : en HTML, l'aperçu montre du Markdown brut (** et _). Le remplacer par un 
 
 `feat(scenelog): add formatted html preview`
 
+---
+
+## 7 bis. Refactoring architecture (R1 à R6, avant publication)
+
+### A. LE PRINCIPE
+
+PROBLÈME ACTUEL
+- Plugin crée tout ET expose tout. Chaque fenêtre reçoit Plugin en entier :
+  on ne sait pas de quoi elle dépend, et on ne peut pas la tester.
+- Les fenêtres mélangent dessin, état, chargements et appels aux use cases.
+
+CIBLE : quatre rôles, un seul par classe
+
+1. CONTENEUR (MainDiContainer) : le seul endroit où l'on fait « new » sur un
+   service, un repository, un use case ou un view model. Il ne contient
+   aucune logique.
+2. VIEW MODEL : l'état et les actions d'UNE vue. Il reçoit dans son
+   constructeur les use cases dont cette vue a besoin, et rien d'autre.
+   Ni ImGui, ni type Dalamud : il se teste sans le jeu.
+3. VUE (fenêtre ou onglet) : elle dessine l'état du view model et appelle ses
+   actions. Pas de use case, pas de Task.Run, pas de règle métier. Elle ne
+   garde que l'état purement graphique : popup ouverte, défilement, cache de
+   hauteurs.
+4. PLUGIN : point d'entrée Dalamud. Il crée le conteneur et les fenêtres,
+   branche les événements et libère tout. Il n'expose aucun use case.
+
+SENS DES DÉPENDANCES
+   Vue -> ViewModel -> Use cases (Domain) -> interfaces du Domain
+   Jamais dans l'autre sens. Un view model ne connaît pas sa vue.
+
+EXEMPLE (forme visée en R2, NE PAS le coder en R1)
+
+   // View model : dépendances visibles, aucun type Dalamud.
+   public sealed class ExportViewModel : IDisposable
+   {
+       public ExportViewModel(
+           Guid sceneId,
+           string title,
+           IPrepareSceneExportUseCase prepareExport,
+           ISceneExportWriter writer,
+           IMainThread mainThread,
+           ISceneLogLogger logger) { ... }
+
+       public ExportFormat Format { get; private set; }
+       public bool IsGenerating { get; private set; }
+       public PreparedSceneExport? Result { get; private set; }
+       public string? Error { get; private set; }
+
+       public void ChangeFormat(ExportFormat format) { ... }
+   }
+
+   // Vue : lit l'état, appelle les actions.
+   if (UiTheme.Radio("##html", "Page web", vm.Format == ExportFormat.Html))
+       vm.ChangeFormat(ExportFormat.Html);
+
+DURÉE DE VIE
+- Fenêtre principale et onglets : un view model chacun, créé au démarrage.
+- Lecture et Export : un NOUVEAU view model à chaque scène ouverte. L'ancien
+  est libéré. On n'a donc plus à remettre vingt champs à zéro dans
+  OpenScene, et un résultat en retard arrive dans l'ancien view model, qui
+  l'ignore.
+
+LA FACTORY
+- IPluginFactory : tout ce que Plugin demande au démarrage.
+- IViewModelFactory (à partir de R2) : uniquement la création des view
+  models. C'est la seule factory qu'une fenêtre peut recevoir, et seulement
+  si elle crée un view model par scène (Lecture, Export).
+- MainDiContainer implémente les deux.
+
+### B. RÈGLES POUR LES SIX LOTS
+
+- Modèle à suivre : STSPlugin/Di (IPluginFactory, MainDiContainer), écrit à
+  la main, méthodes Make…(), singletons créés à la première demande avec ??=.
+  Pas de package d'injection. Ne PAS imiter STSPlugin/Plugin.cs ni ses
+  fenêtres : ils ont le défaut qu'on corrige ici.
+- Ne jamais passer Plugin ni IPluginFactory à une vue, un view model ou un
+  service. Chaque classe reçoit ses dépendances une par une.
+- Les services ne lisent plus Plugin.Framework, Plugin.Log, etc. : ils les
+  reçoivent dans leur constructeur.
+- L'état d'un view model n'est modifié que sur le fil du jeu. Un travail en
+  arrière-plan revient par IMainThread.
+- Déplacer le code sans le réécrire. Comportement identique en jeu.
+- Aucun test existant supprimé ni affaibli.
+- Commentaires : expliquer POURQUOI quand ce n'est pas évident. Ne plus
+  écrire de numéro de lot ou de retouche dans le code.
+- Ne modifier ni STSPlugin, ni les projets STS.*.
+- Un service PARTAGÉ n'hérite pas d'IDisposable : un view model qui le reçoit ne
+  doit pas pouvoir le libérer. Seule l'implémentation Dalamud garde IDisposable,
+  et c'est le plugin qui la libère. La factory renvoie le type CONCRET
+  (MakeGameContext → DalamudGameContext, comme MakeWindowNavigator → WindowNavigator).
+  Règle à appliquer à tout service partagé des lots suivants.
+
+LES LOTS
+R1 conteneur et services partagés
+R2 Export
+R3 Lecture
+R4 Enregistrement et Participants, avec LibraryStore
+R5 Bibliothèque, Réglages, fenêtre principale
+R6 nettoyage : accès provisoires, code copié, commentaires, identifiants
+   de scène affichés dans les erreurs
+
+### C. R1 : CONTENEUR ET SERVICES PARTAGÉS
+
+Aucune fenêtre n'est modifiée dans ce lot.
+
+1. SceneLog/Di/IPluginFactory.cs et MainDiContainer.cs
+   - Make…() pour : repository, recorder, writer, lecture de scène, écriture
+     d'export, chaque use case, et les services ci-dessous.
+   - Même instance à chaque appel.
+   - Les services Dalamud et la Configuration arrivent par le constructeur.
+   - Recorder et writer sont créés explicitement au démarrage : le writer
+     lance sa boucle d'écriture dans son constructeur.
+2. SceneLog/Platform/ : interfaces sans aucun type Dalamud, et leurs
+   implémentations Dalamud. Ne PAS nommer ce dossier « Dalamud ».
+   - IMainThread : void Post(Action action) (Framework.RunOnTick).
+   - ISceneLogLogger : Warning et Error (IPluginLog). Jamais de texte de message.
+   - IGameContext : lieu courant, lieu en cache, joueur local, joueurs autour,
+     équipe ; événement PlaceChanged déclenché au changement de zone APRÈS la
+     mise à jour du cache ; à la connexion cache mis à jour sans événement.
+     L'interface n'hérite PAS d'IDisposable (service partagé) ; l'implémentation
+     DalamudGameContext garde IDisposable et se désabonne dans Dispose ;
+     MakeGameContext renvoie le type concret DalamudGameContext.
+3. SceneLog/Services/UiOperations.cs (IUiOperations) : reprend RunCommand,
+   _pendingOperations et _lastCommandError — void Run(Func<Task> action,
+   Action? onSuccess = null), bool InProgress, string? LastError,
+   event Action? Failed (Plugin ouvre la fenêtre principale). À conserver
+   exactement : démarrage synchrone sur le fil du jeu, erreur précédente
+   effacée au départ, exception synchrone ou asynchrone affichée, onSuccess
+   sur le fil du jeu et seulement après un succès. L'identifiant de scène
+   d'une SceneRefusedException va dans le log, pas à l'écran.
+4. SceneLog/Services/IWindowNavigator.cs et Windows/WindowNavigator.cs :
+   ouvrir la lecture, ouvrir l'export, ouvrir ou basculer la fenêtre
+   principale, ouvrir les réglages. Créé d'abord, fenêtres données par
+   Attach(...).
+5. SceneLog/Services/ChatCommandHandler.cs : analyse de /scenelog start,
+   pause, resume, stop, config et sans argument. Reçoit ses use cases,
+   IUiOperations, IGameContext, IWindowNavigator et SceneSettings. Le
+   rechargement de la bibliothèque et le rappel de première scène passent
+   par deux événements, SceneStarted et SceneStopped, écoutés par Plugin.
+   L'enregistrement auprès d'ICommandManager reste dans Plugin.
+6. SceneLog/Services/DtrIndicator.cs : reprend l'entrée de la barre d'infos
+   et sa mise à jour, avec la même limite de 2 fois par seconde. Libère
+   l'entrée dans Dispose.
+7. Plugin.cs : ne fait plus aucun « new » de repository, use case ou service ;
+   garde les propriétés utilisées par les fenêtres (elles renvoient vers le
+   conteneur ou les services), regroupées sous le commentaire « Accès
+   provisoires pour les fenêtres pas encore passées au view model. » ;
+   supprime LoadSceneAsync et LoadEntriesPageAsync (inutilisées) ; garde
+   l'ordre de Dispose (1) arrêter la capture, 2) retirer l'interface, les
+   commandes et les abonnements, 3) mettre en file la scène active,
+   4) libérer le writer) ; Dispose ne crée aucune instance.
+
+TESTS R1 — UiOperations avec un faux IMainThread (succès, exception synchrone,
+exception asynchrone, InProgress pendant et après, erreur effacée au lancement
+suivant, onSuccess non appelé après un échec, identifiant de scène dans le log
+pas à l'écran) ; ChatCommandHandler (chaque commande, majuscules, espaces en
+trop, titre avec espaces, commande inconnue, événements levés seulement après
+un succès) ; les interfaces de Platform n'exposent aucun type Dalamud (test par
+réflexion, avec repli sur ReflectionTypeLoadException car Dalamud n'est pas
+chargeable dans le contexte de test).
+
+`refactor(scenelog): add di container and shared services`
+
 ### Lot 9 — Publication
 
 Fichiers hors `SceneLog*/` autorisés : `repo.json`, `.github/workflows/build.yml`, `README.md`, `CLAUDE.md`, `STS_ROADMAP.md`.
