@@ -764,6 +764,26 @@ UiTheme et UiColors comme les deux autres fenêtres (Push/Pop autour du Draw, ma
 
 **Retouches 8.4** — (1) pied invisible : UiTheme gagne `AlignRightNewLine` (SANS SameLine, pour commencer une ligne à droite quand rien n'a été dessiné avant) ; `AlignRight` documenté « nécessite un élément déjà dessiné sur la ligne » ; le pied l'utilise quand il n'a ni compteur ni message (tous les autres appels vérifiés : ils ont un élément avant) ; (2) BlockPreview : retours à la ligne remplacés par une espace, espaces multiples réduites à une, « # » de tête retirés (en-tête Markdown) — tests en-tête de scène, lignes vides, ligne unique ; (3) lignes des blocs Discord : marge intérieure 10 x 8 fond compris, 6 px entre les lignes, fond #1B1B1E pour les lignes normales et #2C2C31 pour le bloc mis en avant ; (4) texte coupé : une seule fonction, MainWindowModel.FitText (recherche binaire), avec protection des paires de substitution (emoji) ajoutée et testée — Ellipsize d'ExportWindow supprimé ; (5) DrawResultArea copie _generating dans une variable locale (une seule lecture pour le Push et le Pop).
 
+### Lot 8.5 — Aperçu HTML mis en forme (facultatif)
+
+BUT : en HTML, l'aperçu montre du Markdown brut (** et _). Le remplacer par un rendu proche de la page. Markdown garde son texte brut (c'est le contenu réel du fichier). Discord ne change pas.
+
+**1. SOURCE** — `PreparedExport` exposé dans `PreparedSceneExport` (`Prepared`) + aperçu construit DEPUIS lui (`HtmlPreview`, construit dans le use case quand le format est HTML) : mêmes alias, mêmes lignes et même en-tête que le fichier. Ne jamais relire ni analyser le HTML. Plus de Markdown généré pour le format HTML (l'aperçu Markdown brut est le texte lui-même ; `PreviewText` supprimé du record).
+
+**2. MODÈLE PUR** (Domain/Export, testé) : `ExportPreviewBuilder` — transforme un `PreparedExport` en éléments (`ExportPreviewElement`) : type (titre, date et lieu, participants, ligne, citation, lieu), préfixe (« [HH:mm] [Canal] » en Journal, "" sinon), nom (null s'il n'y en a pas) et index de couleur (0-7, cycle, -1 sans nom), texte. Texte composé comme dans HtmlExporter : « Nom : texte », « Nom texte » avec espace garantie (règle partagée `LineTextPreparer.EmoteText`), « Nom — texte » en citation pour les jets. 200 lignes de scène au plus (`MaxSceneLines`), indicateur de troncature ; l'en-tête ne compte pas et suit les mêmes conditions que le HTML (déduit de Date, titre non blanc, participants non vides).
+
+**3. COULEURS** — attribution selon l'ordre d'apparition des noms affichés extraite d'HtmlExporter dans `ExportNameColors.ByAppearance` (fonction partagée, HTML inchangé). Palette sombre définie UNE fois dans `ExportNamePalette.DarkRgb` (uint 0xRRGGBB) : le CSS d'HtmlExporter est construit depuis elle et l'aperçu l'utilise via `UiColors.FromHex`. --n6 passe de #d2a8ff (identique à --n1) à **#ff9bce** ; corrigé À LA MAIN dans les deux références .html (ligne @media dark uniquement), rien d'autre.
+
+**4. DESSIN** (`ExportHtmlPreviewView`, plugin) — titre : SetWindowFontScale(1.3f) remis à 1 aussitôt après (mesure comprise) ; date/lieu/participants #B9B9C2 ; lignes : texte entier en blanc avec retour à la ligne puis préfixe #B9B9C2 et nom en couleur redessinés par-dessus via `UiTheme.DrawWrappedTextWithHead` (technique extraite de SceneWindow, partagée — affichage de la lecture inchangé, SceneWindow refactoré dessus) ; pas de redessin si préfixe + nom plus larges que la ligne ; citation (jets) : fond #1B1B1E, trait vertical 3 px à gauche, texte décalé de 14 px ; changement de lieu centré #B9B9C2 ; émote standard : texte normal (pas d'italique, pas de police en plus) ; 10 px entre les éléments ; hauteurs calculées une fois puis seulement si résultat/largeur/police changent (cache par référence de preview + largeur + font), hauteur totale réservée par Dummy, seuls les éléments visibles dessinés ; TextUnformatted partout.
+
+**5. TEXTES** — au-dessus : « Aperçu », ou « Aperçu des 200 premières lignes » si tronqué (Strings ExportPreviewLabel / ExportPreviewTruncatedLabel) ; mention « mise en page dans le navigateur » retirée (ExportHtmlPreviewNote supprimé) ; pendant une génération : ancien aperçu grisé, comme avant.
+
+**6. BANDE AMBRE** (finition 8.4) — WindowPadding 12 x 8 poussé avant le BeginChild (pattern du bandeau de MainWindow : PopStyleVar après EndChild), elle hérite sinon de 16 x 12 et son contenu est trop bas.
+
+**TESTS** (`ExportPreviewBuilderTests`, 20 tests) — chaque type de ligne en Récit et Journal (parole, emote avec/sans espace de tête, émote standard, jet STS, /random, locuteur null, changement de lieu) ; couleurs selon ordre d'apparition ; en-tête présent/absent, scène sans lieu, titre vide, sans participants ; 200 et 201 lignes avec en-tête non compté ; alias (vrai nom absent de tout élément, via ExportPreparer) ; mêmes index de couleur dans l'aperçu et dans le HTML avec 9 personnes (regex sur les span cN, 9e = index 0) ; palette sombre : 8 couleurs toutes différentes, contraste ≥ 4,5 sur #131315 (SpeakerColors.ContrastRatio). Tests du use case mis à jour (HtmlPreview construit depuis Prepared, null hors HTML).
+
+`feat(scenelog): add formatted html preview`
+
 ### Lot 9 — Publication
 
 Fichiers hors `SceneLog*/` autorisés : `repo.json`, `.github/workflows/build.yml`, `README.md`, `CLAUDE.md`, `STS_ROADMAP.md`.

@@ -140,4 +140,41 @@ public static class UiTheme
         ImGui.GetWindowDrawList().AddCircleFilled(center, radius, ImGui.GetColorU32(color));
         ImGui.Dummy(new Vector2(radius * 2f, frameHeight));
     }
+
+    /// <summary>
+    /// Dessine un texte entier avec retour à la ligne (TextUnformatted), puis
+    /// redessine par-dessus (AddText, mêmes positions) une tête colorée : préfixe
+    /// puis nom. Technique extraite de SceneWindow (lot 8.5) et partagée avec
+    /// l'aperçu HTML de la fenêtre d'export — l'affichage de la lecture ne change
+    /// pas. La tête doit être EN TÊTE de <paramref name="text"/> (préfixe puis nom).
+    /// Elle n'est PAS redessinée si préfixe + nom sont plus larges que la ligne.
+    /// </summary>
+    /// <param name="text">Texte complet, tête comprise.</param>
+    /// <param name="wrapWidth">Largeur de retour à la ligne.</param>
+    /// <param name="prefix">Préfixe à redessiner en tête (heure, canal), null s'il n'y en a pas.</param>
+    /// <param name="prefixColor">Couleur du préfixe.</param>
+    /// <param name="name">Nom à redessiner juste après le préfixe, null s'il n'y en a pas.</param>
+    /// <param name="nameColor">Couleur du nom.</param>
+    public static void DrawWrappedTextWithHead(string text, float wrapWidth,
+        string? prefix, Vector4 prefixColor, string? name, Vector4 nameColor)
+    {
+        var pos = ImGui.GetCursorScreenPos();
+
+        // Texte entier avec retour à la ligne. TextUnformatted : jamais interprété
+        // comme un format ImGui (« % »).
+        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + wrapWidth);
+        ImGui.TextUnformatted(text);
+        ImGui.PopTextWrapPos();
+
+        var prefixWidth = prefix is null ? 0f : ImGui.CalcTextSize(prefix).X;
+        var nameWidth = name is null ? 0f : ImGui.CalcTextSize(name).X;
+        if (prefixWidth + nameWidth > wrapWidth)
+            return; // tête plus large que la ligne : pas de redessin
+
+        var drawList = ImGui.GetWindowDrawList();
+        if (prefix is not null)
+            drawList.AddText(pos, ImGui.GetColorU32(prefixColor), prefix);
+        if (name is not null)
+            drawList.AddText(pos + new Vector2(prefixWidth, 0f), ImGui.GetColorU32(nameColor), name);
+    }
 }

@@ -13,19 +13,30 @@ namespace SceneLog.Domain.Export;
 /// </summary>
 public sealed class HtmlExporter : ISceneExporter
 {
-    private const string Css =
-        ":root{--bg:#ffffff;--fg:#24292f;--muted:#57606a;--quote-bg:#f6f8fa;--n0:#0550ae;--n1:#8250df;--n2:#0a7d4f;--n3:#9a6700;--n4:#cf222e;--n5:#116329;--n6:#6639ba;--n7:#953800}\n" +
-        "@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--muted:#8b949e;--quote-bg:#161b22;--n0:#79b8ff;--n1:#d2a8ff;--n2:#7ee2b8;--n3:#f2cc60;--n4:#ff7b72;--n5:#56d364;--n6:#d2a8ff;--n7:#ffa657}}\n" +
-        "body{background:var(--bg);color:var(--fg);font-family:Georgia,'Times New Roman',serif;max-width:52em;margin:2em auto;padding:0 1em;line-height:1.5}\n" +
-        "h1{font-size:1.4em;margin-bottom:0.2em}\n" +
-        ".meta,.participants{color:var(--muted);margin:0.2em 0}\n" +
-        ".line{margin:0.7em 0}\n" +
-        ".name{font-weight:bold}\n" +
-        ".c0{color:var(--n0)}.c1{color:var(--n1)}.c2{color:var(--n2)}.c3{color:var(--n3)}.c4{color:var(--n4)}.c5{color:var(--n5)}.c6{color:var(--n6)}.c7{color:var(--n7)}\n" +
-        ".time,.channel{color:var(--muted);font-size:0.85em;margin-right:0.4em}\n" +
-        "blockquote.line{margin:0.7em 0;padding:0.2em 0.8em;border-left:3px solid var(--muted);background:var(--quote-bg)}\n" +
-        ".place{text-align:center;color:var(--muted);margin:1em 0}\n" +
-        "@media print{body{max-width:none;margin:0}blockquote.line{background:none}}";
+    // CSS construit depuis la palette sombre PARTAGÉE (ExportNamePalette, lot 8.5) :
+    // une seule définition des couleurs pour le CSS et l'aperçu. Seul --n6 change
+    // de valeur (#ff9bce, avant identique à --n1) ; tout le reste est inchangé.
+    private static readonly string Css = BuildCss();
+
+    private static string BuildCss()
+    {
+        var darkVars = string.Join(";",
+            ExportNamePalette.DarkRgb.Select((rgb, i) => $"--n{i}:#{rgb:x6}"));
+        return
+            ":root{--bg:#ffffff;--fg:#24292f;--muted:#57606a;--quote-bg:#f6f8fa;--n0:#0550ae;--n1:#8250df;--n2:#0a7d4f;--n3:#9a6700;--n4:#cf222e;--n5:#116329;--n6:#6639ba;--n7:#953800}\n" +
+            "@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--muted:#8b949e;--quote-bg:#161b22;" +
+            darkVars + "}}\n" +
+            "body{background:var(--bg);color:var(--fg);font-family:Georgia,'Times New Roman',serif;max-width:52em;margin:2em auto;padding:0 1em;line-height:1.5}\n" +
+            "h1{font-size:1.4em;margin-bottom:0.2em}\n" +
+            ".meta,.participants{color:var(--muted);margin:0.2em 0}\n" +
+            ".line{margin:0.7em 0}\n" +
+            ".name{font-weight:bold}\n" +
+            ".c0{color:var(--n0)}.c1{color:var(--n1)}.c2{color:var(--n2)}.c3{color:var(--n3)}.c4{color:var(--n4)}.c5{color:var(--n5)}.c6{color:var(--n6)}.c7{color:var(--n7)}\n" +
+            ".time,.channel{color:var(--muted);font-size:0.85em;margin-right:0.4em}\n" +
+            "blockquote.line{margin:0.7em 0;padding:0.2em 0.8em;border-left:3px solid var(--muted);background:var(--quote-bg)}\n" +
+            ".place{text-align:center;color:var(--muted);margin:1em 0}\n" +
+            "@media print{body{max-width:none;margin:0}blockquote.line{background:none}}";
+    }
 
     private readonly ExportPreparer _preparer;
 
@@ -45,13 +56,9 @@ public sealed class HtmlExporter : ISceneExporter
     /// <inheritdoc/>
     public string ExportPrepared(PreparedExport prepared)
     {
-        // Couleur des noms selon l'ordre d'apparition (jamais GetHashCode).
-        var colorIndex = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var line in prepared.Lines)
-        {
-            if (line.DisplayName is not null && !colorIndex.ContainsKey(line.DisplayName))
-                colorIndex[line.DisplayName] = colorIndex.Count;
-        }
+        // Couleur des noms selon l'ordre d'apparition (jamais GetHashCode) —
+        // fonction PARTAGÉE avec l'aperçu HTML (lot 8.5).
+        var colorIndex = ExportNameColors.ByAppearance(prepared.Lines);
 
         var sb = new StringBuilder();
         sb.Append("<!DOCTYPE html>\n<html lang=\"fr\">\n<head>\n<meta charset=\"utf-8\">\n<title>")
@@ -106,6 +113,8 @@ public sealed class HtmlExporter : ISceneExporter
         };
     }
 
+    // L'espace garantie vient de la règle partagée LineTextPreparer.EmoteText ;
+    // l'encodage reste propre au HTML (chaque format échappe à sa façon).
     private static string EmoteText(string text)
         => text.StartsWith(' ') ? Encode(text) : " " + Encode(text);
 

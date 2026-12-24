@@ -341,11 +341,14 @@ public static class Strings
     /// <summary>Message permanent sur les alias et les prénoms.</summary>
     public const string ExportAliasNote = "Les noms complets sont remplacés par les alias. Un prénom écrit dans un message reste visible.";
 
-    /// <summary>Mention au-dessus d'un aperçu tronqué.</summary>
+    /// <summary>Mention au-dessus d'un aperçu Markdown tronqué.</summary>
     public const string ExportPreviewLimited = "Aperçu du début";
 
-    /// <summary>Mention pour l'aperçu HTML (version Markdown).</summary>
-    public const string ExportHtmlPreviewNote = "Aperçu en Markdown : la mise en page se voit dans le navigateur.";
+    /// <summary>Libellé au-dessus de l'aperçu HTML mis en forme (lot 8.5).</summary>
+    public const string ExportPreviewLabel = "Aperçu";
+
+    /// <summary>Libellé au-dessus de l'aperçu HTML tronqué à 200 lignes (lot 8.5).</summary>
+    public const string ExportPreviewTruncatedLabel = "Aperçu des 200 premières lignes";
 
     /// <summary>Message quand aucune ligne n'est visible.</summary>
     public const string ExportNoVisibleLines = "Aucune ligne visible dans cette scène : rien à exporter.";

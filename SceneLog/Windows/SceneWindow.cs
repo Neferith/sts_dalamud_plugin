@@ -736,31 +736,20 @@ public sealed class SceneWindow : Window
                 time);
 
             // Texte : les lignes suivantes d'un long message s'alignent SOUS le texte,
-            // pas sous l'heure (wrap à textX + TextWidth). TextUnformatted : jamais
-            // interprété comme un format ImGui (« % »).
+            // pas sous l'heure. Technique PARTAGÉE (UiTheme.DrawWrappedTextWithHead,
+            // extraite d'ici au lot 8.5) : texte entier avec retour à la ligne, puis
+            // nom redessiné en couleur par-dessus — affichage INCHANGÉ.
             ImGui.SetCursorPos(new Vector2(timeColWidth, y));
-            ImGui.PushTextWrapPos(timeColWidth + layout.TextWidth);
             if (row.IsHidden)
                 ImGui.PushStyleColor(ImGuiCol.Text, ColHidden);
-            ImGui.TextUnformatted(display.Text);
+            var scene = _coordinator.Scene;
+            UiTheme.DrawWrappedTextWithHead(
+                display.Text, layout.TextWidth,
+                prefix: null, prefixColor: default,
+                name: scene is null ? null : display.NamePrefix,
+                nameColor: scene is null ? default : SpeakerColors.For(scene, row.Speaker));
             if (row.IsHidden)
                 ImGui.PopStyleColor();
-            ImGui.PopTextWrapPos();
-
-            // Nom en couleur : toute la ligne est dessinée en blanc, puis le nom est
-            // redessiné par-dessus (AddText, même position) — sauf s'il est plus large
-            // que la ligne.
-            if (display.NamePrefix is { } name && _coordinator.Scene is { } scene)
-            {
-                var nameWidth = ImGui.CalcTextSize(name).X;
-                if (nameWidth <= layout.TextWidth)
-                {
-                    ImGui.GetWindowDrawList().AddText(
-                        new Vector2(min.X + timeColWidth, min.Y),
-                        ImGui.GetColorU32(SpeakerColors.For(scene, row.Speaker)),
-                        name);
-                }
-            }
 
             // Ligne masquée : raison à la fin en #B9B9C2 (badge en bas à droite ; sa
             // largeur est réservée dans TextWidth).

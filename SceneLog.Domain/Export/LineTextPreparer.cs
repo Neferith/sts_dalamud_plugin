@@ -96,4 +96,12 @@ public static class LineTextPreparer
             return $"{speaker.Name}@{speaker.World}";
         return speaker.Name;
     }
+
+    /// <summary>
+    /// Texte d'emote : une espace sépare le nom du texte si le texte n'en commence
+    /// pas par une (TextSanitizer retire l'espace de tête à la capture). Règle
+    /// PARTAGÉE par l'export HTML, l'aperçu HTML et la fenêtre de lecture.
+    /// </summary>
+    public static string EmoteText(string text)
+        => text.StartsWith(' ') ? text : " " + text;
 }

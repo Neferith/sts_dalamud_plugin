@@ -20,8 +20,10 @@ namespace SceneLog.Windows;
 /// sans monde. Tout changement d'option régénère en arrière-plan avec un numéro de
 /// version (<see cref="LatestResult{T}"/>) : seul le dernier résultat est affiché,
 /// les boutons sont désactivés pendant ce temps et l'ancien aperçu reste visible,
-/// grisé. La découpe de l'aperçu est calculée UNE fois par résultat
-/// (<see cref="ExportWindowModel"/>). Enregistrement via FileDialogManager (Draw()
+/// grisé. Aperçu HTML MIS EN FORME (lot 8.5) : éléments construits dans le use case
+/// depuis le PreparedExport exposé, rendus par <see cref="ExportHtmlPreviewView"/>
+/// (proche de la page, palette sombre du CSS partagée) ; Markdown garde son texte
+/// brut (découpe calculée UNE fois par résultat, <see cref="ExportWindowModel"/>). Enregistrement via FileDialogManager (Draw()
 /// appelé à chaque image par le plugin, même fenêtre masquée) ; le contenu enregistré
 /// est celui affiché au moment du clic. Le dialogue Dalamud ne confirme PAS
 /// l'écrasement : une bande ambre dans la fenêtre le fait, et la fenêtre est rouverte
@@ -48,6 +50,7 @@ public sealed class ExportWindow : Window
     private string? _success;
     private PreparedSceneExport? _result;
     private readonly HashSet<int> _copiedBlocks = new();
+    private readonly ExportHtmlPreviewView _htmlPreviewView = new();
 
     // Aperçu découpé UNE fois à l'application d'un résultat (pas à chaque image).
     private string _previewText = "";
@@ -283,8 +286,10 @@ public sealed class ExportWindow : Window
                         _error = Strings.ExportSceneDeletedError;
                         return;
                     }
-                    // Découpe de l'aperçu UNE fois, au changement de résultat.
-                    var (lines, truncated) = ExportWindowModel.PreviewLines(result.PreviewText);
+                    // Découpe de l'aperçu Markdown UNE fois, au changement de résultat
+                    // (le texte brut EST l'aperçu Markdown ; l'aperçu HTML mis en forme
+                    // vient du use case, construit depuis le PreparedExport — lot 8.5).
+                    var (lines, truncated) = ExportWindowModel.PreviewLines(result.Text);
                     _previewText = string.Join("\n", lines);
                     _previewTruncated = truncated;
                 });
@@ -329,6 +334,8 @@ public sealed class ExportWindow : Window
         {
             if (_format == ExportFormat.Discord)
                 DrawDiscordBlocks(result);
+            else if (_format == ExportFormat.Html)
+                DrawHtmlPreview(result);
             else
                 DrawTextPreview();
         }
@@ -339,15 +346,32 @@ public sealed class ExportWindow : Window
         }
     }
 
+    /// <summary>
+    /// Aperçu HTML MIS EN FORME (lot 8.5) : éléments construits dans le use case
+    /// depuis le PreparedExport, rendus par ExportHtmlPreviewView (proche de la
+    /// page). Plus de Markdown brut ni de mention « navigateur ».
+    /// </summary>
+    private void DrawHtmlPreview(PreparedSceneExport result)
+    {
+        var preview = result.HtmlPreview;
+        if (preview is null)
+            return;
+
+        ImGui.TextUnformatted(preview.Truncated
+            ? Strings.ExportPreviewTruncatedLabel
+            : Strings.ExportPreviewLabel);
+
+        ImGui.BeginChild("##export_html_preview", Vector2.Zero, false,
+            ImGuiWindowFlags.AlwaysVerticalScrollbar);
+        // Largeur mesurée DANS le child (AlwaysVerticalScrollbar : elle ne change pas).
+        var width = ImGui.GetContentRegionAvail().X;
+        if (width > 0)
+            _htmlPreviewView.Draw(preview, width, ImGui.GetWindowHeight());
+        ImGui.EndChild();
+    }
+
     private void DrawTextPreview()
     {
-        if (_format == ExportFormat.Html)
-        {
-            ImGui.PushStyleColor(ImGuiCol.Text, UiColors.LabelText);
-            ImGui.TextWrapped(Strings.ExportHtmlPreviewNote);
-            ImGui.PopStyleColor();
-        }
-
         if (_previewTruncated)
             ImGui.TextUnformatted(Strings.ExportPreviewLimited);
 
@@ -456,7 +480,11 @@ public sealed class ExportWindow : Window
         var path = _pendingOverwritePath!;
         var height = ImGui.GetFrameHeight() + 16f * s;
 
+        // Marge intérieure 12 x 8 poussée AVANT le BeginChild (comme le bandeau de
+        // la fenêtre principale) : sans elle, le child hérite de 16 x 12 et son
+        // contenu est trop bas.
         ImGui.PushStyleColor(ImGuiCol.ChildBg, UiColors.InterruptedBackground);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(12, 8) * s);
         ImGui.BeginChild("##export_overwrite", new Vector2(0, height), true,
             ImGuiWindowFlags.AlwaysUseWindowPadding | ImGuiWindowFlags.NoScrollbar);
         ImGui.PopStyleColor();
@@ -488,6 +516,7 @@ public sealed class ExportWindow : Window
             StartSaveAsync(confirmedPath!, content);
         }
         ImGui.EndChild();
+        ImGui.PopStyleVar();
     }
 
     // ---------------------------------------------------------------- Pied de fenêtre
