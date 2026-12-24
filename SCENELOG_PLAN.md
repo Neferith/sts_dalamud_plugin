@@ -947,6 +947,79 @@ chargeable dans le contexte de test).
 
 `refactor(scenelog): add di container and shared services`
 
+### D. R2 : Export (fixe le modèle que R3 à R5 suivront)
+
+Comportement identique en jeu. Trois classes selon la durée de vie :
+
+**ExportViewModel** (SceneLog/ViewModels/) — UNE scène, recréé à chaque ouverture :
+titre, génération en cours, résultat, erreur de génération, blocs Discord copiés,
+apercu Markdown découpé, LatestResult. Constructeur : sceneId, titre,
+IPrepareSceneExportUseCase, ExportSession, IMainThread, ISceneLogLogger.
+Start() lance la première génération (rien dans le constructeur). Actions :
+ChangeFormat, ChangeStyle, SetIncludeHeader, SetIncludeWorld, MarkBlockCopied
+(+ NotifyCopied pour le texte complet) — un choix identique ne relance rien.
+Lancer une génération efface les messages. État calculé : Title, CanExport,
+CanCopyBlock, FirstUncopiedBlock, Message + IsMessageError. Dispose : résultat
+ou erreur tardif ignoré, vérification SUR le fil du jeu dans l'action postée.
+Apercu Markdown découpé SEULEMENT pour le format Markdown.
+
+**ExportSession** (SceneLog/ViewModels/) — une seule instance, dans le conteneur :
+format, style, en-tête, monde (choix conservés d'une scène à l'autre) ;
+enregistrement en cours, demande d'écrasement avec chemin ET contenu, message de
+succès, erreur d'enregistrement. Constructeur : ISceneExportWriter, IExportFiles,
+ISettingsStore, IMainThread, ISceneLogLogger. OnPathChosen(path, content,
+extension) : extension ajoutée AVANT le test d'existence, puis écrasement demandé
+si le fichier existe (événement OverwriteRequested → la fenêtre se rouvre), sinon
+enregistrement. ConfirmOverwrite, CancelOverwrite, StartDirectory (dernier dossier
+s'il existe, sinon Documents). Le contenu enregistré est celui du CLIC. Après un
+succès : dossier mémorisé + réglages sauvegardés ; après un échec : ni l'un ni
+l'autre. Service partagé : pas d'IDisposable.
+
+**ExportWindow** — dessin, dialogue de fichiers, presse-papiers. Constructeur :
+IViewModelFactory, ExportSession, FileDialogManager. Plus de Plugin, ni
+Plugin.Framework, ni Plugin.Log, ni Task.Run, ni use case. OpenScene : libère
+l'ancien view model, en crée un, Start(), ouvre. Fermer la fenêtre ne libère pas
+le view model ; Plugin libère la fenêtre (IDisposable, Window n'en a pas dans
+cette version de Dalamud) à la fermeture du plugin, avant le writer.
+ExportHtmlPreviewView et les calculs de tailles restent dans la vue.
+
+**Platform** (interfaces sans type Dalamud) : IExportFiles (FileExists,
+DirectoryExists, DocumentsDirectory) + LocalExportFiles (System.IO) ;
+ISettingsStore (Settings, Save()) + DalamudSettingsStore (Configuration +
+IDalamudPluginInterface, pas le statique Plugin).
+
+**FACTORY** : IViewModelFactory (SceneLog/Di/) — ExportViewModel
+MakeExportViewModel(Guid sceneId, string title), NOUVELLE instance à chaque appel
+(pas de ??=). MainDiContainer implémente IPluginFactory ET IViewModelFactory.
+
+**RANGEMENT LIÉ** : PreparedSceneExport perd `Prepared` (utilisé seulement par des
+tests ; vérifications par HtmlPreview et Text). Plugin retire PrepareSceneExport,
+ExportWriter et FileDialogManager des accès provisoires ; le champ privé du
+dialogue reste (Plugin le dessine à chaque image).
+
+**TESTS R2** — ExportViewModel : rien avant Start ; option changée pendant une
+génération → seul le dernier résultat ; résultat puis erreur après Dispose ignorés ;
+scène supprimée ; exception de génération ; blocs copiés effacés par un nouveau
+résultat ; CanExport/CanCopyBlock (génération, enregistrement, écrasement en
+attente, aucune ligne visible) ; deux scènes de suite (options conservées, blocs
+copiés non) ; aperçu Markdown découpé seulement en Markdown ; génération efface
+les messages ; copie → message. ExportSession : fichier absent/existant,
+confirmation, annulation, extension avant test d'existence, contenu du clic
+conservé, succès (dossier + sauvegarde) / échec (ni l'un ni l'autre), dossier de
+départ disparu → Documents. Architecture : réflexion — aucun constructeur, champ
+ou membre public de SceneLog.ViewModels n'utilise un type Dalamud; MakeExportViewModel
+renvoie deux instances différentes (conteneur construit avec un proxy DispatchProxy
+pour IDalamudPluginInterface, autres services null — référence Dalamud.dll ajoutée au
+projet de tests via $(AppData), même mécanisme que Dalamud.NET.Sdk).
+
+`refactor(scenelog): add export view model`
+
+**NOTE POUR R6 (ne pas faire maintenant)** — Les view models utilisent des classes
+pures rangées dans SceneLog.Windows (ExportWindowModel, MainWindowModel). Les
+déplacer pour qu'un view model ne dépende plus du dossier des fenêtres, avec un
+test d'architecture (étendre la réflexion : aucun type de SceneLog.ViewModels ne
+référence SceneLog.Windows).
+
 ### Lot 9 — Publication
 
 Fichiers hors `SceneLog*/` autorisés : `repo.json`, `.github/workflows/build.yml`, `README.md`, `CLAUDE.md`, `STS_ROADMAP.md`.

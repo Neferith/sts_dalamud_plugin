@@ -12,6 +12,7 @@ using SceneLog.Players;
 using SceneLog.Repository;
 using SceneLog.Resources;
 using SceneLog.Services;
+using SceneLog.ViewModels;
 using SceneLog.Windows;
 using System;
 
@@ -19,14 +20,15 @@ namespace SceneLog.Di;
 
 /// <summary>
 /// Conteneur d'injection principal : SEUL endroit où l'on fait « new » sur un
-/// service, un repository ou un use case. Aucune logique ici — uniquement de la
-/// création. Tous les services sont des singletons, créés à la première demande
-/// (??=) et réutilisés ensuite, SAUF l'enregistreur et le writer, créés
-/// explicitement à la construction : le writer lance sa boucle d'écriture dans
-/// son constructeur et la capture a besoin de l'enregistreur dès le démarrage.
+/// service, un repository, un use case ou un view model. Aucune logique ici —
+/// uniquement de la création. Tous les services sont des singletons, créés à la
+/// première demande (??=) et réutilisés ensuite, SAUF l'enregistreur et le writer,
+/// créés explicitement à la construction : le writer lance sa boucle d'écriture
+/// dans son constructeur et la capture a besoin de l'enregistreur dès le démarrage.
+/// Les view models, eux, sont créés NOUVEAU à chaque appel (IViewModelFactory).
 /// Les services Dalamud et la Configuration arrivent par le constructeur.
 /// </summary>
-public sealed class MainDiContainer : IPluginFactory
+public sealed class MainDiContainer : IPluginFactory, IViewModelFactory
 {
     private readonly IDalamudPluginInterface _pluginInterface;
     private readonly IChatGui _chatGui;
@@ -61,11 +63,15 @@ public sealed class MainDiContainer : IPluginFactory
     private IMainThread? _mainThread;
     private ISceneLogLogger? _logger;
     private DalamudGameContext? _gameContext;
-    private ChatCaptureService? _captureService;    private IUiOperations? _uiOperations;
+    private ChatCaptureService? _captureService;
+    private IUiOperations? _uiOperations;
     private WindowNavigator? _navigator;
     private ChatCommandHandler? _chatCommandHandler;
     private DtrIndicator? _dtrIndicator;
     private FileDialogManager? _fileDialogManager;
+    private ExportSession? _exportSession;
+    private IExportFiles? _exportFiles;
+    private ISettingsStore? _settingsStore;
 
     /// <summary>
     /// Initialise le conteneur. Crée explicitement l'enregistreur et le writer :
@@ -221,4 +227,24 @@ public sealed class MainDiContainer : IPluginFactory
     /// <inheritdoc/>
     public FileDialogManager MakeFileDialogManager()
         => _fileDialogManager ??= new FileDialogManager();
+
+    /// <inheritdoc/>
+    public ExportSession MakeExportSession()
+        => _exportSession ??= new ExportSession(
+            MakeExportWriter(),
+            MakeExportFiles(),
+            MakeSettingsStore(),
+            MakeMainThread(),
+            MakeLogger());
+
+    private IExportFiles MakeExportFiles()
+        => _exportFiles ??= new LocalExportFiles();
+
+    private ISettingsStore MakeSettingsStore()
+        => _settingsStore ??= new DalamudSettingsStore(_configuration, _pluginInterface);
+
+    /// <inheritdoc/>
+    /// <remarks>NOUVELLE instance à chaque appel : pas de ??= ici.</remarks>
+    public ExportViewModel MakeExportViewModel(Guid sceneId, string title)
+        => new(sceneId, title, MakePrepareSceneExport(), MakeExportSession(), MakeMainThread(), MakeLogger());
 }

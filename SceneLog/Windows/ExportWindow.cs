@@ -1,75 +1,57 @@
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.ImGuiFileDialog;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
+using SceneLog.Di;
 using SceneLog.Domain.Export;
 using SceneLog.Resources;
+using SceneLog.ViewModels;
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
-using System.Threading.Tasks;
 
 namespace SceneLog.Windows;
 
 /// <summary>
-/// Fenêtre d'export d'une scène (lots 7.2 et 8.4). Une seule instance qui change de
-/// scène, ouverte depuis la bibliothèque et la vue lecture (scène en cours comprise :
-/// l'export prend l'état du moment). Disposition (8.4) : titre en haut (alias
-/// remplacés), panneau de réglages de 250 px à gauche (fond #1B1B1E), résultat à
-/// droite, pied de fenêtre toujours visible. Défaut : HTML, Récit, avec en-tête,
-/// sans monde. Tout changement d'option régénère en arrière-plan avec un numéro de
-/// version (<see cref="LatestResult{T}"/>) : seul le dernier résultat est affiché,
-/// les boutons sont désactivés pendant ce temps et l'ancien aperçu reste visible,
-/// grisé. Aperçu HTML MIS EN FORME (lot 8.5) : éléments construits dans le use case
-/// depuis le PreparedExport exposé, rendus par <see cref="ExportHtmlPreviewView"/>
-/// (proche de la page, palette sombre du CSS partagée) ; Markdown garde son texte
-/// brut (découpe calculée UNE fois par résultat, <see cref="ExportWindowModel"/>). Enregistrement via FileDialogManager (Draw()
-/// appelé à chaque image par le plugin, même fenêtre masquée) ; le contenu enregistré
-/// est celui affiché au moment du clic. Le dialogue Dalamud ne confirme PAS
-/// l'écrasement : une bande ambre dans la fenêtre le fait, et la fenêtre est rouverte
-/// si elle a été fermée pendant le choix du fichier. Changer de scène ou d'option ne
-/// efface pas la demande d'écrasement (elle garde son contenu et son chemin).
-/// Succès et erreurs affichés ici ; jamais le contenu dans le log.
+/// Fenêtre d'export d'une scène — VUE au sens de l'architecture : elle dessine
+/// l'état du view model et appelle ses actions. Pas de use case, pas de Task.Run,
+/// pas de règle métier. Elle garde le dialogue de fichiers, le presse-papiers et
+/// l'état purement graphique (cache de hauteurs de l'aperçu HTML).
+///
+/// Une seule instance qui change de scène. À chaque ouverture, un NOUVEAU
+/// <see cref="ExportViewModel"/> est créé par la factory et l'ancien est libéré ;
+/// les choix du joueur et l'enregistrement vivent dans <see cref="ExportSession"/>,
+/// partagée. Fermer la fenêtre ne libère pas le view model : le plugin libère la
+/// fenêtre (donc le view model) à la fermeture du plugin, avant le writer.
+///
+/// Le dialogue Dalamud ne confirme PAS l'écrasement : une bande ambre dans la
+/// fenêtre le fait (via la session), et l'événement OverwriteRequested rouvre la
+/// fenêtre si elle a été fermée pendant le choix du fichier. Changer de scène ou
+/// d'option n'efface pas la demande d'écrasement (elle vit dans la session, avec
+/// son contenu et son chemin). Succès et erreurs affichés ici ; jamais le contenu
+/// dans le log.
 /// </summary>
-public sealed class ExportWindow : Window
+public sealed class ExportWindow : Window, IDisposable
 {
-    private readonly Plugin _plugin;
-    private readonly LatestResult<PreparedSceneExport> _latest = new();
-
-    private Guid? _sceneId;
-    private string _sceneTitle = "";
-
-    // Options — défauts (8.4) : HTML, Récit, avec en-tête, sans monde.
-    private ExportFormat _format = ExportFormat.Html;
-    private ExportStyle _style = ExportStyle.Narrative;
-    private bool _includeHeader = true;
-    private bool _includeWorld;
-
-    private bool _generating;
-    private string? _error;
-    private string? _success;
-    private PreparedSceneExport? _result;
-    private readonly HashSet<int> _copiedBlocks = new();
+    private readonly IViewModelFactory _viewModelFactory;
+    private readonly ExportSession _session;
+    private readonly FileDialogManager _fileDialogManager;
     private readonly ExportHtmlPreviewView _htmlPreviewView = new();
 
-    // Aperçu découpé UNE fois à l'application d'un résultat (pas à chaque image).
-    private string _previewText = "";
-    private bool _previewTruncated;
-
-    // Enregistrement
-    private bool _saving;
-    private string? _pendingOverwritePath;
-    private string? _pendingOverwriteContent;
+    private ExportViewModel? _viewModel;
 
     /// <summary>Initialise une nouvelle instance de la fenêtre d'export.</summary>
     /// <remarks>
     /// Pas de facteur ImGuiHelpers.GlobalScale ici : Window l'applique DÉJÀ à Size et
     /// SizeConstraints (WindowHost.cs). Le facteur ne sert que pour les tailles dans Draw().
     /// </remarks>
-    public ExportWindow(Plugin plugin)
+    public ExportWindow(IViewModelFactory viewModelFactory, ExportSession session, FileDialogManager fileDialogManager)
         : base(Strings.ExportWindowTitle)
     {
-        _plugin = plugin;
+        _viewModelFactory = viewModelFactory;
+        _session = session;
+        _fileDialogManager = fileDialogManager;
+
         SizeConstraints = new WindowSizeConstraints
         {
             MinimumSize = new Vector2(620, 420),
@@ -79,6 +61,10 @@ public sealed class ExportWindow : Window
         SizeCondition = ImGuiCond.FirstUseEver;
         // Fond presque opaque : on ne lit plus les autres fenêtres à travers.
         BgAlpha = 0.97f;
+
+        // Une demande d'écrasement rouvre la fenêtre si elle a été fermée pendant
+        // le choix du fichier — sinon la demande est invisible et rien n'est enregistré.
+        _session.OverwriteRequested += OnOverwriteRequested;
     }
 
     /// <inheritdoc/>
@@ -99,27 +85,37 @@ public sealed class ExportWindow : Window
         base.PostDraw();
     }
 
-    /// <summary>Ouvre la fenêtre sur une scène. Une seule fenêtre, qui change de scène.</summary>
-    /// <remarks>
-    /// La demande d'écrasement en attente N'est PAS effacée : elle garde son propre
-    /// contenu et son propre chemin, même si la scène ou les options changent.
-    /// </remarks>
+    /// <summary>
+    /// Ouvre la fenêtre sur une scène : libère l'ancien view model, en crée un
+    /// nouveau par la factory et le démarre. La demande d'écrasement en attente
+    /// n'est PAS effacée : elle vit dans la session, avec son contenu et son chemin.
+    /// </summary>
     public void OpenScene(Guid sceneId, string title)
     {
-        _sceneId = sceneId;
-        _sceneTitle = title;
-        _result = null;
-        _error = null;
-        _success = null;
-        _copiedBlocks.Clear();
+        _viewModel?.Dispose();
+        _viewModel = _viewModelFactory.MakeExportViewModel(sceneId, title);
+        _viewModel.Start();
         IsOpen = true;
-        StartGeneration();
     }
+
+    /// <summary>
+    /// Libère la fenêtre : désabonne la session et libère le view model courant.
+    /// Appelée par le plugin à la fermeture, avant le writer. Fermer la fenêtre
+    /// (IsOpen = false) ne libère RIEN.
+    /// </summary>
+    public void Dispose()
+    {
+        _session.OverwriteRequested -= OnOverwriteRequested;
+        _viewModel?.Dispose();
+        _viewModel = null;
+    }
+
+    private void OnOverwriteRequested() => IsOpen = true;
 
     /// <inheritdoc/>
     public override void Draw()
     {
-        // Thème commun (lot 8) : poussé autour de tout le contenu, retiré quoi qu'il arrive.
+        // Thème commun : poussé autour de tout le contenu, retiré quoi qu'il arrive.
         UiTheme.Push();
         try
         {
@@ -133,7 +129,7 @@ public sealed class ExportWindow : Window
 
     private void DrawContent()
     {
-        if (_sceneId is not { } sceneId)
+        if (_viewModel is not { } vm)
             return;
 
         var s = ImGuiHelpers.GlobalScale;
@@ -141,12 +137,12 @@ public sealed class ExportWindow : Window
         var frameH = ImGui.GetFrameHeight();
 
         // Titre en haut : titre PRÉPARÉ (alias remplacés) dès qu'il est disponible.
-        var title = _result?.Title ?? _sceneTitle;
+        var title = vm.Title;
         DrawEllipsized(title, ImGui.GetContentRegionAvail().X, UiColors.CellTitleText, title);
 
         // Réserve du pied (une ligne de boutons) et de la bande d'écrasement.
         var footerH = frameH + style.ItemSpacing.Y;
-        var bandH = _pendingOverwritePath is null ? 0f : frameH + 16f * s + style.ItemSpacing.Y;
+        var bandH = _session.HasPendingOverwrite ? frameH + 16f * s + style.ItemSpacing.Y : 0f;
         var bodyH = ImGui.GetContentRegionAvail().Y - footerH - bandH;
         if (bodyH < 100f * s)
             bodyH = 100f * s;
@@ -156,78 +152,56 @@ public sealed class ExportWindow : Window
         ImGui.BeginChild("##export_settings", new Vector2(250f * s, bodyH), true,
             ImGuiWindowFlags.AlwaysVerticalScrollbar);
         ImGui.PopStyleColor();
-        DrawSettings();
+        DrawSettings(vm);
         ImGui.EndChild();
 
         ImGui.SameLine();
 
         // Résultat à droite.
         ImGui.BeginChild("##export_result", new Vector2(0, bodyH), false);
-        DrawResultArea();
+        DrawResultArea(vm);
         ImGui.EndChild();
 
-        if (_pendingOverwritePath is not null)
+        if (_session.HasPendingOverwrite)
             DrawOverwriteBand();
 
-        DrawFooter();
+        DrawFooter(vm);
     }
 
     // ---------------------------------------------------------------- Réglages
 
-    private void DrawSettings()
+    private void DrawSettings(ExportViewModel vm)
     {
         ImGui.TextUnformatted(Strings.ExportFormatLabel);
-        if (UiTheme.Radio("##export_fmt_html", Strings.ExportFormatHtml, _format == ExportFormat.Html))
-            ChangeFormat(ExportFormat.Html);
-        if (UiTheme.Radio("##export_fmt_discord", Strings.ExportFormatDiscord, _format == ExportFormat.Discord))
-            ChangeFormat(ExportFormat.Discord);
-        if (UiTheme.Radio("##export_fmt_markdown", Strings.ExportFormatMarkdown, _format == ExportFormat.Markdown))
-            ChangeFormat(ExportFormat.Markdown);
+        if (UiTheme.Radio("##export_fmt_html", Strings.ExportFormatHtml, vm.Format == ExportFormat.Html))
+            vm.ChangeFormat(ExportFormat.Html);
+        if (UiTheme.Radio("##export_fmt_discord", Strings.ExportFormatDiscord, vm.Format == ExportFormat.Discord))
+            vm.ChangeFormat(ExportFormat.Discord);
+        if (UiTheme.Radio("##export_fmt_markdown", Strings.ExportFormatMarkdown, vm.Format == ExportFormat.Markdown))
+            vm.ChangeFormat(ExportFormat.Markdown);
 
         ImGui.Separator();
 
         ImGui.TextUnformatted(Strings.ExportStyleLabel);
-        if (UiTheme.Radio("##export_style_narrative", Strings.ExportStyleNarrative, _style == ExportStyle.Narrative))
-            ChangeStyle(ExportStyle.Narrative);
-        if (UiTheme.Radio("##export_style_journal", Strings.ExportStyleJournal, _style == ExportStyle.Journal))
-            ChangeStyle(ExportStyle.Journal);
+        if (UiTheme.Radio("##export_style_narrative", Strings.ExportStyleNarrative, vm.Style == ExportStyle.Narrative))
+            vm.ChangeStyle(ExportStyle.Narrative);
+        if (UiTheme.Radio("##export_style_journal", Strings.ExportStyleJournal, vm.Style == ExportStyle.Journal))
+            vm.ChangeStyle(ExportStyle.Journal);
 
         ImGui.Separator();
 
         ImGui.TextUnformatted(Strings.ExportContentLabel);
-        var header = _includeHeader;
+        var header = vm.IncludeHeader;
         if (ImGui.Checkbox(Strings.ExportHeaderLabel, ref header))
-        {
-            _includeHeader = header;
-            StartGeneration();
-        }
-        var world = _includeWorld;
+            vm.SetIncludeHeader(header);
+        var world = vm.IncludeWorld;
         if (ImGui.Checkbox(Strings.ExportWorldLabel, ref world))
-        {
-            _includeWorld = world;
-            StartGeneration();
-        }
+            vm.SetIncludeWorld(world);
 
         ImGui.Separator();
 
         // Encadré ambre permanent (confidentialité des alias).
         DrawAmberNote(Strings.ExportAliasNote);
-    }
-
-    private void ChangeFormat(ExportFormat format)
-    {
-        if (_format == format)
-            return;
-        _format = format;
-        StartGeneration();
-    }
-
-    private void ChangeStyle(ExportStyle style)
-    {
-        if (_style == style)
-            return;
-        _style = style;
-        StartGeneration();
     }
 
     /// <summary>Encadré ambre (fond #3A2C10, texte #FFDF9B) autour d'un texte long.</summary>
@@ -252,73 +226,16 @@ public sealed class ExportWindow : Window
         ImGui.Dummy(new Vector2(width, 0f));
     }
 
-    // ---------------------------------------------------------------- Génération
-
-    /// <summary>
-    /// Relance la génération en arrière-plan. Seul le DERNIER résultat est affiché :
-    /// un résultat périmé (option changée pendant la génération) est jeté.
-    /// </summary>
-    private void StartGeneration()
-    {
-        if (_sceneId is not { } sceneId)
-            return;
-        var version = _latest.Begin();
-        var format = _format;
-        var options = new ExportOptions(_style, _includeHeader, _includeWorld);
-        _generating = true;
-        _error = null;
-        _success = null;
-
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                var result = await _plugin.PrepareSceneExport.ExecuteAsync(sceneId, format, options);
-                _ = Plugin.Framework.RunOnTick(() =>
-                {
-                    if (!_latest.TryApply(version, result))
-                        return; // périmé : jeté
-                    _generating = false;
-                    _result = result;
-                    _copiedBlocks.Clear(); // le texte a changé : marques effacées
-                    if (result is null)
-                    {
-                        _error = Strings.ExportSceneDeletedError;
-                        return;
-                    }
-                    // Découpe de l'aperçu Markdown UNE fois, au changement de résultat
-                    // (le texte brut EST l'aperçu Markdown ; l'aperçu HTML mis en forme
-                    // vient du use case, construit depuis le PreparedExport — lot 8.5).
-                    var (lines, truncated) = ExportWindowModel.PreviewLines(result.Text);
-                    _previewText = string.Join("\n", lines);
-                    _previewTruncated = truncated;
-                });
-            }
-            catch (Exception ex)
-            {
-                // Jamais le contenu dans le log.
-                Plugin.Log.Error(ex, "[SceneLog] Échec de la génération d'un export (contenu non journalisé).");
-                _ = Plugin.Framework.RunOnTick(() =>
-                {
-                    if (version != _latest.Version)
-                        return; // périmé
-                    _generating = false;
-                    _error = ex.Message;
-                });
-            }
-        });
-    }
-
     // ---------------------------------------------------------------- Résultat
 
-    private void DrawResultArea()
+    private void DrawResultArea(ExportViewModel vm)
     {
         // Copie locale : l'état ne doit pas être relu entre le Push et le Pop.
-        var generating = _generating;
+        var generating = vm.IsGenerating;
         if (generating)
             ImGui.TextUnformatted(Strings.ExportGeneratingLabel);
 
-        if (_result is not { } result)
+        if (vm.Result is not { } result)
             return;
 
         if (!result.HasVisibleLines)
@@ -332,12 +249,12 @@ public sealed class ExportWindow : Window
             ImGui.PushStyleVar(ImGuiStyleVar.Alpha, 0.45f);
         try
         {
-            if (_format == ExportFormat.Discord)
-                DrawDiscordBlocks(result);
-            else if (_format == ExportFormat.Html)
+            if (vm.Format == ExportFormat.Discord)
+                DrawDiscordBlocks(vm, result);
+            else if (vm.Format == ExportFormat.Html)
                 DrawHtmlPreview(result);
             else
-                DrawTextPreview();
+                DrawTextPreview(vm);
         }
         finally
         {
@@ -347,9 +264,8 @@ public sealed class ExportWindow : Window
     }
 
     /// <summary>
-    /// Aperçu HTML MIS EN FORME (lot 8.5) : éléments construits dans le use case
-    /// depuis le PreparedExport, rendus par ExportHtmlPreviewView (proche de la
-    /// page). Plus de Markdown brut ni de mention « navigateur ».
+    /// Aperçu HTML mis en forme : éléments construits dans le use case depuis la
+    /// préparation, rendus par ExportHtmlPreviewView (proche de la page).
     /// </summary>
     private void DrawHtmlPreview(PreparedSceneExport result)
     {
@@ -370,9 +286,9 @@ public sealed class ExportWindow : Window
         ImGui.EndChild();
     }
 
-    private void DrawTextPreview()
+    private void DrawTextPreview(ExportViewModel vm)
     {
-        if (_previewTruncated)
+        if (vm.MarkdownPreviewTruncated)
             ImGui.TextUnformatted(Strings.ExportPreviewLimited);
 
         ImGui.BeginChild("##export_preview", Vector2.Zero, false,
@@ -380,12 +296,12 @@ public sealed class ExportWindow : Window
         // Retour à la ligne sur toute la largeur disponible. TextUnformatted :
         // le texte n'est JAMAIS interprété comme un format ImGui.
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X);
-        ImGui.TextUnformatted(_previewText);
+        ImGui.TextUnformatted(vm.MarkdownPreviewText);
         ImGui.PopTextWrapPos();
         ImGui.EndChild();
     }
 
-    private void DrawDiscordBlocks(PreparedSceneExport result)
+    private void DrawDiscordBlocks(ExportViewModel vm, PreparedSceneExport result)
     {
         var blocks = result.DiscordBlocks;
         if (blocks.Count == 0)
@@ -393,8 +309,8 @@ public sealed class ExportWindow : Window
 
         ImGui.TextUnformatted(ExportWindowModel.BlocksToCopyLabel(blocks.Count));
 
-        var firstUncopied = ExportWindowModel.FirstUncopiedBlock(blocks.Count, _copiedBlocks);
-        var disabled = _generating || _saving || _pendingOverwritePath is not null;
+        var firstUncopied = vm.FirstUncopiedBlock;
+        var disabled = !vm.CanCopyBlock;
 
         ImGui.BeginChild("##export_blocks", Vector2.Zero, false,
             ImGuiWindowFlags.AlwaysVerticalScrollbar);
@@ -406,7 +322,7 @@ public sealed class ExportWindow : Window
         for (var i = 0; i < blocks.Count; i++)
         {
             var index = i;
-            var copied = _copiedBlocks.Contains(index);
+            var copied = vm.IsBlockCopied(index);
             var highlight = firstUncopied == index;
             var buttonLabel = copied ? Strings.ExportRecopyButton : Strings.ExportCopyButton;
 
@@ -458,9 +374,7 @@ public sealed class ExportWindow : Window
             if (ImGui.Button(buttonLabel + "##export_blk_" + index))
             {
                 ImGui.SetClipboardText(blocks[index]);
-                _copiedBlocks.Add(index);
-                _success = Strings.ExportCopiedMessage;
-                _error = null;
+                vm.MarkBlockCopied(index);
             }
             if (highlight)
                 ImGui.PopStyleColor(3);
@@ -477,7 +391,7 @@ public sealed class ExportWindow : Window
     private void DrawOverwriteBand()
     {
         var s = ImGuiHelpers.GlobalScale;
-        var path = _pendingOverwritePath!;
+        var path = _session.PendingOverwritePath!;
         var height = ImGui.GetFrameHeight() + 16f * s;
 
         // Marge intérieure 12 x 8 poussée AVANT le BeginChild (comme le bandeau de
@@ -502,31 +416,20 @@ public sealed class ExportWindow : Window
 
         UiTheme.AlignRight(buttonsWidth);
         if (ImGui.Button(Strings.ExportOverwriteCancel))
-        {
-            _pendingOverwritePath = null;
-            _pendingOverwriteContent = null;
-        }
+            _session.CancelOverwrite();
         ImGui.SameLine();
         if (ImGui.Button(Strings.ExportOverwriteConfirm))
-        {
-            var confirmedPath = _pendingOverwritePath;
-            var content = _pendingOverwriteContent!;
-            _pendingOverwritePath = null;
-            _pendingOverwriteContent = null;
-            StartSaveAsync(confirmedPath!, content);
-        }
+            _session.ConfirmOverwrite();
         ImGui.EndChild();
         ImGui.PopStyleVar();
     }
 
     // ---------------------------------------------------------------- Pied de fenêtre
 
-    private void DrawFooter()
+    private void DrawFooter(ExportViewModel vm)
     {
-        var result = _result;
-        var hasVisible = result?.HasVisibleLines == true;
-        var disabled = _generating || _saving || !hasVisible || _pendingOverwritePath is not null;
-        var isDiscord = _format == ExportFormat.Discord;
+        var result = vm.Result;
+        var isDiscord = vm.Format == ExportFormat.Discord;
         var saveLabel = isDiscord ? Strings.ExportSaveTxtButton : Strings.ExportSaveAsButton;
         var rightWidth = isDiscord
             ? UiTheme.MeasureButtonsWidth(saveLabel)
@@ -537,19 +440,19 @@ public sealed class ExportWindow : Window
         var drewLeft = false;
         if (isDiscord && result is { DiscordBlocks.Count: > 0 })
         {
-            var countLabel = ExportWindowModel.CopiedCountLabel(_copiedBlocks.Count, result.DiscordBlocks.Count);
+            var countLabel = ExportWindowModel.CopiedCountLabel(vm.CopiedBlockCount, result.DiscordBlocks.Count);
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted(countLabel);
             leftWidth -= ImGui.CalcTextSize(countLabel).X + ImGui.GetStyle().ItemSpacing.X;
             ImGui.SameLine();
             drewLeft = true;
         }
-        var message = _error ?? _success;
+        var message = vm.Message;
         if (message is not null)
         {
             ImGui.AlignTextToFramePadding();
             DrawEllipsized(message, leftWidth > 40f ? leftWidth : 40f,
-                _error is not null ? UiColors.Error : UiColors.CellDimText, message);
+                vm.IsMessageError ? UiColors.Error : UiColors.CellDimText, message);
             drewLeft = true;
         }
 
@@ -560,54 +463,61 @@ public sealed class ExportWindow : Window
             UiTheme.AlignRight(rightWidth);
         else
             UiTheme.AlignRightNewLine(rightWidth);
-        ImGui.BeginDisabled(disabled);
+
         if (!isDiscord)
         {
+            ImGui.BeginDisabled(!vm.CanCopyBlock);
             if (ImGui.Button(Strings.ExportCopyButton))
             {
                 ImGui.SetClipboardText(result!.Text);
-                _success = Strings.ExportCopiedMessage;
-                _error = null;
+                vm.NotifyCopied();
             }
+            ImGui.EndDisabled();
             ImGui.SameLine();
-        }
-        // Bouton principal rouge foncé (un seul par écran) : l'enregistrement.
-        // En Discord, le bouton principal est le « Copier » du premier bloc non copié.
-        if (!isDiscord)
-        {
+
+            // Bouton principal rouge foncé (un seul par écran) : l'enregistrement.
+            // En Discord, le bouton principal est le « Copier » du premier bloc non copié.
             ImGui.PushStyleColor(ImGuiCol.Button, UiColors.MainButton);
             ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiColors.MainButtonHovered);
             ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiColors.MainButtonActive);
         }
+        ImGui.BeginDisabled(!vm.CanExport);
         if (ImGui.Button(saveLabel))
-            StartSave(result!);
+            StartSave(vm, result!);
+        ImGui.EndDisabled();
         if (!isDiscord)
             ImGui.PopStyleColor(3);
-        ImGui.EndDisabled();
     }
 
     // ---------------------------------------------------------------- Enregistrement
 
     /// <summary>
     /// Ouvre le dialogue d'enregistrement. Le contenu enregistré est celui AFFICHÉ
-    /// au moment du clic, même si une option change pendant que le dialogue est ouvert.
+    /// au moment du clic : il est capturé ici et passé à la session, qui le
+    /// conserve même si la scène ou une option change pendant le dialogue.
     /// </summary>
-    private void StartSave(PreparedSceneExport result)
+    private void StartSave(ExportViewModel vm, PreparedSceneExport result)
     {
         var content = result.Text;
         var fileName = result.FileName;
         var extension = Path.GetExtension(fileName);
 
         // Nom COMPLET, extension comprise, comme nom par défaut : avec les filtres
-        // à accolades, le dialogue Dalamud n'ajoute JAMAIS l'extension (fix lot 7.2).
+        // à accolades, le dialogue Dalamud n'ajoute JAMAIS l'extension.
         // (Un filtre simple « .html » couperait le nom au dernier point.)
-        _plugin.FileDialogManager.SaveFileDialog(
+        _fileDialogManager.SaveFileDialog(
             Strings.ExportDialogTitle,
-            Filters(_format),
+            Filters(vm.Format),
             fileName,
             extension,
-            (isOk, path) => OnDialogResult(isOk, path, content, extension),
-            GetStartPath());
+            (isOk, path) =>
+            {
+                // Annuler le dialogue : aucun message d'erreur.
+                if (!isOk || string.IsNullOrEmpty(path))
+                    return;
+                _session.OnPathChosen(path, content, extension);
+            },
+            _session.StartDirectory);
     }
 
     private static string Filters(ExportFormat format) => format switch
@@ -616,80 +526,6 @@ public sealed class ExportWindow : Window
         ExportFormat.Html => "HTML (*.html){.html}",
         _ => "Texte (*.txt){.txt}",
     };
-
-    /// <summary>Dernier dossier utilisé (Configuration) ; Documents s'il n'existe plus.</summary>
-    private string GetStartPath()
-    {
-        var configured = _plugin.Configuration.LastExportDirectory;
-        if (!string.IsNullOrEmpty(configured) && Directory.Exists(configured))
-            return configured;
-        return Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-    }
-
-    private void OnDialogResult(bool isOk, string path, string content, string extension)
-    {
-        // Annuler le dialogue : aucun message d'erreur.
-        if (!isOk || string.IsNullOrEmpty(path))
-            return;
-
-        // Ajouter l'extension si absente (casse ignorée), AVANT File.Exists et
-        // avant l'écriture — le dialogue ne l'ajoute pas avec les filtres à accolades.
-        path = ExportFileName.EnsureExtension(path, extension);
-
-        // Le dialogue Dalamud ne confirme PAS l'écrasement (flags.None vérifié dans
-        // les sources) : la fenêtre le fait avant d'écrire.
-        if (File.Exists(path))
-        {
-            _pendingOverwritePath = path;
-            _pendingOverwriteContent = content;
-            // Rouvrir si la fenêtre a été fermée pendant le choix du fichier :
-            // sinon la demande est invisible et rien n'est enregistré.
-            IsOpen = true;
-            return;
-        }
-        StartSaveAsync(path, content);
-    }
-
-    /// <summary>
-    /// Enregistre en arrière-plan (aucune I/O sur le fil du jeu) ; la mise à jour
-    /// de l'état de la fenêtre passe par RunOnTick.
-    /// </summary>
-    private void StartSaveAsync(string path, string content)
-    {
-        _saving = true;
-        _error = null;
-        _success = null;
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await _plugin.ExportWriter.WriteAsync(path, content);
-                _ = Plugin.Framework.RunOnTick(() =>
-                {
-                    _saving = false;
-                    _success = string.Format(Strings.ExportSavedFileLabel, Path.GetFileName(path));
-
-                    // Dernier dossier utilisé, persisté dans la Configuration.
-                    var directory = Path.GetDirectoryName(path);
-                    if (!string.IsNullOrEmpty(directory))
-                    {
-                        _plugin.Configuration.LastExportDirectory = directory;
-                        _plugin.Configuration.Save();
-                    }
-                });
-            }
-            catch (Exception ex)
-            {
-                // Jamais le contenu dans le log.
-                Plugin.Log.Error(ex, "[SceneLog] Échec de l'enregistrement d'un export (contenu non journalisé).");
-                _ = Plugin.Framework.RunOnTick(() =>
-                {
-                    _saving = false;
-                    _error = ex.Message;
-                });
-            }
-        });
-    }
 
     // ---------------------------------------------------------------- Texte coupé
 

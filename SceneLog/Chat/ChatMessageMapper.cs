@@ -120,7 +120,7 @@ public static class ChatMessageMapper
 
     /// <summary>
     /// Noms de types de chat reconnus par <see cref="MapChannel"/>. Utilisés au démarrage
-    /// pour vérifier que chaque nom existe encore dans XivChatType (Dans).
+    /// pour vérifier que chaque nom existe encore dans XivChatType (Dalamud).
     /// </summary>
     public static IReadOnlyCollection<string> KnownChannelNames => Channels.Keys;
 

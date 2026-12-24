@@ -7,6 +7,7 @@ using SceneLog.Domain.Repositories;
 using SceneLog.Domain.UseCases;
 using SceneLog.Platform;
 using SceneLog.Services;
+using SceneLog.ViewModels;
 using SceneLog.Windows;
 
 namespace SceneLog.Di;
@@ -104,4 +105,7 @@ public interface IPluginFactory
 
     /// <summary>Dialogue de fichiers (Draw() appelé à chaque image par le plugin).</summary>
     FileDialogManager MakeFileDialogManager();
+
+    /// <summary>Session d'export partagée (choix du joueur, enregistrement).</summary>
+    ExportSession MakeExportSession();
 }

@@ -8,7 +8,6 @@ using Dalamud.Plugin.Services;
 using SceneLog.Chat;
 using SceneLog.Di;
 using SceneLog.Domain.Capture;
-using SceneLog.Domain.Export;
 using SceneLog.Domain.Models;
 using SceneLog.Domain.Reading;
 using SceneLog.Domain.Repositories;
@@ -76,9 +75,6 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>Avertissement de démarrage (noms de canaux inconnus de Dalamud), affiché dans la fenêtre.</summary>
     public string? StartupWarning => _startupWarning;
 
-    /// <summary>Dialogue de fichiers : Draw() appelé à chaque image, même fenêtre masquée.</summary>
-    internal FileDialogManager FileDialogManager => _fileDialogManager;
-
     // Accès provisoires pour les fenêtres pas encore passées au view model.
     // Chacun renvoie simplement vers le conteneur ou les services.
 
@@ -121,10 +117,6 @@ public sealed class Plugin : IDalamudPlugin
     public IUpdateSceneReadingUseCase UpdateSceneReading => _container.MakeUpdateSceneReading();
     /// <summary>Lecture partagée d'une scène : vue lecture et export.</summary>
     public ISceneReader SceneReader => _container.MakeSceneReader();
-    /// <summary>Prépare l'export d'une scène.</summary>
-    public IPrepareSceneExportUseCase PrepareSceneExport => _container.MakePrepareSceneExport();
-    /// <summary>Écrit un export vers un fichier.</summary>
-    public ISceneExportWriter ExportWriter => _container.MakeExportWriter();
 
     /// <summary>Lieu courant, lu sur le fil du jeu. Vide si introuvable, jamais d'exception.</summary>
     public string GetCurrentPlace() => _gameContext.GetCurrentPlace();
@@ -175,7 +167,7 @@ public sealed class Plugin : IDalamudPlugin
 
         _mainWindow = new MainWindow(this);
         _sceneWindow = new SceneWindow(this);
-        _exportWindow = new ExportWindow(this);
+        _exportWindow = new ExportWindow(_container, _container.MakeExportSession(), _fileDialogManager);
         _navigator.Attach(_mainWindow, _sceneWindow, _exportWindow);
         _windowSystem.AddWindow(_mainWindow);
         _windowSystem.AddWindow(_sceneWindow);
@@ -225,6 +217,9 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.OpenConfigUi -= OpenSettings;
         CommandManager.RemoveHandler(CmdMain);
         _windowSystem.RemoveAllWindows();
+        // Libère la fenêtre d'export (donc le view model de la scène ouverte),
+        // avant le writer.
+        _exportWindow.Dispose();
 
         // 3. Métadonnées de la scène active en file, avant la fermeture du writer.
         if (_recorder.ActiveSceneId is not null && _recorder.CurrentScene is { } active)

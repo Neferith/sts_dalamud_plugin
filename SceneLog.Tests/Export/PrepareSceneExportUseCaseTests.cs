@@ -111,7 +111,7 @@ public sealed class PrepareSceneExportUseCaseTests
     }
 
     [Fact]
-    public async Task Html_ApercuMisEnFormeConstruitDepuisLePrepared()
+    public async Task Html_ApercuMisEnFormeEtTexteHtml()
     {
         var scene = Scene();
         scene.Aliases[Aria.Key] = "Aria";
@@ -121,15 +121,14 @@ public sealed class PrepareSceneExportUseCaseTests
 
         result!.Text.Should().StartWith("<!DOCTYPE html>");
         result.FileName.Should().EndWith(".html");
-        // PreparedExport exposé + aperçu construit DEPUIS lui (plus de Markdown généré).
-        result.Prepared.Should().NotBeNull();
+        // Aperçu construit depuis la préparation (vérifié par HtmlPreview et Text).
         result.HtmlPreview.Should().NotBeNull();
         result.HtmlPreview!.Elements.Should().Contain(e => e.Text == "Aria : Bonjour.");
         result.HtmlPreview.Elements.Should().OnlyContain(e => !e.Text.Contains("**"));
     }
 
     [Fact]
-    public async Task Markdown_PasDApercuHtml_PreparedExpose()
+    public async Task Markdown_PasDApercuHtml()
     {
         var scene = Scene();
         var useCase = UseCase(Read(scene, [E(1, "Bonjour.", Aria)]));
@@ -137,7 +136,6 @@ public sealed class PrepareSceneExportUseCaseTests
         var result = await useCase.ExecuteAsync(scene.Id, ExportFormat.Markdown, Options);
 
         result!.HtmlPreview.Should().BeNull();
-        result.Prepared.Should().NotBeNull();
         result.DiscordBlocks.Should().BeEmpty();
     }
 

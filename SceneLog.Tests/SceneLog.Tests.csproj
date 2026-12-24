@@ -24,6 +24,14 @@
     <ProjectReference Include="..\SceneLog\SceneLog.csproj" />
   </ItemGroup>
 
+  <!-- Dalamud.dll du dossier dev de Dalamud (même mécanisme que Dalamud.NET.Sdk) :
+       nécessaire au test de factory qui construit le conteneur sans le jeu. -->
+  <ItemGroup>
+    <Reference Include="Dalamud">
+      <HintPath>$(AppData)\XIVLauncher\addon\Hooks\dev\Dalamud.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
   <ItemGroup>
     <None Include="Export\References\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

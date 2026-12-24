@@ -4,7 +4,7 @@ using SceneLog.Domain.Reading;
 
 namespace SceneLog.Domain.Export;
 
-/// <summary>Format d'export (lot 7.2).</summary>
+/// <summary>Format d'export.</summary>
 public enum ExportFormat
 {
     /// <summary>Markdown (.md).</summary>
@@ -15,13 +15,12 @@ public enum ExportFormat
     Discord,
 }
 
-/// <summary>Résultat d'une préparation d'export (lots 7.2 et 8.5).</summary>
+/// <summary>Résultat d'une préparation d'export.</summary>
 /// <param name="Text">Texte du format demandé (à enregistrer / copier ; aperçu brut pour Markdown).</param>
 /// <param name="FileName">Nom de fichier proposé (titre APRÈS remplacement d'alias).</param>
 /// <param name="DiscordBlocks">Blocs Discord (vides hors format Discord).</param>
 /// <param name="HasVisibleLines">Indique au moins une ligne visible (sinon boutons désactivés).</param>
 /// <param name="Title">Titre de la scène APRÈS remplacement d'alias (affiché en haut de la fenêtre).</param>
-/// <param name="Prepared">Export préparé exposé (lot 8.5) : l'aperçu HTML est construit DEPUIS lui.</param>
 /// <param name="HtmlPreview">Aperçu HTML mis en forme (format HTML seulement, null sinon).</param>
 public sealed record PreparedSceneExport(
     string Text,
@@ -29,10 +28,9 @@ public sealed record PreparedSceneExport(
     IReadOnlyList<string> DiscordBlocks,
     bool HasVisibleLines,
     string Title,
-    PreparedExport Prepared,
     ExportPreview? HtmlPreview);
 
-/// <summary>Prépare l'export d'une scène (lot 7.2). Domain pur, testée.</summary>
+/// <summary>Prépare l'export d'une scène. Domain pur, testée.</summary>
 public interface IPrepareSceneExportUseCase
 {
     /// <summary>
@@ -92,7 +90,7 @@ public sealed class PrepareSceneExportUseCase : IPrepareSceneExportUseCase
             ? _discord.Split(text)
             : (IReadOnlyList<string>)[];
 
-        // Aperçu HTML mis en forme (lot 8.5) : construit DEPUIS le PreparedExport
+        // Aperçu HTML mis en forme : construit DEPUIS le PreparedExport
         // (mêmes alias, lignes et en-tête que le fichier). Plus de Markdown généré
         // pour le format HTML ; l'aperçu Markdown brut est le texte lui-même.
         var htmlPreview = format == ExportFormat.Html
@@ -100,6 +98,6 @@ public sealed class PrepareSceneExportUseCase : IPrepareSceneExportUseCase
             : null;
 
         return new PreparedSceneExport(text, fileName, blocks, cleaned.Lines.Count > 0,
-            prepared.Title, prepared, htmlPreview);
+            prepared.Title, htmlPreview);
     }
 }
