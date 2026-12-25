@@ -248,6 +248,61 @@ public sealed class SceneCleanerTests
 
 
     [Fact]
+    public void Rejoin_AfterSimpleParenthesesCleaning_KeepsRemainingText()
+    {
+        var result = SceneCleaner.Clean(new Scene(),
+        [
+            Entry(1, "(1/2) début", Alice),
+            Entry(2, "(2/2) (brb) fin", Alice),
+        ]);
+
+        var line = result.Lines.Should().ContainSingle().Which;
+        line.Text.Should().Be("début fin");
+        line.IsShortened.Should().BeTrue("un des morceaux recollés a été raccourci");
+    }
+
+    [Fact]
+    public void Rejoin_AfterSimpleParenthesesCleaning_DropsEmptyLastPart()
+    {
+        var result = SceneCleaner.Clean(new Scene(),
+        [
+            Entry(1, "(1/2) début", Alice),
+            Entry(2, "(2/2) (brb)", Alice),
+        ]);
+
+        result.Lines.Should().ContainSingle().Which.Text.Should().Be("début");
+    }
+
+
+    [Fact]
+    public void IsShortened_SimpleDoubleAndIntactLines_AreDistinct()
+    {
+        var result = SceneCleaner.Clean(new Scene(),
+        [
+            Entry(1, "Il (brb) sourit", Alice),
+            Entry(2, "Elle ((brb)) sourit", Bob),
+            Entry(3, "Bonjour", Alice),
+        ]);
+
+        result.Lines.Select(l => l.IsShortened).Should().Equal(true, true, false);
+    }
+
+    [Fact]
+    public void IsShortened_ManualShow_RawLineIsNotShortened()
+    {
+        var scene = new Scene();
+        scene.Overrides[1] = EntryOverride.Show;
+
+        var result = SceneCleaner.Clean(scene,
+            [Entry(1, "Il (brb) sourit", Alice)]);
+
+        var line = result.Lines.Should().ContainSingle().Which;
+        line.Text.Should().Be("Il (brb) sourit");
+        line.IsShortened.Should().BeFalse();
+    }
+
+
+    [Fact]
     public void Clean_With5000EntriesFilledWithOpeningParentheses_StaysFast()
     {
         var entries = Enumerable.Range(1, 5000)

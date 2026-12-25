@@ -199,6 +199,25 @@ public sealed class SceneReadingTests
 
 
     [Fact]
+    public void BuildRows_VisibleLine_PropagatesIsShortened()
+    {
+        var entries = new[] { E(1, "Il (brb) sourit", Alice), E(2, "caché", Bob) };
+        var cleaned = new CleanedScene(
+            Lines:
+            [
+                new SceneLine([1], T0, SceneChannel.Say, Alice, "Alice", "Il sourit", false,
+                    IsShortened: true),
+            ],
+            Hidden: [new HiddenEntry(2, HiddenReason.Manual)]);
+
+        var rows = SceneReading.BuildRows(new Scene(), cleaned, entries, showHidden: true);
+
+        rows[0].IsShortened.Should().BeTrue();
+        rows[1].IsShortened.Should().BeFalse("une ligne masquée affiche son texte brut");
+    }
+
+
+    [Fact]
     public void FilterRows_IgnoresCaseAndAccents()
     {
         var rows = new[]

@@ -132,8 +132,8 @@ public static class Strings
     /// <summary>Option : garder les jets.</summary>
     public const string KeepRollsLabel = "Garder les jets";
 
-    /// <summary>Option : masquer les messages entre parenthèses simples.</summary>
-    public const string CleanSimpleParenthesesLabel = "Masquer les messages entièrement entre parenthèses";
+    /// <summary>Option : retirer le texte entre parenthèses simples.</summary>
+    public const string CleanSimpleParenthesesLabel = "Retirer le texte entre parenthèses";
 
     /// <summary>Ligne d'introduction du rappel de première scène.</summary>
     public const string ReminderIntroLabel = "Pense à prévenir les autres joueurs que tu enregistres. Tu peux copier cette phrase :";
@@ -242,6 +242,9 @@ public static class Strings
 
     /// <summary>Menu contextuel : afficher la ligne.</summary>
     public const string MenuShowLine = "Afficher cette ligne";
+
+    /// <summary>Menu contextuel : restaurer le texte brut d'une ligne raccourcie.</summary>
+    public const string MenuShowOriginalText = "Afficher le texte d'origine";
 
     /// <summary>Menu contextuel : revenir au choix automatique.</summary>
     public const string MenuAutoChoice = "Revenir au choix automatique";

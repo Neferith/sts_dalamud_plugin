@@ -21,6 +21,7 @@ internal sealed class SceneRowMenu
     private string _menuPopupId = "";
     private IReadOnlyList<int> _menuSourceIds = [];
     private bool _menuIsHidden;
+    private bool _menuIsShortened;
     private bool _menuHasManual;
     private string? _menuSpeakerKey;
     private bool _menuSpeakerExcluded;
@@ -51,6 +52,7 @@ internal sealed class SceneRowMenu
 
         _menuSourceIds = row.SourceIds;
         _menuIsHidden = row.IsHidden;
+        _menuIsShortened = row.IsShortened;
         _menuSpeakerKey = row.Speaker?.Key;
         _menuSpeakerExcluded = row.Speaker is not null && scene.ExcludedSpeakers.Contains(row.Speaker.Key);
         _menuDisplayName = row.DisplayName;
@@ -96,9 +98,18 @@ internal sealed class SceneRowMenu
             var speakerKey = _menuSpeakerKey;
 
             if (!_menuIsHidden)
+            {
                 clicked |= MenuItemAction(Strings.MenuHideLine, busy, () => vm.HideLines(ids));
+                if (_menuIsShortened)
+                {
+                    clicked |= MenuItemAction(
+                        Strings.MenuShowOriginalText, busy, () => vm.ShowLines(ids));
+                }
+            }
             else
+            {
                 clicked |= MenuItemAction(Strings.MenuShowLine, busy, () => vm.ShowLines(ids));
+            }
 
             if (_menuHasManual)
                 clicked |= MenuItemAction(Strings.MenuAutoChoice, busy, () => vm.ResetLines(ids));

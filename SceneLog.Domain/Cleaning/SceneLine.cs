@@ -10,6 +10,7 @@ namespace SceneLog.Domain.Cleaning;
 /// <param name="DisplayName">Nom affiché : alias s'il existe, sinon Name, sinon chaîne vide.</param>
 /// <param name="Text">Texte nettoyé.</param>
 /// <param name="IsRoll">Indique un jet (Random ou texte commençant par « [STS] »).</param>
+/// <param name="IsShortened">Indique qu'au moins un message a été raccourci par le nettoyage HRP.</param>
 public sealed record SceneLine(
     IReadOnlyList<int> SourceIds,
     DateTimeOffset At,
@@ -17,4 +18,5 @@ public sealed record SceneLine(
     Speaker? Speaker,
     string DisplayName,
     string Text,
-    bool IsRoll);
+    bool IsRoll,
+    bool IsShortened = false);

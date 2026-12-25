@@ -18,6 +18,7 @@ Plugin indépendant de STSPlugin, hébergé dans la même solution.
 6. Ne pas copier de code d'autres plugins de log.
 7. Si une règle de ce plan semble fausse ou impossible, **s'arrêter et le dire** plutôt que de la contourner.
 8. xmldoc en français sur tous les membres publics. xUnit + FluentAssertions, fakes écrits à la main.
+9. **Ne jamais lire, écrire ni exécuter quoi que ce soit hors du dépôt sans demander à Vivien au préalable.**
 
 ---
 
@@ -35,11 +36,6 @@ Plugin indépendant de STSPlugin, hébergé dans la même solution.
 ### Hors V1
 
 Envoi réseau (webhook, API STS), lien avec les fiches, réécriture par IA, interface en anglais, réorganisation manuelle des lignes, dépôt officiel Dalamud.
-
-### Améliorations futures
-
-- **Parenthèses simples étendues.** Les parenthèses simples sont du HRP : retirer tout groupe « ( … ) » fermé, où qu'il soit dans le message. « (BONJOUR) HELP » donne « HELP ». Étendre l'option existante `CleanSimpleParentheses`, toujours cochée par défaut, et renommer son libellé « Retirer le texte entre parenthèses ». Restent intacts : « (1/3) », « (suite) », les smileys et une parenthèse jamais refermée.
-- **Texte d'origine dans le menu du clic droit.** Ajouter « Afficher le texte d'origine » sur une ligne dont une partie a été retirée, par « ( ) » ou « (( )) ».
 
 ### Principes à ne jamais casser
 
@@ -256,12 +252,21 @@ Ordre des étapes :
 | `Elle sourit. ((brb))` | `Elle sourit.` |
 | `((message long` puis, même personne et même canal, `la suite))` en 60 s ou moins | les deux masqués **ainsi que les messages intermédiaires de la même personne, du même canal et du même index** |
 | `((jamais refermé` | texte retiré à partir de `((` ; les messages suivants sont intacts |
-| `je reviens ))` sans ouverture | masqué — **sauf** si ces parenthèses ferment des « ( » simples restés ouverts dans le même message (ex. « Elle sourit (un peu (beaucoup)) » reste intact) |
+| `je reviens ))` sans ouverture | masqué — **sauf** si des « ( » simples sont encore ouverts dans le même message |
 | `haha :))` ou `:((` | **intact** : `((` et `))` sont ignorés après `:` `;` `=` `^` |
-| `(elle hésite)` | intact |
-| `(Fais une émote)` | **masqué** si l'option « parenthèses simples » est activée (**activée par défaut**) : le message est entièrement entouré d'UN groupe « ( … ) » dont la première parenthèse se ferme sur la dernière — typiquement de l'OOC. Chaque parenthèse compte ; un smiley (précédé de `:` `;` `=` `^`) ne compte pas, **sauf s'il termine le message avec un seul groupe ouvert : il le ferme** (« (merci :) » masqué, « (a) texte :) » intact). Une parenthèse dans une phrase reste intacte ; « (1/3) » ou « (suite) » seuls ne sont pas du HRP |
 
-Une entrée dont il ne reste rien est masquée avec `OutOfCharacter`.
+Après un retrait « ( ) » ou « (( )) », une entrée sans lettre ni chiffre est masquée avec `OutOfCharacter`, sauf si le texte restant est exactement `…` ou `...`. Sans retrait, le texte n'est jamais modifié : `!` seul reste visible.
+
+#### Parenthèses simples
+
+L'option `CleanSimpleParentheses`, activée par défaut, porte le libellé « Retirer le texte entre parenthèses ». Son nom de propriété est conservé pour lire les scènes déjà enregistrées.
+
+- **Retrait.** Tout groupe « ( … ) » fermé est retiré via `Removals`, où qu'il soit ; un groupe et ses imbriqués ne comptent que pour un retrait. Exemples : `(BONJOUR) HELP` → `HELP` ; `Il sourit (brb) et s'assoit.` → `Il sourit et s'assoit.` ; `(a) texte (b)` → `texte` ; `(a) texte :)` → `texte :)` ; `Elle sourit (un peu).` → `Elle sourit.` ; `Elle sourit (un peu (beaucoup))` → `Elle sourit`. `(BONJOUR)` seul est masqué avec `OutOfCharacter`.
+- **Intacts.** Les marqueurs `(n/total)` et `(suite)` sont préservés partout selon `IsRejoinMarker`. Une parenthèse jamais refermée reste, mais un groupe fermé plus loin est retiré : `Elle (hésite (brb) encore` → `Elle (hésite encore`. `a)` sans ouverture et les smileys `:)`,`;)`,`:(` restent intacts. Les choix manuels `Show` et les changements de lieu sont ignorés. Pour les jets (`IsRoll`), aucune parenthèse simple n'est retirée ; le traitement actuel de « (( )) » est conservé.
+- **Smiley fermant.** Un `)` précédé de `:` `;` `=` `^` ne ferme rien, sauf à la profondeur 1 si aucune `)` normale ne ferme ce groupe plus loin ; le premier smiley ferme alors. `(Merci ^^) HELP` → `HELP` ; `(a ^^) texte (b)` → `texte` ; `(merci :) et bisous) ok` → `ok`.
+- **Espaces.** Les espaces doubles sont réduits et le texte est rogné, sans jamais ajouter d'espace : `prêt(e)s` → `prêts`. Seulement à l'endroit d'un retrait, il n'y a pas d'espace avant `.` `,` `…` ; l'espace avant `!` `?` `;` `:` est conservé. Les autres espacements ne sont pas corrigés.
+
+`SceneLine.IsShortened` et `SceneDisplayRow.IsShortened` indiquent qu'au moins un message de la ligne a été raccourci par « ( ) » ou « (( )) », y compris dans un recollage. `Show` restaure le texte brut et met ce drapeau à faux ; le retour au choix automatique le rétablit si le nettoyage raccourcit encore la ligne.
 
 ### Recollage
 
@@ -274,6 +279,7 @@ Deux messages se recollent s'ils ont la **même personne**, le **même canal**, 
 
 - Des messages d'autres personnes peuvent s'intercaler. Le résultat prend la place et l'heure du **premier** morceau.
 - Les marqueurs sont retirés **seulement** des messages recollés. La numérotation n'est retirée que des morceaux recollés **grâce à elle** (un long message recollé par sa longueur garde son « 3/4 »). Jointure par une espace.
+- `HrpStep` passe avant le recollage, qui travaille sur le texte déjà nettoyé : `(1/2) début` puis `(2/2) (brb) fin` donne `début fin` ; `(1/2) début` puis `(2/2) (brb)` donne `début`.
 - `…` ou `...` seuls ne sont pas des marqueurs.
 - Jamais de recollage pour les jets, `StandardEmote` et `Random`.
 - Une chaîne peut compter plus de deux messages ; l'écart se mesure entre morceaux voisins.
@@ -546,7 +552,7 @@ Découpage du lot 6 validé : **6.1** lecture seule, **6.2** modifications. Test
 - « Masqués à la lecture » : une case par Scene.Speakers. Préciser que les messages restent enregistrés, pour ne pas confondre avec les participants enregistrés du 5.3.
 - Alias : un champ par personne, enregistré à la validation et non à chaque lettre. Vide ou blanc = alias retiré. Clé = Speaker.Key.
 - Canaux à masquer : seulement ceux présents dans la scène, jamais PlaceChange.
-- « Garder les jets » et « Masquer les messages entre parenthèses ».
+- « Garder les jets » et « Retirer le texte entre parenthèses ».
 - Ces réglages ne concernent que cette scène, pas les réglages par défaut.
 
 **AU PASSAGE**
@@ -739,7 +745,7 @@ UiTheme et UiColors comme MainWindow (Push/Pop autour du Draw, marges 16 x 12 en
 
 **6. Couleurs des personnes** — huit couleurs distinctes dans UiColors/SpeakerColors, contraste WCAG ≥ 4,5 sur #131315 (testé). Attribution selon la position dans Scene.Speakers (par Speaker.Key) : masquer ou filtrer ne change pas les couleurs des autres ; au-delà de 8, la palette cycle ; locuteur inconnu : repli stable dérivé de la clé ; null : pas de couleur. Même couleur dans la liste et dans le panneau.
 
-**7. Menu clic droit** — « Masquer cette ligne » / « Afficher cette ligne », « Revenir au choix automatique », « Masquer {nom} » / « Afficher {nom} » (selon l'état d'exclusion au clic), « Donner un alias à {nom} ». Les popups s'ouvrent AU NIVEAU DE LA FENÊTRE (drapeau posé dans la zone des lignes, OpenPopup après le EndChild) : elles s'affichent aussi quand la liste devient vide.
+**7. Menu clic droit** — « Masquer cette ligne » / « Afficher cette ligne », « Revenir au choix automatique », « Masquer {nom} » / « Afficher {nom} » (selon l'état d'exclusion au clic), « Donner un alias à {nom} ». Sur une ligne raccourcie (`IsShortened`), « Afficher le texte d'origine » apparaît directement sous « Masquer cette ligne » et appelle `ShowLines` avec tous les Ids du clic ; l'état est capturé au clic comme le reste du menu. Les popups s'ouvrent AU NIVEAU DE LA FENÊTRE (drapeau posé dans la zone des lignes, OpenPopup après le EndChild) : elles s'affichent aussi quand la liste devient vide.
 
 **TESTS** (logique pure) — SceneRowTextTests : texte de chaque type de ligne, avec et sans alias (nom ET texte), locuteur null, raison des masquées ; SpeakerColorsTests : 8 couleurs distinctes, contraste ≥ 4,5, attribution par position, stabilité quand une personne est masquée ou un canal filtré, cycle au-delà de 8, locuteur inconnu stable, null ; CountHidden.
 

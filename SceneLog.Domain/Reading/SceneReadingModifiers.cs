@@ -63,6 +63,6 @@ public static class SceneReadingModifiers
     /// <summary>Définit l'option « garder les jets » de la scène.</summary>
     public static void SetKeepRolls(Scene scene, bool keep) => scene.Cleaning.KeepRolls = keep;
 
-    /// <summary>Définit l'option « masquer les messages entre parenthèses » de la scène.</summary>
+    /// <summary>Définit l'option de retrait du texte entre parenthèses simples.</summary>
     public static void SetCleanSimpleParentheses(Scene scene, bool clean) => scene.Cleaning.CleanSimpleParentheses = clean;
 }

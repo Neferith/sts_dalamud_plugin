@@ -7,9 +7,8 @@ public sealed class CleaningOptions
     public bool KeepRolls { get; set; } = true;
 
     /// <summary>
-    /// Masque comme hors personnage un message entièrement entouré d'un seul groupe
-    /// « ( … ) », activé par défaut. Préserve les parenthèses dans une phrase et les
-    /// marqueurs « (1/3) » ou « (suite) ».
+    /// Retire les groupes « ( … ) » fermés, sauf marqueurs de recollage et jets ; activé par défaut.
+    /// Le nom de la propriété est conservé pour les scènes déjà enregistrées.
     /// </summary>
     public bool CleanSimpleParentheses { get; set; } = true;
 

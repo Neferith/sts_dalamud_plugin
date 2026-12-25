@@ -162,4 +162,18 @@ public sealed class AliasEndToEndTests
         texts.Should().Contain("Aria Volte sourit.");
         texts.Should().NotContain(t => t.StartsWith("Ysolde", StringComparison.Ordinal) && t.Contains("sourit", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void AliasDansLigneRaccourcie_RemplaceLeNomDansToutLeTexteAffiche()
+    {
+        var c = LoadCoordinator(Fixture(),
+            [Entry(1, SceneChannel.Say, AriaR, "Aria Volte (brb) sourit")]);
+
+        ApplyAlias(c, AriaR.Key, "Ysolde");
+
+        var row = c.Rows.Should().ContainSingle().Which;
+        row.IsShortened.Should().BeTrue();
+        row.Text.Should().Be("Aria Volte sourit");
+        FormatAll(c).Should().ContainSingle().Which.Should().Be("Ysolde : Ysolde sourit");
+    }
 }

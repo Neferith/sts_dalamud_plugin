@@ -52,7 +52,8 @@ public static class SceneReading
                 Text: line.Text,
                 IsPlaceChange: line.Channel == SceneChannel.PlaceChange,
                 SourceIds: line.SourceIds,
-                Speaker: line.Speaker));
+                Speaker: line.Speaker,
+                IsShortened: line.IsShortened));
         }
 
         if (showHidden)

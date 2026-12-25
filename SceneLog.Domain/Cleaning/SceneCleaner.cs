@@ -40,7 +40,8 @@ public static class SceneCleaner
                 Speaker: g.Parts[0].Entry.Speaker,
                 DisplayName: DisplayNameResolver.Resolve(scene, g.Parts[0].Entry.Speaker),
                 Text: g.Text,
-                IsRoll: g.Parts[0].IsRoll))
+                IsRoll: g.Parts[0].IsRoll,
+                IsShortened: g.Parts.Any(p => p.Removals.Count > 0)))
             .OrderBy(l => l.SourceIds[0])
             .ToList();
 

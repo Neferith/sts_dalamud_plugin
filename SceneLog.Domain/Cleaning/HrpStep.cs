@@ -83,7 +83,7 @@ public sealed class HrpStep : ICleaningStep
                 continue;
 
             e.Text = RebuildText(e.Entry.Text, e.Removals);
-            if (string.IsNullOrWhiteSpace(e.Text))
+            if (!e.Text.Any(char.IsLetterOrDigit) && e.Text is not ("…" or "..."))
                 e.Hide(HiddenReason.OutOfCharacter);
         }
     }
@@ -182,17 +182,16 @@ public sealed class HrpStep : ICleaningStep
         }
     }
 
-    /// <summary>
-    /// Masque un message entièrement entre parenthèses simples comme hors personnage.
-    /// Préserve les parenthèses dans une phrase et les marqueurs « (1/3) » ou « (suite) ».
-    /// </summary>
     private static void ApplySimpleParentheses(CleaningEntry e)
     {
-        var content = HrpParser.EnclosedSimpleGroupContent(e.Entry.Text);
-        if (content is null || IsRejoinMarker(content))
+        if (e.IsRoll)
             return;
 
-        e.Hide(HiddenReason.OutOfCharacter);
+        foreach (var group in HrpParser.ClosedSimpleGroups(e.Entry.Text))
+        {
+            if (!IsRejoinMarker(group.Content))
+                e.Removals.Add((group.Start, group.Length));
+        }
     }
 
     private static bool IsRejoinMarker(string content)
@@ -226,6 +225,18 @@ public sealed class HrpStep : ICleaningStep
             if (start > cursor)
                 sb.Append(text, cursor, start - cursor);
             cursor = Math.Max(cursor, end);
+
+            var next = cursor;
+            while (next < text.Length && text[next] == ' ')
+                next++;
+            if (next < text.Length && text[next] is '.' or ',' or '…')
+            {
+                // Le retrait ne doit pas laisser d'espace avant ces ponctuations.
+                // Ailleurs, l'espacement d'origine est conservé.
+                while (sb.Length > 0 && sb[^1] == ' ')
+                    sb.Length--;
+                cursor = next;
+            }
         }
         if (cursor < text.Length)
             sb.Append(text, cursor, text.Length - cursor);

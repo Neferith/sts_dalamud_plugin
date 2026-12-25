@@ -17,6 +17,7 @@ namespace SceneLog.Domain.Reading;
 /// <param name="IsPlaceChange">Indique un séparateur de lieu (« — Lieu — »).</param>
 /// <param name="SourceIds">Ids des entrées d'origine, tous pour une ligne recollée.</param>
 /// <param name="Speaker">Locuteur, pour masquer ou renommer la personne.</param>
+/// <param name="IsShortened">Indique qu'au moins un message visible a été raccourci par le nettoyage HRP.</param>
 public sealed record SceneDisplayRow(
     int PositionId,
     bool IsHidden,
@@ -27,4 +28,5 @@ public sealed record SceneDisplayRow(
     string Text,
     bool IsPlaceChange,
     IReadOnlyList<int> SourceIds,
-    Speaker? Speaker);
+    Speaker? Speaker,
+    bool IsShortened = false);

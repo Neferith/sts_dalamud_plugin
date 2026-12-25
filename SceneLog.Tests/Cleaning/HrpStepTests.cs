@@ -294,14 +294,14 @@ public sealed class HrpStepTests
     }
 
     [Fact]
-    public void SimpleParentheses_GroupThenTrailingSmiley_Intact()
+    public void SimpleParentheses_GroupThenTrailingSmiley_RemovesGroupPreservesSmiley()
     {
         var e = Entry(1, "(a) texte :)", Alice);
 
         Apply(Scene(simpleParentheses: true), e);
 
         e.IsHidden.Should().BeFalse();
-        e.Text.Should().Be("(a) texte :)");
+        e.Text.Should().Be("texte :)");
     }
 
     [Fact]
@@ -396,9 +396,6 @@ public sealed class HrpStepTests
         middle.Text.Should().Be("je suis occupational");
     }
 
-    // Option activée par défaut : masque un message entièrement entouré d'un groupe « ( … ) ».
-    // Une parenthèse dans une phrase, « (1/3) » ou « (suite) » seul reste intact.
-
     [Fact]
     public void CleaningOptions_SimpleParentheses_EnabledByDefault()
     {
@@ -428,25 +425,25 @@ public sealed class HrpStepTests
     }
 
     [Fact]
-    public void SimpleParentheses_TwoGroups_Intact()
+    public void SimpleParentheses_TwoGroups_RemovesBoth()
     {
         var e = Entry(1, "(a) texte (b)", Alice);
 
         Apply(Scene(simpleParentheses: true), e);
 
         e.IsHidden.Should().BeFalse();
-        e.Text.Should().Be("(a) texte (b)");
+        e.Text.Should().Be("texte");
     }
 
     [Fact]
-    public void SimpleParentheses_InsideSentence_Intact()
+    public void SimpleParentheses_InsideSentence_RemovesGroupAndSpaceBeforePeriod()
     {
         var e = Entry(1, "Elle sourit (un peu).", Alice);
 
         Apply(Scene(simpleParentheses: true), e);
 
         e.IsHidden.Should().BeFalse();
-        e.Text.Should().Be("Elle sourit (un peu).");
+        e.Text.Should().Be("Elle sourit.");
     }
 
     [Fact]

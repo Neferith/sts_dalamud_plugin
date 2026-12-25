@@ -69,9 +69,12 @@ public sealed class SceneViewModelTests
             condition().Should().BeTrue("l'état attendu doit être atteint après le pompage des continuations");
         }
 
-        public async Task LoadInitialAsync(SceneViewModel vm, Action<Scene>? configure = null)
+        public async Task LoadInitialAsync(
+            SceneViewModel vm,
+            Action<Scene>? configure = null,
+            SceneEntry? entry = null)
         {
-            Reader.Complete(0, ReadResult(MakeScene(configure), Entry()));
+            Reader.Complete(0, ReadResult(MakeScene(configure), entry ?? Entry()));
             await PumpUntilAsync(() => !vm.IsLoading && vm.Scene is not null
                 && (vm.VisibleRows.Count > 0 || vm.HiddenCount > 0));
         }
@@ -453,6 +456,37 @@ public sealed class SceneViewModelTests
 
         vm.Title.Should().Be("Visite de Alicia");
         vm.Subtitle.Should().Contain("Chez Alicia").And.NotContain("Chez Alice Durand");
+    }
+
+    [Fact]
+    public async Task ShowLinesPuisResetLines_RestaurentTexteOriginalPuisRaccourci()
+    {
+        _f.Active.ActiveSceneId = null;
+        var vm = _f.CreateVm();
+        vm.Start();
+        await _f.Reader.WaitForCallsAsync(1);
+        await _f.LoadInitialAsync(vm,
+            entry: Fixture.Entry(1, "Il sourit (brb) et s'assoit."));
+
+        var shortened = vm.VisibleRows.Should().ContainSingle().Which;
+        shortened.Text.Should().Be("Il sourit et s'assoit.");
+        shortened.IsShortened.Should().BeTrue();
+
+        vm.ShowLines(shortened.SourceIds);
+        await _f.Updates.WaitForCallsAsync(1);
+        await _f.CompleteModificationAsync(vm, 0);
+
+        var original = vm.VisibleRows.Should().ContainSingle().Which;
+        original.Text.Should().Be("Il sourit (brb) et s'assoit.");
+        original.IsShortened.Should().BeFalse();
+
+        vm.ResetLines(original.SourceIds);
+        await _f.Updates.WaitForCallsAsync(2);
+        await _f.CompleteModificationAsync(vm, 1);
+
+        var reset = vm.VisibleRows.Should().ContainSingle().Which;
+        reset.Text.Should().Be("Il sourit et s'assoit.");
+        reset.IsShortened.Should().BeTrue();
     }
 
     [Fact]

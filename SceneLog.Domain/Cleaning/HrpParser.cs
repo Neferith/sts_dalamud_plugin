@@ -3,9 +3,15 @@ namespace SceneLog.Domain.Cleaning;
 /// <summary>Marqueur HRP dans un texte : position et sens (ouvrant « (( » ou fermant « )) »).</summary>
 public readonly record struct HrpMarker(int Position, bool IsOpen);
 
+/// <summary>Groupe « ( … ) » fermé, avec sa position et son contenu dans le texte d'origine.</summary>
+/// <param name="Start">Position de la parenthèse ouvrante.</param>
+/// <param name="Length">Longueur du groupe, parenthèses comprises.</param>
+/// <param name="Content">Contenu du groupe, sans les parenthèses externes.</param>
+public readonly record struct SimpleGroup(int Start, int Length, string Content);
+
 /// <summary>
-/// Repère les marqueurs HRP sans regex. Ignore les smileys dont les parenthèses
-/// sont précédées de « : », « ; », « = » ou « ^ ».
+/// Repère les groupes HRP sans regex et distingue les parenthèses des smileys
+/// précédés de « : », « ; », « = » ou « ^ ».
 /// </summary>
 public static class HrpParser
 {
@@ -42,43 +48,80 @@ public static class HrpParser
     }
 
     /// <summary>
-    /// Retourne le contenu si le texte est entièrement entouré d'un groupe « ( … ) »,
-    /// null sinon. Chaque parenthèse compte, sauf les smileys précédés de « : », « ; »,
-    /// « = » ou « ^ » ; un smiley final ferme toutefois un dernier groupe ouvert.
+    /// Retourne les groupes simples fermés les plus externes. Un groupe fermé dans une
+    /// ouverture jamais refermée est conservé ; les groupes imbriqués dans un groupe
+    /// fermé sont déjà couverts par ce dernier.
     /// </summary>
-    public static string? EnclosedSimpleGroupContent(string text)
+    public static List<SimpleGroup> ClosedSimpleGroups(string text)
     {
-        var trimmed = text.Trim();
-        if (trimmed.Length < 2 || trimmed[0] != '(')
-            return null;
+        var open = new List<int>();
+        var closed = new List<SimpleGroup>();
 
-        var depth = 0;
-        for (var i = 0; i < trimmed.Length; i++)
+        for (var i = 0; i < text.Length; i++)
         {
-            var c = trimmed[i];
-            if (c != '(' && c != ')')
+            var c = text[i];
+            if (c == '(')
+            {
+                if (!IsSmileyPrefix(text, i))
+                    open.Add(i);
+                continue;
+            }
+            if (c != ')')
                 continue;
 
-            if (IsSmileyPrefix(trimmed, i))
-            {
-                if (c != ')' || i != trimmed.Length - 1 || depth != 1)
-                    continue;
-            }
+            if (IsSmileyPrefix(text, i)
+                && (open.Count != 1 || HasNormalCloseBeyond(text, i)))
+                continue;
+            if (open.Count == 0)
+                continue;
 
-            depth += c == '(' ? 1 : -1;
-            if (depth < 0)
-                return null;
-
-            if (depth == 0)
-            {
-                if (i != trimmed.Length - 1)
-                    return null;
-
-                return trimmed.Substring(1, trimmed.Length - 2).Trim();
-            }
+            var start = open[^1];
+            open.RemoveAt(open.Count - 1);
+            var length = i - start + 1;
+            closed.Add(new SimpleGroup(
+                start,
+                length,
+                text.Substring(start + 1, length - 2).Trim()));
         }
 
-        return null;
+        closed.Sort(static (a, b) =>
+        {
+            var byStart = a.Start.CompareTo(b.Start);
+            return byStart != 0 ? byStart : b.Length.CompareTo(a.Length);
+        });
+
+        var groups = new List<SimpleGroup>();
+        var coveredEnd = -1;
+        foreach (var group in closed)
+        {
+            var end = group.Start + group.Length;
+            if (end <= coveredEnd)
+                continue;
+            groups.Add(group);
+            coveredEnd = end;
+        }
+        return groups;
+    }
+
+    // Un smiley ne ferme le groupe de profondeur 1 que si aucune parenthèse normale
+    // ne le fermera plus loin. Les ouvertures imbriquées sont suivies pour ne pas
+    // confondre la fermeture d'un groupe interne avec celle du groupe courant.
+    private static bool HasNormalCloseBeyond(string text, int position)
+    {
+        var depth = 1;
+        for (var i = position + 1; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (c != '(' && c != ')')
+                continue;
+            if (IsSmileyPrefix(text, i))
+                continue;
+
+            depth += c == '(' ? 1 : -1;
+            if (depth == 0)
+                return true;
+        }
+        return false;
     }
 
     /// <summary>
