@@ -455,6 +455,45 @@ public sealed class SceneRecorderTests
     }
 
     [Fact]
+    public void Buffer_ReadsAfterExpiration_ExcludeExpiredEntries()
+    {
+        var (recorder, clock) = MakeRecorder(bufferMinutes: 10);
+        recorder.Capture(SceneChannel.Say, null, Alice, "expiré");
+        clock.Advance(TimeSpan.FromMinutes(11));
+
+        recorder.RecentBufferSpeakers.Should().BeEmpty();
+        recorder.BufferedCount.Should().Be(0);
+    }
+
+    [Fact]
+    public void Buffer_Reads_WithExpiredAndRecentEntries_CountOnlyRecentEntries()
+    {
+        var (recorder, clock) = MakeRecorder(bufferMinutes: 10);
+        recorder.Capture(SceneChannel.Say, null, Alice, "expiré", T0);
+        recorder.Capture(SceneChannel.Say, null, Bob, "récent", T0.AddMinutes(5));
+        clock.Advance(TimeSpan.FromMinutes(11));
+
+        recorder.RecentBufferSpeakers.Select(s => s.Key).Should().Equal("Bob");
+        recorder.BufferedCount.Should().Be(1);
+    }
+
+    [Fact]
+    public void BufferedCount_JustBeforeStart_MatchesPromotedEntriesInEveryoneMode()
+    {
+        var (recorder, clock) = MakeRecorder(bufferMinutes: 10);
+        recorder.Capture(SceneChannel.Say, null, Alice, "expiré", T0);
+        recorder.Capture(SceneChannel.Say, null, Bob, "récent", T0.AddMinutes(5));
+        clock.Advance(TimeSpan.FromMinutes(11));
+
+        var announcedCount = recorder.BufferedCount;
+        recorder.Start("Scène", "Ul'dah", includeRecentBuffer: true, ParticipantMode.Everyone);
+
+        recorder.PendingCount.Should().Be(announcedCount);
+        announcedCount.Should().Be(1);
+        recorder.PeekPending().Should().ContainSingle().Which.Entry.Text.Should().Be("récent");
+    }
+
+    [Fact]
     public void Buffer_IsLimitedByCount()
     {
         var (recorder, _) = MakeRecorder(maxBufferEntries: 3);

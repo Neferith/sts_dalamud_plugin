@@ -71,7 +71,14 @@ public sealed class SceneRecorder : IRecordingStatus
     /// <summary>Nombre d'entrées actuellement dans le tampon.</summary>
     public int BufferedCount
     {
-        get { lock (_lock) return _buffer.Count; }
+        get
+        {
+            lock (_lock)
+            {
+                PurgeExpiredBuffer(_timeProvider.GetUtcNow());
+                return _buffer.Count;
+            }
+        }
     }
 
     /// <summary>Nombre d'entrées en attente d'écriture.</summary>
@@ -113,6 +120,8 @@ public sealed class SceneRecorder : IRecordingStatus
         {
             lock (_lock)
             {
+                PurgeExpiredBuffer(_timeProvider.GetUtcNow());
+
                 var seen = new HashSet<string>();
                 var result = new List<Speaker>();
                 for (var i = _buffer.Count - 1; i >= 0; i--)
