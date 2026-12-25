@@ -108,15 +108,16 @@ public sealed class ExportSessionTests
     {
         // Sans extension, l'existence est testée sur le chemin avec extension.
         _session.OnPathChosen("/exports/sans extension", "c", ".html");
+        await PumpOneAsync();
+
         // Extension déjà présente, casse différente : pas de double extension.
         _session.OnPathChosen("/exports/deja.HTML", "c", ".html");
+        await PumpOneAsync();
 
         _files.FileExistsChecks.Should().Equal(
             "/exports/sans extension.html",
             "/exports/deja.HTML");
 
-        await _mainThread.WaitForPostsAsync(2);
-        _mainThread.Pump();
         _writer.Writes.Select(w => w.Path).Should().Equal(
             "/exports/sans extension.html",
             "/exports/deja.HTML");

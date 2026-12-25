@@ -20,24 +20,52 @@ public static class HrpParser
     private static bool IsSmileyPrefix(string text, int position)
         => position > 0 && SmileyPrefixes.Contains(text[position - 1]);
 
-    /// <summary>Marqueurs doubles « (( » et « )) ».</summary>
+    /// <summary>
+    /// Marqueurs doubles « (( » et « )) ». Un « )) » après un smiley ferme une
+    /// ouverture du même message si aucune fermeture normale ne la termine plus loin.
+    /// </summary>
     public static List<HrpMarker> ParseDouble(string text)
     {
         var markers = new List<HrpMarker>();
+        // Le compteur est local à un message : il ne peut pas consommer une ouverture précédente.
+        var openDepth = 0;
         var i = 0;
         while (i < text.Length - 1)
         {
             if (text[i] == '(' && text[i + 1] == '(')
             {
                 if (!IsSmileyPrefix(text, i))
+                {
                     markers.Add(new HrpMarker(i, IsOpen: true));
+                    openDepth++;
+                }
                 i += 2;
             }
             else if (text[i] == ')' && text[i + 1] == ')')
             {
-                if (!IsSmileyPrefix(text, i))
-                    markers.Add(new HrpMarker(i, IsOpen: false));
-                i += 2;
+                var smiley = IsSmileyPrefix(text, i);
+                var runLength = smiley ? ClosingParenthesisRunLength(text, i) : 0;
+                if (smiley && runLength is 2 or 3
+                    && openDepth > 0
+                    && !HasNormalDoubleCloseBeyond(text, i))
+                {
+                    // Avec trois « ) », le premier appartient au smiley : la
+                    // fermeture double commence au deuxième.
+                    var closePosition = runLength == 3 ? i + 1 : i;
+                    markers.Add(new HrpMarker(closePosition, IsOpen: false));
+                    openDepth--;
+                    i += runLength;
+                }
+                else
+                {
+                    if (!smiley)
+                    {
+                        markers.Add(new HrpMarker(i, IsOpen: false));
+                        if (openDepth > 0)
+                            openDepth--;
+                    }
+                    i += 2;
+                }
             }
             else
             {
@@ -45,6 +73,39 @@ public static class HrpParser
             }
         }
         return markers;
+    }
+
+    private static int ClosingParenthesisRunLength(string text, int position)
+    {
+        var end = position;
+        while (end < text.Length && text[end] == ')')
+            end++;
+        return end - position;
+    }
+
+    private static bool HasNormalDoubleCloseBeyond(string text, int position)
+    {
+        var depth = 1;
+        for (var i = position + 2; i < text.Length - 1; i++)
+        {
+            if (text[i] == '(' && text[i + 1] == '(')
+            {
+                if (!IsSmileyPrefix(text, i))
+                    depth++;
+                i++;
+            }
+            else if (text[i] == ')' && text[i + 1] == ')')
+            {
+                if (IsSmileyPrefix(text, i))
+                    continue;
+
+                depth--;
+                if (depth == 0)
+                    return true;
+                i++;
+            }
+        }
+        return false;
     }
 
     /// <summary>

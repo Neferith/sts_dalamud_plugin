@@ -251,9 +251,17 @@ Ordre des étapes :
 | `((je reviens))` | masqué |
 | `Elle sourit. ((brb))` | `Elle sourit.` |
 | `((message long` puis, même personne et même canal, `la suite))` en 60 s ou moins | les deux masqués **ainsi que les messages intermédiaires de la même personne, du même canal et du même index** |
+| `((je reviens` puis `désolé ^^))` | comportement multi-messages inchangé : le premier est masqué, le second reste `désolé ^^))` ; un smiley ne ferme pas une ouverture d'un autre message |
 | `((jamais refermé` | texte retiré à partir de `((` ; les messages suivants sont intacts |
 | `je reviens ))` sans ouverture | masqué — **sauf** si des « ( » simples sont encore ouverts dans le même message |
-| `haha :))` ou `:((` | **intact** : `((` et `))` sont ignorés après `:` `;` `=` `^` |
+| `((Merci ^^)) HELP` | `HELP` : si un `((` est encore ouvert dans le même message et qu'aucun `))` normal ne le ferme plus loin, le `))` après `:` `;` `=` `^` le ferme |
+| `Elle rit. ((désolée :)))` | `Elle rit.` ; avec trois `)` après le smiley, le premier appartient au smiley et les deux suivants ferment |
+| `((haha :))) HELP` | `HELP` (même règle des trois `)`) |
+| `((merci :)) et bisous)) ok` | `ok` : la fermeture normale plus loin est conservée |
+| `((Merci ^^))` | masqué |
+| `haha :))`, `haha :)))`, `:((` | **intacts** : aucun `((` ouvert dans le message |
+
+Une fermeture double reconnue après un smiley ne laisse aucune ouverture en attente pour les messages suivants.
 
 Après un retrait « ( ) » ou « (( )) », une entrée sans lettre ni chiffre est masquée avec `OutOfCharacter`, sauf si le texte restant est exactement `…` ou `...`. Sans retrait, le texte n'est jamais modifié : `!` seul reste visible.
 
