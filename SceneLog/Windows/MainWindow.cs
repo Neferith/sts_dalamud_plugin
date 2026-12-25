@@ -1,92 +1,49 @@
 using Dalamud.Bindings.ImGui;
-using Dalamud.Interface;
-using Dalamud.Interface.Components;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
-using SceneLog.Domain.Capture;
-using SceneLog.Domain.Library;
-using SceneLog.Domain.Models;
 using SceneLog.Resources;
-using SceneLog.Services;
 using SceneLog.ViewModels;
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 
 namespace SceneLog.Windows;
 
 /// <summary>
-/// Fenêtre principale du plugin (refonte lot 8.1) : onglets gérés à la main
-/// [Enregistrement] [Bibliothèque] [Réglages], bandeau de la scène en cours sur les
-/// trois onglets, contenu de l'onglet. Présentation uniquement : aucun use case,
-/// stockage ou capture modifié ; toutes les fonctions actuelles restent accessibles.
-/// Aucune I/O dans Draw() : la bibliothèque est chargée en arrière-plan avec un
-/// numéro de version (un résultat périmé est jeté) et une erreur s'affiche sans
-/// nouvel essai à chaque image. Les erreurs s'affichent ici, jamais dans le chat.
-/// Couleurs communes dans <see cref="UiColors"/>, tailles dans Draw() multipliées par
-/// ImGuiHelpers.GlobalScale (Size et SizeConstraints sont déjà mis à l'échelle par
-/// Window), icônes FontAwesome via ImGuiComponents.IconButton, pas de BeginTabBar ni
-/// d'emoji.
-/// Les popups s'ouvrent au même niveau d'identifiants que leur BeginPopup : depuis
-/// un menu, un drapeau est posé puis la popup ouverte après EndPopup.
+/// Fenêtre principale : assemble les vues et conserve le thème, les erreurs, le
+/// rappel, les onglets et les updates. Les états et actions viennent des view models.
 /// </summary>
 public sealed class MainWindow : Window
 {
-    private const string RenamePopupId = "##rename_scene_popup";
-
-    private readonly Plugin _plugin;
+    private readonly MainViewModel _main;
     private readonly RecordingViewModel _recording;
     private readonly ParticipantsViewModel _participants;
-    private readonly LibraryStore _libraryStore;
+    private readonly LibraryViewModel _library;
     private readonly RecordingView _recordingView;
+    private readonly LibraryView _libraryView;
+    private readonly SettingsView _settingsView;
+    private readonly BannerView _bannerView;
 
-    private string _searchQuery = string.Empty;
-    private LibraryDatePreset _datePreset = LibraryDatePreset.All;
-    // Cache du résultat filtré : recalculé seulement si la liste, la recherche,
-    // le preset ou le jour courant change.
-    private IReadOnlyList<Scene> _filtered = [];
-    private IReadOnlyList<Scene>? _filterSource;
-    private string? _filterQuery;
-    private LibraryDatePreset _filterPreset;
-    private DateTime _filterDay;
-
-    // Renommage en popup (lot 8.1) : drapeau posé depuis le menu, popup ouverte
-    // après EndPopup, au même niveau que BeginPopupModal.
-    private Scene? _renameRequested;
-    private Guid? _renamingId;
-    private bool _renameOpen;
-    private string _renameTitle = string.Empty;
-    private string _renamePlace = string.Empty;
-
-    private Scene? _deleteRequested;
-    private Guid? _deleteConfirmId;
-    private bool _deleteModalOpen;
-
-    private MainTab _activeTab = MainTab.Recording;
-    private bool _reminderVisible;
-    private int _bufferDraft;
-
-    private enum MainTab { Recording, Library, Settings }
-
-    /// <summary>Initialise une nouvelle instance de la fenêtre principale.</summary>
-    /// <param name="plugin">Plugin propriétaire, pour les accès provisoires restants.</param>
-    /// <param name="recording">View model du formulaire et du bandeau.</param>
-    /// <param name="participants">View model du choix des participants.</param>
-    /// <param name="libraryStore">Bibliothèque partagée.</param>
+    /// <summary>Initialise la fenêtre et ses vues.</summary>
     /// <remarks>
-    /// Pas de facteur ImGuiHelpers.GlobalScale ici : Window l'applique DÉJÀ à Size et
-    /// SizeConstraints (WindowHost.cs). Le facteur ne sert que pour les tailles dans Draw().
+    /// Window applique déjà ImGuiHelpers.GlobalScale à Size et SizeConstraints ;
+    /// le facteur ne sert que pour les tailles utilisées dans Draw().
     /// </remarks>
-    public MainWindow(Plugin plugin, RecordingViewModel recording, ParticipantsViewModel participants, LibraryStore libraryStore)
+    public MainWindow(
+        MainViewModel main,
+        RecordingViewModel recording,
+        ParticipantsViewModel participants,
+        LibraryViewModel library,
+        SettingsViewModel settings)
         : base(Strings.MainWindowTitle)
     {
-        _plugin = plugin;
+        _main = main;
         _recording = recording;
         _participants = participants;
-        _libraryStore = libraryStore;
+        _library = library;
         var participantsView = new ParticipantsView(participants);
         _recordingView = new RecordingView(recording, participantsView);
+        _libraryView = new LibraryView(library);
+        _settingsView = new SettingsView(settings);
+        _bannerView = new BannerView(main);
         SizeConstraints = new WindowSizeConstraints
         {
             MinimumSize = new Vector2(560, 420),
@@ -94,15 +51,10 @@ public sealed class MainWindow : Window
         };
         Size = new Vector2(760, 600);
         SizeCondition = ImGuiCond.FirstUseEver;
-        // Fond presque opaque : on ne lit plus les autres fenêtres à travers.
         BgAlpha = 0.97f;
     }
 
     /// <inheritdoc/>
-    /// <remarks>
-    /// Marges de fenêtre 16 x 12 (à l'échelle) : poussées AVANT Draw (dans Draw,
-    /// ce serait trop tard pour la fenêtre elle-même), retirées dans PostDraw.
-    /// </remarks>
     public override void PreDraw()
     {
         base.PreDraw();
@@ -123,13 +75,9 @@ public sealed class MainWindow : Window
         _recording.OnOpened();
     }
 
-    /// <summary>Recharge la bibliothèque (commandes start/stop, si la fenêtre est ouverte).</summary>
-    public void ReloadLibrary() => _libraryStore.Reload();
-
     /// <inheritdoc/>
     public override void Draw()
     {
-        // Thème commun (lot 8) : poussé autour de tout le contenu, retiré quoi qu'il arrive.
         UiTheme.Push();
         try
         {
@@ -145,43 +93,32 @@ public sealed class MainWindow : Window
     {
         _recording.Update();
         _participants.Update();
-        var busy = _plugin.OperationInProgress;
 
-        // Erreurs en haut de la fenêtre, avant les sections — jamais dans le chat.
-        if (!string.IsNullOrEmpty(_plugin.LastCommandError))
-            ImGui.TextColored(UiColors.Error, _plugin.LastCommandError);
-        if (!string.IsNullOrEmpty(_plugin.WriteQueue.LastError))
-            ImGui.TextColored(UiColors.Error, _plugin.WriteQueue.LastError);
-        if (!string.IsNullOrEmpty(_plugin.StartupWarning))
-            ImGui.TextColored(UiColors.Error, _plugin.StartupWarning);
-        if (!string.IsNullOrEmpty(_libraryStore.Error))
-            ImGui.TextColored(UiColors.Error, _libraryStore.Error);
+        foreach (var error in _main.Errors)
+            ImGui.TextColored(UiColors.Error, error);
 
         DrawReminder();
         DrawTabs();
-        // 12 px sous les onglets, avant le bandeau ou le contenu (lot 8.2, finitions 8.1).
         ImGui.Dummy(new Vector2(0, 12f * ImGuiHelpers.GlobalScale));
-        if (DrawBanner(busy))
+        if (_bannerView.Draw())
             ImGui.Dummy(new Vector2(0, 12f * ImGuiHelpers.GlobalScale));
 
-        switch (_activeTab)
+        switch (_main.Tab)
         {
             case MainTab.Recording:
                 _recordingView.DrawRecordingTab();
                 break;
             case MainTab.Library:
-                DrawLibraryTab(busy);
+                _library.Update();
+                _libraryView.Draw();
                 break;
             case MainTab.Settings:
-                DrawSettingsSection();
+                _settingsView.Draw();
                 break;
         }
 
-        DrawRenamePopup(busy);
-        DrawDeleteModal(busy);
+        _libraryView.DrawPopups();
     }
-
-    // ---------------------------------------------------------------- Onglets
 
     private void DrawTabs()
     {
@@ -190,16 +127,12 @@ public sealed class MainWindow : Window
         var rowStart = ImGui.GetCursorScreenPos();
         var rowWidth = ImGui.GetContentRegionAvail().X;
 
-        // 4 px entre deux onglets, pas de SameLine après le dernier.
         DrawTab(Strings.TabRecording, MainTab.Recording);
         ImGui.SameLine(0f, 4f * s);
         DrawTab(Strings.TabLibrary, MainTab.Library);
         ImGui.SameLine(0f, 4f * s);
         DrawTab(Strings.TabSettings, MainTab.Settings);
 
-        // Séparateur juste dessous, sans espace : tracé au draw list à la base des
-        // onglets, puis le curseur remonte de l'ItemSpacing (plus 1 px pour ne pas
-        // recouvrir le trait).
         var bottom = ImGui.GetItemRectMax().Y;
         ImGui.GetWindowDrawList().AddLine(
             new Vector2(rowStart.X, bottom),
@@ -209,15 +142,10 @@ public sealed class MainWindow : Window
         ImGui.SetCursorPosY(ImGui.GetCursorPosY() - style.ItemSpacing.Y + 1f * s);
     }
 
-    /// <summary>
-    /// Onglet en TEXTE souligné, plus en bouton : fond transparent, #2A2A2E au survol,
-    /// hauteur 36, 14 px de marge de chaque côté du texte. Actif : texte blanc, trait
-    /// #D1494F de 3 px en bas sur toute la largeur. Inactif : texte #B9B9C2.
-    /// </summary>
     private void DrawTab(string label, MainTab tab)
     {
         var s = ImGuiHelpers.GlobalScale;
-        var active = _activeTab == tab;
+        var active = _main.Tab == tab;
         var size = new Vector2(ImGui.CalcTextSize(label).X + 28f * s, 36f * s);
 
         ImGui.PushStyleColor(ImGuiCol.Button, Vector4.Zero);
@@ -225,7 +153,7 @@ public sealed class MainWindow : Window
         ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiColors.TabHoveredBackground);
         ImGui.PushStyleColor(ImGuiCol.Text, active ? UiColors.TabActiveText : UiColors.LabelText);
         if (ImGui.Button(label, size))
-            SelectTab(tab);
+            _main.SelectTab(tab);
         ImGui.PopStyleColor(4);
 
         if (active)
@@ -239,457 +167,16 @@ public sealed class MainWindow : Window
         }
     }
 
-    private void SelectTab(MainTab tab)
-    {
-        _activeTab = tab;
-        // Ouvrir Bibliothèque recharge la liste.
-        if (tab == MainTab.Library)
-            _libraryStore.Reload();
-    }
-
-    // ---------------------------------------------------------------- Bandeau (lot 8.1)
-
-    /// <summary>
-    /// Bandeau de la scène en cours, sur les TROIS onglets : une vraie boîte
-    /// (BeginChild, ChildBg #2B1416, marges 12 x 8, hauteur = frame + 16). Dedans,
-    /// sur UNE ligne : point centré verticalement sur la hauteur d'un bouton, durée
-    /// et titre (même calcul que le DTR via <see cref="SceneLogFormat.Elapsed"/>),
-    /// puis les boutons collés à droite via <see cref="UiTheme.AlignRight"/>. « Arrêter »
-    /// porte les couleurs du bouton principal. Retourne vrai si le bandeau est dessiné.
-    /// </summary>
-    private bool DrawBanner(bool busy)
-    {
-        var scene = _recording.CurrentScene;
-        if (_recording.ActiveSceneId is not { } activeId || scene is null || scene.Id != activeId)
-            return false;
-
-        var state = _recording.State;
-        var s = ImGuiHelpers.GlobalScale;
-        var style = ImGui.GetStyle();
-        var elapsed = SceneLogFormat.Elapsed(scene, TimeProvider.System);
-
-        // Un SEUL « Pause » ou « Reprendre » dans la mesure, selon l'état.
-        var pauseLabel = state == RecorderState.Recording ? Strings.PauseButton : Strings.ResumeButton;
-        var buttonsWidth = MeasureButtonsWidth(Strings.ReadButton, Strings.ExportButton, pauseLabel, Strings.StopButton);
-
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, UiColors.BannerBackground);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(12, 8) * s);
-        if (ImGui.BeginChild("##banner", new Vector2(0, ImGui.GetFrameHeight() + 16f * s), false,
-                ImGuiWindowFlags.AlwaysUseWindowPadding | ImGuiWindowFlags.NoScrollbar))
-        {
-            var dotWidth = 2f * BannerDotRadius(s) + style.ItemSpacing.X;
-            var text = MainWindowModel.FitText(
-                MainWindowModel.BannerText(state, scene, elapsed),
-                ImGui.GetContentRegionAvail().X - buttonsWidth - dotWidth - 2f * style.ItemSpacing.X,
-                t => ImGui.CalcTextSize(t).X);
-
-            var dotColor = state == RecorderState.Paused ? UiColors.PausedDot : UiColors.RecordingDot;
-            DrawDot(dotColor, s);
-            ImGui.SameLine();
-            ImGui.AlignTextToFramePadding();
-            ImGui.TextUnformatted(text);
-
-            UiTheme.AlignRight(buttonsWidth);
-            if (ImGui.Button(Strings.ReadButton))
-                _plugin.OpenSceneReader(scene.Id, scene.Title);
-            ImGui.SameLine();
-            if (ImGui.Button(Strings.ExportButton))
-                _plugin.OpenSceneExport(scene.Id, scene.Title);
-            ImGui.SameLine();
-            if (state == RecorderState.Recording)
-                UiTheme.DisabledButton(Strings.PauseButton, busy, () => _plugin.RunUiAction(() => _plugin.PauseScene.ExecuteAsync()));
-            else
-                UiTheme.DisabledButton(Strings.ResumeButton, busy, () => _plugin.RunUiAction(() => _plugin.ResumeScene.ExecuteAsync()));
-            ImGui.SameLine();
-            // « Arrêter » aux couleurs du bouton principal.
-            ImGui.PushStyleColor(ImGuiCol.Button, UiColors.MainButton);
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiColors.MainButtonHovered);
-            ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiColors.MainButtonActive);
-            UiTheme.DisabledButton(Strings.StopButton, busy, () => _plugin.RunUiAction(() => _plugin.StopScene.ExecuteAsync(), _libraryStore.Reload));
-            ImGui.PopStyleColor(3);
-        }
-        ImGui.EndChild();
-        ImGui.PopStyleVar();
-        ImGui.PopStyleColor();
-        return true;
-    }
-
-    /// <summary>Rayon du point du bandeau et du tableau (mis à l'échelle).</summary>
-    private static float BannerDotRadius(float scale) => 4f * scale;
-
-    /// <summary>Point coloré dessiné au draw list — délégué à <see cref="UiTheme.DrawDot"/> (partagé).</summary>
-    private static void DrawDot(Vector4 color, float scale)
-        => UiTheme.DrawDot(color, scale);
-
-    /// <summary>Largeur exacte de boutons côte à côte — déléguée à <see cref="UiTheme.MeasureButtonsWidth"/> (partagée).</summary>
-    private static float MeasureButtonsWidth(params string[] labels)
-        => UiTheme.MeasureButtonsWidth(labels);
-
-    // ---------------------------------------------------------------- Onglet Bibliothèque (lot 8.1)
-
-    private void DrawLibraryTab(bool busy)
-    {
-        var scale = ImGuiHelpers.GlobalScale;
-        var style = ImGui.GetStyle();
-
-        // Barre de recherche sur une ligne, rien ne dépasse : champ avec aide qui
-        // prend la largeur RESTANTE, puis dates (170 px, sans libellé à droite),
-        // puis l'icône Actualiser (IconButton, police d'icônes dédiée).
-        var refreshSize = ImGui.GetFrameHeight();
-        var comboWidth = 170f * scale;
-        var searchWidth = ImGui.GetContentRegionAvail().X
-            - comboWidth - refreshSize - 2f * style.ItemSpacing.X;
-        ImGui.SetNextItemWidth(searchWidth);
-        ImGui.InputTextWithHint("##library_search", Strings.SearchHint, ref _searchQuery, 100);
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(comboWidth);
-        if (ImGui.BeginCombo("##date_filter", PresetLabel(_datePreset)))
-        {
-            foreach (var preset in Enum.GetValues<LibraryDatePreset>())
-            {
-                var selected = _datePreset == preset;
-                if (ImGui.Selectable(PresetLabel(preset), selected))
-                    _datePreset = preset;
-                if (selected)
-                    ImGui.SetItemDefaultFocus();
-            }
-            ImGui.EndCombo();
-        }
-        ImGui.SameLine();
-        if (ImGuiComponents.IconButton("##refresh_library", FontAwesomeIcon.SyncAlt, new Vector2(refreshSize)))
-            _libraryStore.Reload();
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(Strings.RefreshButton);
-
-        if (_libraryStore.IsLoading)
-            ImGui.TextUnformatted(Strings.LoadingLabel);
-
-        var activeId = _recording.ActiveSceneId;
-        var pendingIds = PendingSceneIds();
-        var visible = VisibleScenes();
-
-        // Dossiers illisibles : leur hauteur est RÉSERVÉE sous le tableau (en-tête +
-        // quatre lignes au plus, puis défilement) pour que le tableau ne prenne pas
-        // toute la place.
-        var lineHeight = ImGui.GetTextLineHeightWithSpacing();
-        var unreadableRows = Math.Min(_libraryStore.Unreadable.Count, 4);
-        var reservedHeight = _libraryStore.Unreadable.Count > 0
-            ? lineHeight + unreadableRows * lineHeight + style.ItemSpacing.Y
-            : 0f;
-        var avail = ImGui.GetContentRegionAvail();
-
-        // Table : en-tête fixe (ScrollY), défilement, hauteur restante moins la
-        // zone réservée, colonnes redimensionnables. BordersInnerH (lignes
-        // horizontales) + NoBordersInBody (Resizable force des traits verticaux dans
-        // le corps ; ce flag les retire). Si les traits horizontaux disparaissent
-        // aussi, les redessiner au draw list — à vérifier en jeu. Colonne Actions à
-        // la largeur EXACTE des boutons (lire, exporter, icône « … » carrée = hauteur
-        // de frame, + padding des cellules), le reste au titre et au lieu.
-        var actionsWidth = MeasureButtonsWidth(Strings.ReadButton, Strings.ExportButton)
-            + 2f * style.ItemSpacing.X
-            + ImGui.GetFrameHeight()
-            + 2f * style.CellPadding.X;
-        var tableFlags = ImGuiTableFlags.Resizable | ImGuiTableFlags.ScrollY
-            | ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH
-            | ImGuiTableFlags.NoBordersInBody;
-        if (ImGui.BeginTable("##library_table", 5, tableFlags, new Vector2(avail.X, avail.Y - reservedHeight)))
-        {
-            ImGui.TableSetupColumn(Strings.ColDate, ImGuiTableColumnFlags.WidthFixed, 110f * scale, 0);
-            ImGui.TableSetupColumn(Strings.ColTitle, ImGuiTableColumnFlags.WidthStretch, 1f, 0);
-            ImGui.TableSetupColumn(Strings.ColPlace, ImGuiTableColumnFlags.WidthStretch, 1f, 0);
-            ImGui.TableSetupColumn(Strings.ColLines, ImGuiTableColumnFlags.WidthFixed, 70f * scale, 0);
-            ImGui.TableSetupColumn(Strings.ColActions, ImGuiTableColumnFlags.WidthFixed, actionsWidth, 0);
-            ImGui.TableHeadersRow();
-
-            if (visible.Count == 0 && !_libraryStore.IsLoading)
-            {
-                ImGui.TableNextRow();
-                ImGui.TableNextColumn();
-                ImGui.TextDisabled(Strings.NoScenesLabel);
-            }
-
-            foreach (var scene in visible)
-                DrawSceneRowTable(scene, busy, activeId, pendingIds, scale);
-
-            ImGui.EndTable();
-        }
-
-        // Drapeaux posés depuis les menus : ouvrir les popups ICI, après EndPopup et
-        // la table, au même niveau d'identifiants que leur BeginPopupModal.
-        if (_renameRequested is { } renameReq)
-        {
-            _renameRequested = null;
-            _renamingId = renameReq.Id;
-            _renameTitle = renameReq.Title;
-            _renamePlace = renameReq.Place;
-            _renameOpen = true;
-            ImGui.OpenPopup(RenamePopupId);
-        }
-        if (_deleteRequested is { } deleteReq)
-        {
-            _deleteRequested = null;
-            _deleteConfirmId = deleteReq.Id;
-            _deleteModalOpen = true;
-            ImGui.OpenPopup(Strings.DeleteConfirmTitle);
-        }
-
-        // Les dossiers illisibles restent signalés sous le tableau, dans la hauteur
-        // réservée : quatre lignes visibles au plus, puis défilement.
-        if (_libraryStore.Unreadable.Count > 0)
-        {
-            ImGui.TextUnformatted(Strings.UnreadableHeader);
-            if (ImGui.BeginChild("##unreadable_list", new Vector2(0, unreadableRows * lineHeight), false))
-            {
-                foreach (var unreadable in _libraryStore.Unreadable)
-                    ImGui.TextUnformatted($"{unreadable.SceneId} : {unreadable.Error}");
-            }
-            ImGui.EndChild();
-        }
-    }
-
-    private void DrawSceneRowTable(Scene scene, bool busy, Guid? activeId, HashSet<Guid> pendingIds, float scale)
-    {
-        ImGui.PushID($"scene-{scene.Id}");
-        ImGui.TableNextRow();
-
-        var style = ImGui.GetStyle();
-        var local = TimeZoneInfo.ConvertTime(scene.StartedAt, TimeZoneInfo.Local);
-        var isActive = activeId == scene.Id;
-        var hasPending = pendingIds.Contains(scene.Id);
-        var motif = BlockedMotif(busy, isActive, hasPending);
-        var blocked = motif is not null;
-
-        // Date : point rouge dessiné devant la scène en cours, date courte #C9C9D1,
-        // heure au survol.
-        ImGui.TableNextColumn();
-        ImGui.AlignTextToFramePadding();
-        if (isActive)
-        {
-            DrawDot(UiColors.RecordingDot, scale);
-            ImGui.SameLine();
-            ImGui.AlignTextToFramePadding();
-        }
-        ImGui.TextColored(UiColors.CellDimText, local.ToString("dd/MM/yyyy"));
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(local.ToString("HH:mm"));
-
-        // Titre en blanc, Lieu en #C9C9D1 : coupés avec « … », complets au survol.
-        ImGui.TableNextColumn();
-        DrawCellText(scene.Title, UiColors.CellTitleText);
-        ImGui.TableNextColumn();
-        DrawCellText(scene.Place, UiColors.CellDimText);
-
-        // Lignes : compteur aligné à DROITE dans la colonne.
-        ImGui.TableNextColumn();
-        var countText = scene.EntryCount.ToString();
-        var countWidth = ImGui.CalcTextSize(countText).X;
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + ImGui.GetColumnWidth() - style.CellPadding.X - countWidth);
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted(countText);
-
-        // Actions : [Lire] [Exporter] et une icône « … » ouvrant un menu.
-        ImGui.TableNextColumn();
-        if (ImGui.Button(Strings.ReadButton))
-            _plugin.OpenSceneReader(scene.Id, scene.Title);
-        ImGui.SameLine();
-        if (ImGui.Button(Strings.ExportButton))
-            _plugin.OpenSceneExport(scene.Id, scene.Title);
-        ImGui.SameLine();
-        DrawActionsMenu(scene, blocked, motif);
-
-        ImGui.PopID();
-    }
-
-    /// <summary>Texte de cellule coloré, coupé avec « … », complet au survol s'il est tronqué.</summary>
-    private static void DrawCellText(string text, Vector4 color)
-    {
-        ImGui.AlignTextToFramePadding();
-        var fitted = MainWindowModel.FitText(text, ImGui.GetContentRegionAvail().X, t => ImGui.CalcTextSize(t).X);
-        ImGui.TextColored(color, fitted);
-        if (fitted != text && ImGui.IsItemHovered())
-            ImGui.SetTooltip(text);
-    }
-
-    /// <summary>Menu « … » : Renommer, Supprimer (en rouge). Mêmes blocages qu'avant, motif au survol.</summary>
-    private void DrawActionsMenu(Scene scene, bool blocked, string? motif)
-    {
-        // IconButton : le glyphe est dessiné avec la police d'icônes, pas la police du
-        // texte. Taille explicite (carré = hauteur de frame) pour que la colonne
-        // Actions soit à la largeur exacte des boutons.
-        if (ImGuiComponents.IconButton("##actions", FontAwesomeIcon.EllipsisH, new Vector2(ImGui.GetFrameHeight())))
-            ImGui.OpenPopup("##actions_menu");
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(Strings.ActionsTooltip);
-
-        if (ImGui.BeginPopup("##actions_menu"))
-        {
-            // Renommer : drapeau posé, popup ouverte APRÈS EndPopup (règle des popups).
-            if (ImGui.MenuItem(Strings.MenuRename, false, !blocked))
-            {
-                _renameRequested = scene;
-                ImGui.CloseCurrentPopup();
-            }
-            // IsItemHovered est faux sur un élément DÉSACTIVÉ : AllowWhenDisabled.
-            if (motif is not null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                ImGui.SetTooltip(motif);
-
-            ImGui.PushStyleColor(ImGuiCol.Text, UiColors.DangerText);
-            if (ImGui.MenuItem(Strings.DeleteButton, false, !blocked))
-            {
-                _deleteRequested = scene;
-                ImGui.CloseCurrentPopup();
-            }
-            ImGui.PopStyleColor();
-            if (motif is not null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-                ImGui.SetTooltip(motif);
-
-            ImGui.EndPopup();
-        }
-    }
-
-    private static string? BlockedMotif(bool busy, bool isActive, bool hasPending)
-    {
-        if (busy)
-            return Strings.BlockedBusy;
-        if (isActive)
-            return Strings.BlockedActiveScene;
-        if (hasPending)
-            return Strings.BlockedPendingEntries;
-        return null;
-    }
-
-    // ---------------------------------------------------------------- Popups (lot 8.1)
-
-    /// <summary>Renommage dans une popup (titre, lieu), ouverte au niveau de la fenêtre.</summary>
-    private void DrawRenamePopup(bool busy)
-    {
-        if (!_renameOpen)
-            return;
-
-        if (ImGui.BeginPopupModal(RenamePopupId, ref _renameOpen, ImGuiWindowFlags.AlwaysAutoResize))
-        {
-            var scale = ImGuiHelpers.GlobalScale;
-            ImGui.TextUnformatted(Strings.RenamePopupTitle);
-            ImGui.TextUnformatted(Strings.TitleLabel);
-            ImGui.SetNextItemWidth(260f * scale);
-            ImGui.InputText("##rename_title", ref _renameTitle, 100);
-            ImGui.TextUnformatted(Strings.PlaceLabel);
-            ImGui.SetNextItemWidth(260f * scale);
-            ImGui.InputText("##rename_place", ref _renamePlace, 100);
-
-            UiTheme.DisabledButton(Strings.ValidateButton, busy, () =>
-            {
-                var id = _renamingId;
-                var title = _renameTitle;
-                var place = _renamePlace;
-                _renameOpen = false;
-                _renamingId = null;
-                ImGui.CloseCurrentPopup();
-                if (id is not null)
-                    _plugin.RunUiAction(() => _plugin.RenameScene.ExecuteAsync(id.Value, title, place), _libraryStore.Reload);
-            });
-            ImGui.SameLine();
-            if (ImGui.Button(Strings.CancelButton))
-            {
-                _renameOpen = false;
-                _renamingId = null;
-                ImGui.CloseCurrentPopup();
-            }
-            ImGui.EndPopup();
-        }
-    }
-
-    private void DrawDeleteModal(bool busy)
-    {
-        if (_deleteConfirmId is not { } deleteId)
-            return;
-
-        if (ImGui.BeginPopupModal(Strings.DeleteConfirmTitle, ref _deleteModalOpen, ImGuiWindowFlags.AlwaysAutoResize))
-        {
-            var title = _libraryStore.Scenes.FirstOrDefault(s => s.Id == deleteId)?.Title ?? deleteId.ToString();
-            ImGui.TextWrapped(string.Format(Strings.DeleteConfirmText, title));
-
-            UiTheme.DisabledButton(Strings.ConfirmButton, busy, () =>
-            {
-                _deleteModalOpen = false;
-                _deleteConfirmId = null;
-                ImGui.CloseCurrentPopup();
-                _plugin.RunUiAction(() => _plugin.DeleteScene.ExecuteAsync(deleteId), _libraryStore.Reload);
-            });
-            ImGui.SameLine();
-            if (ImGui.Button(Strings.CancelButton))
-            {
-                _deleteModalOpen = false;
-                _deleteConfirmId = null;
-                ImGui.CloseCurrentPopup();
-            }
-            ImGui.EndPopup();
-        }
-        else if (!_deleteModalOpen)
-        {
-            // Fermée sans choix (clic à côté) : on oublie la demande.
-            _deleteConfirmId = null;
-        }
-    }
-
-    private HashSet<Guid> PendingSceneIds()
-    {
-        var ids = new HashSet<Guid>();
-        foreach (var pending in _plugin.Recorder.PeekPending())
-            ids.Add(pending.SceneId);
-        return ids;
-    }
-
-    /// <summary>
-    /// Résultat filtré mis en cache : recalculé seulement si la liste, la recherche,
-    /// le preset ou le jour courant change.
-    /// </summary>
-    private IReadOnlyList<Scene> VisibleScenes()
-    {
-        var today = TimeZoneInfo.ConvertTime(TimeProvider.System.GetUtcNow(), TimeZoneInfo.Local).Date;
-        if (!ReferenceEquals(_filterSource, _libraryStore.Scenes)
-            || _filterQuery != _searchQuery
-            || _filterPreset != _datePreset
-            || _filterDay != today)
-        {
-            _filtered = SceneLibraryFilter.Apply(_libraryStore.Scenes, _searchQuery, _datePreset, TimeProvider.System, TimeZoneInfo.Local);
-            _filterSource = _libraryStore.Scenes;
-            _filterQuery = _searchQuery;
-            _filterPreset = _datePreset;
-            _filterDay = today;
-        }
-
-        return _filtered;
-    }
-
-    private static string PresetLabel(LibraryDatePreset preset) => preset switch
-    {
-        LibraryDatePreset.All => Strings.PresetAll,
-        LibraryDatePreset.Last7Days => Strings.Preset7Days,
-        LibraryDatePreset.Last30Days => Strings.Preset30Days,
-        _ => preset.ToString(),
-    };
-
-    /// <summary>
-    /// Ouvre la fenêtre sur l'onglet Réglages (OpenConfigUi, /scenelog config).
-    /// Ouvre TOUJOURS, sans bascule : un clic ne doit pas fermer la fenêtre.
-    /// </summary>
+    /// <summary>Ouvre toujours la fenêtre sur l'onglet Réglages.</summary>
     public void OpenSettings()
     {
-        _activeTab = MainTab.Settings;
-        IsOpen = true;
-    }
-
-    /// <summary>Affiche le rappel de première scène (ouvre la fenêtre). Ne bloque pas le démarrage.</summary>
-    public void ShowReminder()
-    {
-        _reminderVisible = true;
+        _main.SelectTab(MainTab.Settings);
         IsOpen = true;
     }
 
     private void DrawReminder()
     {
-        if (!_reminderVisible)
+        if (!_main.IsReminderVisible)
             return;
 
         ImGui.TextWrapped(Strings.ReminderIntroLabel);
@@ -698,115 +185,7 @@ public sealed class MainWindow : Window
             ImGui.SetClipboardText(Strings.ReminderText);
         ImGui.SameLine();
         if (ImGui.Button(Strings.ReminderCloseButton))
-        {
-            // Noté comme vu quand le joueur le ferme, pas quand il s'affiche.
-            _reminderVisible = false;
-            _plugin.Configuration.ReminderSeen = true;
-            _plugin.Configuration.Save();
-        }
+            _main.DismissReminder();
         ImGui.Separator();
     }
-
-    private void DrawSettingsSection()
-    {
-        var config = _plugin.Configuration;
-        var s = ImGuiHelpers.GlobalScale;
-
-        // Zone défilante pour tout l'onglet (lot 8.2). Largeur de contenu plafonnée
-        // à 760 px (à l'échelle) : sur une fenêtre très large, cases, curseur et
-        // textes d'aide restent groupés.
-        if (ImGui.BeginChild("##settings_scroll", Vector2.Zero, false))
-        {
-            var contentWidth = Math.Min(ImGui.GetContentRegionAvail().X, 760f * s);
-
-            // ---- Canaux enregistrés : groupes EMPILÉS, cases en table de 3 colonnes ----
-            ImGui.TextColored(UiColors.CellTitleText, Strings.SettingsChannelsHeader);
-            DrawChannelGroups(config, contentWidth);
-
-            SpacedHSeparator(s);
-
-            // ---- Rattrapage en cas d'oubli ----
-            ImGui.TextColored(UiColors.CellTitleText, Strings.BufferSectionTitle);
-
-            // Curseur 0 à 60, valeur affichée DANS le curseur (« %d min »).
-            // Appliqué quand le joueur a fini de régler (IsItemDeactivatedAfterEdit),
-            // borné avant application (Ctrl+clic).
-            ImGui.SetNextItemWidth(contentWidth);
-            ImGui.SliderInt("##buffer_slider", ref _bufferDraft, 0, 60, "%d min");
-            if (ImGui.IsItemDeactivatedAfterEdit())
-                _plugin.SetBufferMinutes(Math.Clamp(_bufferDraft, 0, 60));
-            else if (!ImGui.IsItemActive())
-                _bufferDraft = config.GetClampedBufferMinutes();
-
-            // Aide #B9B9C2, retour à la ligne plafonné à la même largeur.
-            ImGui.PushStyleColor(ImGuiCol.Text, UiColors.LabelText);
-            ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + contentWidth);
-            ImGui.TextWrapped(Strings.BufferHintLabel);
-            ImGui.PopTextWrapPos();
-            ImGui.PopStyleColor();
-
-            SpacedHSeparator(s);
-
-            // ---- Nettoyage des nouvelles scènes ----
-            ImGui.TextColored(UiColors.CellTitleText, Strings.CleaningHeader);
-            var keepRolls = config.Cleaning.KeepRolls;
-            if (ImGui.Checkbox(Strings.KeepRollsLabel, ref keepRolls))
-            {
-                config.Cleaning.KeepRolls = keepRolls;
-                config.Save();
-            }
-            var simpleParentheses = config.Cleaning.CleanSimpleParentheses;
-            if (ImGui.Checkbox(Strings.CleanSimpleParenthesesLabel, ref simpleParentheses))
-            {
-                config.Cleaning.CleanSimpleParentheses = simpleParentheses;
-                config.Save();
-            }
-        }
-        ImGui.EndChild();
-    }
-
-    /// <summary>
-    /// Les trois groupes de canaux EMPILÉS (lot 8.2, retouche) : pour chacun, le
-    /// sous-titre #B9B9C2 puis ses cases dans un BeginTable de 3 colonnes de même
-    /// largeur (SizingStretchSame) — plus de placement manuel au SetCursorPos, qui
-    /// ne vaut que pour l'élément suivant. Largeur plafonnée (760 px à l'échelle).
-    /// La liste des groupes vient de <see cref="SettingsModel"/> (testée : tout canal
-    /// sauf PlaceChange y figure une seule fois). Nouvelle liste créée puis
-    /// remplacement de la propriété : jamais de modification en place.
-    /// </summary>
-    private static void DrawChannelGroups(Configuration config, float tableWidth)
-    {
-        var groups = SettingsModel.ChannelGroups;
-
-        for (var i = 0; i < groups.Count; i++)
-        {
-            var group = groups[i];
-            ImGui.PushID($"chan_group_{i}");
-            ImGui.TextColored(UiColors.LabelText, group.Title);
-            if (ImGui.BeginTable($"##channels_{i}", 3, ImGuiTableFlags.SizingStretchSame, new Vector2(tableWidth, 0)))
-            {
-                foreach (var box in group.Channels)
-                {
-                    ImGui.TableNextColumn();
-                    var enabled = config.GetEnabledChannels().Contains(box.Channel);
-                    if (ImGui.Checkbox(box.Label, ref enabled))
-                    {
-                        config.EnabledChannels = config.WithChannel(box.Channel, enabled);
-                        config.Save();
-                    }
-                }
-                ImGui.EndTable();
-            }
-            ImGui.PopID();
-        }
-    }
-
-    /// <summary>Séparateur avec 12 px (à l'échelle) avant et après (réglages, lot 8.2).</summary>
-    private static void SpacedHSeparator(float s)
-    {
-        ImGui.Dummy(new Vector2(0, 12f * s));
-        UiTheme.HSeparator();
-        ImGui.Dummy(new Vector2(0, 12f * s));
-    }
-
 }

@@ -1209,6 +1209,103 @@ RAPPORT : fichiers, lignes de MainWindow.cs et Plugin.cs avant et après, accès
 provisoires restants, défauts repérés, total des tests. S'arrêter là. Ne pas
 commencer R5.
 
+### G. R5 : Bibliothèque, Réglages et fenêtre principale
+
+Comportement identique en jeu, on déplace sans améliorer. Un défaut trouvé en
+route va dans le rapport. Mêmes identifiants ImGui, même ordre de dessin.
+
+0. D'ABORD, deux tests oubliés en R4, dans ParticipantsViewModelTests :
+   pendant une scène, Remove et SetMode appellent le use case avec le bon
+   mode, la bonne liste et le joueur local.
+
+1. DOMAIN
+   - IRecordingStatus : ajouter PendingSceneIds, les scènes qui ont des
+     entrées en attente d'écriture. Lu sous le verrou, sans copier les
+     entrées.
+   - IWriteStatus : une seule propriété, LastError. ISceneWriteQueue en
+     hérite.
+   - ISetBufferMinutesUseCase : applique SceneRecorder.SetBufferMinutes, avec
+     les mêmes bornes et la même exception.
+
+2. LibraryViewModel : une instance
+   Constructeur : LibraryStore, IRenameSceneUseCase, IDeleteSceneUseCase,
+   IRecordingStatus, IUiOperations, IWindowNavigator, TimeProvider.
+   - SearchQuery, DatePreset, VisibleScenes avec le cache actuel (liste,
+     recherche, période, jour), Unreadable, IsLoading, IsBusy.
+   - IsActive(id), BlockedReason(id) : occupé, scène active, entrées en
+     attente, dans cet ordre.
+   - Reload, Rename, Delete, OpenReader, OpenExport. Rename et Delete
+     rechargent après un succès seulement.
+   - Update() lit ActiveSceneId et PendingSceneIds une fois par image, et
+     seulement quand l'onglet Bibliothèque est affiché, comme aujourd'hui.
+
+3. SettingsViewModel : une instance
+   Constructeur : ISettingsStore, ISetBufferMinutesUseCase.
+   - IsChannelEnabled, SetChannelEnabled : nouvelle liste créée puis
+     remplacée, jamais modifiée en place, car la capture la lit aussi.
+   - BufferMinutes, SetBufferMinutes : borné de 0 à 60, appliqué PUIS
+     sauvegardé.
+   - KeepRolls, CleanSimpleParentheses et leurs setters.
+   - Chaque changement sauvegarde les réglages une fois.
+
+4. MainViewModel : une instance
+   Constructeur : IPauseSceneUseCase, IResumeSceneUseCase, IStopSceneUseCase,
+   RecordingViewModel, LibraryStore, IUiOperations, IWriteStatus,
+   ISettingsStore, IWindowNavigator, TimeProvider, string? startupWarning.
+   - Tab, SelectTab : ouvrir Bibliothèque recharge la liste.
+   - Errors : commande, écriture, démarrage, bibliothèque, dans cet ordre.
+   - Bandeau : HasBanner, BannerText, IsPaused, IsBusy, Pause, Resume, Stop,
+     OpenReader, OpenExport. Il lit la copie déjà prise par
+     RecordingViewModel, pas l'enregistreur. Stop recharge la bibliothèque
+     après un succès.
+   - Rappel : IsReminderVisible, ShowReminderIfNeeded() qui renvoie vrai s'il
+     s'affiche, DismissReminder() qui note le rappel comme vu et sauvegarde.
+
+5. VUES, internal sealed, dans SceneLog/Windows
+   - LibraryView : recherche, tableau, menu « … », dossiers illisibles. Les
+     popups Renommer et Supprimer sont dessinées par DrawPopups(), appelée par
+     la fenêtre APRÈS l'onglet, quel que soit l'onglet affiché. OpenPopup et
+     BeginPopupModal restent au niveau de la fenêtre.
+   - SettingsView : la valeur du curseur en cours de réglage reste dans la
+     vue.
+   - BannerView : le bandeau.
+
+6. MAINWINDOW
+   - Reçoit MainViewModel, RecordingViewModel, ParticipantsViewModel,
+     LibraryViewModel et SettingsViewModel. Plus de Plugin ni de LibraryStore.
+   - Garde : marges et thème, erreurs, rappel, onglets, assemblage des vues,
+     appel des Update().
+
+7. PLUGIN
+   - Supprimer tous les accès provisoires, SetBufferMinutes, et rendre
+     Configuration privée.
+   - L'avertissement sur les canaux inconnus reste calculé par Plugin et
+     passe au conteneur, comme la Configuration.
+   - Après un démarrage : recharger LibraryStore si la fenêtre est ouverte,
+     puis ouvrir la fenêtre si ShowReminderIfNeeded() renvoie vrai.
+   - Configuration.Save() disparaît : ISettingsStore est le seul chemin de
+     sauvegarde.
+   - Les propriétés [PluginService] deviennent privées.
+
+TESTS R5
+- LibraryViewModel : filtre et cache, changement de jour, les trois motifs de
+  blocage et leur ordre, renommer et supprimer avec succès puis échec
+- SettingsViewModel : canal activé et désactivé sans modifier l'ancienne
+  liste, durée bornée, une sauvegarde par changement, aucune sauvegarde si
+  l'application échoue
+- MainViewModel : ordre des erreurs, onglet Bibliothèque recharge, bandeau en
+  cours, en pause et absent, Stop réussi et en échec, rappel affiché puis noté
+  comme vu à la fermeture seulement
+- PendingSceneIds : avant et après AcknowledgePending
+- Architecture : test étendu aux nouveaux view models ; aucune classe de
+  SceneLog hors Plugin n'a de champ ou de paramètre de type Plugin
+
+Commit prévu : `refactor(scenelog): remove plugin dependency from main window`
+
+RAPPORT : fichiers, lignes de MainWindow.cs et Plugin.cs avant et après, ce
+que Plugin expose encore, défauts repérés, total des tests. Ne pas commencer
+R6.
+
 ### Lot 9 — Publication
 
 Fichiers hors `SceneLog*/` autorisés : `repo.json`, `.github/workflows/build.yml`, `README.md`, `CLAUDE.md`, `STS_ROADMAP.md`.

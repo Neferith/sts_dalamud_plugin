@@ -37,6 +37,22 @@ public sealed class FakeRecordingStatus : IRecordingStatus
         set => _activeSceneId = value;
     }
 
+    /// <summary>Nombre de lectures de PendingSceneIds.</summary>
+    public int PendingSceneIdsReadCount { get; private set; }
+
+    private IReadOnlySet<Guid> _pendingSceneIds = new HashSet<Guid>();
+
+    /// <inheritdoc/>
+    public IReadOnlySet<Guid> PendingSceneIds
+    {
+        get
+        {
+            PendingSceneIdsReadCount++;
+            return _pendingSceneIds;
+        }
+        set => _pendingSceneIds = value;
+    }
+
     /// <inheritdoc/>
     public RecorderState State { get; set; }
 

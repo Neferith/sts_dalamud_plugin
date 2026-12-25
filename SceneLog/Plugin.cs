@@ -8,8 +8,6 @@ using Dalamud.Plugin.Services;
 using SceneLog.Chat;
 using SceneLog.Di;
 using SceneLog.Domain.Capture;
-using SceneLog.Domain.Services;
-using SceneLog.Domain.UseCases;
 using SceneLog.Platform;
 using SceneLog.Resources;
 using SceneLog.Services;
@@ -18,34 +16,28 @@ using SceneLog.Windows;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
 
 namespace SceneLog;
 
 /// <summary>
-/// Point d'entrée du plugin SceneLog. Enregistre des scènes RP depuis le chat,
-/// les nettoie et les exporte. 100 % local. Aucune I/O sur le fil du jeu :
-/// le travail disque passe par le SceneWriter, en arrière-plan.
-///
-/// Rôle : créer le conteneur d'injection et les fenêtres, brancher les
-/// événements et tout libérer. Aucun « new » de repository, use case ou service
-/// ici — tout vient de <see cref="MainDiContainer"/>.
+/// Point d'entrée Dalamud : crée le conteneur et les fenêtres, branche les
+/// événements et libère tout. Aucun repository, use case ou service n'est exposé.
 /// </summary>
 public sealed class Plugin : IDalamudPlugin
 {
     private const string CmdMain = "/scenelog";
 
-    [PluginService] internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
-    [PluginService] internal static ICommandManager CommandManager { get; private set; } = null!;
-    [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
-    [PluginService] internal static IPlayerState PlayerState { get; private set; } = null!;
-    [PluginService] internal static IClientState ClientState { get; private set; } = null!;
-    [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
-    [PluginService] internal static IDtrBar DtrBar { get; private set; } = null!;
-    [PluginService] internal static IFramework Framework { get; private set; } = null!;
-    [PluginService] internal static IPluginLog Log { get; private set; } = null!;
-    [PluginService] internal static IObjectTable ObjectTable { get; private set; } = null!;
-    [PluginService] internal static IPartyList PartyList { get; private set; } = null!;
+    [PluginService] private static IDalamudPluginInterface PluginInterface { get; set; } = null!;
+    [PluginService] private static ICommandManager CommandManager { get; set; } = null!;
+    [PluginService] private static IChatGui ChatGui { get; set; } = null!;
+    [PluginService] private static IPlayerState PlayerState { get; set; } = null!;
+    [PluginService] private static IClientState ClientState { get; set; } = null!;
+    [PluginService] private static IDataManager DataManager { get; set; } = null!;
+    [PluginService] private static IDtrBar DtrBar { get; set; } = null!;
+    [PluginService] private static IFramework Framework { get; set; } = null!;
+    [PluginService] private static IPluginLog Log { get; set; } = null!;
+    [PluginService] private static IObjectTable ObjectTable { get; set; } = null!;
+    [PluginService] private static IPartyList PartyList { get; set; } = null!;
 
     private readonly WindowSystem _windowSystem = new("SceneLog");
     private readonly MainDiContainer _container;
@@ -54,7 +46,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ExportWindow _exportWindow;
     private readonly FileDialogManager _fileDialogManager;
 
-    // Références capturées une fois au démarrage : Dispose ne doit créer aucune instance.
+    // Références capturées au démarrage : Dispose ne doit créer aucune instance.
     private readonly SceneRecorder _recorder;
     private readonly SceneWriter _writer;
     private readonly ChatCaptureService _captureService;
@@ -64,63 +56,21 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ChatCommandHandler _commandHandler;
     private readonly DtrIndicator _dtrIndicator;
     private readonly RecordingViewModel _recordingViewModel;
+    private readonly LibraryStore _libraryStore;
+    private readonly MainViewModel _mainViewModel;
 
-    private string? _startupWarning;
-
-    /// <summary>Configuration persistée du plugin.</summary>
-    public Configuration Configuration { get; }
-
-    /// <summary>Avertissement de démarrage (noms de canaux inconnus de Dalamud), affiché dans la fenêtre.</summary>
-    public string? StartupWarning => _startupWarning;
-
-    // Accès provisoires pour les fenêtres pas encore passées au view model.
-    // Chacun renvoie simplement vers le conteneur ou les services.
-
-    /// <summary>Enregistreur de scènes.</summary>
-    public SceneRecorder Recorder => _container.MakeRecorder();
-
-    /// <summary>File d'écriture (métadonnées et flush disque).</summary>
-    public ISceneWriteQueue WriteQueue => _container.MakeWriter();
-
-    /// <summary>Dernière erreur de commande, affichée dans la fenêtre.</summary>
-    public string? LastCommandError => _uiOperations.LastError;
-
-    /// <summary>Une opération (commande ou action UI) est en cours : les boutons sont désactivés.</summary>
-    public bool OperationInProgress => _uiOperations.InProgress;
-
-    /// <summary>Met la scène en pause.</summary>
-    public IPauseSceneUseCase PauseScene => _container.MakePauseScene();
-    /// <summary>Reprend une scène en pause.</summary>
-    public IResumeSceneUseCase ResumeScene => _container.MakeResumeScene();
-    /// <summary>Arrête la scène.</summary>
-    public IStopSceneUseCase StopScene => _container.MakeStopScene();
-    /// <summary>Renomme une scène de la bibliothèque (titre et lieu).</summary>
-    public IRenameSceneUseCase RenameScene => _container.MakeRenameScene();
-    /// <summary>Supprime une scène de la bibliothèque.</summary>
-    public IDeleteSceneUseCase DeleteScene => _container.MakeDeleteScene();
-
-    /// <summary>Ouvre la vue lecture sur une scène (lecture seule).</summary>
-    public void OpenSceneReader(Guid sceneId, string title) => _navigator.OpenSceneReader(sceneId, title);
-
-    /// <summary>Ouvre la fenêtre d'export sur une scène (état du moment).</summary>
-    public void OpenSceneExport(Guid sceneId, string title) => _navigator.OpenSceneExport(sceneId, title);
-
-    /// <summary>Exécute une action déclenchée par l'interface, avec la même gestion d'erreur que les commandes.</summary>
-    /// <param name="action">Action à exécuter.</param>
-    /// <param name="onSuccess">Rappel optionnel sur le fil du jeu après un succès.</param>
-    public void RunUiAction(Func<Task> action, System.Action? onSuccess = null) => _uiOperations.Run(action, onSuccess);
+    private Configuration Configuration { get; }
 
     /// <summary>Initialise le plugin : conteneur, fenêtres, commandes, événements.</summary>
     public Plugin()
     {
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
-        ValidateChannelNames();
+        var startupWarning = ValidateChannelNames();
 
         _container = new MainDiContainer(
             PluginInterface, ChatGui, PlayerState, ClientState, DataManager,
-            DtrBar, Framework, Log, ObjectTable, PartyList, Configuration);
+            DtrBar, Framework, Log, ObjectTable, PartyList, Configuration, startupWarning);
 
-        // Capturées une fois au démarrage : Dispose ne doit créer aucune instance.
         _recorder = _container.MakeRecorder();
         _writer = _container.MakeWriter();
         _gameContext = _container.MakeGameContext();
@@ -131,12 +81,15 @@ public sealed class Plugin : IDalamudPlugin
         _dtrIndicator = _container.MakeDtrIndicator();
         _fileDialogManager = _container.MakeFileDialogManager();
         _recordingViewModel = _container.MakeRecordingViewModel();
+        _libraryStore = _container.MakeLibraryStore();
+        _mainViewModel = _container.MakeMainViewModel();
 
         _mainWindow = new MainWindow(
-            this,
+            _mainViewModel,
             _recordingViewModel,
             _container.MakeParticipantsViewModel(),
-            _container.MakeLibraryStore());
+            _container.MakeLibraryViewModel(),
+            _container.MakeSettingsViewModel());
         _sceneWindow = new SceneWindow(_container);
         _exportWindow = new ExportWindow(_container, _container.MakeExportSession(), _fileDialogManager);
         _navigator.Attach(_mainWindow, _sceneWindow, _exportWindow);
@@ -149,9 +102,7 @@ public sealed class Plugin : IDalamudPlugin
             HelpMessage = Strings.CommandHelp,
         });
 
-        // Une erreur de commande ou d'action UI ouvre la fenêtre avec le motif.
         _uiOperations.Failed += OpenMainWindow;
-        // Après les commandes et les démarrages de la fenêtre : rechargement et rappel.
         _commandHandler.SceneStarted += NotifySceneStarted;
         _recordingViewModel.SceneStarted += NotifySceneStarted;
         _commandHandler.SceneStopped += ReloadLibraryIfOpen;
@@ -163,11 +114,9 @@ public sealed class Plugin : IDalamudPlugin
 
     /// <inheritdoc/>
     /// <remarks>
-    /// Ordre imposé : arrêter de recevoir les messages, retirer l'interface,
-    /// mettre en file la scène active, puis disposer le writer (dernier flush).
-    /// Une déconnexion du jeu ne termine pas la scène : rien n'y est abonné.
-    /// Aucune instance n'est créée ici : toutes les références ont été capturées
-    /// au démarrage.
+    /// Ordre imposé : arrêter la capture, retirer l'interface et les abonnements,
+    /// mettre en file la scène active, puis libérer le writer. Aucune instance n'est
+    /// créée ici : toutes les références ont été capturées au démarrage.
     /// </remarks>
     public void Dispose()
     {
@@ -187,7 +136,6 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.OpenConfigUi -= OpenSettings;
         CommandManager.RemoveHandler(CmdMain);
         _windowSystem.RemoveAllWindows();
-        // Libère les fenêtres et leurs view models avant le writer.
         _sceneWindow.Dispose();
         _exportWindow.Dispose();
 
@@ -199,64 +147,44 @@ public sealed class Plugin : IDalamudPlugin
         _writer.Dispose();
     }
 
-    /// <summary>
-    /// Vérifie au démarrage que chaque nom connu de <see cref="ChatMessageMapper.MapChannel"/>
-    /// existe encore dans <see cref="XivChatType"/> (le mapping se fait par nom). Sinon :
-    /// avertissement dans le log et dans la fenêtre.
-    /// </summary>
-    private void ValidateChannelNames()
+    /// <summary>Calcule et journalise l'avertissement sur les canaux inconnus.</summary>
+    private string? ValidateChannelNames()
     {
         var existing = new HashSet<string>(Enum.GetNames(typeof(XivChatType)));
         var missing = ChatMessageMapper.KnownChannelNames.Where(n => !existing.Contains(n)).ToList();
         if (missing.Count == 0)
-            return;
+            return null;
 
-        _startupWarning = $"{Strings.UnknownChannelsWarning} {string.Join(", ", missing)}";
-        Log.Warning("[SceneLog] {0}", _startupWarning);
+        var warning = $"{Strings.UnknownChannelsWarning} {string.Join(", ", missing)}";
+        Log.Warning("[SceneLog] {0}", warning);
+        return warning;
     }
 
-    /// <summary>
-    /// Change la durée du tampon : applique <see cref="SceneRecorder.SetBufferMinutes"/>
-    /// (bornes et purge immédiate), puis persiste. Exception si hors bornes, sans modifier la configuration.
-    /// </summary>
-    public void SetBufferMinutes(int minutes)
-    {
-        _container.MakeRecorder().SetBufferMinutes(minutes);
-        Configuration.BufferMinutes = minutes;
-        Configuration.Save();
-    }
-
-    /// <summary>
-    /// Appelé après un démarrage réussi (fenêtre ou commande) : recharge la bibliothèque
-    /// et affiche le rappel de première scène s'il n'a jamais été fermé par le joueur.
-    /// </summary>
+    /// <summary>Recharge si nécessaire puis ouvre la fenêtre pour le rappel.</summary>
     private void NotifySceneStarted()
     {
         ReloadLibraryIfOpen();
-        if (!Configuration.ReminderSeen)
-            _mainWindow.ShowReminder();
+        if (_mainViewModel.ShowReminderIfNeeded())
+            _navigator.OpenMainWindow();
     }
 
-    /// <summary>Recharge la bibliothèque si la fenêtre est ouverte (commandes start/stop).</summary>
+    /// <summary>Recharge la bibliothèque si la fenêtre principale est ouverte.</summary>
     private void ReloadLibraryIfOpen()
     {
         if (_mainWindow.IsOpen)
-            _mainWindow.ReloadLibrary();
+            _libraryStore.Reload();
     }
 
     private void DrawUi()
     {
         _windowSystem.Draw();
-        // Draw() du dialogue de fichiers À CHAQUE image, même quand la fenêtre
-        // d'export est masquée pendant le choix du fichier.
+        // Draw() du dialogue à chaque image, même pendant le choix d'un fichier.
         _fileDialogManager.Draw();
     }
 
     private void ToggleMainUi() => _navigator.ToggleMainWindow();
 
-    /// <summary>OpenConfigUi / « /scenelog config » : ouvre la fenêtre sur les réglages.</summary>
     private void OpenSettings() => _navigator.OpenSettings();
 
-    /// <summary>Ouverture de la fenêtre principale après une erreur (sans la refermer).</summary>
     private void OpenMainWindow() => _navigator.OpenMainWindow();
 }

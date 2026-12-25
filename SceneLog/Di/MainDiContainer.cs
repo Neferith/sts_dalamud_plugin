@@ -54,6 +54,7 @@ public sealed class MainDiContainer : IPluginFactory, IViewModelFactory
     private IPauseSceneUseCase? _pauseScene;
     private IResumeSceneUseCase? _resumeScene;
     private IStopSceneUseCase? _stopScene;
+    private ISetBufferMinutesUseCase? _setBufferMinutes;
     private IListInterruptedScenesUseCase? _listInterruptedScenes;
     private IResumeInterruptedSceneUseCase? _resumeInterruptedScene;
     private IFinishInterruptedSceneUseCase? _finishInterruptedScene;
@@ -75,8 +76,12 @@ public sealed class MainDiContainer : IPluginFactory, IViewModelFactory
     private LibraryStore? _libraryStore;
     private ParticipantsViewModel? _participantsViewModel;
     private RecordingViewModel? _recordingViewModel;
+    private LibraryViewModel? _libraryViewModel;
+    private SettingsViewModel? _settingsViewModel;
+    private MainViewModel? _mainViewModel;
     private IExportFiles? _exportFiles;
     private ISettingsStore? _settingsStore;
+    private readonly string? _startupWarning;
 
     /// <summary>
     /// Initialise le conteneur. Crée explicitement l'enregistreur et le writer :
@@ -94,7 +99,8 @@ public sealed class MainDiContainer : IPluginFactory, IViewModelFactory
         IPluginLog log,
         IObjectTable objectTable,
         IPartyList partyList,
-        Configuration configuration)
+        Configuration configuration,
+        string? startupWarning = null)
     {
         _pluginInterface = pluginInterface;
         _chatGui = chatGui;
@@ -107,6 +113,7 @@ public sealed class MainDiContainer : IPluginFactory, IViewModelFactory
         _objectTable = objectTable;
         _partyList = partyList;
         _configuration = configuration;
+        _startupWarning = startupWarning;
 
         _recorder = new SceneRecorder(TimeProvider.System, configuration.GetClampedBufferMinutes());
         _writer = new SceneWriter(MakeRepository(), _recorder);
@@ -159,6 +166,10 @@ public sealed class MainDiContainer : IPluginFactory, IViewModelFactory
     /// <inheritdoc/>
     public IStopSceneUseCase MakeStopScene()
         => _stopScene ??= new StopSceneUseCase(MakeRecorder(), MakeWriter());
+
+    /// <inheritdoc/>
+    public ISetBufferMinutesUseCase MakeSetBufferMinutes()
+        => _setBufferMinutes ??= new SetBufferMinutesUseCase(MakeRecorder());
 
     /// <inheritdoc/>
     public IListInterruptedScenesUseCase MakeListInterruptedScenes()
@@ -274,6 +285,38 @@ public sealed class MainDiContainer : IPluginFactory, IViewModelFactory
             MakeGameContext(),
             MakeSettingsStore(),
             MakeWindowNavigator());
+
+    /// <inheritdoc/>
+    public LibraryViewModel MakeLibraryViewModel()
+        => _libraryViewModel ??= new LibraryViewModel(
+            MakeLibraryStore(),
+            MakeRenameScene(),
+            MakeDeleteScene(),
+            MakeRecorder(),
+            MakeUiOperations(),
+            MakeWindowNavigator(),
+            TimeProvider.System);
+
+    /// <inheritdoc/>
+    public SettingsViewModel MakeSettingsViewModel()
+        => _settingsViewModel ??= new SettingsViewModel(
+            MakeSettingsStore(),
+            MakeSetBufferMinutes());
+
+    /// <inheritdoc/>
+    public MainViewModel MakeMainViewModel()
+        => _mainViewModel ??= new MainViewModel(
+            MakePauseScene(),
+            MakeResumeScene(),
+            MakeStopScene(),
+            MakeRecordingViewModel(),
+            MakeLibraryStore(),
+            MakeUiOperations(),
+            MakeWriter(),
+            MakeSettingsStore(),
+            MakeWindowNavigator(),
+            TimeProvider.System,
+            _startupWarning);
 
     private IExportFiles MakeExportFiles()
         => _exportFiles ??= new LocalExportFiles();

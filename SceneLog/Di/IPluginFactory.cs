@@ -59,6 +59,9 @@ public interface IPluginFactory
     /// <summary>Arrêter la scène.</summary>
     IStopSceneUseCase MakeStopScene();
 
+    /// <summary>Appliquer la durée du tampon de messages récents.</summary>
+    ISetBufferMinutesUseCase MakeSetBufferMinutes();
+
     /// <summary>Lister les scènes interrompues.</summary>
     IListInterruptedScenesUseCase MakeListInterruptedScenes();
 
@@ -120,4 +123,13 @@ public interface IPluginFactory
 
     /// <summary>Formulaire et actions d'enregistrement, instance unique.</summary>
     RecordingViewModel MakeRecordingViewModel();
+
+    /// <summary>Bibliothèque affichée, instance unique.</summary>
+    LibraryViewModel MakeLibraryViewModel();
+
+    /// <summary>Réglages, instance unique.</summary>
+    SettingsViewModel MakeSettingsViewModel();
+
+    /// <summary>État commun de la fenêtre principale, instance unique.</summary>
+    MainViewModel MakeMainViewModel();
 }

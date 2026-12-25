@@ -88,6 +88,40 @@ public sealed class ParticipantsViewModelTests
     }
 
     [Fact]
+    public void PendantScene_Retrait_UseCaseAvecModeListeEtJoueurLocal()
+    {
+        var scene = ActiveScene(Alice, Bob);
+        scene.ParticipantMode = ParticipantMode.Selected;
+        Activate(scene);
+        var vm = CreateVm();
+        vm.Update();
+
+        vm.Remove(Alice);
+
+        var request = _updateSelection.Requests.Should().ContainSingle().Which;
+        request.Mode.Should().Be(ParticipantMode.Selected);
+        request.Participants.Should().ContainSingle().Which.Should().Be(Bob);
+        request.LocalPlayer.Should().Be(Local);
+    }
+
+    [Fact]
+    public void PendantScene_ChangementMode_UseCaseAvecModeListeEtJoueurLocal()
+    {
+        var scene = ActiveScene(Alice);
+        scene.ParticipantMode = ParticipantMode.Selected;
+        Activate(scene);
+        var vm = CreateVm();
+        vm.Update();
+
+        vm.SetMode(ParticipantMode.Everyone);
+
+        var request = _updateSelection.Requests.Should().ContainSingle().Which;
+        request.Mode.Should().Be(ParticipantMode.Everyone);
+        request.Participants.Should().ContainSingle().Which.Should().Be(Alice);
+        request.LocalPlayer.Should().Be(Local);
+    }
+
+    [Fact]
     public void TroisSources_RechercheSansAccents_EtPersonnesChoisiesAbsentes()
     {
         var chosen = new Speaker("Choisi", "Monde");

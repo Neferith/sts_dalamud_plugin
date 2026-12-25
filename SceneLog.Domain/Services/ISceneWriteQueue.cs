@@ -6,7 +6,7 @@ namespace SceneLog.Domain.Services;
 /// File d'écriture des scènes : métadonnées en attente et flush disque.
 /// Implémentée par le plugin (SceneWriter) ; le domain ne fait aucune I/O.
 /// </summary>
-public interface ISceneWriteQueue
+public interface ISceneWriteQueue : IWriteStatus
 {
     /// <summary>
     /// Met les métadonnées d'une scène en attente d'écriture. Seule la dernière
@@ -21,9 +21,6 @@ public interface ISceneWriteQueue
     /// Aucune I/O ne s'exécute sur le fil de l'appelant.
     /// </summary>
     Task FlushAsync();
-
-    /// <summary>Dernière erreur d'écriture rencontrée, null si le dernier cycle a réussi. Pour affichage.</summary>
-    string? LastError { get; }
 
     /// <summary>
     /// Supprime une scène : vérifie **dans le sémaphore du writer** qu'elle n'est ni

@@ -289,6 +289,28 @@ public sealed class SceneRecorderTests
     }
 
     [Fact]
+    public void PendingSceneIds_Distincts_PuisRetiresApresAcknowledgePending()
+    {
+        var (recorder, _) = MakeRecorder();
+        recorder.Start("Scène A", "Lieu A", includeRecentBuffer: false);
+        recorder.Capture(SceneChannel.Say, null, Alice, "A1");
+        recorder.Capture(SceneChannel.Say, null, Alice, "A2");
+        var sceneAId = recorder.CurrentScene!.Id;
+        recorder.Stop();
+        recorder.Start("Scène B", "Lieu B", includeRecentBuffer: false);
+        recorder.Capture(SceneChannel.Say, null, Bob, "B1");
+        var sceneBId = recorder.CurrentScene!.Id;
+
+        recorder.PendingSceneIds.Should().BeEquivalentTo(new[] { sceneAId, sceneBId });
+
+        recorder.AcknowledgePending(2);
+        recorder.PendingSceneIds.Should().ContainSingle().Which.Should().Be(sceneBId);
+
+        recorder.AcknowledgePending(1);
+        recorder.PendingSceneIds.Should().BeEmpty();
+    }
+
+    [Fact]
     public void ResumeInterrupted_DoesNotClearPendingEntries()
     {
         var (recorder, _) = MakeRecorder();

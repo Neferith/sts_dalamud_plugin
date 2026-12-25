@@ -48,6 +48,7 @@ public sealed class ViewModelArchitectureTests
             {
                 "ExportViewModel", "ExportSession", "SceneViewModel",
                 "LibraryStore", "RecordingViewModel", "ParticipantsViewModel",
+                "LibraryViewModel", "SettingsViewModel", "MainViewModel",
             });
     }
 
@@ -100,6 +101,60 @@ public sealed class ViewModelArchitectureTests
             {
                 foreach (var inner in WithGenericArguments(argument))
                     yield return inner;
+            }
+        }
+    }
+
+    private static Type[] LoadSceneLogTypes()
+    {
+        try
+        {
+            return typeof(SceneLog.Plugin).Assembly.GetTypes()
+                .Where(t => t.Namespace?.StartsWith("SceneLog", StringComparison.Ordinal) == true)
+                .ToArray();
+        }
+        catch (ReflectionTypeLoadException ex)
+        {
+            return ex.Types
+                .Where(t => t is not null
+                    && t.Namespace?.StartsWith("SceneLog", StringComparison.Ordinal) == true)
+                .Cast<Type>()
+                .ToArray();
+        }
+    }
+
+    [Fact]
+    public void AucuneClasseHorsPluginNUtiliseLeTypePluginDansSesChampsOuParametres()
+    {
+        foreach (var type in LoadSceneLogTypes().Where(t => t != typeof(SceneLog.Plugin)))
+        {
+            foreach (var field in type.GetFields(
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance |
+                BindingFlags.Static | BindingFlags.DeclaredOnly))
+            {
+                field.FieldType.Should().NotBe(typeof(SceneLog.Plugin),
+                    $"{type.FullName} ne doit pas avoir de champ Plugin");
+            }
+
+            foreach (var constructor in type.GetConstructors(
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
+            {
+                foreach (var parameter in constructor.GetParameters())
+                {
+                    parameter.ParameterType.Should().NotBe(typeof(SceneLog.Plugin),
+                        $"{type.FullName} ne doit pas recevoir Plugin dans son constructeur");
+                }
+            }
+
+            foreach (var method in type.GetMethods(
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance |
+                BindingFlags.Static | BindingFlags.DeclaredOnly))
+            {
+                foreach (var parameter in method.GetParameters())
+                {
+                    parameter.ParameterType.Should().NotBe(typeof(SceneLog.Plugin),
+                        $"{type.FullName}.{method.Name} ne doit pas recevoir Plugin");
+                }
             }
         }
     }
@@ -194,10 +249,17 @@ public sealed class ViewModelArchitectureTests
 
             var recording = container.MakeRecordingViewModel();
             recording.Should().BeSameAs(container.MakeRecordingViewModel());
+            container.MakeSetBufferMinutes().Should().BeSameAs(container.MakeSetBufferMinutes());
+            container.MakeLibraryViewModel().Should().BeSameAs(container.MakeLibraryViewModel());
+            container.MakeSettingsViewModel().Should().BeSameAs(container.MakeSettingsViewModel());
+            container.MakeMainViewModel().Should().BeSameAs(container.MakeMainViewModel());
 
             typeof(IDisposable).IsAssignableFrom(typeof(LibraryStore)).Should().BeFalse();
             typeof(IDisposable).IsAssignableFrom(typeof(ParticipantsViewModel)).Should().BeFalse();
             typeof(IDisposable).IsAssignableFrom(typeof(RecordingViewModel)).Should().BeTrue();
+            typeof(IDisposable).IsAssignableFrom(typeof(LibraryViewModel)).Should().BeFalse();
+            typeof(IDisposable).IsAssignableFrom(typeof(SettingsViewModel)).Should().BeFalse();
+            typeof(IDisposable).IsAssignableFrom(typeof(MainViewModel)).Should().BeFalse();
 
             recording.Dispose();
             container.MakeGameContext().Dispose();

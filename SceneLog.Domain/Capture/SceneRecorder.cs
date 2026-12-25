@@ -88,6 +88,15 @@ public sealed class SceneRecorder : IRecordingStatus
     }
 
     /// <summary>
+    /// Identifiants distincts des scènes ayant des entrées en attente. Seuls les
+    /// identifiants sont copiés sous le verrou, jamais les entrées.
+    /// </summary>
+    public IReadOnlySet<Guid> PendingSceneIds
+    {
+        get { lock (_lock) return _pending.Select(p => p.SceneId).ToHashSet(); }
+    }
+
+    /// <summary>
     /// Personnes ayant parlé hors sélection pendant la scène en cours (noms seulement,
     /// en mémoire, sans texte) : une personne une seule fois, de la plus récente à la
     /// plus ancienne, 50 au maximum. Vidée à l'arrêt et au démarrage. Une personne

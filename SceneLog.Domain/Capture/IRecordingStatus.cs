@@ -17,6 +17,9 @@ public interface IRecordingStatus : IActiveScene
     /// <summary>Nombre de messages actuellement dans le tampon.</summary>
     int BufferedCount { get; }
 
+    /// <summary>Scènes distinctes ayant des entrées en attente d'écriture.</summary>
+    IReadOnlySet<Guid> PendingSceneIds { get; }
+
     /// <summary>Personnes ayant parlé récemment dans le tampon.</summary>
     IReadOnlyList<Speaker> RecentBufferSpeakers { get; }
 
