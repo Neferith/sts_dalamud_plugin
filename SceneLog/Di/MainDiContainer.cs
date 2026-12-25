@@ -247,4 +247,18 @@ public sealed class MainDiContainer : IPluginFactory, IViewModelFactory
     /// <remarks>NOUVELLE instance à chaque appel : pas de ??= ici.</remarks>
     public ExportViewModel MakeExportViewModel(Guid sceneId, string title)
         => new(sceneId, title, MakePrepareSceneExport(), MakeExportSession(), MakeMainThread(), MakeLogger());
+
+    /// <inheritdoc/>
+    /// <remarks>NOUVELLE instance à chaque appel : pas de ??= ici.</remarks>
+    public SceneViewModel MakeSceneViewModel(Guid sceneId, string title)
+        => new(
+            sceneId,
+            title,
+            MakeSceneReader(),
+            MakeUpdateSceneReading(),
+            MakeRecorder(),
+            MakeWindowNavigator(),
+            MakeMainThread(),
+            MakeLogger(),
+            TimeProvider.System);
 }

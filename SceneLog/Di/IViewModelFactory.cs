@@ -14,4 +14,7 @@ public interface IViewModelFactory
 {
     /// <summary>Crée le view model d'export pour une scène.</summary>
     ExportViewModel MakeExportViewModel(Guid sceneId, string title);
+
+    /// <summary>Crée le view model de lecture pour une scène.</summary>
+    SceneViewModel MakeSceneViewModel(Guid sceneId, string title);
 }

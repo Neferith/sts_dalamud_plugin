@@ -9,7 +9,6 @@ using SceneLog.Chat;
 using SceneLog.Di;
 using SceneLog.Domain.Capture;
 using SceneLog.Domain.Models;
-using SceneLog.Domain.Reading;
 using SceneLog.Domain.Repositories;
 using SceneLog.Domain.Services;
 using SceneLog.Domain.UseCases;
@@ -113,10 +112,6 @@ public sealed class Plugin : IDalamudPlugin
     public IDeleteSceneUseCase DeleteScene => _container.MakeDeleteScene();
     /// <summary>Modifie le choix des participants de la scène en cours.</summary>
     public IUpdateSceneSelectionUseCase UpdateSceneSelection => _container.MakeUpdateSceneSelection();
-    /// <summary>Modifie les métadonnées de lecture d'une scène.</summary>
-    public IUpdateSceneReadingUseCase UpdateSceneReading => _container.MakeUpdateSceneReading();
-    /// <summary>Lecture partagée d'une scène : vue lecture et export.</summary>
-    public ISceneReader SceneReader => _container.MakeSceneReader();
 
     /// <summary>Lieu courant, lu sur le fil du jeu. Vide si introuvable, jamais d'exception.</summary>
     public string GetCurrentPlace() => _gameContext.GetCurrentPlace();
@@ -166,7 +161,7 @@ public sealed class Plugin : IDalamudPlugin
         _fileDialogManager = _container.MakeFileDialogManager();
 
         _mainWindow = new MainWindow(this);
-        _sceneWindow = new SceneWindow(this);
+        _sceneWindow = new SceneWindow(_container);
         _exportWindow = new ExportWindow(_container, _container.MakeExportSession(), _fileDialogManager);
         _navigator.Attach(_mainWindow, _sceneWindow, _exportWindow);
         _windowSystem.AddWindow(_mainWindow);
@@ -217,8 +212,8 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.OpenConfigUi -= OpenSettings;
         CommandManager.RemoveHandler(CmdMain);
         _windowSystem.RemoveAllWindows();
-        // Libère la fenêtre d'export (donc le view model de la scène ouverte),
-        // avant le writer.
+        // Libère les fenêtres et leurs view models avant le writer.
+        _sceneWindow.Dispose();
         _exportWindow.Dispose();
 
         // 3. Métadonnées de la scène active en file, avant la fermeture du writer.

@@ -8,7 +8,7 @@ namespace SceneLog.Domain.Capture;
 /// retirées par <see cref="AcknowledgePending"/> après écriture réussie.
 /// Tous les accès sont protégés par un seul verrou, sans I/O à l'intérieur.
 /// </summary>
-public sealed class SceneRecorder
+public sealed class SceneRecorder : IActiveScene
 {
     /// <summary>Nombre maximum de personnes dans la liste « ont parlé hors sélection ».</summary>
     private const int MaxOutOfSelection = 50;

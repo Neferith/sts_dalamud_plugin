@@ -36,6 +36,11 @@ Plugin indépendant de STSPlugin, hébergé dans la même solution.
 
 Envoi réseau (webhook, API STS), lien avec les fiches, réécriture par IA, interface en anglais, réorganisation manuelle des lignes, dépôt officiel Dalamud.
 
+### Améliorations futures
+
+- **Parenthèses simples étendues.** Les parenthèses simples sont du HRP : retirer tout groupe « ( … ) » fermé, où qu'il soit dans le message. « (BONJOUR) HELP » donne « HELP ». Étendre l'option existante `CleanSimpleParentheses`, toujours cochée par défaut, et renommer son libellé « Retirer le texte entre parenthèses ». Restent intacts : « (1/3) », « (suite) », les smileys et une parenthèse jamais refermée.
+- **Texte d'origine dans le menu du clic droit.** Ajouter « Afficher le texte d'origine » sur une ligne dont une partie a été retirée, par « ( ) » ou « (( )) ».
+
 ### Principes à ne jamais casser
 
 1. **100 % local.** Aucun `HttpClient`, aucun appel réseau.
@@ -865,6 +870,8 @@ LA FACTORY
   reçoivent dans leur constructeur.
 - L'état d'un view model n'est modifié que sur le fil du jeu. Un travail en
   arrière-plan revient par IMainThread.
+- Une fenêtre assemble des vues ; chaque vue reçoit son view model et garde son
+  propre état graphique. R4 et R5 suivront ce modèle.
 - Déplacer le code sans le réécrire. Comportement identique en jeu.
 - Aucun test existant supprimé ni affaibli.
 - Commentaires : expliquer POURQUOI quand ce n'est pas évident. Ne plus
@@ -1019,6 +1026,75 @@ pures rangées dans SceneLog.Windows (ExportWindowModel, MainWindowModel). Les
 déplacer pour qu'un view model ne dépende plus du dossier des fenêtres, avec un
 test d'architecture (étendre la réflexion : aucun type de SceneLog.ViewModels ne
 référence SceneLog.Windows).
+
+### E. R3.1 : view model de la lecture
+
+Même modèle que l'export. Comportement identique en jeu, sauf la conservation du
+brouillon d'alias décrite plus bas. R3.2 découpera ensuite les vues ; il ne fait pas
+partie de R3.1.
+
+NE PAS MODIFIER : SceneViewCoordinator, SceneSnapshotReader,
+UpdateSceneReadingUseCase, SceneReading, SceneReadingModifiers et SceneRowText.
+On déplace leur utilisation, pas leur logique.
+
+**SceneViewModel** (SceneLog/ViewModels/) — une NOUVELLE instance par scène via
+IViewModelFactory.MakeSceneViewModel(Guid sceneId, string title). Aucune session :
+rien ne survit d'une scène à l'autre. Constructeur : sceneId, titre, ISceneReader,
+IUpdateSceneReadingUseCase, IActiveScene, IWindowNavigator, IMainThread,
+ISceneLogLogger, TimeProvider. IActiveScene est une nouvelle interface du Domain,
+avec la seule propriété ActiveSceneId, implémentée par SceneRecorder.
+
+Le view model contient son SceneViewCoordinator et reprend StartLoad,
+TryApplyLoadError, StartRecalc et RunModification, ainsi que le filtre et son cache,
+le remplaceur d'alias, les canaux présents et les brouillons d'alias. État exposé :
+Title et Subtitle (alias appliqués), IsCurrentScene, Scene, VisibleRows, RowsVersion,
+HiddenCount, PresentChannels, IgnoredLines, LoadError, ModificationError, IsLoading
+(chargement OU recalcul), IsBusy, SearchQuery, ShowHidden, ScrollToBottomRequested.
+Actions : Start, Update, HideLines, ShowLines, ResetLines, SetPersonVisible,
+SetChannelVisible, SetKeepRolls, SetCleanSimpleParentheses, SaveAlias, OpenExport,
+FormatRow, AcknowledgeScroll, Dispose. Start lance le premier chargement ; rien ne
+démarre dans le constructeur. Update est appelé à chaque image : fin de scène,
+rafraîchissement final, rafraîchissement d'une seconde au plus, avec l'heure fournie
+par TimeProvider. Dispose ignore toute action postée ensuite ; une modification déjà
+lancée va quand même jusqu'au disque.
+
+**SceneWindow** — constructeur : IViewModelFactory seulement. Plus de Plugin,
+Plugin.Framework, Plugin.Log, Task.Run ni use case. OpenScene libère l'ancien view
+model, en crée un, le démarre et ouvre la fenêtre. L'état purement graphique
+(panneau, menu, popup de renommage, cache des hauteurs, première descente en bas)
+est regroupé dans UNE classe privée recréée à chaque OpenScene. La première descente
+est initialisée avec IsCurrentScene. Le menu garde les Ids et le locuteur du clic.
+Fermer la fenêtre ne libère pas le view model ; la fenêtre est IDisposable et Plugin
+la libère avant le writer.
+
+**SUIVI DU BAS INCHANGÉ** — le chargement mémorise la demande, le recalcul APPLIQUÉ
+lève ScrollToBottomRequested, la vue décide (joueur déjà en bas ou première
+ouverture) puis appelle AcknowledgeScroll. La demande n'est consommée que si des
+lignes ont été dessinées.
+
+**SEUL CHANGEMENT VOULU : brouillon d'alias** — dans le panneau, le brouillon n'est
+plus supprimé avant l'enregistrement : il est conservé jusqu'au succès, y compris en
+cas d'échec. Échap restaure toujours l'alias enregistré. Une valeur inchangée
+supprime le brouillon sans rien lancer.
+
+**PLUGIN** — SceneReader et UpdateSceneReading sont retirés des accès provisoires.
+OpenSceneReader et OpenSceneExport restent, MainWindow s'en sert encore.
+
+**TESTS R3.1** — faux lecteur et faux use case contrôlables, FakeMainThread et
+FakeTimeProvider : rien avant Start ; chargement/recalcul puis lignes visibles et
+IsLoading jusqu'à la fin du recalcul ; scène en cours (pas de rafraîchissement avant
+une seconde, un seul à la fois, aucun pour une scène terminée) ; fin de scène pendant
+un chargement ; ScrollToBottomRequested levé par le recalcul seulement, jamais par une
+modification, gardé tant qu'il n'est pas acquitté ; modification pendant un
+chargement sans perte ; succès/échec de modification et erreurs séparées ; brouillon
+d'alias conservé après échec, retiré après succès, valeur identique sans lancement ;
+filtre sur le texte affiché alias compris et lignes masquées ; scène supprimée ;
+exceptions de lecture et de recalcul ; arrivées après Dispose ignorées avec
+modification tout de même exécutée ; deux scènes sans fuite de recherche ou de
+brouillons ; architecture étendue à SceneViewModel ; deux instances différentes par
+la factory.
+
+`refactor(scenelog): add scene view model`
 
 ### Lot 9 — Publication
 

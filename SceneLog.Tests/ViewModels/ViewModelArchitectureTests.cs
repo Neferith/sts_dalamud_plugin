@@ -10,7 +10,7 @@ namespace SceneLog.Tests.ViewModels;
 /// <summary>
 /// Architecture des view models : aucun constructeur, champ ou membre public de
 /// SceneLog.ViewModels n'utilise un type Dalamud (test par réflexion), et
-/// MakeExportViewModel renvoie une NOUVELLE instance à chaque appel.
+/// MakeExportViewModel et MakeSceneViewModel renvoient une NOUVELLE instance à chaque appel.
 /// </summary>
 public sealed class ViewModelArchitectureTests
 {
@@ -43,7 +43,7 @@ public sealed class ViewModelArchitectureTests
         // Garde-fou : si le namespace était vide ou renommé, le test ne doit pas
         // passer silencieusement.
         ViewModelTypes.Select(t => t.Name).Should().Contain(
-            new[] { "ExportViewModel", "ExportSession" });
+            new[] { "ExportViewModel", "ExportSession", "SceneViewModel" });
     }
 
     [Fact]
@@ -144,6 +144,31 @@ public sealed class ViewModelArchitectureTests
         finally
         {
             // Le writer lance sa boucle d'écriture dans son constructeur.
+            container.MakeWriter().Dispose();
+        }
+    }
+
+    [Fact]
+    public void MakeSceneViewModel_RetourneDeuxInstancesDifferentes()
+    {
+        var pluginInterface = DispatchProxy.Create<IDalamudPluginInterface, StubDalamudProxy>();
+        var container = new MainDiContainer(
+            pluginInterface,
+            null!, null!, null!, null!, null!, null!, null!, null!, null!,
+            new Configuration());
+        try
+        {
+            var vm1 = container.MakeSceneViewModel(Guid.NewGuid(), "Scène A");
+            var vm2 = container.MakeSceneViewModel(Guid.NewGuid(), "Scène B");
+
+            vm1.Should().NotBeNull();
+            vm2.Should().NotBeNull();
+            vm1.Should().NotBeSameAs(vm2, "une NOUVELLE instance à chaque appel (pas de ??= ici)");
+            vm1.Dispose();
+            vm2.Dispose();
+        }
+        finally
+        {
             container.MakeWriter().Dispose();
         }
     }

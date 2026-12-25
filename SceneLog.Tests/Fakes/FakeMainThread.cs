@@ -38,6 +38,16 @@ public sealed class FakeMainThread : IMainThread
             "une action isolée ne garantit pas que les autres sont arrivées du pool de threads");
     }
 
+    /// <summary>Exécute une seule action en attente, dans l'ordre. Utile quand l'action
+    /// lance elle-même un travail dont la continuation ne doit pas être pompée tout de suite.</summary>
+    public bool PumpSingle()
+    {
+        if (!_pending.TryDequeue(out var action))
+            return false;
+        action();
+        return true;
+    }
+
     /// <summary>Exécute toutes les actions en attente, dans l'ordre.</summary>
     public void Pump()
     {
