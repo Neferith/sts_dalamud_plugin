@@ -62,6 +62,7 @@ public sealed class UiOperationsTests
         _failedCount.Should().Be(1);
         onSuccess.Should().BeFalse();
         _logger.Warnings.Should().ContainSingle(w => w.Contains("boom synchrone"));
+        _logger.Errors.Should().BeEmpty("un refus normal ne doit pas être journalisé comme une erreur");
     }
 
     [Fact]
@@ -130,7 +131,31 @@ public sealed class UiOperationsTests
         _operations.LastError.Should().Be("Cette scène est en cours.");
         _operations.LastError.Should().NotContain(sceneId.ToString());
 
-        // Dans le log : l'identifiant de la scène.
+        // Dans le log : l'identifiant de la scène, en avertissement et non en erreur.
         _logger.Warnings.Should().ContainSingle(w => w.Contains(sceneId.ToString()));
+        _logger.Errors.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task InvalidDataExceptionAvecCause_ExceptionCompleteDansLeLogPasALecran()
+    {
+        var sceneId = Guid.NewGuid();
+        var cause = new IOException("détail technique");
+        var exception = SceneLog.Domain.Models.SceneException.WithSceneId(
+            new InvalidDataException("SceneLog : scene.json illisible.", cause),
+            sceneId);
+        exception.Should().BeOfType<InvalidDataException>();
+
+        _operations.Run(() => Task.FromException(exception));
+        await _mainThread.WaitForPostsAsync(1);
+        _mainThread.Pump();
+
+        _operations.LastError.Should().Be("SceneLog : scene.json illisible.");
+        _operations.LastError.Should().NotContain(sceneId.ToString()).And.NotContain("détail technique");
+        _logger.Warnings.Should().BeEmpty();
+        var error = _logger.Errors.Should().ContainSingle().Which;
+        error.Exception.Should().BeSameAs(exception);
+        error.Exception.InnerException.Should().BeSameAs(cause);
+        error.Message.Should().Contain(sceneId.ToString());
     }
 }

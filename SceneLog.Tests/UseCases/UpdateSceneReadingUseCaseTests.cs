@@ -117,7 +117,7 @@ public sealed class UpdateSceneReadingUseCaseTests
         using var temp = new TempDirectory();
         var repo = new FileSceneRepository(temp.Path);
         var recorder = MakeRecorder();
-        using var writer = new SceneWriter(repo, recorder, TimeSpan.FromHours(1));
+        using var writer = new SceneWriter(repo, recorder, new FakeSceneLogLogger(), TimeSpan.FromHours(1));
         var useCase = new UpdateSceneReadingUseCase(repo, writer, recorder);
 
         // Scène démarrée puis arrêtée (« tout juste arrêtée »), avec une entrée.
@@ -149,7 +149,7 @@ public sealed class UpdateSceneReadingUseCaseTests
         var id = Guid.NewGuid();
         var repo = new SlowCopyRepository(MakeScene(id, SceneStatus.Finished), TimeSpan.FromMilliseconds(50));
         var recorder = MakeRecorder();
-        using var writer = new SceneWriter(repo, recorder, TimeSpan.FromHours(1));
+        using var writer = new SceneWriter(repo, recorder, new FakeSceneLogLogger(), TimeSpan.FromHours(1));
         var useCase = new UpdateSceneReadingUseCase(repo, writer, recorder);
 
         // Deux clics rapides : sans sérialisation, les deux lectures liraient le même

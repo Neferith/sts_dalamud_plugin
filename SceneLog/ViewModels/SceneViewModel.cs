@@ -293,6 +293,9 @@ public sealed class SceneViewModel : IDisposable
     /// </summary>
     public void Dispose() => _disposed = true;
 
+    private static string SceneSuffix(Exception ex)
+        => SceneException.GetSceneId(ex) is { } sceneId ? $" (scène {sceneId})" : string.Empty;
+
     private void StartLoad(bool incremental, bool followBottom)
     {
         if (_disposed)
@@ -312,7 +315,7 @@ public sealed class SceneViewModel : IDisposable
             }
             catch (Exception ex)
             {
-                _logger.Error(ex, "[SceneLog] Échec du chargement de la vue lecture (textes des messages non journalisés).");
+                _logger.Error(ex, $"[SceneLog] Échec du chargement de la vue lecture (textes des messages non journalisés){SceneSuffix(ex)}.");
                 _mainThread.Post(() => TryApplyLoadError(ticket, ex.Message));
             }
         });
@@ -384,7 +387,7 @@ public sealed class SceneViewModel : IDisposable
             }
             catch (Exception ex)
             {
-                _logger.Error(ex, "[SceneLog] Échec du recalcul de la vue lecture (textes des messages non journalisés).");
+                _logger.Error(ex, $"[SceneLog] Échec du recalcul de la vue lecture (textes des messages non journalisés){SceneSuffix(ex)}.");
                 _mainThread.Post(() => ApplyRecalcError(request, ex));
             }
         });
@@ -436,7 +439,7 @@ public sealed class SceneViewModel : IDisposable
             }
             catch (Exception ex)
             {
-                _logger.Error(ex, "[SceneLog] Échec d'une modification de lecture (textes des messages non journalisés).");
+                _logger.Error(ex, $"[SceneLog] Échec d'une modification de lecture (textes des messages non journalisés){SceneSuffix(ex)}.");
                 _mainThread.Post(() => ApplyModificationError(modVersion, ex));
             }
         });

@@ -7,7 +7,6 @@ using SceneLog.Resources;
 using SceneLog.Services;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace SceneLog.ViewModels;
 
@@ -84,9 +83,6 @@ public sealed class LibraryViewModel
             return _filtered;
         }
     }
-
-    /// <summary>Scènes lisibles courantes, notamment pour le texte de confirmation.</summary>
-    public IReadOnlyList<Scene> Scenes => _libraryStore.Scenes;
 
     /// <summary>Dossiers dont le scene.json est illisible.</summary>
     public IReadOnlyList<UnreadableScene> Unreadable => _libraryStore.Unreadable;

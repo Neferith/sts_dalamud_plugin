@@ -248,8 +248,10 @@ public sealed class FileSceneRepositoryTests
 
         var act = () => repo.LoadSceneAsync(id);
 
-        (await act.Should().ThrowAsync<InvalidDataException>())
-            .Which.Message.Should().Contain(id.ToString());
+        var exception = (await act.Should().ThrowAsync<InvalidDataException>()).Which;
+        exception.Message.Should().NotContain(id.ToString());
+        exception.Should().BeOfType<InvalidDataException>();
+        SceneException.GetSceneId(exception).Should().Be(id);
     }
 
     [Fact]
@@ -283,6 +285,57 @@ public sealed class FileSceneRepositoryTests
 
         library.Scenes.Should().ContainSingle().Which.Id.Should().Be(valid.Id);
         library.Unreadable.Should().ContainSingle().Which.SceneId.Should().Be(corruptId);
+        library.Unreadable.Should().ContainSingle().Which.Error.Should().NotContain(corruptId.ToString());
+    }
+
+    [Fact]
+    public async Task ListScenes_DossierIllisible_TroisChargementsUneSeuleErreurComplete()
+    {
+        using var temp = new TempDirectory();
+        var logger = new FakeSceneLogLogger();
+        var repo = new FileSceneRepository(temp.Path, logger: logger);
+        var id = Guid.NewGuid();
+        Directory.CreateDirectory(temp.SceneDir(id));
+        await File.WriteAllTextAsync(Path.Combine(temp.SceneDir(id), "scene.json"), "corrompu");
+
+        for (var load = 0; load < 3; load++)
+        {
+            var library = await repo.ListScenesAsync();
+            library.Unreadable.Should().ContainSingle().Which.SceneId.Should().Be(id);
+        }
+
+        logger.Warnings.Should().BeEmpty();
+        var error = logger.Errors.Should().ContainSingle().Which;
+        error.Message.Should().Contain(id.ToString());
+        error.Exception.Should().BeOfType<InvalidDataException>()
+            .Which.InnerException.Should().BeOfType<System.Text.Json.JsonException>();
+    }
+
+    [Fact]
+    public async Task ListScenes_DossierRedevenuLisiblePuisIllisible_EstJournaliseANouveau()
+    {
+        using var temp = new TempDirectory();
+        var logger = new FakeSceneLogLogger();
+        var repo = new FileSceneRepository(temp.Path, logger: logger);
+        var id = Guid.NewGuid();
+        var scenePath = Path.Combine(temp.SceneDir(id), "scene.json");
+        Directory.CreateDirectory(temp.SceneDir(id));
+        await File.WriteAllTextAsync(scenePath, "corrompu");
+        await repo.ListScenesAsync();
+        logger.Errors.Should().ContainSingle();
+
+        await repo.SaveSceneAsync(MakeScene(id));
+        var readable = await repo.ListScenesAsync();
+        readable.Scenes.Should().ContainSingle().Which.Id.Should().Be(id);
+        readable.Unreadable.Should().BeEmpty();
+        logger.Errors.Should().ContainSingle();
+
+        await File.WriteAllTextAsync(scenePath, "de nouveau corrompu");
+        var unreadable = await repo.ListScenesAsync();
+
+        unreadable.Unreadable.Should().ContainSingle().Which.SceneId.Should().Be(id);
+        logger.Errors.Should().HaveCount(2);
+        logger.Errors.Should().OnlyContain(e => e.Message.Contains(id.ToString()));
     }
 
     [Fact]
@@ -497,8 +550,10 @@ public sealed class FileSceneRepositoryTests
 
         var act = () => repo.LoadSceneAsync(id);
 
-        (await act.Should().ThrowAsync<InvalidDataException>())
-            .Which.Message.Should().Contain(id.ToString());
+        var exception = (await act.Should().ThrowAsync<InvalidDataException>()).Which;
+        exception.Message.Should().NotContain(id.ToString());
+        exception.Should().BeOfType<InvalidDataException>();
+        SceneException.GetSceneId(exception).Should().Be(id);
     }
 
     [Fact]
@@ -514,6 +569,7 @@ public sealed class FileSceneRepositoryTests
 
         library.Scenes.Should().BeEmpty();
         library.Unreadable.Should().ContainSingle().Which.SceneId.Should().Be(id);
+        library.Unreadable.Should().ContainSingle().Which.Error.Should().NotContain(id.ToString());
     }
 
     // ---------------------------------------------------------------- Dernière ligne sans \n
@@ -604,7 +660,10 @@ public sealed class FileSceneRepositoryTests
 
         var act = () => repo.LoadSceneAsync(folderId);
 
-        await act.Should().ThrowAsync<InvalidDataException>();
+        var exception = (await act.Should().ThrowAsync<InvalidDataException>()).Which;
+        exception.Message.Should().NotContain(folderId.ToString()).And.NotContain(otherId.ToString());
+        exception.Should().BeOfType<InvalidDataException>();
+        SceneException.GetSceneId(exception).Should().Be(folderId);
     }
 
     [Fact]
@@ -618,7 +677,10 @@ public sealed class FileSceneRepositoryTests
 
         var act = () => repo.LoadSceneAsync(scene.Id);
 
-        await act.Should().ThrowAsync<InvalidDataException>();
+        var exception = (await act.Should().ThrowAsync<InvalidDataException>()).Which;
+        exception.Message.Should().NotContain(scene.Id.ToString());
+        exception.Should().BeOfType<InvalidDataException>();
+        SceneException.GetSceneId(exception).Should().Be(scene.Id);
     }
 
     [Fact]

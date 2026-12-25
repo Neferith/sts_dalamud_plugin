@@ -8,7 +8,6 @@ using SceneLog.Resources;
 using SceneLog.ViewModels;
 using System;
 using System.Numerics;
-using System.Linq;
 
 namespace SceneLog.Windows;
 
@@ -28,6 +27,7 @@ internal sealed class LibraryView
     private string _renamePlace = string.Empty;
     private Scene? _deleteRequested;
     private Guid? _deleteConfirmId;
+    private string _deleteConfirmTitle = string.Empty;
     private bool _deleteModalOpen;
 
     /// <summary>Initialise la vue avec son view model.</summary>
@@ -117,7 +117,7 @@ internal sealed class LibraryView
             if (ImGui.BeginChild("##unreadable_list", new Vector2(0, unreadableRows * lineHeight), false))
             {
                 foreach (var unreadable in _vm.Unreadable)
-                    ImGui.TextUnformatted($"{unreadable.SceneId} : {unreadable.Error}");
+                    ImGui.TextUnformatted($"Dossier {unreadable.SceneId} : {unreadable.Error}");
             }
             ImGui.EndChild();
         }
@@ -230,6 +230,7 @@ internal sealed class LibraryView
         {
             _deleteRequested = null;
             _deleteConfirmId = deleteReq.Id;
+            _deleteConfirmTitle = deleteReq.Title;
             _deleteModalOpen = true;
             ImGui.OpenPopup(Strings.DeleteConfirmTitle);
         }
@@ -283,8 +284,7 @@ internal sealed class LibraryView
 
         if (ImGui.BeginPopupModal(Strings.DeleteConfirmTitle, ref _deleteModalOpen, ImGuiWindowFlags.AlwaysAutoResize))
         {
-            var title = _vm.Scenes.FirstOrDefault(s => s.Id == deleteId)?.Title ?? deleteId.ToString();
-            ImGui.TextWrapped(string.Format(Strings.DeleteConfirmText, title));
+            ImGui.TextWrapped(string.Format(Strings.DeleteConfirmText, _deleteConfirmTitle));
 
             UiTheme.DisabledButton(Strings.ConfirmButton, busy, () =>
             {

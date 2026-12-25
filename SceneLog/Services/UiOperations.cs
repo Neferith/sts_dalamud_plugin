@@ -1,4 +1,4 @@
-using SceneLog.Domain.UseCases;
+using SceneLog.Domain.Models;
 using SceneLog.Platform;
 using System;
 using System.Threading.Tasks;
@@ -83,10 +83,13 @@ public sealed class UiOperations : IUiOperations
     {
         LastError = ex.Message;
         // L'identifiant de la scène reste dans le log, jamais affiché au joueur.
-        if (ex is SceneRefusedException refused)
-            _logger.Warning($"[SceneLog] {ex.Message} (scène {refused.SceneId})");
+        var logMessage = SceneException.GetSceneId(ex) is { } sceneId
+            ? $"[SceneLog] {ex.Message} (scène {sceneId})"
+            : $"[SceneLog] {ex.Message}";
+        if (ex is InvalidOperationException)
+            _logger.Warning(logMessage);
         else
-            _logger.Warning($"[SceneLog] {ex.Message}");
+            _logger.Error(ex, logMessage);
         Failed?.Invoke();
     }
 }

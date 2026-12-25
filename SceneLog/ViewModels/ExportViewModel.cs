@@ -1,4 +1,5 @@
 using SceneLog.Domain.Export;
+using SceneLog.Domain.Models;
 using SceneLog.Platform;
 using SceneLog.Resources;
 using SceneLog.Windows;
@@ -203,8 +204,11 @@ public sealed class ExportViewModel : IDisposable
             }
             catch (Exception ex)
             {
-                // Jamais le contenu dans le log.
-                _logger.Error(ex, "[SceneLog] Échec de la génération d'un export (contenu non journalisé).");
+                // Jamais le contenu dans le log ; seul l'identifiant technique est ajouté.
+                var sceneSuffix = SceneException.GetSceneId(ex) is { } sceneId
+                    ? $" (scène {sceneId})"
+                    : string.Empty;
+                _logger.Error(ex, $"[SceneLog] Échec de la génération d'un export (contenu non journalisé){sceneSuffix}.");
                 _mainThread.Post(() => ApplyError(version, ex));
             }
         });

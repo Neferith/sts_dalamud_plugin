@@ -21,8 +21,11 @@ public sealed class SceneWriterTests
     }
 
     /// <summary>Writer dont la boucle périodique est neutralisée (intervalle d'1 h) : les tests pilotent via FlushAsync.</summary>
-    private static SceneWriter MakeWriter(SceneLog.Domain.Repositories.ISceneRepository repo, SceneRecorder recorder)
-        => new(repo, recorder, flushInterval: TimeSpan.FromHours(1));
+    private static SceneWriter MakeWriter(
+        SceneLog.Domain.Repositories.ISceneRepository repo,
+        SceneRecorder recorder,
+        FakeSceneLogLogger? logger = null)
+        => new(repo, recorder, logger ?? new FakeSceneLogLogger(), flushInterval: TimeSpan.FromHours(1));
 
     [Fact]
     public async Task Flush_WritesEntriesPerScene_AndAcknowledges()
@@ -160,12 +163,53 @@ public sealed class SceneWriterTests
     }
 
     [Fact]
+    public async Task Flush_Outage_LogsOncePerOutage_HidesIdAndClearsAfterSuccess()
+    {
+        const string playerMessage = "Impossible d'écrire la scène sur le disque. Nouvel essai automatique.";
+        var firstFailure = new IOException("détail disque");
+        var repo = new RecordingSceneRepository { AppendFailure = firstFailure };
+        var logger = new FakeSceneLogLogger();
+        var (recorder, _) = MakeRecorder();
+        using var writer = MakeWriter(repo, recorder, logger);
+        recorder.Start("A", "Lieu", includeRecentBuffer: false);
+        recorder.Capture(SceneChannel.Say, null, Alice, "texte confidentiel");
+        var sceneId = recorder.CurrentScene!.Id;
+
+        await writer.FlushAsync();
+        await writer.FlushAsync();
+        await writer.FlushAsync();
+
+        writer.LastError.Should().Be(playerMessage);
+        writer.LastError.Should().NotContain(sceneId.ToString());
+        recorder.PendingCount.Should().Be(1, "les messages restent en file pour les retries");
+        var firstLog = logger.Errors.Should().ContainSingle().Which;
+        firstLog.Message.Should().Contain(sceneId.ToString());
+        firstLog.Message.Should().NotContain("texte confidentiel");
+        firstLog.Exception.Should().BeSameAs(firstFailure);
+
+        repo.AppendFailure = null;
+        await writer.FlushAsync();
+
+        writer.LastError.Should().BeNull();
+        recorder.PendingCount.Should().Be(0);
+
+        repo.AppendFailure = new IOException("nouvelle panne");
+        recorder.Capture(SceneChannel.Say, null, Alice, "autre texte");
+        await writer.FlushAsync();
+
+        logger.Errors.Should().HaveCount(2);
+        logger.Errors[1].Message.Should().Contain(sceneId.ToString());
+        writer.LastError.Should().Be(playerMessage);
+    }
+
+    [Fact]
     public async Task Flush_MetadataFailure_KeepsScenePending_PreservesFinishedAndEndedAt()
     {
         using var temp = new TempDirectory();
         var repo = new FileSceneRepository(temp.Path);
         var (recorder, clock) = MakeRecorder();
-        using var writer = MakeWriter(repo, recorder);
+        var logger = new FakeSceneLogLogger();
+        using var writer = MakeWriter(repo, recorder, logger);
 
         recorder.Start("A", "Lieu", includeRecentBuffer: false);
         recorder.Capture(SceneChannel.Say, null, Alice, "A1");
@@ -189,7 +233,9 @@ public sealed class SceneWriterTests
 
         await writer.FlushAsync();
 
-        writer.LastError.Should().NotBeNull();
+        writer.LastError.Should().Be("Impossible d'écrire la scène sur le disque. Nouvel essai automatique.");
+        writer.LastError.Should().NotContain(sceneAId.ToString());
+        logger.Errors.Should().ContainSingle().Which.Message.Should().Contain(sceneAId.ToString());
 
         lockStream.Dispose();
         await writer.FlushAsync(); // nouvel essai
@@ -251,7 +297,7 @@ public sealed class SceneWriterTests
         using var temp = new TempDirectory();
         var repo = new FileSceneRepository(temp.Path);
         var (recorder, _) = MakeRecorder();
-        using var writer = new SceneWriter(repo, recorder, flushInterval: TimeSpan.FromMilliseconds(50));
+        using var writer = new SceneWriter(repo, recorder, new FakeSceneLogLogger(), flushInterval: TimeSpan.FromMilliseconds(50));
 
         recorder.Start("A", "Lieu", includeRecentBuffer: false);
         recorder.Capture(SceneChannel.Say, null, Alice, "A1");
@@ -316,7 +362,7 @@ public sealed class SceneWriterTests
 
         // Appel direct du writer, sans use case : les vérifications sont DANS le writer.
         var act = () => writer.DeleteSceneAsync(activeId);
-        var refusal = (await act.Should().ThrowAsync<InvalidOperationException>()).Which;
+        var refusal = (await act.Should().ThrowAsync<SceneLog.Domain.UseCases.SceneRefusedException>()).Which;
         refusal.Message.Should().NotContain(activeId.ToString());
     }
 
@@ -334,7 +380,7 @@ public sealed class SceneWriterTests
         recorder.Stop(); // entrées toujours en attente (aucun flush)
 
         var act = () => writer.DeleteSceneAsync(id);
-        var refusal = (await act.Should().ThrowAsync<InvalidOperationException>()).Which;
+        var refusal = (await act.Should().ThrowAsync<SceneLog.Domain.UseCases.SceneRefusedException>()).Which;
         refusal.Message.Should().NotContain(id.ToString());
     }
 

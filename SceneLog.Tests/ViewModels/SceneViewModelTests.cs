@@ -312,6 +312,29 @@ public sealed class SceneViewModelTests
     }
 
     [Fact]
+    public async Task ExceptionModificationAvecSceneId_MessageSansIdEtLogAvecId()
+    {
+        _f.Active.ActiveSceneId = null;
+        var vm = _f.CreateVm();
+        vm.Start();
+        await _f.Reader.WaitForCallsAsync(1);
+        await _f.LoadInitialAsync(vm);
+        var exception = SceneException.WithSceneId(
+            new InvalidDataException("modification impossible."), _f.SceneId);
+
+        vm.SetKeepRolls(false);
+        await _f.Updates.WaitForCallsAsync(1);
+        _f.Updates.Fail(0, exception);
+        await _f.PumpUntilAsync(() => !vm.IsBusy);
+
+        vm.ModificationError.Should().Be("modification impossible.");
+        vm.ModificationError.Should().NotContain(_f.SceneId.ToString());
+        var log = _f.Logger.Errors.Should().ContainSingle().Which;
+        log.Message.Should().Contain(_f.SceneId.ToString());
+        log.Exception.Should().BeSameAs(exception);
+    }
+
+    [Fact]
     public async Task Alias_BrouillonGardeApresEchec_RetireApresSucces()
     {
         _f.Active.ActiveSceneId = null;
@@ -462,6 +485,25 @@ public sealed class SceneViewModelTests
 
         vm.LoadError.Should().Be("journal illisible");
         _f.Logger.Errors.Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ExceptionLectureAvecSceneId_MessageSansIdEtLogAvecId()
+    {
+        var exception = SceneException.WithSceneId(
+            new InvalidDataException("journal illisible."), _f.SceneId);
+        var vm = _f.CreateVm();
+        vm.Start();
+        await _f.Reader.WaitForCallsAsync(1);
+
+        _f.Reader.Fail(0, exception);
+        await _f.PumpUntilAsync(() => !vm.IsLoading);
+
+        vm.LoadError.Should().Be("journal illisible.");
+        vm.LoadError.Should().NotContain(_f.SceneId.ToString());
+        var log = _f.Logger.Errors.Should().ContainSingle().Which;
+        log.Message.Should().Contain(_f.SceneId.ToString());
+        log.Exception.Should().BeSameAs(exception);
     }
 
     [Fact]

@@ -8,6 +8,7 @@ using SceneLog.Domain.Models;
 using SceneLog.Domain.Repositories;
 using SceneLog.Domain.Services;
 using SceneLog.Domain.UseCases;
+using SceneLog.Platform;
 
 namespace SceneLog.Services;
 
@@ -23,9 +24,11 @@ public sealed class SceneWriter : ISceneWriteQueue, IDisposable
 {
     private static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan DisposeTimeout = TimeSpan.FromSeconds(3);
+    private const string PlayerError = "Impossible d'écrire la scène sur le disque. Nouvel essai automatique.";
 
     private readonly ISceneRepository _repository;
     private readonly SceneRecorder _recorder;
+    private readonly ISceneLogLogger _logger;
     private readonly TimeSpan _interval;
     private readonly SemaphoreSlim _semaphore = new(1, 1);
     private readonly CancellationTokenSource _cts = new();
@@ -37,11 +40,17 @@ public sealed class SceneWriter : ISceneWriteQueue, IDisposable
     /// <summary>Initialise le writer et démarre la boucle périodique.</summary>
     /// <param name="repository">Stockage des scènes.</param>
     /// <param name="recorder">Enregistreur dont la file d'écriture est puisée.</param>
+    /// <param name="logger">Journal recevant le détail technique et l'identifiant.</param>
     /// <param name="flushInterval">Intervalle entre deux cycles (2 s par défaut).</param>
-    public SceneWriter(ISceneRepository repository, SceneRecorder recorder, TimeSpan? flushInterval = null)
+    public SceneWriter(
+        ISceneRepository repository,
+        SceneRecorder recorder,
+        ISceneLogLogger logger,
+        TimeSpan? flushInterval = null)
     {
         _repository = repository;
         _recorder = recorder;
+        _logger = logger;
         _interval = flushInterval ?? DefaultInterval;
         _loop = Task.Run(() => LoopAsync(_cts.Token));
     }
@@ -149,7 +158,7 @@ public sealed class SceneWriter : ISceneWriteQueue, IDisposable
             var entriesOk = await WritePendingEntriesAsync();
             var scenesOk = await WritePendingScenesAsync();
             if (entriesOk && scenesOk)
-                SetError(null);
+                ClearError();
         }
         finally
         {
@@ -181,7 +190,7 @@ public sealed class SceneWriter : ISceneWriteQueue, IDisposable
             {
                 // Les entrées restent en file : nouvel essai au cycle suivant.
                 // On s'arrête ici : AcknowledgePending retire toujours les premières.
-                SetError($"Échec d'écriture des entrées de la scène {sceneId} : {ex.Message}");
+                ReportError(sceneId, ex);
                 return false;
             }
 
@@ -227,7 +236,7 @@ public sealed class SceneWriter : ISceneWriteQueue, IDisposable
             }
             catch (Exception ex)
             {
-                SetError($"Échec d'écriture des métadonnées de la scène {sceneId} : {ex.Message}");
+                ReportError(sceneId, ex);
                 ok = false;
             }
         }
@@ -235,11 +244,25 @@ public sealed class SceneWriter : ISceneWriteQueue, IDisposable
         return ok;
     }
 
-    private void SetError(string? error)
+    private void ReportError(Guid sceneId, Exception exception)
+    {
+        bool firstFailure;
+        lock (_lock)
+        {
+            // _lastError sert aussi d'état de panne : ne journaliser qu'au début.
+            firstFailure = _lastError is null;
+            _lastError = PlayerError;
+        }
+
+        if (firstFailure)
+            _logger.Error(exception, $"[SceneLog] Échec d'écriture de la scène {sceneId}. Nouvel essai automatique.");
+    }
+
+    private void ClearError()
     {
         lock (_lock)
         {
-            _lastError = error;
+            _lastError = null;
         }
     }
 }

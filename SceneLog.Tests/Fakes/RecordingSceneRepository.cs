@@ -17,6 +17,12 @@ public sealed class RecordingSceneRepository : ISceneRepository
     public int MaxConcurrency { get; private set; }
     public TimeSpan AppendDelay { get; set; } = TimeSpan.Zero;
 
+    /// <summary>Échec facultatif des ajouts d'entrées.</summary>
+    public Exception? AppendFailure { get; set; }
+
+    /// <summary>Échec facultatif des écritures de métadonnées.</summary>
+    public Exception? SaveFailure { get; set; }
+
     /// <summary>Trace partagée optionnelle pour vérifier l'ordre avec d'autres fakes.</summary>
     public List<string>? Trace { get; set; }
 
@@ -36,6 +42,8 @@ public sealed class RecordingSceneRepository : ISceneRepository
 
             if (AppendDelay > TimeSpan.Zero)
                 await Task.Delay(AppendDelay);
+            if (AppendFailure is not null)
+                throw AppendFailure;
 
             lock (Calls)
             {
@@ -53,6 +61,9 @@ public sealed class RecordingSceneRepository : ISceneRepository
 
     public Task SaveSceneAsync(Scene scene)
     {
+        if (SaveFailure is not null)
+            return Task.FromException(SaveFailure);
+
         lock (Calls)
         {
             Record($"Save:{scene.Id}");

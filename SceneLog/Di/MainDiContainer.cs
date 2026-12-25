@@ -116,12 +116,14 @@ public sealed class MainDiContainer : IPluginFactory, IViewModelFactory
         _startupWarning = startupWarning;
 
         _recorder = new SceneRecorder(TimeProvider.System, configuration.GetClampedBufferMinutes());
-        _writer = new SceneWriter(MakeRepository(), _recorder);
+        _writer = new SceneWriter(MakeRepository(), _recorder, MakeLogger());
     }
 
     /// <inheritdoc/>
     public ISceneRepository MakeRepository()
-        => _repository ??= new FileSceneRepository(_pluginInterface.ConfigDirectory.FullName);
+        => _repository ??= new FileSceneRepository(
+            _pluginInterface.ConfigDirectory.FullName,
+            logger: MakeLogger());
 
     /// <inheritdoc/>
     public IListScenesUseCase MakeListScenes()

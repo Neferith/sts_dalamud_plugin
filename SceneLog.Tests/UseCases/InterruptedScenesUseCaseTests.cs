@@ -109,7 +109,7 @@ public sealed class InterruptedScenesUseCaseTests
         var useCase = new ResumeInterruptedSceneUseCase(recorder, writeQueue, repo);
         var act = () => useCase.ExecuteAsync(id);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<SceneRefusedException>();
         recorder.State.Should().Be(RecorderState.Idle);
     }
 
@@ -131,7 +131,7 @@ public sealed class InterruptedScenesUseCaseTests
         var useCase = new ResumeInterruptedSceneUseCase(recorder, writeQueue, repo);
         var act = () => useCase.ExecuteAsync(sceneId);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<SceneRefusedException>();
         recorder.State.Should().Be(RecorderState.Idle);
     }
 
@@ -145,7 +145,7 @@ public sealed class InterruptedScenesUseCaseTests
 
         var act = () => useCase.ExecuteAsync(Guid.NewGuid());
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<SceneRefusedException>();
     }
 
     // ---------------------------------------------------------------- Terminer une scène interrompue
@@ -224,7 +224,7 @@ public sealed class InterruptedScenesUseCaseTests
         var useCase = new FinishInterruptedSceneUseCase(repo, writeQueue, recorder);
         var act = () => useCase.ExecuteAsync(id);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<SceneRefusedException>();
         writeQueue.EnqueuedScenes.Should().BeEmpty();
     }
 
@@ -244,7 +244,7 @@ public sealed class InterruptedScenesUseCaseTests
         var useCase = new FinishInterruptedSceneUseCase(repo, writeQueue, recorder);
         var act = () => useCase.ExecuteAsync(sceneId);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<SceneRefusedException>();
         writeQueue.EnqueuedScenes.Should().BeEmpty();
     }
 
@@ -273,7 +273,7 @@ public sealed class InterruptedScenesUseCaseTests
         var useCase = new FinishInterruptedSceneUseCase(repo, writeQueue, recorder);
         var act = () => useCase.ExecuteAsync(id);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<SceneRefusedException>();
         writeQueue.EnqueuedScenes.Should().BeEmpty();
     }
 
@@ -309,7 +309,7 @@ public sealed class InterruptedScenesUseCaseTests
         var useCase = new FinishInterruptedSceneUseCase(repo, writeQueue, recorder);
         var act = () => useCase.ExecuteAsync(activeId);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<SceneRefusedException>();
         writeQueue.Events.Should().BeEmpty();
     }
 
@@ -323,6 +323,6 @@ public sealed class InterruptedScenesUseCaseTests
 
         var act = () => useCase.ExecuteAsync(Guid.NewGuid());
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<SceneRefusedException>();
     }
 }

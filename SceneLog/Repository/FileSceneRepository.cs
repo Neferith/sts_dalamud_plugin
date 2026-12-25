@@ -9,6 +9,7 @@ using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using SceneLog.Domain.Models;
 using SceneLog.Domain.Repositories;
+using SceneLog.Platform;
 
 namespace SceneLog.Repository;
 
@@ -47,6 +48,9 @@ public sealed class FileSceneRepository : ISceneRepository
 
     private readonly string _scenesRoot;
     private readonly Func<string, FileMode, FileAccess, FileShare, Stream>? _streamFactory;
+    private readonly ISceneLogLogger? _logger;
+    private readonly HashSet<Guid> _loggedUnreadableSceneIds = [];
+    private readonly object _unreadableLogLock = new();
 
     /// <summary>Initialise le repository.</summary>
     /// <param name="rootDirectory">Dossier racine ; les scènes vivent dans le sous-dossier « scenes ».</param>
@@ -54,10 +58,15 @@ public sealed class FileSceneRepository : ISceneRepository
     /// Point d'injection pour les tests : fabrique le flux utilisé pour ajouter des entrées
     /// (simulation d'échecs d'écriture). Null pour les flux fichiers normaux.
     /// </param>
-    public FileSceneRepository(string rootDirectory, Func<string, FileMode, FileAccess, FileShare, Stream>? streamFactory = null)
+    /// <param name="logger">Journal des dossiers illisibles ; null désactive cette journalisation.</param>
+    public FileSceneRepository(
+        string rootDirectory,
+        Func<string, FileMode, FileAccess, FileShare, Stream>? streamFactory = null,
+        ISceneLogLogger? logger = null)
     {
         _scenesRoot = Path.Combine(rootDirectory, "scenes");
         _streamFactory = streamFactory;
+        _logger = logger;
     }
 
     /// <inheritdoc/>
@@ -82,18 +91,26 @@ public sealed class FileSceneRepository : ISceneRepository
                 if (File.Exists(scenePath))
                 {
                     scenes.Add(await ReadSceneJsonAsync(id, scenePath));
+                    MarkReadable(id);
                 }
                 else if (File.Exists(entriesPath))
                 {
                     // Pas de métadonnées : scène reconstruite depuis le journal, sans rien écrire.
                     scenes.Add(await ReconstructFromJournalAsync(id));
+                    MarkReadable(id);
                 }
                 // Ni scene.json ni entries.jsonl : dossier vide, ignoré.
             }
             catch (Exception ex)
             {
-                // Signalé sans bloquer les autres, jamais écrasé ni supprimé.
-                unreadable.Add(new UnreadableScene(id, ex.Message));
+                // Signalé sans bloquer les autres, jamais écrasé ni supprimé. Les
+                // exceptions techniques peuvent contenir le chemin, donc le GUID :
+                // seule l'erreur de scène au message sûr est reprise telle quelle.
+                var reason = SceneException.GetSceneId(ex) is not null
+                    ? ex.Message
+                    : "SceneLog : lecture impossible.";
+                LogUnreadable(id, ex);
+                unreadable.Add(new UnreadableScene(id, reason));
             }
         }
 
@@ -280,6 +297,29 @@ public sealed class FileSceneRepository : ISceneRepository
         return Task.CompletedTask;
     }
 
+    private void MarkReadable(Guid sceneId)
+    {
+        lock (_unreadableLogLock)
+            _loggedUnreadableSceneIds.Remove(sceneId);
+    }
+
+    private void LogUnreadable(Guid sceneId, Exception exception)
+    {
+        var logger = _logger;
+        if (logger is null)
+            return;
+
+        lock (_unreadableLogLock)
+        {
+            if (!_loggedUnreadableSceneIds.Add(sceneId))
+                return;
+
+            // Garder le journal dans le verrou préserve l'ordre avec une lecture
+            // concurrente qui rendrait le dossier à nouveau lisible.
+            logger.Error(exception, $"[SceneLog] Dossier illisible pour la scène {sceneId}.");
+        }
+    }
+
     private string SceneDir(Guid id) => Path.Combine(_scenesRoot, id.ToString());
 
     private string SceneJsonPath(Guid id) => Path.Combine(SceneDir(id), "scene.json");
@@ -307,6 +347,12 @@ public sealed class FileSceneRepository : ISceneRepository
         }
     }
 
+    private static InvalidDataException SceneDataError(
+        Guid sceneId,
+        string message,
+        Exception? innerException = null)
+        => SceneException.WithSceneId(new InvalidDataException(message, innerException), sceneId);
+
     /// <summary>Lit scene.json et le valide : Id identique au dossier et SchemaVersion = 1, sinon illisible.</summary>
     private static async Task<Scene> ReadSceneJsonAsync(Guid sceneId, string path)
     {
@@ -320,7 +366,7 @@ public sealed class FileSceneRepository : ISceneRepository
         }
         catch (Exception ex)
         {
-            throw new InvalidDataException($"SceneLog : scene.json illisible pour la scène {sceneId} : {ex.Message}", ex);
+            throw SceneDataError(sceneId, "SceneLog : scene.json illisible.", ex);
         }
 
         Scene? scene;
@@ -330,15 +376,15 @@ public sealed class FileSceneRepository : ISceneRepository
         }
         catch (JsonException ex)
         {
-            throw new InvalidDataException($"SceneLog : scene.json invalide pour la scène {sceneId} : {ex.Message}", ex);
+            throw SceneDataError(sceneId, "SceneLog : scene.json invalide.", ex);
         }
 
         if (scene is null)
-            throw new InvalidDataException($"SceneLog : scene.json vide pour la scène {sceneId}.");
+            throw SceneDataError(sceneId, "SceneLog : scene.json vide.");
         if (scene.Id != sceneId)
-            throw new InvalidDataException($"SceneLog : scene.json du dossier {sceneId} contient un Id différent ({scene.Id}).");
+            throw SceneDataError(sceneId, "SceneLog : scene.json contient un Id différent de celui du dossier.");
         if (scene.SchemaVersion != 1)
-            throw new InvalidDataException($"SceneLog : scene.json de la scène {sceneId} a une SchemaVersion non supportée ({scene.SchemaVersion}).");
+            throw SceneDataError(sceneId, $"SceneLog : SchemaVersion non supportée ({scene.SchemaVersion}).");
 
         return scene;
     }
@@ -352,7 +398,7 @@ public sealed class FileSceneRepository : ISceneRepository
     {
         var result = await LoadEntriesAsync(sceneId);
         if (result.Entries.Count == 0)
-            throw new InvalidDataException($"SceneLog : impossible de reconstruire la scène {sceneId} : aucune entrée valide dans le journal.");
+            throw SceneDataError(sceneId, "SceneLog : impossible de reconstruire la scène : aucune entrée valide dans le journal.");
 
         var entries = result.Entries;
         return new Scene

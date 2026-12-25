@@ -190,6 +190,26 @@ public sealed class ExportViewModelTests
         _f.Logger.Errors.Should().ContainSingle("l'exception est journalisée, jamais le contenu");
     }
 
+    [Fact]
+    public async Task ExceptionAvecSceneId_MessageSansIdEtLogAvecId()
+    {
+        var sceneId = Guid.NewGuid();
+        var exception = SceneLog.Domain.Models.SceneException.WithSceneId(
+            new InvalidDataException("journal illisible."), sceneId);
+        var vm = _f.CreateVm();
+        vm.Start();
+        await _f.Prepare.WaitForCallsAsync(1);
+
+        _f.Prepare.Fail(0, exception);
+        await _f.PumpOneAsync();
+
+        vm.Message.Should().Be("journal illisible.");
+        vm.Message.Should().NotContain(sceneId.ToString());
+        var log = _f.Logger.Errors.Should().ContainSingle().Which;
+        log.Message.Should().Contain(sceneId.ToString());
+        log.Exception.Should().BeSameAs(exception);
+    }
+
     // ---------------------------------------------------------------- Blocs copiés
 
     [Fact]

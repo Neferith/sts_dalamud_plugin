@@ -63,7 +63,7 @@ public sealed class LibraryUseCaseTests
 
         // Refus synchrone, avant tout await : sa copie en mémoire écraserait la modification.
         // Message joueur sans identifiant (l'identifiant reste dans le log).
-        var refusal = (await act.Should().ThrowAsync<InvalidOperationException>()).Which;
+        var refusal = (await act.Should().ThrowAsync<SceneRefusedException>()).Which;
         refusal.Message.Should().Be("Cette scène est en cours : arrête-la avant de la renommer.");
         refusal.Message.Should().NotContain(id.ToString());
         trace.Should().BeEmpty();
@@ -86,7 +86,7 @@ public sealed class LibraryUseCaseTests
         var useCase = new RenameSceneUseCase(repo, writeQueue, recorder);
         var act = () => useCase.ExecuteAsync(id, "X", "Y");
 
-        var refusal = (await act.Should().ThrowAsync<InvalidOperationException>()).Which;
+        var refusal = (await act.Should().ThrowAsync<SceneRefusedException>()).Which;
         refusal.Message.Should().NotContain(id.ToString());
         trace.Should().Equal("Flush", $"LoadScene:{id}");
         writeQueue.EnqueuedScenes.Should().BeEmpty();
@@ -104,7 +104,7 @@ public sealed class LibraryUseCaseTests
         var useCase = new RenameSceneUseCase(repo, writeQueue, recorder);
         var act = () => useCase.ExecuteAsync(id, "X", "Y");
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<SceneRefusedException>();
         trace.Should().Equal("Flush", $"LoadScene:{id}");
     }
 
@@ -124,7 +124,7 @@ public sealed class LibraryUseCaseTests
         var useCase = new RenameSceneUseCase(repo, writeQueue, recorder);
         var act = () => useCase.ExecuteAsync(id, "X", "Y");
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<SceneRefusedException>();
         writeQueue.EnqueuedScenes.Should().BeEmpty();
     }
 
@@ -141,7 +141,7 @@ public sealed class LibraryUseCaseTests
         var useCase = new DeleteSceneUseCase(writeQueue, recorder);
         var act = () => useCase.ExecuteAsync(id);
 
-        var refusal = (await act.Should().ThrowAsync<InvalidOperationException>()).Which;
+        var refusal = (await act.Should().ThrowAsync<SceneRefusedException>()).Which;
         refusal.Message.Should().Be("Cette scène est en cours : arrête-la avant de la supprimer.");
         refusal.Message.Should().NotContain(id.ToString());
         writeQueue.DeletedScenes.Should().BeEmpty();
@@ -160,7 +160,7 @@ public sealed class LibraryUseCaseTests
         var useCase = new DeleteSceneUseCase(writeQueue, recorder);
         var act = () => useCase.ExecuteAsync(id);
 
-        var refusal = (await act.Should().ThrowAsync<InvalidOperationException>()).Which;
+        var refusal = (await act.Should().ThrowAsync<SceneRefusedException>()).Which;
         refusal.Message.Should().NotContain(id.ToString());
         writeQueue.DeletedScenes.Should().BeEmpty();
     }
