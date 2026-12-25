@@ -889,8 +889,8 @@ R2 Export
 R3 Lecture
 R4 Enregistrement et Participants, avec LibraryStore
 R5 Bibliothèque, Réglages, fenêtre principale
-R6 nettoyage : accès provisoires, code copié, commentaires, identifiants
-   de scène affichés dans les erreurs
+R6 nettoyage : accès provisoires, code copié, commentaires ; identifiants
+   de scène retirés de ce que voit le joueur et conservés dans le log
 
 ### C. R1 : CONTENEUR ET SERVICES PARTAGÉS
 
@@ -1095,6 +1095,119 @@ brouillons ; architecture étendue à SceneViewModel ; deux instances différent
 la factory.
 
 `refactor(scenelog): add scene view model`
+
+### F. R4 : Enregistrement et Participants, avec LibraryStore
+
+Relire les parties A et B. Comportement identique en jeu : on déplace, on
+n'améliore pas. Un défaut trouvé en route va dans le rapport.
+
+1. DOMAIN
+   - IRecordingStatus, qui hérite d'IActiveScene, en lecture seule : State,
+     CurrentScene, BufferedCount, RecentBufferSpeakers,
+     OutOfSelectionSpeakers. Implémentée par SceneRecorder, sans changer sa
+     logique.
+   - IListScenesUseCase : renvoie SceneLibrary depuis le repository.
+
+2. SceneLog/ViewModels/LibraryStore.cs : une instance partagée
+   Constructeur : IListScenesUseCase, IListInterruptedScenesUseCase,
+   IMainThread.
+   - Scenes, Unreadable, Interrupted, IsLoading, Error, Reload().
+   - Reprend RequestLoad tel quel : numéro de version, résultat périmé jeté,
+     erreur mémorisée, pas de nouvel essai automatique.
+   - Pas d'IDisposable : service partagé.
+
+3. ParticipantsViewModel : une instance
+   Constructeur : IRecordingStatus, IUpdateSceneSelectionUseCase,
+   IUiOperations, IGameContext.
+   - Gère les deux contextes : choix en attente avant le démarrage, scène
+     active ensuite. La vue ne choisit pas entre les deux, elle lit Mode,
+     Participants et IsDuringScene.
+   - EnrolledRows, Candidates, Source, Query, IsBusy ; SetMode, Add, Remove,
+     SelectSource, RefreshCandidates, ResetPending.
+   - Autour et Équipe : lus AU CLIC seulement, jamais dans Update().
+   - Pendant une scène, Add passe en mode « choisis » et le joueur local est
+     transmis au use case, comme aujourd'hui.
+   - Personne déjà présente : comparaison par Speaker.Matches.
+
+4. RecordingViewModel : une instance, IDisposable
+   Constructeur : IStartSceneUseCase, IResumeInterruptedSceneUseCase,
+   IFinishInterruptedSceneUseCase, IRecordingStatus, LibraryStore,
+   ParticipantsViewModel, IUiOperations, IGameContext, ISettingsStore,
+   IWindowNavigator.
+   - Title, Place, IncludeRecent, BufferedCount, BufferMinutes,
+     IsRecording, IsBusy, Interrupted, CanResumeInterrupted, LastScene.
+   - Start, ResumeInterrupted, FinishInterrupted, OpenReader, OpenExport,
+     OnOpened.
+   - Lieu : prérempli à l'ouverture et au changement de zone, sauf si le
+     joueur a saisi le sien. Le view model s'abonne lui-même à PlaceChanged
+     et se désabonne dans Dispose.
+   - Au démarrage, copier titre, lieu, mode et participants AVANT de lancer
+     l'opération.
+   - Après un SUCCÈS seulement : vider le titre, repréremplir le lieu, appeler
+     ResetPending, puis lever l'événement SceneStarted, écouté par Plugin
+     comme celui de ChatCommandHandler. Après un échec, la saisie reste.
+   - Tampon vide : IncludeRecent repasse à faux.
+
+5. UNE SEULE COPIE DE LA SCÈNE PAR IMAGE
+   CurrentScene fait une copie complète à chaque lecture. Chaque view model
+   a donc une méthode Update(), appelée une fois par image avant le dessin,
+   qui lit CurrentScene et ActiveSceneId une fois et les garde. Les propriétés
+   lisent cette copie, jamais l'enregistreur directement. Le joueur local est
+   lu au même endroit. Précision validée : « une seule copie » s'entend par
+   view model et par image. RecordingViewModel expose aussi CurrentScene,
+   ActiveSceneId et State mis en cache pour le bandeau.
+
+6. VUES, internal sealed, dans SceneLog/Windows
+   - RecordingView(RecordingViewModel, ParticipantsView) : formulaire, scènes
+     interrompues, bouton Démarrer, dernière scène, calcul de la place
+     réservée en bas.
+   - ParticipantsView(ParticipantsViewModel) : boutons radio, deux colonnes,
+     lignes de personnes.
+   - VSpace, HSeparator et DisabledButton servent aussi aux autres onglets :
+     les DÉPLACER dans UiTheme, sans les dupliquer.
+   - Mêmes identifiants ImGui, mêmes BeginChild, même ordre de dessin.
+
+7. MAINWINDOW ET PLUGIN
+   - MainWindow reçoit Plugin (provisoire, jusqu'à R5), RecordingViewModel,
+     ParticipantsViewModel et LibraryStore, et crée les deux vues.
+     Bibliothèque lit LibraryStore à la place des anciens champs ; bandeau lit
+     le snapshot CurrentScene, ActiveSceneId et State de RecordingViewModel.
+   - Retirer de Plugin : StartScene, ListInterruptedScenes,
+     ResumeInterruptedScene, FinishInterruptedScene, UpdateSceneSelection,
+     GamePlace, GetCurrentPlace, GetLocalPlayerSpeaker, GetNearbyPlayers,
+     GetPartyMembers, LoadLibraryAsync, OnPlaceChanged. NotifySceneStarted
+     devient privée.
+   - Plugin libère RecordingViewModel avant le contexte du jeu.
+   - Les view models à instance unique sont créés par IPluginFactory.
+     IViewModelFactory reste réservée à ceux créés à chaque scène.
+
+TESTS R4
+LibraryStore :
+- chargement ; deux appels rapprochés, seul le dernier compte ; erreur, puis
+  succès qui l'efface
+RecordingViewModel :
+- lieu prérempli, changement de zone, lieu saisi conservé
+- démarrage réussi : saisie vidée, événement levé ; échec : saisie gardée,
+  pas d'événement
+- rattrapage transmis, puis remis à faux quand le tampon est vide
+- valeurs transmises = celles du clic, même si la saisie change ensuite
+- reprise d'une scène interrompue impossible si une scène est active
+- après Dispose, un changement de zone ne fait plus rien
+ParticipantsViewModel :
+- avant une scène : ajouter, retirer, doublon refusé, use case jamais appelé
+- pendant une scène : use case appelé avec le bon mode, la bonne liste et le
+  joueur local
+- trois sources, recherche sans accents, personnes déjà choisies absentes
+- Autour et Équipe : aucune lecture sans clic
+- sélection vidée après un démarrage, conservée après un échec
+- Update() ne lit CurrentScene qu'une fois
+Architecture : test étendu aux nouveaux view models et à LibraryStore.
+
+Commit prévu : `refactor(scenelog): add recording and participants view models`
+
+RAPPORT : fichiers, lignes de MainWindow.cs et Plugin.cs avant et après, accès
+provisoires restants, défauts repérés, total des tests. S'arrêter là. Ne pas
+commencer R5.
 
 ### Lot 9 — Publication
 

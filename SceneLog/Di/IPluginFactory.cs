@@ -25,6 +25,9 @@ public interface IPluginFactory
     /// <summary>Repository de scènes (même instance à chaque appel).</summary>
     ISceneRepository MakeRepository();
 
+    /// <summary>Liste les scènes depuis le repository.</summary>
+    IListScenesUseCase MakeListScenes();
+
     /// <summary>Enregistreur de scènes (créé au démarrage).</summary>
     SceneRecorder MakeRecorder();
 
@@ -108,4 +111,13 @@ public interface IPluginFactory
 
     /// <summary>Session d'export partagée (choix du joueur, enregistrement).</summary>
     ExportSession MakeExportSession();
+
+    /// <summary>Bibliothèque partagée (chargement et listes).</summary>
+    LibraryStore MakeLibraryStore();
+
+    /// <summary>Choix des participants, instance unique.</summary>
+    ParticipantsViewModel MakeParticipantsViewModel();
+
+    /// <summary>Formulaire et actions d'enregistrement, instance unique.</summary>
+    RecordingViewModel MakeRecordingViewModel();
 }

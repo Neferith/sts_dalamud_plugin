@@ -6,15 +6,13 @@ using Dalamud.Interface.Windowing;
 using SceneLog.Domain.Capture;
 using SceneLog.Domain.Library;
 using SceneLog.Domain.Models;
-using SceneLog.Domain.Repositories;
-using SceneLog.Players;
 using SceneLog.Resources;
 using SceneLog.Services;
+using SceneLog.ViewModels;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using System.Threading.Tasks;
 
 namespace SceneLog.Windows;
 
@@ -38,21 +36,13 @@ public sealed class MainWindow : Window
     private const string RenamePopupId = "##rename_scene_popup";
 
     private readonly Plugin _plugin;
-
-    private string _startTitle = string.Empty;
-    private string _startPlace = string.Empty;
-    private bool _placeTouched;
-    private bool _includeRecent;
+    private readonly RecordingViewModel _recording;
+    private readonly ParticipantsViewModel _participants;
+    private readonly LibraryStore _libraryStore;
+    private readonly RecordingView _recordingView;
 
     private string _searchQuery = string.Empty;
     private LibraryDatePreset _datePreset = LibraryDatePreset.All;
-    private int _libraryVersion;
-    private bool _libraryLoading;
-    private IReadOnlyList<Scene> _scenes = [];
-    private IReadOnlyList<UnreadableScene> _unreadable = [];
-    private IReadOnlyList<Scene> _interrupted = [];
-    private string? _libraryError;
-
     // Cache du résultat filtré : recalculé seulement si la liste, la recherche,
     // le preset ou le jour courant change.
     private IReadOnlyList<Scene> _filtered = [];
@@ -77,36 +67,26 @@ public sealed class MainWindow : Window
     private bool _reminderVisible;
     private int _bufferDraft;
 
-    // Choix des participants fait AVANT le démarrage (lot 5.3) : vidé après un
-    // démarrage réussi, la scène suivante repart sur « Tout le monde ».
-    private ParticipantMode _pendingMode = ParticipantMode.Everyone;
-    private readonly List<Speaker> _pendingParticipants = [];
-    private IReadOnlyList<PlayerCandidate> _partyCandidates = [];
-    private IReadOnlyList<PlayerCandidate> _nearbyCandidates = [];
-    private string _candidateQuery = string.Empty;
-
-    // Source de candidats de la colonne « Ajouter » (lot 8.2) : un seul actif,
-    // « Ont parlé » par défaut. Autour et Équipe ne sont lus qu'au clic.
-    private CandidateSource _candidateSource = CandidateSource.Spoken;
-
     private enum MainTab { Recording, Library, Settings }
 
-    /// <summary>Contexte de la section participants : avant le démarrage ou pendant la scène.</summary>
-    private enum ParticipantContext { BeforeStart, DuringScene }
-
-    /// <summary>Source de la liste d'ajout de participants (lot 8.2).</summary>
-    private enum CandidateSource { Spoken, Nearby, Party }
-
     /// <summary>Initialise une nouvelle instance de la fenêtre principale.</summary>
-    /// <param name="plugin">Plugin propriétaire, pour lire l'état et exécuter les actions.</param>
+    /// <param name="plugin">Plugin propriétaire, pour les accès provisoires restants.</param>
+    /// <param name="recording">View model du formulaire et du bandeau.</param>
+    /// <param name="participants">View model du choix des participants.</param>
+    /// <param name="libraryStore">Bibliothèque partagée.</param>
     /// <remarks>
     /// Pas de facteur ImGuiHelpers.GlobalScale ici : Window l'applique DÉJÀ à Size et
     /// SizeConstraints (WindowHost.cs). Le facteur ne sert que pour les tailles dans Draw().
     /// </remarks>
-    public MainWindow(Plugin plugin)
+    public MainWindow(Plugin plugin, RecordingViewModel recording, ParticipantsViewModel participants, LibraryStore libraryStore)
         : base(Strings.MainWindowTitle)
     {
         _plugin = plugin;
+        _recording = recording;
+        _participants = participants;
+        _libraryStore = libraryStore;
+        var participantsView = new ParticipantsView(participants);
+        _recordingView = new RecordingView(recording, participantsView);
         SizeConstraints = new WindowSizeConstraints
         {
             MinimumSize = new Vector2(560, 420),
@@ -140,21 +120,11 @@ public sealed class MainWindow : Window
     public override void OnOpen()
     {
         base.OnOpen();
-        RefreshStartPlace();
-        RequestLoad();
+        _recording.OnOpened();
     }
 
     /// <summary>Recharge la bibliothèque (commandes start/stop, si la fenêtre est ouverte).</summary>
-    public void ReloadLibrary() => RequestLoad();
-
-    /// <summary>Changement de zone : préremplit le lieu si le joueur n'a pas saisi le sien.</summary>
-    public void OnTerritoryChanged() => RefreshStartPlace();
-
-    private void RefreshStartPlace()
-    {
-        if (!_placeTouched)
-            _startPlace = _plugin.GetCurrentPlace();
-    }
+    public void ReloadLibrary() => _libraryStore.Reload();
 
     /// <inheritdoc/>
     public override void Draw()
@@ -173,6 +143,8 @@ public sealed class MainWindow : Window
 
     private void DrawContent()
     {
+        _recording.Update();
+        _participants.Update();
         var busy = _plugin.OperationInProgress;
 
         // Erreurs en haut de la fenêtre, avant les sections — jamais dans le chat.
@@ -182,8 +154,8 @@ public sealed class MainWindow : Window
             ImGui.TextColored(UiColors.Error, _plugin.WriteQueue.LastError);
         if (!string.IsNullOrEmpty(_plugin.StartupWarning))
             ImGui.TextColored(UiColors.Error, _plugin.StartupWarning);
-        if (!string.IsNullOrEmpty(_libraryError))
-            ImGui.TextColored(UiColors.Error, _libraryError);
+        if (!string.IsNullOrEmpty(_libraryStore.Error))
+            ImGui.TextColored(UiColors.Error, _libraryStore.Error);
 
         DrawReminder();
         DrawTabs();
@@ -195,7 +167,7 @@ public sealed class MainWindow : Window
         switch (_activeTab)
         {
             case MainTab.Recording:
-                DrawRecordingTab(busy);
+                _recordingView.DrawRecordingTab();
                 break;
             case MainTab.Library:
                 DrawLibraryTab(busy);
@@ -272,7 +244,7 @@ public sealed class MainWindow : Window
         _activeTab = tab;
         // Ouvrir Bibliothèque recharge la liste.
         if (tab == MainTab.Library)
-            RequestLoad();
+            _libraryStore.Reload();
     }
 
     // ---------------------------------------------------------------- Bandeau (lot 8.1)
@@ -287,12 +259,11 @@ public sealed class MainWindow : Window
     /// </summary>
     private bool DrawBanner(bool busy)
     {
-        var recorder = _plugin.Recorder;
-        var scene = recorder.CurrentScene;
-        if (recorder.ActiveSceneId is not { } activeId || scene is null || scene.Id != activeId)
+        var scene = _recording.CurrentScene;
+        if (_recording.ActiveSceneId is not { } activeId || scene is null || scene.Id != activeId)
             return false;
 
-        var state = recorder.State;
+        var state = _recording.State;
         var s = ImGuiHelpers.GlobalScale;
         var style = ImGui.GetStyle();
         var elapsed = SceneLogFormat.Elapsed(scene, TimeProvider.System);
@@ -326,15 +297,15 @@ public sealed class MainWindow : Window
                 _plugin.OpenSceneExport(scene.Id, scene.Title);
             ImGui.SameLine();
             if (state == RecorderState.Recording)
-                DisabledButton(Strings.PauseButton, busy, () => _plugin.RunUiAction(() => _plugin.PauseScene.ExecuteAsync()));
+                UiTheme.DisabledButton(Strings.PauseButton, busy, () => _plugin.RunUiAction(() => _plugin.PauseScene.ExecuteAsync()));
             else
-                DisabledButton(Strings.ResumeButton, busy, () => _plugin.RunUiAction(() => _plugin.ResumeScene.ExecuteAsync()));
+                UiTheme.DisabledButton(Strings.ResumeButton, busy, () => _plugin.RunUiAction(() => _plugin.ResumeScene.ExecuteAsync()));
             ImGui.SameLine();
             // « Arrêter » aux couleurs du bouton principal.
             ImGui.PushStyleColor(ImGuiCol.Button, UiColors.MainButton);
             ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiColors.MainButtonHovered);
             ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiColors.MainButtonActive);
-            DisabledButton(Strings.StopButton, busy, () => _plugin.RunUiAction(() => _plugin.StopScene.ExecuteAsync(), RequestLoad));
+            UiTheme.DisabledButton(Strings.StopButton, busy, () => _plugin.RunUiAction(() => _plugin.StopScene.ExecuteAsync(), _libraryStore.Reload));
             ImGui.PopStyleColor(3);
         }
         ImGui.EndChild();
@@ -353,605 +324,6 @@ public sealed class MainWindow : Window
     /// <summary>Largeur exacte de boutons côte à côte — déléguée à <see cref="UiTheme.MeasureButtonsWidth"/> (partagée).</summary>
     private static float MeasureButtonsWidth(params string[] labels)
         => UiTheme.MeasureButtonsWidth(labels);
-
-    /// <summary>Espace vertical entre les blocs (14 px, à l'échelle).</summary>
-    private static void VSpace(float scale)
-        => ImGui.Dummy(new Vector2(0, 14f * scale));
-
-    // ---------------------------------------------------------------- Onglet Enregistrement
-
-    private void DrawRecordingTab(bool busy)
-    {
-        var recorder = _plugin.Recorder;
-        var scene = recorder.CurrentScene;
-        var active = recorder.ActiveSceneId is { } activeId && scene?.Id == activeId;
-
-        if (active)
-        {
-            // Avec une scène en cours : la section des participants seule (le bandeau
-            // au-dessus porte l'état et les commandes).
-            if (scene is not null)
-            {
-                DrawParticipantsSection(
-                    scene.ParticipantMode,
-                    scene.SelectedParticipants,
-                    setMode: m => ApplySelection(m, scene.SelectedParticipants),
-                    add: s =>
-                    {
-                        var list = scene.SelectedParticipants.ToList();
-                        if (!list.Any(p => p.Matches(s)))
-                            list.Add(s);
-                        ApplySelection(ParticipantMode.Selected, list);
-                    },
-                    remove: s => ApplySelection(
-                        scene.ParticipantMode,
-                        scene.SelectedParticipants.Where(p => !p.Matches(s)).ToList()),
-                    busy,
-                    ParticipantContext.DuringScene,
-                    reservedBottom: 0f);
-            }
-            return;
-        }
-
-        var scale = ImGuiHelpers.GlobalScale;
-        DrawInterruptedAmber(busy);
-        if (_interrupted.Count > 0)
-            VSpace(scale);
-        DrawStartForm(busy);
-
-        // « Dernière scène » ancrée en BAS de la fenêtre, avec son séparateur, si la
-        // place le permet ; si la fenêtre est trop petite, elle suit le contenu.
-        var last = MainWindowModel.LastFinishedScene(_scenes);
-        if (last is not null)
-        {
-            var blockHeight = LastSceneBlockHeight();
-            var availY = ImGui.GetContentRegionAvail().Y;
-            if (availY > blockHeight + 14f * scale)
-                ImGui.SetCursorPosY(ImGui.GetCursorPosY() + availY - blockHeight);
-            DrawLastScene(last);
-        }
-    }
-
-    /// <summary>
-    /// Scènes interrompues : mêmes boîtes que le bandeau (BeginChild, marges 12 x 8,
-    /// hauteur = frame + 16), fond #3A2C10, texte #FFDF9B, libellé
-    /// « Scène interrompue : « Titre », N lignes ». Pas de titre de section au-dessus.
-    /// </summary>
-    private void DrawInterruptedAmber(bool busy)
-    {
-        if (_interrupted.Count == 0)
-            return;
-
-        var s = ImGuiHelpers.GlobalScale;
-        var style = ImGui.GetStyle();
-        var activeId = _plugin.Recorder.ActiveSceneId;
-        var boxHeight = ImGui.GetFrameHeight() + 16f * s;
-
-        foreach (var scene in _interrupted)
-        {
-            ImGui.PushID($"int-{scene.Id}");
-            ImGui.PushStyleColor(ImGuiCol.ChildBg, UiColors.InterruptedBackground);
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(12, 8) * s);
-            if (ImGui.BeginChild("##int_row", new Vector2(0, boxHeight), false,
-                    ImGuiWindowFlags.AlwaysUseWindowPadding | ImGuiWindowFlags.NoScrollbar))
-            {
-                var buttonsWidth = MeasureButtonsWidth(Strings.ResumeButton, Strings.FinishButton);
-                var text = string.Format(
-                    Strings.InterruptedRowLabel,
-                    scene.Title,
-                    MainWindowModel.CountLabel(scene.EntryCount, Strings.LineSingular, Strings.LinePlural));
-                ImGui.PushStyleColor(ImGuiCol.Text, UiColors.InterruptedText);
-                ImGui.AlignTextToFramePadding();
-                ImGui.TextUnformatted(MainWindowModel.FitText(
-                    text,
-                    ImGui.GetContentRegionAvail().X - buttonsWidth - 2f * style.ItemSpacing.X,
-                    t => ImGui.CalcTextSize(t).X));
-                ImGui.PopStyleColor();
-
-                UiTheme.AlignRight(buttonsWidth);
-                // Reprendre refusé si une scène est déjà active (le use case refuserait aussi).
-                DisabledButton(Strings.ResumeButton, busy || activeId is not null,
-                    () => _plugin.RunUiAction(() => _plugin.ResumeInterruptedScene.ExecuteAsync(scene.Id), RequestLoad));
-                ImGui.SameLine();
-                DisabledButton(Strings.FinishButton, busy,
-                    () => _plugin.RunUiAction(() => _plugin.FinishInterruptedScene.ExecuteAsync(scene.Id), RequestLoad));
-            }
-            ImGui.EndChild();
-            ImGui.PopStyleVar();
-            ImGui.PopStyleColor();
-            ImGui.PopID();
-        }
-    }
-
-    private void DrawStartForm(bool busy)
-    {
-        var recorder = _plugin.Recorder;
-        var s = ImGuiHelpers.GlobalScale;
-        var style = ImGui.GetStyle();
-
-        // Titre 60 % de la largeur, Lieu 40 %, libellés #B9B9C2 au-dessus des champs.
-        // Le libellé « Lieu » est aligné sur le X exact de son champ (même calcul que
-        // la ligne des champs : titleWidth + ItemSpacing du style).
-        var avail = ImGui.GetContentRegionAvail().X - style.ItemSpacing.X;
-        var titleWidth = avail * 0.6f;
-        var placeWidth = avail * 0.4f;
-        var rowStartX = ImGui.GetCursorPosX();
-        ImGui.TextColored(UiColors.LabelText, Strings.TitleLabel);
-        ImGui.SameLine(rowStartX + titleWidth + style.ItemSpacing.X);
-        ImGui.TextColored(UiColors.LabelText, Strings.PlaceLabel);
-        ImGui.SetNextItemWidth(titleWidth);
-        ImGui.InputText("##start_title", ref _startTitle, 100);
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(placeWidth);
-        if (ImGui.InputText("##start_place", ref _startPlace, 100))
-            _placeTouched = true;
-
-        VSpace(s);
-
-        // Colonnes de participants (lot 8.2) : tout l'espace restant MOINS la place
-        // réservée en bas (case de rattrapage, bouton « Démarrer », « Dernière scène »),
-        // pour que ces commandes restent visibles à 760 x 600.
-        var buffered = recorder.BufferedCount;
-        var hasLastScene = MainWindowModel.LastFinishedScene(_scenes) is not null;
-        DrawParticipantsSection(
-            _pendingMode,
-            _pendingParticipants,
-            setMode: m => _pendingMode = m,
-            add: sp =>
-            {
-                if (!_pendingParticipants.Any(p => p.Matches(sp)))
-                    _pendingParticipants.Add(sp);
-            },
-            remove: sp => _pendingParticipants.RemoveAll(p => p.Matches(sp)),
-            busy,
-            ParticipantContext.BeforeStart,
-            ReservedBottomHeight(buffered > 0, hasLastScene));
-
-        // Case du tampon APRÈS les colonnes (sa place est réservée en bas). Masquée si
-        // le tampon est vide ; dans ce cas, démarrer sans le reprendre, et PAS de Dummy
-        // en trop : un seul espace de 14 px avant le bouton.
-        if (buffered > 0)
-        {
-            VSpace(s);
-            // « ### » : identifiant ImGui fixe, le compteur change le texte affiché.
-            var label = string.Format(
-                Strings.IncludeRecentLabel,
-                _plugin.Configuration.GetClampedBufferMinutes(),
-                MainWindowModel.CountLabel(buffered, Strings.MessageSingular, Strings.MessagePlural)) + "###include_recent";
-            ImGui.Checkbox(label, ref _includeRecent);
-            VSpace(s);
-        }
-        else
-        {
-            _includeRecent = false;
-            VSpace(s);
-        }
-
-        // Bouton principal : rouge foncé, pleine largeur, 44 px de haut (à l'échelle),
-        // un seul par écran.
-        ImGui.PushStyleColor(ImGuiCol.Button, UiColors.MainButton);
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiColors.MainButtonHovered);
-        ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiColors.MainButtonActive);
-        DisabledButton(Strings.StartRecordingButton, busy, StartScene, new Vector2(ImGui.GetContentRegionAvail().X, 44f * s));
-        ImGui.PopStyleColor(3);
-    }
-
-    /// <summary>
-    /// Hauteur réservée EN BAS de l'onglet Enregistrement avant le démarrage : case de
-    /// rattrapage (si visible), bouton « Démarrer » et bloc « Dernière scène » (s'il y
-    /// en a une). Les colonnes de participants prennent tout l'espace restant moins
-    /// cette réserve (200 px au minimum), pour que ces commandes restent visibles.
-    /// </summary>
-    private float ReservedBottomHeight(bool bufferVisible, bool hasLastScene)
-    {
-        var s = ImGuiHelpers.GlobalScale;
-        var style = ImGui.GetStyle();
-        // VSpace = Dummy de 14 px : il consomme 14 px PLUS ItemSpacing.Y.
-        var vSpace = 14f * s + style.ItemSpacing.Y;
-
-        var height = vSpace; // espace avant la case (ou avant le bouton s'il n'y en a pas)
-        if (bufferVisible)
-            height += ImGui.GetFrameHeightWithSpacing() + vSpace; // case + espace
-        height += 44f * s + style.ItemSpacing.Y; // bouton Démarrer + espacement
-        if (hasLastScene)
-            height += LastSceneBlockHeight();
-        return height;
-    }
-
-    /// <summary>Hauteur du bloc « Dernière scène » : HSeparator (Dummy + espacement), en-tête, ligne de boutons.</summary>
-    private static float LastSceneBlockHeight()
-    {
-        var style = ImGui.GetStyle();
-        return 2f * style.ItemSpacing.Y
-            + ImGui.GetTextLineHeightWithSpacing()
-            + ImGui.GetFrameHeightWithSpacing();
-    }
-
-    private void StartScene()
-    {
-        var title = _startTitle;
-        var place = _startPlace;
-        var include = _includeRecent;
-        var mode = _pendingMode;
-        var participants = _pendingParticipants.ToList();
-        var gamePlace = _plugin.GamePlace;
-        _plugin.RunUiAction(
-            () => _plugin.StartScene.ExecuteAsync(title, place, include, _plugin.Configuration.Cleaning, mode, participants, gamePlace),
-            () =>
-            {
-                // Vider le titre seulement après un démarrage réussi ; le lieu est
-                // re-prérempli (sinon une 2e scène au même endroit partirait sans lieu).
-                _startTitle = string.Empty;
-                _placeTouched = false;
-                RefreshStartPlace();
-                // Sélection d'avant-démarrage vidée : la scène suivante repart
-                // sur « Tout le monde ».
-                _pendingMode = ParticipantMode.Everyone;
-                _pendingParticipants.Clear();
-                _candidateSource = CandidateSource.Spoken;
-                _partyCandidates = [];
-                _nearbyCandidates = [];
-                _plugin.NotifySceneStarted();
-            });
-    }
-
-    /// <summary>« Dernière scène » : séparateur aux marges du contenu, libellé #B9B9C2, titre et compteur, boutons collés à droite.</summary>
-    private void DrawLastScene(Scene last)
-    {
-        var style = ImGui.GetStyle();
-        HSeparator();
-        ImGui.TextColored(UiColors.LabelText, Strings.LastSceneHeader);
-
-        var buttonsWidth = MeasureButtonsWidth(Strings.ReadButton, Strings.ExportButton);
-        var text = $"{last.Title} — {MainWindowModel.CountLabel(last.EntryCount, Strings.LineSingular, Strings.LinePlural)}";
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted(MainWindowModel.FitText(
-            text,
-            ImGui.GetContentRegionAvail().X - buttonsWidth - 2f * style.ItemSpacing.X,
-            t => ImGui.CalcTextSize(t).X));
-
-        UiTheme.AlignRight(buttonsWidth);
-        if (ImGui.Button(Strings.ReadButton))
-            _plugin.OpenSceneReader(last.Id, last.Title);
-        ImGui.SameLine();
-        if (ImGui.Button(Strings.ExportButton))
-            _plugin.OpenSceneExport(last.Id, last.Title);
-    }
-
-    /// <summary>Applique un changement de participants à la scène active (use case).
-    /// Le joueur local est transmis pour le préremplissage Everyone → Selected.</summary>
-    private void ApplySelection(ParticipantMode mode, IReadOnlyList<Speaker> participants)
-        => _plugin.RunUiAction(() => _plugin.UpdateSceneSelection.ExecuteAsync(mode, participants, _plugin.GetLocalPlayerSpeaker()));
-
-    // ---------------------------------------------------------------- Participants (lot 8.2)
-
-    /// <summary>
-    /// Section « Qui enregistrer ? » (lot 8.2) : libellé #B9B9C2 puis deux boutons
-    /// radio (« Tout le monde », « Seulement les participants choisis ») qui remplacent
-    /// l'ancienne liste déroulante — sur UNE ligne pendant une scène, l'un sous l'autre
-    /// avant le démarrage. En mode « choisis », deux colonnes : « Enregistrés (N) » à
-    /// gauche, « Ajouter » à droite. Comportement inchangé : passer en « choisis »
-    /// pendant une scène préremplit la liste (use case, joueur local transmis).
-    /// </summary>
-    private void DrawParticipantsSection(
-        ParticipantMode mode,
-        IReadOnlyList<Speaker> participants,
-        Action<ParticipantMode> setMode,
-        Action<Speaker> add,
-        Action<Speaker> remove,
-        bool busy,
-        ParticipantContext context,
-        float reservedBottom)
-    {
-        ImGui.TextColored(UiColors.LabelText, Strings.WhoRecordLabel);
-
-        if (context == ParticipantContext.DuringScene)
-        {
-            // Sur UNE ligne pendant une scène.
-            if (UiTheme.Radio("##mode_everyone", Strings.ModeEveryoneLabel, mode == ParticipantMode.Everyone))
-                setMode(ParticipantMode.Everyone);
-            ImGui.SameLine();
-            if (UiTheme.Radio("##mode_selected", Strings.ModeSelectedLabel, mode == ParticipantMode.Selected))
-                setMode(ParticipantMode.Selected);
-        }
-        else
-        {
-            // L'un sous l'autre avant le démarrage.
-            if (UiTheme.Radio("##mode_everyone", Strings.ModeEveryoneLabel, mode == ParticipantMode.Everyone))
-                setMode(ParticipantMode.Everyone);
-            if (UiTheme.Radio("##mode_selected", Strings.ModeSelectedLabel, mode == ParticipantMode.Selected))
-                setMode(ParticipantMode.Selected);
-        }
-
-        if (mode != ParticipantMode.Selected)
-            return;
-
-        // Deux colonnes : tout l'espace restant moins la réserve du bas, 200 px minimum.
-        // Marge de 2 px anti-arrondi : sans elle, un dépassement d'une fraction de pixel
-        // afficherait une barre de défilement sur la fenêtre (760 x 600).
-        var s = ImGuiHelpers.GlobalScale;
-        var columnsHeight = Math.Max(200f * s, ImGui.GetContentRegionAvail().Y - reservedBottom - 2f * s);
-        DrawParticipantColumns(participants, add, remove, busy, context, columnsHeight);
-    }
-
-    /// <summary>
-    /// Deux colonnes de même largeur (fond #1B1B1E, marges 14 x 12, 14 px entre les
-    /// deux) : « Enregistrés (N) » à gauche, « Ajouter » à droite. Les listes défilent
-    /// dans leur colonne ; titres et textes du bas restent fixes.
-    /// </summary>
-    private void DrawParticipantColumns(
-        IReadOnlyList<Speaker> participants,
-        Action<Speaker> add,
-        Action<Speaker> remove,
-        bool busy,
-        ParticipantContext context,
-        float height)
-    {
-        var s = ImGuiHelpers.GlobalScale;
-        var colWidth = (ImGui.GetContentRegionAvail().X - 14f * s) / 2f;
-
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, UiColors.ColumnBackground);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(14, 12) * s);
-
-        if (ImGui.BeginChild("##enrolled_col", new Vector2(colWidth, height), false, ImGuiWindowFlags.AlwaysUseWindowPadding))
-            DrawEnrolledColumn(participants, remove, busy);
-        ImGui.EndChild();
-
-        ImGui.SameLine(0f, 14f * s);
-
-        if (ImGui.BeginChild("##add_col", new Vector2(colWidth, height), false, ImGuiWindowFlags.AlwaysUseWindowPadding))
-            DrawAddColumn(participants, add, busy, context);
-        ImGui.EndChild();
-
-        ImGui.PopStyleVar();
-        ImGui.PopStyleColor();
-    }
-
-    /// <summary>
-    /// Colonne gauche « Enregistrés (N) » : première ligne TOUJOURS le joueur local
-    /// (avec « vous », sans bouton, compté dans N, même absent de la liste ou inconnu
-    /// hors connexion), puis chaque participant avec « Retirer » à droite. En bas,
-    /// fixe : « Les autres messages ne sont pas gardés. ». Seul le milieu défile.
-    /// </summary>
-    private void DrawEnrolledColumn(IReadOnlyList<Speaker> participants, Action<Speaker> remove, bool busy)
-    {
-        var style = ImGui.GetStyle();
-        var contentHeight = ImGui.GetContentRegionAvail().Y;
-        var contentWidth = ImGui.GetContentRegionAvail().X;
-        var rows = ParticipantsModel.BuildEnrolledRows(participants, _plugin.GetLocalPlayerSpeaker());
-
-        // Titre fixe (blanc).
-        var header = string.Format(Strings.EnrolledHeader, rows.Count);
-        ImGui.TextColored(UiColors.CellTitleText, header);
-        var headerHeight = ImGui.CalcTextSize(header).Y + style.ItemSpacing.Y;
-
-        // Pied fixe (#B9B9C2), hauteur mesurée avec retour à la ligne.
-        var footerHeight = ImGui.CalcTextSize(Strings.EnrolledFooterHint, false, contentWidth).Y + style.ItemSpacing.Y;
-
-        // Liste défilante entre les deux.
-        var listHeight = Math.Max(0f, contentHeight - headerHeight - footerHeight);
-        if (ImGui.BeginChild("##enrolled_list", new Vector2(0, listHeight), false))
-        {
-            foreach (var row in rows)
-            {
-                var removable = row.CanRemove && row.Speaker is not null;
-                DrawPersonRow(
-                    // Identifiant par Speaker.Key (« Nom@Monde ») : deux homonymes de
-                    // mondes différents ne partagent plus le même identifiant ImGui.
-                    row.Speaker is not null ? $"enrolled-{row.Speaker.Key}" : "enrolled-local",
-                    row.DisplayName,
-                    row.World,
-                    dimSuffix: null,
-                    removable ? Strings.RemoveButton : null,
-                    busy,
-                    removable ? () => remove(row.Speaker!) : null);
-            }
-        }
-        ImGui.EndChild();
-
-        ImGui.PushStyleColor(ImGuiCol.Text, UiColors.LabelText);
-        ImGui.TextWrapped(Strings.EnrolledFooterHint);
-        ImGui.PopStyleColor();
-    }
-
-    /// <summary>
-    /// Colonne droite « Ajouter » : trois boutons de source (« Ont parlé », « Autour »,
-    /// « Équipe » — un seul actif, fond #5B5B64, « Ont parlé » par défaut), recherche
-    /// au-dessus de la liste pour les trois sources, icône Actualiser. Autour et Équipe
-    /// sont lus sur le fil du jeu AU CLIC (source ou Actualiser), jamais à chaque image.
-    /// Chaque personne : nom, monde, distance pour « Autour », « Ajouter » à droite ;
-    /// les personnes déjà choisies n'y sont pas. Liste vide : « Personne à ajouter. ».
-    /// Pendant une scène, sous « Ont parlé » : « Leurs messages passés ne sont pas
-    /// récupérables. » (texte fixe).
-    /// </summary>
-    private void DrawAddColumn(IReadOnlyList<Speaker> chosen, Action<Speaker> add, bool busy, ParticipantContext context)
-    {
-        var style = ImGui.GetStyle();
-        var contentHeight = ImGui.GetContentRegionAvail().Y;
-        var contentWidth = ImGui.GetContentRegionAvail().X;
-        var fixedHeight = 0f;
-
-        // Titre fixe (blanc).
-        ImGui.TextColored(UiColors.CellTitleText, Strings.AddColumnHeader);
-        fixedHeight += ImGui.CalcTextSize(Strings.AddColumnHeader).Y + style.ItemSpacing.Y;
-
-        // Trois boutons de source, un seul actif.
-        DrawSourceButton(CandidateSource.Spoken, Strings.SourceSpokenLabel);
-        ImGui.SameLine();
-        DrawSourceButton(CandidateSource.Nearby, Strings.SourceNearbyLabel);
-        ImGui.SameLine();
-        DrawSourceButton(CandidateSource.Party, Strings.SourcePartyLabel);
-        fixedHeight += ImGui.GetFrameHeightWithSpacing();
-
-        // Pendant une scène, sous « Ont parlé » : avertissement fixe.
-        if (context == ParticipantContext.DuringScene && _candidateSource == CandidateSource.Spoken)
-        {
-            fixedHeight += ImGui.CalcTextSize(Strings.OutOfSelectionHint, false, contentWidth).Y + style.ItemSpacing.Y;
-            ImGui.PushStyleColor(ImGuiCol.Text, UiColors.LabelText);
-            ImGui.TextWrapped(Strings.OutOfSelectionHint);
-            ImGui.PopStyleColor();
-        }
-
-        // Recherche au-dessus de la liste (trois sources) + icône Actualiser.
-        var iconSize = ImGui.GetFrameHeight();
-        ImGui.SetNextItemWidth(contentWidth - iconSize - style.ItemSpacing.X);
-        ImGui.InputTextWithHint("##candidate_search", Strings.CandidateSearchHint, ref _candidateQuery, 100);
-        ImGui.SameLine();
-        if (ImGuiComponents.IconButton("##refresh_candidates", FontAwesomeIcon.SyncAlt, new Vector2(iconSize)))
-            LoadCandidates();
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(Strings.RefreshButton);
-        fixedHeight += ImGui.GetFrameHeightWithSpacing();
-
-        // Liste défilante.
-        var listHeight = Math.Max(0f, contentHeight - fixedHeight);
-        if (ImGui.BeginChild("##candidate_list", new Vector2(0, listHeight), false))
-        {
-            var candidates = CurrentCandidates(chosen, context);
-            if (candidates.Count == 0)
-            {
-                ImGui.PushStyleColor(ImGuiCol.Text, UiColors.LabelText);
-                ImGui.TextUnformatted(Strings.NoCandidateLabel);
-                ImGui.PopStyleColor();
-            }
-            else
-            {
-                foreach (var candidate in candidates)
-                {
-                    DrawPersonRow(
-                        $"cand-{candidate.Speaker.Key}",
-                        candidate.Speaker.Name,
-                        candidate.Speaker.World,
-                        candidate.Distance is not null ? $"{candidate.Distance.Value:0} m" : null,
-                        Strings.AddButton,
-                        busy,
-                        () => add(candidate.Speaker));
-                }
-            }
-        }
-        ImGui.EndChild();
-    }
-
-    /// <summary>Bouton de source : un seul actif (fond #5B5B64). Clic = change de source et recharge.</summary>
-    private void DrawSourceButton(CandidateSource source, string label)
-    {
-        var active = _candidateSource == source;
-        if (active)
-            ImGui.PushStyleColor(ImGuiCol.Button, UiColors.SourceActiveBackground);
-        if (ImGui.Button(label))
-        {
-            _candidateSource = source;
-            LoadCandidates();
-        }
-        if (active)
-            ImGui.PopStyleColor();
-    }
-
-    /// <summary>
-    /// Recharge les candidats de la source courante. Autour et Équipe : lecture sur le
-    /// fil du jeu, AU CLIC SEULEMENT (bouton de source ou icône Actualiser), jamais à
-    /// chaque image ; copies pures, aucune référence aux objets du jeu conservée.
-    /// « Ont parlé » lit les listes en mémoire du recorder.
-    /// </summary>
-    private void LoadCandidates()
-    {
-        switch (_candidateSource)
-        {
-            case CandidateSource.Nearby:
-                _nearbyCandidates = _plugin.GetNearbyPlayers();
-                break;
-            case CandidateSource.Party:
-                _partyCandidates = _plugin.GetPartyMembers();
-                break;
-        }
-    }
-
-    /// <summary>Candidat affiché dans la colonne « Ajouter ».</summary>
-    private sealed record CandidateRow(Speaker Speaker, float? Distance);
-
-    /// <summary>Candidats de la source courante, déjà filtrés (choisis exclus, recherche sans accents).</summary>
-    private List<CandidateRow> CurrentCandidates(IReadOnlyList<Speaker> chosen, ParticipantContext context)
-    {
-        var local = _plugin.GetLocalPlayerSpeaker();
-        switch (_candidateSource)
-        {
-            case CandidateSource.Spoken:
-                // Avant le démarrage : personnes du tampon. Pendant la scène : hors sélection.
-                var spoken = context == ParticipantContext.DuringScene
-                    ? _plugin.Recorder.OutOfSelectionSpeakers
-                    : _plugin.Recorder.RecentBufferSpeakers;
-                return ParticipantsModel.FilterSpokenCandidates(spoken, chosen, _candidateQuery)
-                    .Select(sp => new CandidateRow(sp, null))
-                    .ToList();
-            case CandidateSource.Nearby:
-                return PlayerCatalog.FilterNearby(_nearbyCandidates, local, chosen, _candidateQuery)
-                    .Select(c => new CandidateRow(new Speaker(c.Name, c.World), c.Distance))
-                    .ToList();
-            default:
-                return PlayerCatalog.FilterParty(_partyCandidates, local, chosen, _candidateQuery)
-                    .Select(c => new CandidateRow(new Speaker(c.Name, c.World), null))
-                    .ToList();
-        }
-    }
-
-    /// <summary>
-    /// Ligne d'une personne dans une colonne : AlignTextToFramePadding, nom long coupé
-    /// avec « … » (nom complet au survol), monde en #B9B9C2, suffixe en retrait
-    /// (distance), bouton à droite, trait fin dessous sur toute la largeur.
-    /// </summary>
-    private static void DrawPersonRow(
-        string id,
-        string displayName,
-        string? world,
-        string? dimSuffix,
-        string? buttonLabel,
-        bool buttonDisabled,
-        Action? onButton)
-    {
-        var style = ImGui.GetStyle();
-        ImGui.PushID(id);
-        var rowStart = ImGui.GetCursorScreenPos();
-        var rowWidth = ImGui.GetContentRegionAvail().X;
-
-        var buttonWidth = buttonLabel is null ? 0f : MeasureButtonsWidth(buttonLabel);
-        var worldWidth = world is null ? 0f : ImGui.CalcTextSize(world).X + style.ItemSpacing.X;
-        var suffixWidth = dimSuffix is null ? 0f : ImGui.CalcTextSize(dimSuffix).X + style.ItemSpacing.X;
-        var nameWidth = rowWidth - buttonWidth - worldWidth - suffixWidth
-            - (buttonLabel is null ? 0f : style.ItemSpacing.X);
-
-        ImGui.AlignTextToFramePadding();
-        var fitted = MainWindowModel.FitText(displayName, Math.Max(0f, nameWidth), t => ImGui.CalcTextSize(t).X);
-        ImGui.TextUnformatted(fitted);
-        if (fitted != displayName && ImGui.IsItemHovered())
-            ImGui.SetTooltip(displayName);
-
-        if (world is not null)
-        {
-            ImGui.SameLine();
-            ImGui.TextColored(UiColors.LabelText, world);
-        }
-        if (dimSuffix is not null)
-        {
-            ImGui.SameLine();
-            ImGui.TextColored(UiColors.LabelText, dimSuffix);
-        }
-
-        if (buttonLabel is not null && onButton is not null)
-        {
-            UiTheme.AlignRight(buttonWidth);
-            DisabledButton(buttonLabel, buttonDisabled, onButton);
-        }
-
-        // Trait fin dessous.
-        var lineY = ImGui.GetItemRectMax().Y + 2f;
-        ImGui.GetWindowDrawList().AddLine(
-            new Vector2(rowStart.X, lineY),
-            new Vector2(rowStart.X + rowWidth, lineY),
-            ImGui.GetColorU32(ImGuiCol.Separator),
-            1f);
-
-        ImGui.PopID();
-    }
 
     // ---------------------------------------------------------------- Onglet Bibliothèque (lot 8.1)
 
@@ -985,14 +357,14 @@ public sealed class MainWindow : Window
         }
         ImGui.SameLine();
         if (ImGuiComponents.IconButton("##refresh_library", FontAwesomeIcon.SyncAlt, new Vector2(refreshSize)))
-            RequestLoad();
+            _libraryStore.Reload();
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip(Strings.RefreshButton);
 
-        if (_libraryLoading)
+        if (_libraryStore.IsLoading)
             ImGui.TextUnformatted(Strings.LoadingLabel);
 
-        var activeId = _plugin.Recorder.ActiveSceneId;
+        var activeId = _recording.ActiveSceneId;
         var pendingIds = PendingSceneIds();
         var visible = VisibleScenes();
 
@@ -1000,8 +372,8 @@ public sealed class MainWindow : Window
         // quatre lignes au plus, puis défilement) pour que le tableau ne prenne pas
         // toute la place.
         var lineHeight = ImGui.GetTextLineHeightWithSpacing();
-        var unreadableRows = Math.Min(_unreadable.Count, 4);
-        var reservedHeight = _unreadable.Count > 0
+        var unreadableRows = Math.Min(_libraryStore.Unreadable.Count, 4);
+        var reservedHeight = _libraryStore.Unreadable.Count > 0
             ? lineHeight + unreadableRows * lineHeight + style.ItemSpacing.Y
             : 0f;
         var avail = ImGui.GetContentRegionAvail();
@@ -1029,7 +401,7 @@ public sealed class MainWindow : Window
             ImGui.TableSetupColumn(Strings.ColActions, ImGuiTableColumnFlags.WidthFixed, actionsWidth, 0);
             ImGui.TableHeadersRow();
 
-            if (visible.Count == 0 && !_libraryLoading)
+            if (visible.Count == 0 && !_libraryStore.IsLoading)
             {
                 ImGui.TableNextRow();
                 ImGui.TableNextColumn();
@@ -1063,12 +435,12 @@ public sealed class MainWindow : Window
 
         // Les dossiers illisibles restent signalés sous le tableau, dans la hauteur
         // réservée : quatre lignes visibles au plus, puis défilement.
-        if (_unreadable.Count > 0)
+        if (_libraryStore.Unreadable.Count > 0)
         {
             ImGui.TextUnformatted(Strings.UnreadableHeader);
             if (ImGui.BeginChild("##unreadable_list", new Vector2(0, unreadableRows * lineHeight), false))
             {
-                foreach (var unreadable in _unreadable)
+                foreach (var unreadable in _libraryStore.Unreadable)
                     ImGui.TextUnformatted($"{unreadable.SceneId} : {unreadable.Error}");
             }
             ImGui.EndChild();
@@ -1205,7 +577,7 @@ public sealed class MainWindow : Window
             ImGui.SetNextItemWidth(260f * scale);
             ImGui.InputText("##rename_place", ref _renamePlace, 100);
 
-            DisabledButton(Strings.ValidateButton, busy, () =>
+            UiTheme.DisabledButton(Strings.ValidateButton, busy, () =>
             {
                 var id = _renamingId;
                 var title = _renameTitle;
@@ -1214,7 +586,7 @@ public sealed class MainWindow : Window
                 _renamingId = null;
                 ImGui.CloseCurrentPopup();
                 if (id is not null)
-                    _plugin.RunUiAction(() => _plugin.RenameScene.ExecuteAsync(id.Value, title, place), RequestLoad);
+                    _plugin.RunUiAction(() => _plugin.RenameScene.ExecuteAsync(id.Value, title, place), _libraryStore.Reload);
             });
             ImGui.SameLine();
             if (ImGui.Button(Strings.CancelButton))
@@ -1234,15 +606,15 @@ public sealed class MainWindow : Window
 
         if (ImGui.BeginPopupModal(Strings.DeleteConfirmTitle, ref _deleteModalOpen, ImGuiWindowFlags.AlwaysAutoResize))
         {
-            var title = _scenes.FirstOrDefault(s => s.Id == deleteId)?.Title ?? deleteId.ToString();
+            var title = _libraryStore.Scenes.FirstOrDefault(s => s.Id == deleteId)?.Title ?? deleteId.ToString();
             ImGui.TextWrapped(string.Format(Strings.DeleteConfirmText, title));
 
-            DisabledButton(Strings.ConfirmButton, busy, () =>
+            UiTheme.DisabledButton(Strings.ConfirmButton, busy, () =>
             {
                 _deleteModalOpen = false;
                 _deleteConfirmId = null;
                 ImGui.CloseCurrentPopup();
-                _plugin.RunUiAction(() => _plugin.DeleteScene.ExecuteAsync(deleteId), RequestLoad);
+                _plugin.RunUiAction(() => _plugin.DeleteScene.ExecuteAsync(deleteId), _libraryStore.Reload);
             });
             ImGui.SameLine();
             if (ImGui.Button(Strings.CancelButton))
@@ -1260,50 +632,6 @@ public sealed class MainWindow : Window
         }
     }
 
-    // ---------------------------------------------------------------- Chargement arrière-plan
-
-    /// <summary>
-    /// Demande un rechargement en arrière-plan. Le numéro de version est incrémenté :
-    /// à la complétion, un résultat périmé (version différente) est jeté. Une erreur
-    /// est mémorisée pour affichage, sans nouvel essai automatique.
-    /// </summary>
-    private void RequestLoad()
-    {
-        var version = ++_libraryVersion;
-        _libraryLoading = true;
-        _libraryError = null;
-
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                var library = await _plugin.LoadLibraryAsync();
-                var interrupted = await _plugin.ListInterruptedScenes.ExecuteAsync();
-                _ = Plugin.Framework.RunOnTick(() =>
-                {
-                    if (version != _libraryVersion)
-                        return; // Résultat périmé : jeté.
-
-                    _scenes = library.Scenes;
-                    _unreadable = library.Unreadable;
-                    _interrupted = interrupted;
-                    _libraryLoading = false;
-                });
-            }
-            catch (Exception ex)
-            {
-                _ = Plugin.Framework.RunOnTick(() =>
-                {
-                    if (version != _libraryVersion)
-                        return;
-
-                    _libraryError = ex.Message;
-                    _libraryLoading = false;
-                });
-            }
-        });
-    }
-
     private HashSet<Guid> PendingSceneIds()
     {
         var ids = new HashSet<Guid>();
@@ -1319,13 +647,13 @@ public sealed class MainWindow : Window
     private IReadOnlyList<Scene> VisibleScenes()
     {
         var today = TimeZoneInfo.ConvertTime(TimeProvider.System.GetUtcNow(), TimeZoneInfo.Local).Date;
-        if (!ReferenceEquals(_filterSource, _scenes)
+        if (!ReferenceEquals(_filterSource, _libraryStore.Scenes)
             || _filterQuery != _searchQuery
             || _filterPreset != _datePreset
             || _filterDay != today)
         {
-            _filtered = SceneLibraryFilter.Apply(_scenes, _searchQuery, _datePreset, TimeProvider.System, TimeZoneInfo.Local);
-            _filterSource = _scenes;
+            _filtered = SceneLibraryFilter.Apply(_libraryStore.Scenes, _searchQuery, _datePreset, TimeProvider.System, TimeZoneInfo.Local);
+            _filterSource = _libraryStore.Scenes;
             _filterQuery = _searchQuery;
             _filterPreset = _datePreset;
             _filterDay = today;
@@ -1477,41 +805,8 @@ public sealed class MainWindow : Window
     private static void SpacedHSeparator(float s)
     {
         ImGui.Dummy(new Vector2(0, 12f * s));
-        HSeparator();
+        UiTheme.HSeparator();
         ImGui.Dummy(new Vector2(0, 12f * s));
     }
 
-    /// <summary>
-    /// Séparateur horizontal aux MÊMES marges que le contenu (tracé au draw list de
-    /// la position du curseur à la largeur disponible), puis avance le curseur.
-    /// </summary>
-    private static void HSeparator()
-    {
-        var style = ImGui.GetStyle();
-        var pos = ImGui.GetCursorScreenPos();
-        var width = ImGui.GetContentRegionAvail().X;
-        var y = pos.Y + style.ItemSpacing.Y * 0.5f;
-        ImGui.GetWindowDrawList().AddLine(
-            new Vector2(pos.X, y),
-            new Vector2(pos.X + width, y),
-            ImGui.GetColorU32(ImGuiCol.Separator),
-            1f);
-        ImGui.Dummy(new Vector2(width, style.ItemSpacing.Y));
-    }
-
-    /// <summary>Bouton éventuellement désactivé (opération en cours, scène active, entrées en attente).</summary>
-    private static void DisabledButton(string label, bool disabled, Action onClick)
-        => DisabledButton(label, disabled, onClick, Vector2.Zero);
-
-    /// <summary>Bouton éventuellement désactivé, avec taille explicite (Vector2.Zero = automatique).</summary>
-    private static void DisabledButton(string label, bool disabled, Action onClick, Vector2 size)
-    {
-        if (disabled)
-            ImGui.BeginDisabled();
-        var clicked = ImGui.Button(label, size);
-        if (disabled)
-            ImGui.EndDisabled();
-        if (clicked && !disabled)
-            onClick();
-    }
 }

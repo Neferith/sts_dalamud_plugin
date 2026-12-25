@@ -8,14 +8,12 @@ using Dalamud.Plugin.Services;
 using SceneLog.Chat;
 using SceneLog.Di;
 using SceneLog.Domain.Capture;
-using SceneLog.Domain.Models;
-using SceneLog.Domain.Repositories;
 using SceneLog.Domain.Services;
 using SceneLog.Domain.UseCases;
 using SceneLog.Platform;
-using SceneLog.Players;
 using SceneLog.Resources;
 using SceneLog.Services;
+using SceneLog.ViewModels;
 using SceneLog.Windows;
 using System;
 using System.Collections.Generic;
@@ -65,6 +63,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WindowNavigator _navigator;
     private readonly ChatCommandHandler _commandHandler;
     private readonly DtrIndicator _dtrIndicator;
+    private readonly RecordingViewModel _recordingViewModel;
 
     private string? _startupWarning;
 
@@ -89,44 +88,16 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>Une opération (commande ou action UI) est en cours : les boutons sont désactivés.</summary>
     public bool OperationInProgress => _uiOperations.InProgress;
 
-    /// <summary>Lieu du jeu en cache, mis à jour au chargement, à la connexion et au changement de zone. Lu sur le fil du jeu.</summary>
-    public string? GamePlace => _gameContext.CachedPlace;
-
-    /// <summary>Démarre une scène.</summary>
-    public IStartSceneUseCase StartScene => _container.MakeStartScene();
     /// <summary>Met la scène en pause.</summary>
     public IPauseSceneUseCase PauseScene => _container.MakePauseScene();
     /// <summary>Reprend une scène en pause.</summary>
     public IResumeSceneUseCase ResumeScene => _container.MakeResumeScene();
     /// <summary>Arrête la scène.</summary>
     public IStopSceneUseCase StopScene => _container.MakeStopScene();
-    /// <summary>Liste les scènes interrompues.</summary>
-    public IListInterruptedScenesUseCase ListInterruptedScenes => _container.MakeListInterruptedScenes();
-    /// <summary>Reprend une scène interrompue.</summary>
-    public IResumeInterruptedSceneUseCase ResumeInterruptedScene => _container.MakeResumeInterruptedScene();
-    /// <summary>Termine une scène interrompue.</summary>
-    public IFinishInterruptedSceneUseCase FinishInterruptedScene => _container.MakeFinishInterruptedScene();
     /// <summary>Renomme une scène de la bibliothèque (titre et lieu).</summary>
     public IRenameSceneUseCase RenameScene => _container.MakeRenameScene();
     /// <summary>Supprime une scène de la bibliothèque.</summary>
     public IDeleteSceneUseCase DeleteScene => _container.MakeDeleteScene();
-    /// <summary>Modifie le choix des participants de la scène en cours.</summary>
-    public IUpdateSceneSelectionUseCase UpdateSceneSelection => _container.MakeUpdateSceneSelection();
-
-    /// <summary>Lieu courant, lu sur le fil du jeu. Vide si introuvable, jamais d'exception.</summary>
-    public string GetCurrentPlace() => _gameContext.GetCurrentPlace();
-
-    /// <summary>Joueur local, pour les comparaisons de personnes hors de l'enregistreur (interface uniquement). Lu sur le fil du jeu.</summary>
-    public Speaker GetLocalPlayerSpeaker() => _gameContext.GetLocalPlayerSpeaker();
-
-    /// <summary>Joueurs autour, lus sur le fil du jeu, AU CLIC SEULEMENT. Copies pures, aucune référence aux objets du jeu conservée.</summary>
-    public IReadOnlyList<PlayerCandidate> GetNearbyPlayers() => _gameContext.GetNearbyPlayers();
-
-    /// <summary>Membres de l'équipe, lus sur le fil du jeu, au clic seulement. Copies pures.</summary>
-    public IReadOnlyList<PlayerCandidate> GetPartyMembers() => _gameContext.GetPartyMembers();
-
-    /// <summary>Charge la bibliothèque depuis le disque. À appeler hors du fil du jeu.</summary>
-    public Task<SceneLibrary> LoadLibraryAsync() => _container.MakeRepository().ListScenesAsync();
 
     /// <summary>Ouvre la vue lecture sur une scène (lecture seule).</summary>
     public void OpenSceneReader(Guid sceneId, string title) => _navigator.OpenSceneReader(sceneId, title);
@@ -159,8 +130,13 @@ public sealed class Plugin : IDalamudPlugin
         _commandHandler = _container.MakeChatCommandHandler();
         _dtrIndicator = _container.MakeDtrIndicator();
         _fileDialogManager = _container.MakeFileDialogManager();
+        _recordingViewModel = _container.MakeRecordingViewModel();
 
-        _mainWindow = new MainWindow(this);
+        _mainWindow = new MainWindow(
+            this,
+            _recordingViewModel,
+            _container.MakeParticipantsViewModel(),
+            _container.MakeLibraryStore());
         _sceneWindow = new SceneWindow(_container);
         _exportWindow = new ExportWindow(_container, _container.MakeExportSession(), _fileDialogManager);
         _navigator.Attach(_mainWindow, _sceneWindow, _exportWindow);
@@ -175,12 +151,10 @@ public sealed class Plugin : IDalamudPlugin
 
         // Une erreur de commande ou d'action UI ouvre la fenêtre avec le motif.
         _uiOperations.Failed += OpenMainWindow;
-        // Après les commandes : rechargement de la bibliothèque et rappel de première scène.
+        // Après les commandes et les démarrages de la fenêtre : rechargement et rappel.
         _commandHandler.SceneStarted += NotifySceneStarted;
+        _recordingViewModel.SceneStarted += NotifySceneStarted;
         _commandHandler.SceneStopped += ReloadLibraryIfOpen;
-        // Changement de zone : le cache du lieu est déjà à jour (IGameContext) ;
-        // la fenêtre préremplit le lieu si le joueur n'a pas saisi le sien.
-        _gameContext.PlaceChanged += OnPlaceChanged;
 
         PluginInterface.UiBuilder.Draw += DrawUi;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
@@ -202,11 +176,12 @@ public sealed class Plugin : IDalamudPlugin
 
         // 2. Retirer l'interface, les commandes et les abonnements.
         _dtrIndicator.Dispose();
+        _recordingViewModel.SceneStarted -= NotifySceneStarted;
+        _recordingViewModel.Dispose();
         _gameContext.Dispose();
         _uiOperations.Failed -= OpenMainWindow;
         _commandHandler.SceneStarted -= NotifySceneStarted;
         _commandHandler.SceneStopped -= ReloadLibraryIfOpen;
-        _gameContext.PlaceChanged -= OnPlaceChanged;
         PluginInterface.UiBuilder.Draw -= DrawUi;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
         PluginInterface.UiBuilder.OpenConfigUi -= OpenSettings;
@@ -255,7 +230,7 @@ public sealed class Plugin : IDalamudPlugin
     /// Appelé après un démarrage réussi (fenêtre ou commande) : recharge la bibliothèque
     /// et affiche le rappel de première scène s'il n'a jamais été fermé par le joueur.
     /// </summary>
-    public void NotifySceneStarted()
+    private void NotifySceneStarted()
     {
         ReloadLibraryIfOpen();
         if (!Configuration.ReminderSeen)
@@ -268,9 +243,6 @@ public sealed class Plugin : IDalamudPlugin
         if (_mainWindow.IsOpen)
             _mainWindow.ReloadLibrary();
     }
-
-    /// <summary>Changement de zone : préremplit le lieu de la fenêtre si le joueur n'a pas saisi le sien.</summary>
-    private void OnPlaceChanged() => _mainWindow.OnTerritoryChanged();
 
     private void DrawUi()
     {

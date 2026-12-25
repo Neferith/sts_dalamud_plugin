@@ -1,5 +1,6 @@
 using System.Reflection;
 using Dalamud.Plugin;
+using Dalamud.Plugin.Services;
 using FluentAssertions;
 using SceneLog.Di;
 using SceneLog.ViewModels;
@@ -43,7 +44,11 @@ public sealed class ViewModelArchitectureTests
         // Garde-fou : si le namespace était vide ou renommé, le test ne doit pas
         // passer silencieusement.
         ViewModelTypes.Select(t => t.Name).Should().Contain(
-            new[] { "ExportViewModel", "ExportSession", "SceneViewModel" });
+            new[]
+            {
+                "ExportViewModel", "ExportSession", "SceneViewModel",
+                "LibraryStore", "RecordingViewModel", "ParticipantsViewModel",
+            });
     }
 
     [Fact]
@@ -166,6 +171,36 @@ public sealed class ViewModelArchitectureTests
             vm1.Should().NotBeSameAs(vm2, "une NOUVELLE instance à chaque appel (pas de ??= ici)");
             vm1.Dispose();
             vm2.Dispose();
+        }
+        finally
+        {
+            container.MakeWriter().Dispose();
+        }
+    }
+
+    [Fact]
+    public void FactoriesUniques_RetourneLaMemeInstance()
+    {
+        var pluginInterface = DispatchProxy.Create<IDalamudPluginInterface, StubDalamudProxy>();
+        var clientState = DispatchProxy.Create<IClientState, StubDalamudProxy>();
+        var container = new MainDiContainer(
+            pluginInterface,
+            null!, null!, clientState, null!, null!, null!, null!, null!, null!,
+            new Configuration());
+        try
+        {
+            container.MakeLibraryStore().Should().BeSameAs(container.MakeLibraryStore());
+            container.MakeParticipantsViewModel().Should().BeSameAs(container.MakeParticipantsViewModel());
+
+            var recording = container.MakeRecordingViewModel();
+            recording.Should().BeSameAs(container.MakeRecordingViewModel());
+
+            typeof(IDisposable).IsAssignableFrom(typeof(LibraryStore)).Should().BeFalse();
+            typeof(IDisposable).IsAssignableFrom(typeof(ParticipantsViewModel)).Should().BeFalse();
+            typeof(IDisposable).IsAssignableFrom(typeof(RecordingViewModel)).Should().BeTrue();
+
+            recording.Dispose();
+            container.MakeGameContext().Dispose();
         }
         finally
         {

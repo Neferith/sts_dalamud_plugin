@@ -1,5 +1,6 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
+using System;
 using System.Numerics;
 
 namespace SceneLog.Windows;
@@ -105,6 +106,43 @@ public static class UiTheme
             label);
 
         return clicked;
+    }
+
+    /// <summary>Espace vertical entre les blocs (14 px, à l'échelle).</summary>
+    public static void VSpace(float scale)
+        => ImGui.Dummy(new Vector2(0, 14f * scale));
+
+    /// <summary>
+    /// Séparateur horizontal aux mêmes marges que le contenu, puis avance le curseur.
+    /// </summary>
+    public static void HSeparator()
+    {
+        var style = ImGui.GetStyle();
+        var pos = ImGui.GetCursorScreenPos();
+        var width = ImGui.GetContentRegionAvail().X;
+        var y = pos.Y + style.ItemSpacing.Y * 0.5f;
+        ImGui.GetWindowDrawList().AddLine(
+            new Vector2(pos.X, y),
+            new Vector2(pos.X + width, y),
+            ImGui.GetColorU32(ImGuiCol.Separator),
+            1f);
+        ImGui.Dummy(new Vector2(width, style.ItemSpacing.Y));
+    }
+
+    /// <summary>Bouton éventuellement désactivé, avec taille automatique.</summary>
+    public static void DisabledButton(string label, bool disabled, Action onClick)
+        => DisabledButton(label, disabled, onClick, Vector2.Zero);
+
+    /// <summary>Bouton éventuellement désactivé ; Vector2.Zero = taille automatique.</summary>
+    public static void DisabledButton(string label, bool disabled, Action onClick, Vector2 size)
+    {
+        if (disabled)
+            ImGui.BeginDisabled();
+        var clicked = ImGui.Button(label, size);
+        if (disabled)
+            ImGui.EndDisabled();
+        if (clicked && !disabled)
+            onClick();
     }
 
     private static void Color(ImGuiCol target, uint rgb)

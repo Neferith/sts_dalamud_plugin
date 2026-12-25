@@ -25,7 +25,8 @@ namespace SceneLog.Di;
 /// première demande (??=) et réutilisés ensuite, SAUF l'enregistreur et le writer,
 /// créés explicitement à la construction : le writer lance sa boucle d'écriture
 /// dans son constructeur et la capture a besoin de l'enregistreur dès le démarrage.
-/// Les view models, eux, sont créés NOUVEAU à chaque appel (IViewModelFactory).
+/// Les view models à instance unique sont des singletons (??=) ; seuls ceux créés
+/// pour une scène (IViewModelFactory) sont NOUVEAUX à chaque appel.
 /// Les services Dalamud et la Configuration arrivent par le constructeur.
 /// </summary>
 public sealed class MainDiContainer : IPluginFactory, IViewModelFactory
@@ -46,6 +47,7 @@ public sealed class MainDiContainer : IPluginFactory, IViewModelFactory
     private readonly SceneWriter _writer;
 
     private ISceneRepository? _repository;
+    private IListScenesUseCase? _listScenes;
     private ISceneReader? _sceneReader;
     private ISceneExportWriter? _exportWriter;
     private IStartSceneUseCase? _startScene;
@@ -70,6 +72,9 @@ public sealed class MainDiContainer : IPluginFactory, IViewModelFactory
     private DtrIndicator? _dtrIndicator;
     private FileDialogManager? _fileDialogManager;
     private ExportSession? _exportSession;
+    private LibraryStore? _libraryStore;
+    private ParticipantsViewModel? _participantsViewModel;
+    private RecordingViewModel? _recordingViewModel;
     private IExportFiles? _exportFiles;
     private ISettingsStore? _settingsStore;
 
@@ -110,6 +115,10 @@ public sealed class MainDiContainer : IPluginFactory, IViewModelFactory
     /// <inheritdoc/>
     public ISceneRepository MakeRepository()
         => _repository ??= new FileSceneRepository(_pluginInterface.ConfigDirectory.FullName);
+
+    /// <inheritdoc/>
+    public IListScenesUseCase MakeListScenes()
+        => _listScenes ??= new ListScenesUseCase(MakeRepository());
 
     /// <inheritdoc/>
     public SceneRecorder MakeRecorder() => _recorder;
@@ -236,6 +245,35 @@ public sealed class MainDiContainer : IPluginFactory, IViewModelFactory
             MakeSettingsStore(),
             MakeMainThread(),
             MakeLogger());
+
+    /// <inheritdoc/>
+    public LibraryStore MakeLibraryStore()
+        => _libraryStore ??= new LibraryStore(
+            MakeListScenes(),
+            MakeListInterruptedScenes(),
+            MakeMainThread());
+
+    /// <inheritdoc/>
+    public ParticipantsViewModel MakeParticipantsViewModel()
+        => _participantsViewModel ??= new ParticipantsViewModel(
+            MakeRecorder(),
+            MakeUpdateSceneSelection(),
+            MakeUiOperations(),
+            MakeGameContext());
+
+    /// <inheritdoc/>
+    public RecordingViewModel MakeRecordingViewModel()
+        => _recordingViewModel ??= new RecordingViewModel(
+            MakeStartScene(),
+            MakeResumeInterruptedScene(),
+            MakeFinishInterruptedScene(),
+            MakeRecorder(),
+            MakeLibraryStore(),
+            MakeParticipantsViewModel(),
+            MakeUiOperations(),
+            MakeGameContext(),
+            MakeSettingsStore(),
+            MakeWindowNavigator());
 
     private IExportFiles MakeExportFiles()
         => _exportFiles ??= new LocalExportFiles();
