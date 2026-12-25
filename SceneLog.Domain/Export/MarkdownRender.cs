@@ -90,15 +90,11 @@ internal static class MarkdownRender
         {
             PreparedLineKind.PlaceChange => $"— {Escape(line.Text, discord)} —",
             PreparedLineKind.Speech => $"**{Escape(line.DisplayName!, discord)}** : {Escape(line.Text, discord)}",
-            PreparedLineKind.Emote => $"**{Escape(line.DisplayName!, discord)}**{EmoteText(line.Text, discord)}",
+            PreparedLineKind.Emote => $"**{Escape(line.DisplayName!, discord)}**{LineTextPreparer.EmoteSeparator(line.Text)}{Escape(line.Text, discord)}",
             PreparedLineKind.StandardEmote => $"_{Escape(line.Text, discord)}_",
             PreparedLineKind.Plain => Escape(line.Text, discord, protectLineStart: true),
             _ => Escape(line.Text, discord),
         };
         return prefix + body;
     }
-
-    /// <summary>Texte d'emote : une espace sépare le nom du texte si le texte n'en commence pas par une.</summary>
-    private static string EmoteText(string text, bool discord)
-        => text.StartsWith(' ') ? Escape(text, discord) : " " + Escape(text, discord);
 }

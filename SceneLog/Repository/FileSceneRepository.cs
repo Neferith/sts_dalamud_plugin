@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using SceneLog.Domain.Models;
 using SceneLog.Domain.Repositories;
 using SceneLog.Platform;
+using SceneLog.Resources;
 
 namespace SceneLog.Repository;
 
@@ -108,7 +109,7 @@ public sealed class FileSceneRepository : ISceneRepository
                 // seule l'erreur de scène au message sûr est reprise telle quelle.
                 var reason = SceneException.GetSceneId(ex) is not null
                     ? ex.Message
-                    : "SceneLog : lecture impossible.";
+                    : Strings.SceneReadImpossibleError;
                 LogUnreadable(id, ex);
                 unreadable.Add(new UnreadableScene(id, reason));
             }
@@ -289,7 +290,7 @@ public sealed class FileSceneRepository : ISceneRepository
 
         // Sécurité : ne supprimer que {racine}/scenes/{id}, jamais ailleurs.
         if (!fullDir.StartsWith(fullRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Suppression refusée en dehors du dossier des scènes.");
+            throw new InvalidOperationException(Strings.SceneDeleteOutsideRootError);
 
         if (Directory.Exists(fullDir))
             Directory.Delete(fullDir, recursive: true);
@@ -366,7 +367,7 @@ public sealed class FileSceneRepository : ISceneRepository
         }
         catch (Exception ex)
         {
-            throw SceneDataError(sceneId, "SceneLog : scene.json illisible.", ex);
+            throw SceneDataError(sceneId, Strings.SceneJsonUnreadableError, ex);
         }
 
         Scene? scene;
@@ -376,15 +377,15 @@ public sealed class FileSceneRepository : ISceneRepository
         }
         catch (JsonException ex)
         {
-            throw SceneDataError(sceneId, "SceneLog : scene.json invalide.", ex);
+            throw SceneDataError(sceneId, Strings.SceneJsonInvalidError, ex);
         }
 
         if (scene is null)
-            throw SceneDataError(sceneId, "SceneLog : scene.json vide.");
+            throw SceneDataError(sceneId, Strings.SceneJsonEmptyError);
         if (scene.Id != sceneId)
-            throw SceneDataError(sceneId, "SceneLog : scene.json contient un Id différent de celui du dossier.");
+            throw SceneDataError(sceneId, Strings.SceneJsonIdMismatchError);
         if (scene.SchemaVersion != 1)
-            throw SceneDataError(sceneId, $"SceneLog : SchemaVersion non supportée ({scene.SchemaVersion}).");
+            throw SceneDataError(sceneId, string.Format(Strings.SceneSchemaVersionUnsupportedError, scene.SchemaVersion));
 
         return scene;
     }
@@ -398,13 +399,13 @@ public sealed class FileSceneRepository : ISceneRepository
     {
         var result = await LoadEntriesAsync(sceneId);
         if (result.Entries.Count == 0)
-            throw SceneDataError(sceneId, "SceneLog : impossible de reconstruire la scène : aucune entrée valide dans le journal.");
+            throw SceneDataError(sceneId, Strings.SceneReconstructionEmptyError);
 
         var entries = result.Entries;
         return new Scene
         {
             Id = sceneId,
-            Title = "Scène récupérée",
+            Title = Strings.RecoveredSceneTitle,
             Status = SceneStatus.Recording,
             StartedAt = entries[0].At,
             // EntryCount ne compte jamais les PlaceChange (lot 5.4).

@@ -62,18 +62,16 @@ internal sealed class RecordingView
         {
             ImGui.PushID($"int-{scene.Id}");
             ImGui.PushStyleColor(ImGuiCol.ChildBg, UiColors.InterruptedBackground);
-            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(12, 8) * s);
-            if (ImGui.BeginChild("##int_row", new Vector2(0, boxHeight), false,
-                    ImGuiWindowFlags.AlwaysUseWindowPadding | ImGuiWindowFlags.NoScrollbar))
+            if (UiTheme.BeginBox("##int_row", boxHeight, border: false))
             {
                 var buttonsWidth = UiTheme.MeasureButtonsWidth(Strings.ResumeButton, Strings.FinishButton);
                 var text = string.Format(
                     Strings.InterruptedRowLabel,
                     scene.Title,
-                    MainWindowModel.CountLabel(scene.EntryCount, Strings.LineSingular, Strings.LinePlural));
+                    DisplayText.CountLabel(scene.EntryCount, Strings.LineSingular, Strings.LinePlural));
                 ImGui.PushStyleColor(ImGuiCol.Text, UiColors.InterruptedText);
                 ImGui.AlignTextToFramePadding();
-                ImGui.TextUnformatted(MainWindowModel.FitText(
+                ImGui.TextUnformatted(DisplayText.FitText(
                     text,
                     ImGui.GetContentRegionAvail().X - buttonsWidth - 2f * style.ItemSpacing.X,
                     t => ImGui.CalcTextSize(t).X));
@@ -90,8 +88,7 @@ internal sealed class RecordingView
                     _vm.IsBusy,
                     () => _vm.FinishInterrupted(scene.Id));
             }
-            ImGui.EndChild();
-            ImGui.PopStyleVar();
+            UiTheme.EndBox();
             ImGui.PopStyleColor();
             ImGui.PopID();
         }
@@ -131,7 +128,7 @@ internal sealed class RecordingView
             var label = string.Format(
                 Strings.IncludeRecentLabel,
                 _vm.BufferMinutes,
-                MainWindowModel.CountLabel(buffered, Strings.MessageSingular, Strings.MessagePlural)) + "###include_recent";
+                DisplayText.CountLabel(buffered, Strings.MessageSingular, Strings.MessagePlural)) + "###include_recent";
             var includeRecent = _vm.IncludeRecent;
             if (ImGui.Checkbox(label, ref includeRecent))
                 _vm.IncludeRecent = includeRecent;
@@ -143,15 +140,13 @@ internal sealed class RecordingView
             UiTheme.VSpace(s);
         }
 
-        ImGui.PushStyleColor(ImGuiCol.Button, UiColors.MainButton);
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiColors.MainButtonHovered);
-        ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiColors.MainButtonActive);
+        UiTheme.PushMainButton();
         UiTheme.DisabledButton(
             Strings.StartRecordingButton,
             _vm.IsBusy,
             _vm.Start,
             new Vector2(ImGui.GetContentRegionAvail().X, 44f * s));
-        ImGui.PopStyleColor(3);
+        UiTheme.PopMainButton();
     }
 
     private float ReservedBottomHeight(bool bufferVisible, bool hasLastScene)
@@ -184,9 +179,9 @@ internal sealed class RecordingView
         ImGui.TextColored(UiColors.LabelText, Strings.LastSceneHeader);
 
         var buttonsWidth = UiTheme.MeasureButtonsWidth(Strings.ReadButton, Strings.ExportButton);
-        var text = $"{last.Title} — {MainWindowModel.CountLabel(last.EntryCount, Strings.LineSingular, Strings.LinePlural)}";
+        var text = $"{last.Title} — {DisplayText.CountLabel(last.EntryCount, Strings.LineSingular, Strings.LinePlural)}";
         ImGui.AlignTextToFramePadding();
-        ImGui.TextUnformatted(MainWindowModel.FitText(
+        ImGui.TextUnformatted(DisplayText.FitText(
             text,
             ImGui.GetContentRegionAvail().X - buttonsWidth - 2f * style.ItemSpacing.X,
             t => ImGui.CalcTextSize(t).X));

@@ -45,6 +45,42 @@ public static class UiTheme
         ImGui.PopStyleVar(Vars);
     }
 
+    /// <summary>Pousse les trois couleurs du bouton principal rouge.</summary>
+    public static void PushMainButton()
+    {
+        ImGui.PushStyleColor(ImGuiCol.Button, UiColors.MainButton);
+        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiColors.MainButtonHovered);
+        ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiColors.MainButtonActive);
+    }
+
+    /// <summary>Retire les trois couleurs poussées par <see cref="PushMainButton"/>.</summary>
+    public static void PopMainButton() => ImGui.PopStyleColor(3);
+
+    /// <summary>
+    /// Commence une boîte avec une marge intérieure de 12 x 8 à l'échelle.
+    /// Appeler <see cref="EndBox"/> dans tous les cas, même si le child est replié.
+    /// </summary>
+    /// <param name="id">Identifiant ImGui du child.</param>
+    /// <param name="height">Hauteur de la boîte.</param>
+    /// <param name="border">Bordure du child, selon la boîte.</param>
+    /// <returns>Le résultat de <see cref="ImGui.BeginChild(string, Vector2, bool, ImGuiWindowFlags)"/>.</returns>
+    public static bool BeginBox(string id, float height, bool border)
+    {
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(12, 8) * ImGuiHelpers.GlobalScale);
+        return ImGui.BeginChild(
+            id,
+            new Vector2(0, height),
+            border,
+            ImGuiWindowFlags.AlwaysUseWindowPadding | ImGuiWindowFlags.NoScrollbar);
+    }
+
+    /// <summary>Termine une boîte commencée par <see cref="BeginBox"/>.</summary>
+    public static void EndBox()
+    {
+        ImGui.EndChild();
+        ImGui.PopStyleVar();
+    }
+
     /// <summary>
     /// Place la suite sur la MÊME ligne, collée à droite.
     /// NÉCESSITE un élément déjà dessiné sur la ligne : SameLine() remonte dessus

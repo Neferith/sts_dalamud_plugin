@@ -1,6 +1,5 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
-using Dalamud.Interface.Windowing;
 using SceneLog.Resources;
 using SceneLog.ViewModels;
 using System.Numerics;
@@ -11,7 +10,7 @@ namespace SceneLog.Windows;
 /// Fenêtre principale : assemble les vues et conserve le thème, les erreurs, le
 /// rappel, les onglets et les updates. Les états et actions viennent des view models.
 /// </summary>
-public sealed class MainWindow : Window
+public sealed class MainWindow : SceneLogWindow
 {
     private readonly MainViewModel _main;
     private readonly RecordingViewModel _recording;
@@ -33,7 +32,7 @@ public sealed class MainWindow : Window
         ParticipantsViewModel participants,
         LibraryViewModel library,
         SettingsViewModel settings)
-        : base(Strings.MainWindowTitle)
+        : base(Strings.MainWindowTitle, new Vector2(560, 420), new Vector2(760, 600))
     {
         _main = main;
         _recording = recording;
@@ -44,28 +43,6 @@ public sealed class MainWindow : Window
         _libraryView = new LibraryView(library);
         _settingsView = new SettingsView(settings);
         _bannerView = new BannerView(main);
-        SizeConstraints = new WindowSizeConstraints
-        {
-            MinimumSize = new Vector2(560, 420),
-            MaximumSize = new Vector2(1600, 1200),
-        };
-        Size = new Vector2(760, 600);
-        SizeCondition = ImGuiCond.FirstUseEver;
-        BgAlpha = 0.97f;
-    }
-
-    /// <inheritdoc/>
-    public override void PreDraw()
-    {
-        base.PreDraw();
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(16, 12) * ImGuiHelpers.GlobalScale);
-    }
-
-    /// <inheritdoc/>
-    public override void PostDraw()
-    {
-        ImGui.PopStyleVar();
-        base.PostDraw();
     }
 
     /// <inheritdoc/>
@@ -76,20 +53,7 @@ public sealed class MainWindow : Window
     }
 
     /// <inheritdoc/>
-    public override void Draw()
-    {
-        UiTheme.Push();
-        try
-        {
-            DrawContent();
-        }
-        finally
-        {
-            UiTheme.Pop();
-        }
-    }
-
-    private void DrawContent()
+    protected override void DrawContent()
     {
         _recording.Update();
         _participants.Update();

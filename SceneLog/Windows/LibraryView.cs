@@ -117,7 +117,7 @@ internal sealed class LibraryView
             if (ImGui.BeginChild("##unreadable_list", new Vector2(0, unreadableRows * lineHeight), false))
             {
                 foreach (var unreadable in _vm.Unreadable)
-                    ImGui.TextUnformatted($"Dossier {unreadable.SceneId} : {unreadable.Error}");
+                    ImGui.TextUnformatted(string.Format(Strings.UnreadableSceneLabel, unreadable.SceneId, unreadable.Error));
             }
             ImGui.EndChild();
         }
@@ -173,7 +173,7 @@ internal sealed class LibraryView
     private static void DrawCellText(string text, Vector4 color)
     {
         ImGui.AlignTextToFramePadding();
-        var fitted = MainWindowModel.FitText(text, ImGui.GetContentRegionAvail().X, t => ImGui.CalcTextSize(t).X);
+        var fitted = DisplayText.FitText(text, ImGui.GetContentRegionAvail().X, t => ImGui.CalcTextSize(t).X);
         ImGui.TextColored(color, fitted);
         if (fitted != text && ImGui.IsItemHovered())
             ImGui.SetTooltip(text);

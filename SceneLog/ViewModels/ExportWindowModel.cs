@@ -2,7 +2,7 @@ using SceneLog.Resources;
 using System.Collections.Generic;
 using System.Text;
 
-namespace SceneLog.Windows;
+namespace SceneLog.ViewModels;
 
 /// <summary>
 /// Logique pure de la fenêtre d'export (lot 8.4), testable sans ImGui ni Dalamud :
@@ -97,12 +97,12 @@ public static class ExportWindowModel
     /// <summary>« 1 message à coller dans l'ordre » / « 6 messages à coller dans l'ordre ».</summary>
     public static string BlocksToCopyLabel(int count)
         => string.Format(Strings.ExportBlocksToCopyLabel,
-            MainWindowModel.CountLabel(count, Strings.MessageSingular, Strings.MessagePlural));
+            DisplayText.CountLabel(count, Strings.MessageSingular, Strings.MessagePlural));
 
     /// <summary>« 1 message copié sur 6 » / « 2 messages copiés sur 6 » (accord compris).</summary>
     public static string CopiedCountLabel(int copied, int total)
         => string.Format(Strings.ExportCopiedCountLabel,
-            MainWindowModel.CountLabel(copied, Strings.MessageSingular, Strings.MessagePlural),
+            DisplayText.CountLabel(copied, Strings.MessageSingular, Strings.MessagePlural),
             copied <= 1 ? Strings.ExportCopiedSingular : Strings.ExportCopiedPlural,
             total);
 }

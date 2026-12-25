@@ -1,7 +1,6 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.ImGuiFileDialog;
 using Dalamud.Interface.Utility;
-using Dalamud.Interface.Windowing;
 using SceneLog.Di;
 using SceneLog.Domain.Export;
 using SceneLog.Resources;
@@ -31,7 +30,7 @@ namespace SceneLog.Windows;
 /// son contenu et son chemin). Succès et erreurs affichés ici ; jamais le contenu
 /// dans le log.
 /// </summary>
-public sealed class ExportWindow : Window, IDisposable
+public sealed class ExportWindow : SceneLogWindow, IDisposable
 {
     private readonly IViewModelFactory _viewModelFactory;
     private readonly ExportSession _session;
@@ -46,43 +45,15 @@ public sealed class ExportWindow : Window, IDisposable
     /// SizeConstraints (WindowHost.cs). Le facteur ne sert que pour les tailles dans Draw().
     /// </remarks>
     public ExportWindow(IViewModelFactory viewModelFactory, ExportSession session, FileDialogManager fileDialogManager)
-        : base(Strings.ExportWindowTitle)
+        : base(Strings.ExportWindowTitle, new Vector2(620, 420), new Vector2(980, 660))
     {
         _viewModelFactory = viewModelFactory;
         _session = session;
         _fileDialogManager = fileDialogManager;
 
-        SizeConstraints = new WindowSizeConstraints
-        {
-            MinimumSize = new Vector2(620, 420),
-            MaximumSize = new Vector2(1600, 1200),
-        };
-        Size = new Vector2(980, 660);
-        SizeCondition = ImGuiCond.FirstUseEver;
-        // Fond presque opaque : on ne lit plus les autres fenêtres à travers.
-        BgAlpha = 0.97f;
-
         // Une demande d'écrasement rouvre la fenêtre si elle a été fermée pendant
         // le choix du fichier — sinon la demande est invisible et rien n'est enregistré.
         _session.OverwriteRequested += OnOverwriteRequested;
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>
-    /// Marges de fenêtre 16 x 12 (à l'échelle) : poussées AVANT Draw (dans Draw,
-    /// ce serait trop tard pour la fenêtre elle-même), retirées dans PostDraw.
-    /// </remarks>
-    public override void PreDraw()
-    {
-        base.PreDraw();
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(16, 12) * ImGuiHelpers.GlobalScale);
-    }
-
-    /// <inheritdoc/>
-    public override void PostDraw()
-    {
-        ImGui.PopStyleVar();
-        base.PostDraw();
     }
 
     /// <summary>
@@ -113,21 +84,7 @@ public sealed class ExportWindow : Window, IDisposable
     private void OnOverwriteRequested() => IsOpen = true;
 
     /// <inheritdoc/>
-    public override void Draw()
-    {
-        // Thème commun : poussé autour de tout le contenu, retiré quoi qu'il arrive.
-        UiTheme.Push();
-        try
-        {
-            DrawContent();
-        }
-        finally
-        {
-            UiTheme.Pop();
-        }
-    }
-
-    private void DrawContent()
+    protected override void DrawContent()
     {
         if (_viewModel is not { } vm)
             return;
@@ -353,7 +310,7 @@ public sealed class ExportWindow : Window, IDisposable
             var previewMax = rowWidth - 2f * padX - indexWidth - copiedWidth - buttonWidth
                 - 3f * style.ItemSpacing.X;
             var preview = ExportWindowModel.BlockPreview(blocks[index]);
-            ImGui.TextUnformatted(MainWindowModel.FitText(preview,
+            ImGui.TextUnformatted(DisplayText.FitText(preview,
                 previewMax > 20f ? previewMax : 20f, t => ImGui.CalcTextSize(t).X));
 
             // À droite : marque « Copié » verte puis le bouton.
@@ -367,9 +324,7 @@ public sealed class ExportWindow : Window, IDisposable
             ImGui.BeginDisabled(disabled);
             if (highlight)
             {
-                ImGui.PushStyleColor(ImGuiCol.Button, UiColors.MainButton);
-                ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiColors.MainButtonHovered);
-                ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiColors.MainButtonActive);
+                UiTheme.PushMainButton();
             }
             if (ImGui.Button(buttonLabel + "##export_blk_" + index))
             {
@@ -377,7 +332,7 @@ public sealed class ExportWindow : Window, IDisposable
                 vm.MarkBlockCopied(index);
             }
             if (highlight)
-                ImGui.PopStyleColor(3);
+                UiTheme.PopMainButton();
             ImGui.EndDisabled();
 
             // Curseur pour la ligne suivante : sous le fond, plus l'espace de 6 px.
@@ -398,16 +353,14 @@ public sealed class ExportWindow : Window, IDisposable
         // la fenêtre principale) : sans elle, le child hérite de 16 x 12 et son
         // contenu est trop bas.
         ImGui.PushStyleColor(ImGuiCol.ChildBg, UiColors.InterruptedBackground);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(12, 8) * s);
-        ImGui.BeginChild("##export_overwrite", new Vector2(0, height), true,
-            ImGuiWindowFlags.AlwaysUseWindowPadding | ImGuiWindowFlags.NoScrollbar);
+        UiTheme.BeginBox("##export_overwrite", height, border: true);
         ImGui.PopStyleColor();
 
         var label = string.Format(Strings.ExportOverwriteBandLabel, Path.GetFileName(path));
         var buttonsWidth = UiTheme.MeasureButtonsWidth(Strings.ExportOverwriteCancel, Strings.ExportOverwriteConfirm);
         ImGui.AlignTextToFramePadding();
         ImGui.PushStyleColor(ImGuiCol.Text, UiColors.InterruptedText);
-        ImGui.TextUnformatted(MainWindowModel.FitText(label,
+        ImGui.TextUnformatted(DisplayText.FitText(label,
             ImGui.GetContentRegionAvail().X - buttonsWidth - ImGui.GetStyle().ItemSpacing.X,
             t => ImGui.CalcTextSize(t).X));
         ImGui.PopStyleColor();
@@ -420,8 +373,7 @@ public sealed class ExportWindow : Window, IDisposable
         ImGui.SameLine();
         if (ImGui.Button(Strings.ExportOverwriteConfirm))
             _session.ConfirmOverwrite();
-        ImGui.EndChild();
-        ImGui.PopStyleVar();
+        UiTheme.EndBox();
     }
 
     // ---------------------------------------------------------------- Pied de fenêtre
@@ -477,16 +429,14 @@ public sealed class ExportWindow : Window, IDisposable
 
             // Bouton principal rouge foncé (un seul par écran) : l'enregistrement.
             // En Discord, le bouton principal est le « Copier » du premier bloc non copié.
-            ImGui.PushStyleColor(ImGuiCol.Button, UiColors.MainButton);
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiColors.MainButtonHovered);
-            ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiColors.MainButtonActive);
+            UiTheme.PushMainButton();
         }
         ImGui.BeginDisabled(!vm.CanExport);
         if (ImGui.Button(saveLabel))
             StartSave(vm, result!);
         ImGui.EndDisabled();
         if (!isDiscord)
-            ImGui.PopStyleColor(3);
+            UiTheme.PopMainButton();
     }
 
     // ---------------------------------------------------------------- Enregistrement
@@ -530,12 +480,12 @@ public sealed class ExportWindow : Window, IDisposable
     // ---------------------------------------------------------------- Texte coupé
 
     /// <summary>
-    /// Texte coupé par « … » s'il dépasse la largeur (MainWindowModel.FitText,
+    /// Texte coupé par « … » s'il dépasse la largeur (DisplayText.FitText,
     /// fonction commune avec protection des emojis), complet au survol (tooltip).
     /// </summary>
     private static void DrawEllipsized(string text, float maxWidth, Vector4 color, string tooltip)
     {
-        var shown = MainWindowModel.FitText(text, maxWidth, t => ImGui.CalcTextSize(t).X);
+        var shown = DisplayText.FitText(text, maxWidth, t => ImGui.CalcTextSize(t).X);
         ImGui.PushStyleColor(ImGuiCol.Text, color);
         ImGui.TextUnformatted(shown);
         ImGui.PopStyleColor();

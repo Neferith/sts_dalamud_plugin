@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace SceneLog.Windows;
+namespace SceneLog.ViewModels;
 
 /// <summary>Ligne de la colonne « Enregistrés » (lot 8.2).</summary>
 /// <param name="DisplayName">Nom affiché (joueur local : nom + étiquette « (vous) », ou « Vous » si inconnu).</param>

@@ -29,12 +29,10 @@ internal sealed class BannerView
             Strings.ReadButton, Strings.ExportButton, pauseLabel, Strings.StopButton);
 
         ImGui.PushStyleColor(ImGuiCol.ChildBg, UiColors.BannerBackground);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(12, 8) * s);
-        if (ImGui.BeginChild("##banner", new Vector2(0, ImGui.GetFrameHeight() + 16f * s), false,
-                ImGuiWindowFlags.AlwaysUseWindowPadding | ImGuiWindowFlags.NoScrollbar))
+        if (UiTheme.BeginBox("##banner", ImGui.GetFrameHeight() + 16f * s, border: false))
         {
             var dotWidth = 8f * s + style.ItemSpacing.X;
-            var text = MainWindowModel.FitText(
+            var text = DisplayText.FitText(
                 _vm.BannerText,
                 ImGui.GetContentRegionAvail().X - buttonsWidth - dotWidth - 2f * style.ItemSpacing.X,
                 t => ImGui.CalcTextSize(t).X);
@@ -57,14 +55,11 @@ internal sealed class BannerView
             else
                 UiTheme.DisabledButton(Strings.PauseButton, busy, _vm.Pause);
             ImGui.SameLine();
-            ImGui.PushStyleColor(ImGuiCol.Button, UiColors.MainButton);
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiColors.MainButtonHovered);
-            ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiColors.MainButtonActive);
+            UiTheme.PushMainButton();
             UiTheme.DisabledButton(Strings.StopButton, busy, _vm.Stop);
-            ImGui.PopStyleColor(3);
+            UiTheme.PopMainButton();
         }
-        ImGui.EndChild();
-        ImGui.PopStyleVar();
+        UiTheme.EndBox();
         ImGui.PopStyleColor();
         return true;
     }

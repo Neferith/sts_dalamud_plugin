@@ -2,7 +2,7 @@ using SceneLog.Domain.Models;
 using SceneLog.Resources;
 using System.Collections.Generic;
 
-namespace SceneLog.Windows;
+namespace SceneLog.ViewModels;
 
 /// <summary>Case à cocher d'un canal dans les réglages (lot 8.2).</summary>
 /// <param name="Channel">Canal concerné.</param>

@@ -4,7 +4,6 @@ using SceneLog.Domain.UseCases;
 using SceneLog.Platform;
 using SceneLog.Players;
 using SceneLog.Services;
-using SceneLog.Windows;
 using System;
 using System.Collections.Generic;
 using System.Linq;

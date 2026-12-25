@@ -1,6 +1,5 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
-using Dalamud.Interface.Windowing;
 using SceneLog.Di;
 using SceneLog.Resources;
 using SceneLog.ViewModels;
@@ -14,7 +13,7 @@ namespace SceneLog.Windows;
 /// en-tête, erreurs et assemblage des vues. Une seule fenêtre change de scène ;
 /// chaque ouverture crée un nouveau view model et de nouvelles vues.
 /// </summary>
-public sealed class SceneWindow : Window, IDisposable
+public sealed class SceneWindow : SceneLogWindow, IDisposable
 {
     private static readonly Vector4 ColError = UiColors.Error;
 
@@ -41,33 +40,9 @@ public sealed class SceneWindow : Window, IDisposable
 
     /// <summary>Initialise une nouvelle instance de la fenêtre lecture.</summary>
     public SceneWindow(IViewModelFactory factory)
-        : base(Strings.SceneReaderTitle)
+        : base(Strings.SceneReaderTitle, new Vector2(620, 420), new Vector2(980, 660))
     {
         _factory = factory;
-        // Pas de facteur GlobalScale ici : Window l'applique déjà (WindowHost.cs).
-        SizeConstraints = new WindowSizeConstraints
-        {
-            MinimumSize = new Vector2(620, 420),
-            MaximumSize = new Vector2(1600, 1200),
-        };
-        Size = new Vector2(980, 660);
-        SizeCondition = ImGuiCond.FirstUseEver;
-        BgAlpha = 0.97f;
-    }
-
-    /// <inheritdoc/>
-    /// <remarks>Marges 16 x 12 (à l'échelle), comme MainWindow : poussées AVANT Draw.</remarks>
-    public override void PreDraw()
-    {
-        base.PreDraw();
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(16, 12) * ImGuiHelpers.GlobalScale);
-    }
-
-    /// <inheritdoc/>
-    public override void PostDraw()
-    {
-        ImGui.PopStyleVar();
-        base.PostDraw();
     }
 
     /// <summary>Ouvre la scène avec un NOUVEAU view model et de NOUVELLES vues.</summary>
@@ -88,26 +63,14 @@ public sealed class SceneWindow : Window, IDisposable
     }
 
     /// <inheritdoc/>
-    public override void Draw()
+    protected override Vector4? WindowBackground => UiColors.ReaderBackground;
+
+    /// <inheritdoc/>
+    protected override void DrawContent()
     {
         if (_views is not { } views)
             return;
 
-        UiTheme.Push();
-        ImGui.PushStyleColor(ImGuiCol.WindowBg, UiColors.ReaderBackground);
-        try
-        {
-            DrawContent(views);
-        }
-        finally
-        {
-            ImGui.PopStyleColor();
-            UiTheme.Pop();
-        }
-    }
-
-    private void DrawContent(SceneViews views)
-    {
         var vm = views.ViewModel;
         vm.Update();
         DrawHeader(views);
@@ -147,7 +110,7 @@ public sealed class SceneWindow : Window, IDisposable
 
         var availWidth = ImGui.GetContentRegionAvail().X;
         var titleWidth = Math.Max(0f, availWidth - controlsWidth - style.ItemSpacing.X);
-        var title = MainWindowModel.FitText(vm.Title, titleWidth, t => ImGui.CalcTextSize(t).X);
+        var title = DisplayText.FitText(vm.Title, titleWidth, t => ImGui.CalcTextSize(t).X);
         if (vm.IsCurrentScene)
         {
             UiTheme.DrawDot(UiColors.RecordingDot, s);
@@ -169,12 +132,10 @@ public sealed class SceneWindow : Window, IDisposable
         if (optionsOpen)
             ImGui.PopStyleColor();
         ImGui.SameLine();
-        ImGui.PushStyleColor(ImGuiCol.Button, UiColors.MainButton);
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiColors.MainButtonHovered);
-        ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiColors.MainButtonActive);
+        UiTheme.PushMainButton();
         if (ImGui.Button(Strings.ExportButton))
             vm.OpenExport();
-        ImGui.PopStyleColor(3);
+        UiTheme.PopMainButton();
 
         ImGui.TextColored(UiColors.LabelText, vm.Subtitle);
     }

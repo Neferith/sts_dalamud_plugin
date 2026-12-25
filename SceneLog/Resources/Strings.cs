@@ -475,4 +475,45 @@ public static class Strings
 
     /// <summary>Motif de blocage : entrées en attente d'écriture.</summary>
     public const string BlockedPendingEntries = "Des entrées sont encore en attente d'écriture : réessaie dans un instant.";
+
+    // ---- Messages de stockage et de bibliothèque ----
+
+    /// <summary>Erreur affichée quand l'écriture d'une scène échoue et sera réessayée.</summary>
+    public const string SceneWriteRetryError = "Impossible d'écrire la scène sur le disque. Nouvel essai automatique.";
+
+    /// <summary>Refus de supprimer la scène en cours d'enregistrement.</summary>
+    public const string SceneDeleteActiveError = "Cette scène est en cours : arrête-la avant de la supprimer.";
+
+    /// <summary>Refus de supprimer une scène dont des entrées attendent leur écriture.</summary>
+    public const string SceneDeletePendingError = "Cette scène a encore des entrées en attente d'écriture : réessaye dans quelques secondes.";
+
+    /// <summary>Refus de supprimer un dossier en dehors de la racine des scènes.</summary>
+    public const string SceneDeleteOutsideRootError = "Suppression refusée en dehors du dossier des scènes.";
+
+    /// <summary>Raison générique affichée pour un dossier illisible.</summary>
+    public const string SceneReadImpossibleError = "SceneLog : lecture impossible.";
+
+    /// <summary>Erreur affichée quand scene.json ne peut pas être lu.</summary>
+    public const string SceneJsonUnreadableError = "SceneLog : scene.json illisible.";
+
+    /// <summary>Erreur affichée quand scene.json n'est pas un JSON valide.</summary>
+    public const string SceneJsonInvalidError = "SceneLog : scene.json invalide.";
+
+    /// <summary>Erreur affichée quand scene.json ne contient aucune scène.</summary>
+    public const string SceneJsonEmptyError = "SceneLog : scene.json vide.";
+
+    /// <summary>Erreur affichée quand l'identifiant de scene.json diffère de celui du dossier.</summary>
+    public const string SceneJsonIdMismatchError = "SceneLog : scene.json contient un Id différent de celui du dossier.";
+
+    /// <summary>Erreur affichée pour une version de schéma non supportée. {0} = version lue.</summary>
+    public const string SceneSchemaVersionUnsupportedError = "SceneLog : SchemaVersion non supportée ({0}).";
+
+    /// <summary>Erreur affichée quand aucune entrée valide ne permet de reconstruire la scène.</summary>
+    public const string SceneReconstructionEmptyError = "SceneLog : impossible de reconstruire la scène : aucune entrée valide dans le journal.";
+
+    /// <summary>Titre donné à une scène reconstruite depuis son journal.</summary>
+    public const string RecoveredSceneTitle = "Scène récupérée";
+
+    /// <summary>Ligne d'un dossier illisible. {0} = identifiant, {1} = raison.</summary>
+    public const string UnreadableSceneLabel = "Dossier {0} : {1}";
 }

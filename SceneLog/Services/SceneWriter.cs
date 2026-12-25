@@ -9,6 +9,7 @@ using SceneLog.Domain.Repositories;
 using SceneLog.Domain.Services;
 using SceneLog.Domain.UseCases;
 using SceneLog.Platform;
+using SceneLog.Resources;
 
 namespace SceneLog.Services;
 
@@ -24,7 +25,6 @@ public sealed class SceneWriter : ISceneWriteQueue, IDisposable
 {
     private static readonly TimeSpan DefaultInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan DisposeTimeout = TimeSpan.FromSeconds(3);
-    private const string PlayerError = "Impossible d'écrire la scène sur le disque. Nouvel essai automatique.";
 
     private readonly ISceneRepository _repository;
     private readonly SceneRecorder _recorder;
@@ -91,10 +91,10 @@ public sealed class SceneWriter : ISceneWriteQueue, IDisposable
         try
         {
             if (_recorder.ActiveSceneId == sceneId)
-                throw new SceneRefusedException(sceneId, "Cette scène est en cours : arrête-la avant de la supprimer.");
+                throw new SceneRefusedException(sceneId, Strings.SceneDeleteActiveError);
 
             if (_recorder.PeekPending().Any(p => p.SceneId == sceneId))
-                throw new SceneRefusedException(sceneId, "Cette scène a encore des entrées en attente d'écriture : réessaye dans quelques secondes.");
+                throw new SceneRefusedException(sceneId, Strings.SceneDeletePendingError);
 
             // Métadonnées en attente de cette scène : retirées, jamais écrites après suppression.
             lock (_lock)
@@ -251,7 +251,7 @@ public sealed class SceneWriter : ISceneWriteQueue, IDisposable
         {
             // _lastError sert aussi d'état de panne : ne journaliser qu'au début.
             firstFailure = _lastError is null;
-            _lastError = PlayerError;
+            _lastError = Strings.SceneWriteRetryError;
         }
 
         if (firstFailure)

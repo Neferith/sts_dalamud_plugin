@@ -107,7 +107,7 @@ public static class ExportPreviewBuilder
 
             case PreparedLineKind.Emote:
                 return WithName(ExportPreviewElementKind.Line,
-                    $"{prefix}{line.DisplayName}{LineTextPreparer.EmoteText(line.Text)}", prefix, line.DisplayName, colorIndex);
+                    $"{prefix}{line.DisplayName}{LineTextPreparer.EmoteSeparator(line.Text)}{line.Text}", prefix, line.DisplayName, colorIndex);
 
             case PreparedLineKind.Roll:
                 return WithName(ExportPreviewElementKind.Quote,

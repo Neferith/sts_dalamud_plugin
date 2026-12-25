@@ -34,7 +34,7 @@ public static class SceneRowText
         var text = resolved.Kind switch
         {
             PreparedLineKind.Speech => $"{resolved.DisplayName} : {resolved.Text}",
-            PreparedLineKind.Emote => $"{resolved.DisplayName}{EmoteText(resolved.Text)}",
+            PreparedLineKind.Emote => $"{resolved.DisplayName}{LineTextPreparer.EmoteSeparator(resolved.Text)}{resolved.Text}",
             PreparedLineKind.Roll => $"{resolved.DisplayName} — {resolved.Text}",
             _ => resolved.Text, // StandardEmote, Random, Plain : texte seul (préfixe déjà plié)
         };
@@ -46,12 +46,4 @@ public static class SceneRowText
 
         return new RowDisplayText(text, namePrefix, row.IsHidden ? row.Reason : null);
     }
-
-    /// <summary>
-    /// Texte d'emote : une espace sépare le nom du texte si le texte n'en commence pas
-    /// par une (TextSanitizer retire l'espace de tête à la capture). Même règle que
-    /// EmoteText dans MarkdownRender / HtmlExporter.
-    /// </summary>
-    private static string EmoteText(string text)
-        => text.StartsWith(' ') ? text : " " + text;
 }

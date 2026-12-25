@@ -211,7 +211,7 @@ internal sealed class ParticipantsView
             - (buttonLabel is null ? 0f : style.ItemSpacing.X);
 
         ImGui.AlignTextToFramePadding();
-        var fitted = MainWindowModel.FitText(displayName, Math.Max(0f, nameWidth), t => ImGui.CalcTextSize(t).X);
+        var fitted = DisplayText.FitText(displayName, Math.Max(0f, nameWidth), t => ImGui.CalcTextSize(t).X);
         ImGui.TextUnformatted(fitted);
         if (fitted != displayName && ImGui.IsItemHovered())
             ImGui.SetTooltip(displayName);

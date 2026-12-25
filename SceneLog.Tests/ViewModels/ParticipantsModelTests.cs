@@ -1,10 +1,10 @@
 using FluentAssertions;
 using SceneLog.Domain.Models;
 using SceneLog.Resources;
-using SceneLog.Windows;
+using SceneLog.ViewModels;
 using Xunit;
 
-namespace SceneLog.Tests.Windows;
+namespace SceneLog.Tests.ViewModels;
 
 /// <summary>
 /// Tests de la logique pure des participants (lot 8.2) : lignes de la colonne

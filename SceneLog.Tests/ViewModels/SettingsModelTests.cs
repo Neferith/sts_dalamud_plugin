@@ -1,9 +1,9 @@
 using FluentAssertions;
 using SceneLog.Domain.Models;
-using SceneLog.Windows;
+using SceneLog.ViewModels;
 using Xunit;
 
-namespace SceneLog.Tests.Windows;
+namespace SceneLog.Tests.ViewModels;
 
 /// <summary>
 /// Tests des groupes de canaux des réglages (lot 8.2) : tout canal de l'enum sauf

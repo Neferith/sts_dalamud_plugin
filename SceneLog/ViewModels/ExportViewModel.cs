@@ -2,7 +2,6 @@ using SceneLog.Domain.Export;
 using SceneLog.Domain.Models;
 using SceneLog.Platform;
 using SceneLog.Resources;
-using SceneLog.Windows;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;

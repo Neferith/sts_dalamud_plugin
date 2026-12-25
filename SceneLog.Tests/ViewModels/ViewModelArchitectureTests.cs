@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using FluentAssertions;
@@ -49,6 +50,8 @@ public sealed class ViewModelArchitectureTests
                 "ExportViewModel", "ExportSession", "SceneViewModel",
                 "LibraryStore", "RecordingViewModel", "ParticipantsViewModel",
                 "LibraryViewModel", "SettingsViewModel", "MainViewModel",
+                "ExportWindowModel", "MainWindowModel", "ParticipantsModel",
+                "SettingsModel", "DisplayText",
             });
     }
 
@@ -158,6 +161,29 @@ public sealed class ViewModelArchitectureTests
             }
         }
     }
+
+    [Fact]
+    public void AucunFichierDeViewModelsServicesOuPlatformNeReferenceWindows()
+    {
+        var testDirectory = Path.GetDirectoryName(SourceFilePath())!;
+        var repositoryRoot = Path.GetFullPath(Path.Combine(testDirectory, "..", ".."));
+        var files = new[] { "ViewModels", "Services", "Platform" }
+            .SelectMany(folder => Directory.EnumerateFiles(
+                Path.Combine(repositoryRoot, "SceneLog", folder),
+                "*.cs",
+                SearchOption.AllDirectories));
+
+        var offenders = files
+            .Where(file => File.ReadAllText(file).Contains(
+                "using SceneLog.Windows", StringComparison.Ordinal))
+            .Select(file => Path.GetRelativePath(repositoryRoot, file))
+            .ToList();
+
+        offenders.Should().BeEmpty(
+            "les view models, services et interfaces Platform ne doivent pas dépendre des vues");
+    }
+
+    private static string SourceFilePath([CallerFilePath] string path = "") => path;
 
     // ---------------------------------------------------------------- Factory
 

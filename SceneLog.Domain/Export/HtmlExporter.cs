@@ -104,7 +104,7 @@ public sealed class HtmlExporter : ISceneExporter
         {
             PreparedLineKind.PlaceChange => $"<div class=\"place\">— {Encode(line.Text)} —</div>",
             PreparedLineKind.Speech => $"<div class=\"line\">{prefix}{NameSpan(line.DisplayName!)} : {Encode(line.Text)}</div>",
-            PreparedLineKind.Emote => $"<div class=\"line\">{prefix}{NameSpan(line.DisplayName!)}{EmoteText(line.Text)}</div>",
+            PreparedLineKind.Emote => $"<div class=\"line\">{prefix}{NameSpan(line.DisplayName!)}{LineTextPreparer.EmoteSeparator(line.Text)}{Encode(line.Text)}</div>",
             PreparedLineKind.StandardEmote => $"<div class=\"line\">{prefix}<em>{Encode(line.Text)}</em></div>",
             PreparedLineKind.Roll => $"<blockquote class=\"line\">{prefix}{NameSpan(line.DisplayName!)} — {Encode(line.Text)}</blockquote>",
             PreparedLineKind.Random => $"<blockquote class=\"line\">{prefix}{Encode(line.Text)}</blockquote>",
@@ -112,11 +112,6 @@ public sealed class HtmlExporter : ISceneExporter
             _ => $"<div class=\"line\">{prefix}{Encode(line.Text)}</div>",
         };
     }
-
-    // L'espace garantie vient de la règle partagée LineTextPreparer.EmoteText ;
-    // l'encodage reste propre au HTML (chaque format échappe à sa façon).
-    private static string EmoteText(string text)
-        => text.StartsWith(' ') ? Encode(text) : " " + Encode(text);
 
     private static string Encode(string text) => WebUtility.HtmlEncode(text);
 }

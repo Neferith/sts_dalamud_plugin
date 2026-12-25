@@ -7,7 +7,6 @@ using SceneLog.Domain.UseCases;
 using SceneLog.Platform;
 using SceneLog.Resources;
 using SceneLog.Services;
-using SceneLog.Windows;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -104,7 +103,7 @@ public sealed class SceneViewModel : IDisposable
                 parts.Add(local.ToString("dd/MM/yyyy"));
                 if (!string.IsNullOrWhiteSpace(scene.Place))
                     parts.Add(Replacer().Apply(scene.Place, null));
-                parts.Add(MainWindowModel.CountLabel(scene.EntryCount, Strings.LineSingular, Strings.LinePlural));
+                parts.Add(DisplayText.CountLabel(scene.EntryCount, Strings.LineSingular, Strings.LinePlural));
             }
 
             var subtitle = string.Join(", ", parts);

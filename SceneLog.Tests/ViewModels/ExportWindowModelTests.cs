@@ -1,8 +1,8 @@
 using FluentAssertions;
-using SceneLog.Windows;
+using SceneLog.ViewModels;
 using Xunit;
 
-namespace SceneLog.Tests.Windows;
+namespace SceneLog.Tests.ViewModels;
 
 /// <summary>
 /// Tests de la logique pure de la fenêtre d'export (lot 8.4) : premier bloc à copier,

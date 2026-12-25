@@ -98,10 +98,10 @@ public static class LineTextPreparer
     }
 
     /// <summary>
-    /// Texte d'emote : une espace sépare le nom du texte si le texte n'en commence
-    /// pas par une (TextSanitizer retire l'espace de tête à la capture). Règle
-    /// PARTAGÉE par l'export HTML, l'aperçu HTML et la fenêtre de lecture.
+    /// Séparateur entre le nom et le texte d'une emote : chaîne vide si le texte
+    /// commence déjà par une espace (TextSanitizer la retire à la capture), une
+    /// espace sinon. Chaque format ajoute ensuite son texte, échappé à sa façon.
     /// </summary>
-    public static string EmoteText(string text)
-        => text.StartsWith(' ') ? text : " " + text;
+    public static string EmoteSeparator(string text)
+        => text.StartsWith(' ') ? "" : " ";
 }
