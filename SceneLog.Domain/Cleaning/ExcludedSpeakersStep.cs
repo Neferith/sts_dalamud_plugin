@@ -2,7 +2,7 @@ using SceneLog.Domain.Models;
 
 namespace SceneLog.Domain.Cleaning;
 
-/// <summary>Étape 2 — participants exclus : masque les entrées dont le locuteur est exclu.</summary>
+/// <summary>Masque les entrées dont le locuteur est exclu.</summary>
 public sealed class ExcludedSpeakersStep : ICleaningStep
 {
     /// <inheritdoc/>

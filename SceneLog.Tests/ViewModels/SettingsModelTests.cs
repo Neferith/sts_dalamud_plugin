@@ -5,11 +5,7 @@ using Xunit;
 
 namespace SceneLog.Tests.ViewModels;
 
-/// <summary>
-/// Tests des groupes de canaux des réglages (lot 8.2) : tout canal de l'enum sauf
-/// PlaceChange doit être dans UN groupe, une seule fois — un canal ajouté plus tard
-/// à l'enum et absent des groupes fait échouer ces tests.
-/// </summary>
+/// <summary>Vérifie que chaque canal, sauf PlaceChange, appartient à un seul groupe.</summary>
 public sealed class SettingsModelTests
 {
     [Fact]

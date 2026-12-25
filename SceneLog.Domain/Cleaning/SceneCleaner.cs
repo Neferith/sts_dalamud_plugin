@@ -3,16 +3,13 @@ using SceneLog.Domain.Models;
 namespace SceneLog.Domain.Cleaning;
 
 /// <summary>
-/// Nettoyage d'une scène : fonction pure. Ne modifie ni la scène ni les entrées ;
-/// même entrée, même résultat. Pipeline : choix manuel, participants exclus, canaux
-/// exclus, jets, HRP, changements de lieu (en dernier), puis recollage — qu'un
+/// Nettoyage pur d'une scène, sans modifier la scène ni les entrées. Applique les choix
+/// manuels et masquages, puis les changements de lieu et enfin le recollage, qu'un
 /// changement de lieu interrompt.
 /// </summary>
 public static class SceneCleaner
 {
     /// <summary>Calcule la vue nettoyée d'une scène.</summary>
-    /// <param name="scene">Scène (réglages), en lecture seule.</param>
-    /// <param name="entries">Entrées brutes, dans l'ordre des Id.</param>
     /// <returns>Lignes visibles et entrées masquées.</returns>
     public static CleanedScene Clean(Scene scene, IReadOnlyList<SceneEntry> entries)
     {

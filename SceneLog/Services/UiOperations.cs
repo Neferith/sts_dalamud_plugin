@@ -5,21 +5,10 @@ using System.Threading.Tasks;
 
 namespace SceneLog.Services;
 
-/// <summary>
-/// Exécution des actions déclenchées par l'interface ou les commandes, avec une
-/// gestion d'erreur unique : l'action démarre de façon SYNCHRONE sur le fil du
-/// jeu (le changement d'état de l'enregistreur est immédiat), le travail disque
-/// continue en arrière-plan, et toute erreur est affichée dans la fenêtre —
-/// jamais dans le chat. Sans type Dalamud : testable avec un faux IMainThread.
-/// </summary>
+/// <summary>Exécute les actions UI sur le fil du jeu, avec le travail disque en arrière-plan et les erreurs affichées dans la fenêtre, jamais dans le chat.</summary>
 public interface IUiOperations
 {
-    /// <summary>
-    /// Exécute une action. L'erreur précédente est effacée AU DÉPART ; une
-    /// exception synchrone ou asynchrone est mémorisée dans <see cref="LastError"/>
-    /// et signalée par <see cref="Failed"/> ; <paramref name="onSuccess"/> est
-    /// appelé sur le fil du jeu, seulement après un succès.
-    /// </summary>
+    /// <summary>Efface l'erreur précédente, mémorise tout échec dans LastError et appelle onSuccess sur le fil du jeu après un succès.</summary>
     void Run(Func<Task> action, Action? onSuccess = null);
 
     /// <summary>Une opération est en cours : les boutons sont désactivés.</summary>
@@ -33,6 +22,7 @@ public interface IUiOperations
 }
 
 /// <inheritdoc/>
+/// <summary>Implémente la gestion centralisée des actions et erreurs UI.</summary>
 public sealed class UiOperations : IUiOperations
 {
     private readonly IMainThread _mainThread;
@@ -61,7 +51,7 @@ public sealed class UiOperations : IUiOperations
         LastError = null;
         try
         {
-            // Démarrage synchrone : l'état change AVANT tout await.
+            // Démarrage synchrone pour que l'état change avant tout await.
             var task = action();
             _pendingOperations++;
             _ = task.ContinueWith(t => _mainThread.Post(() =>

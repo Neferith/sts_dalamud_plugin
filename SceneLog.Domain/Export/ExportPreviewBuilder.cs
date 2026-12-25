@@ -1,6 +1,6 @@
 namespace SceneLog.Domain.Export;
 
-/// <summary>Type d'élément de l'aperçu HTML mis en forme (lot 8.5).</summary>
+/// <summary>Type d'élément de l'aperçu HTML mis en forme.</summary>
 public enum ExportPreviewElementKind
 {
     /// <summary>Titre de la scène (gros texte).</summary>
@@ -18,9 +18,8 @@ public enum ExportPreviewElementKind
 }
 
 /// <summary>
-/// Élément de l'aperçu HTML (lot 8.5). Le texte est composé comme dans le fichier
-/// HTML (mêmes alias, mêmes lignes, même en-tête) ; la tête (préfixe puis nom) en
-/// fait partie, en tête de texte, pour être redessinée en couleur par-dessus.
+/// Élément de l'aperçu HTML composé comme le fichier exporté. La tête est incluse
+/// dans Text pour permettre sa coloration.
 /// </summary>
 /// <param name="Kind">Type d'élément.</param>
 /// <param name="Text">Texte complet affiché, tête comprise.</param>
@@ -34,7 +33,7 @@ public sealed record ExportPreviewElement(
     string? Name,
     int ColorIndex);
 
-/// <summary>Aperçu HTML mis en forme d'un export préparé (lot 8.5).</summary>
+/// <summary>Aperçu HTML mis en forme d'un export préparé.</summary>
 /// <param name="Elements">Éléments dans l'ordre d'affichage (en-tête puis lignes).</param>
 /// <param name="Truncated">Plus de 200 lignes de scène (l'en-tête ne compte pas).</param>
 public sealed record ExportPreview(
@@ -42,12 +41,9 @@ public sealed record ExportPreview(
     bool Truncated);
 
 /// <summary>
-/// Construit l'aperçu HTML mis en forme DEPUIS un <see cref="PreparedExport"/>
-/// (lot 8.5) : mêmes alias, mêmes lignes et même en-tête que le fichier, sans
-/// jamais relire ni analyser le HTML. Texte composé comme dans HtmlExporter :
-/// « Nom : texte », « Nom texte » avec une espace garantie, « Nom — texte » en
-/// citation pour les jets. 200 lignes de scène au maximum (l'en-tête ne compte
-/// pas), avec indicateur de troncature. Logique pure, testée.
+/// Construit l'aperçu depuis un <see cref="PreparedExport"/>, sans relire le HTML.
+/// Utilise les mêmes alias, lignes et en-tête que le fichier, avec 200 lignes de scène
+/// au maximum et un indicateur de troncature.
 /// </summary>
 public static class ExportPreviewBuilder
 {
@@ -61,8 +57,7 @@ public static class ExportPreviewBuilder
         var colorIndex = ExportNameColors.ByAppearance(prepared.Lines);
         var elements = new List<ExportPreviewElement>();
 
-        // En-tête déduit de Date (remplie seulement si l'en-tête est demandé) —
-        // exactement les mêmes conditions que HtmlExporter. Ne compte pas dans les 200.
+        // L'en-tête suit les mêmes conditions que HtmlExporter et ne compte pas dans les 200.
         if (prepared.Date is not null)
         {
             if (!string.IsNullOrWhiteSpace(prepared.Title))
@@ -90,8 +85,7 @@ public static class ExportPreviewBuilder
 
     private static ExportPreviewElement BuildLine(PreparedLine line, Dictionary<string, int> colorIndex)
     {
-        // Préfixe rendu par le HTML : « [HH:mm] » puis « [Canal] », chacun suivi
-        // d'une espace — en style Journal seulement (Time/ChannelLabel null sinon).
+        // Préfixe Journal identique au HTML : « [HH:mm] » puis « [Canal] ».
         var prefix = (line.Time is not null ? $"[{line.Time}] " : "")
             + (line.ChannelLabel is not null ? $"[{line.ChannelLabel}] " : "");
 

@@ -1,10 +1,6 @@
 namespace SceneLog.Platform;
 
-/// <summary>
-/// Accès au système de fichiers pour l'export, sans type Dalamud : existence
-/// d'un fichier ou d'un dossier, dossier Documents. Permet de tester la logique
-/// d'enregistrement sans toucher au disque réel.
-/// </summary>
+/// <summary>Accès au système de fichiers pour l'export, sans type Dalamud ni disque réel dans les tests.</summary>
 public interface IExportFiles
 {
     /// <summary>Le fichier existe-t-il ?</summary>

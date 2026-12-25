@@ -5,9 +5,8 @@ using SceneLog.Domain.Models;
 namespace SceneLog.Domain.Reading;
 
 /// <summary>
-/// Texte d'une ligne de la fenêtre de lecture (lot 8.3), AVANT la colonne d'heure
-/// et la raison — composés par la fenêtre. Le nom en tête de texte est exposé à part
-/// pour être redessiné en couleur par-dessus (AddText).
+/// Texte d'une ligne de lecture, hors heure et raison composées par la fenêtre.
+/// Le nom en tête est exposé pour être redessiné en couleur.
 /// </summary>
 /// <param name="Text">Texte complet de la ligne, sans l'heure ni la raison.</param>
 /// <param name="NamePrefix">Nom en tête de <see cref="Text"/> à redessiner en couleur, null s'il n'y en a pas (ou s'il n'est pas en tête).</param>
@@ -15,12 +14,8 @@ namespace SceneLog.Domain.Reading;
 public sealed record RowDisplayText(string Text, string? NamePrefix, HiddenReason? Reason);
 
 /// <summary>
-/// Composition du texte des lignes de la fenêtre de lecture (lot 8.3) : applique la
-/// règle PARTAGÉE avec l'export (<see cref="LineTextPreparer"/>) — parole
-/// « Nom : texte », emote « Nom texte », émote standard et /random (texte seul,
-/// « Nom — » plié si le nom est absent), jet STS « Nom — texte », locuteur null :
-/// texte seul — avec remplacement des alias dans le nom ET dans le texte. Logique
-/// pure, testable sans ImGui.
+/// Compose le texte des lignes de lecture avec la règle partagée <see cref="LineTextPreparer"/>
+/// et le remplacement des alias. Logique pure, testable sans ImGui.
 /// </summary>
 public static class SceneRowText
 {

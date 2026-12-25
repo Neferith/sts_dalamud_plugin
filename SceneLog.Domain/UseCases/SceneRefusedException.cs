@@ -3,8 +3,8 @@ using SceneLog.Domain.Models;
 namespace SceneLog.Domain.UseCases;
 
 /// <summary>
-/// Refus d'une opération sur une scène. Le message est destiné au joueur (sans
-/// identifiant) ; <see cref="SceneId"/> conserve l'identifiant pour le journal.
+/// Refus d'une opération sur une scène. Le message est destiné au joueur ;
+/// <see cref="SceneId"/> conserve l'identifiant pour le journal.
 /// </summary>
 public sealed class SceneRefusedException : SceneException
 {

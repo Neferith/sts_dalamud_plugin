@@ -5,11 +5,7 @@ using Xunit;
 
 namespace SceneLog.Tests.Cleaning;
 
-/// <summary>
-/// Tests du nettoyage des entrées PlaceChange (lot 5.4) : jamais recollé (et interrompt
-/// un recollage), jamais HRP ni jet ; masqué sans ligne visible après lui, masqué si son
-/// lieu est déjà le dernier affiché ; calcul en dernier, après les choix manuels.
-/// </summary>
+/// <summary>Tests du nettoyage et de la visibilité des changements de lieu.</summary>
 public sealed class PlaceChangeCleaningTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 22, 20, 0, 0, TimeSpan.Zero);
@@ -23,7 +19,6 @@ public sealed class PlaceChangeCleaningTests
     private static SceneEntry PlaceChange(int id, string place)
         => Entry(id, place, channel: SceneChannel.PlaceChange);
 
-    // ---------------------------------------------------------------- Recollage
 
     [Fact]
     public void PlaceChange_InterruptsRejoin()
@@ -42,7 +37,6 @@ public sealed class PlaceChangeCleaningTests
         cleaned.Lines.Should().HaveCount(3);
         cleaned.Lines.Select(l => l.Channel).Should().Equal(
             SceneChannel.Say, SceneChannel.PlaceChange, SceneChannel.Say);
-        // Pas recollés : marqueurs conservés.
         cleaned.Lines[0].Text.Should().Be("(1/2) pomme");
         cleaned.Lines[2].Text.Should().Be("(2/2) poire");
         cleaned.Hidden.Should().BeEmpty();
@@ -69,7 +63,6 @@ public sealed class PlaceChangeCleaningTests
         placeLine.IsRoll.Should().BeFalse();
     }
 
-    // ---------------------------------------------------------------- Visibilité
 
     [Fact]
     public void PlaceChange_WithVisibleLineAfter_Shown()
@@ -94,7 +87,7 @@ public sealed class PlaceChangeCleaningTests
         var entries = new[]
         {
             PlaceChange(1, "B"),
-            Entry(2, "caché", Bob), // masqué : participant exclu
+            Entry(2, "caché", Bob),
         };
 
         var cleaned = SceneCleaner.Clean(scene, entries);
@@ -110,7 +103,7 @@ public sealed class PlaceChangeCleaningTests
         var scene = new Scene { StartGamePlace = "A" };
         var entries = new[]
         {
-            PlaceChange(1, "A"), // déjà le lieu affiché au départ
+            PlaceChange(1, "A"),
             Entry(2, "bonjour", Alice),
         };
 
@@ -123,14 +116,13 @@ public sealed class PlaceChangeCleaningTests
     [Fact]
     public void PlaceChange_A_B_A_WithoutVisibleLine_NoSeparator()
     {
-        // Exemple du plan : A (départ), puis B sans ligne visible, puis A = aucun séparateur.
         var scene = new Scene { StartGamePlace = "A", ExcludedSpeakers = ["Bob@MondeB"] };
         var entries = new[]
         {
             PlaceChange(1, "B"),
-            Entry(2, "caché", Bob),       // masqué : participant exclu
+            Entry(2, "caché", Bob),
             PlaceChange(3, "A"),
-            Entry(4, "retour", Alice),    // visible
+            Entry(4, "retour", Alice),
         };
 
         var cleaned = SceneCleaner.Clean(scene, entries);
@@ -145,7 +137,6 @@ public sealed class PlaceChangeCleaningTests
     [Fact]
     public void PlaceChange_A_B_A_WithVisibleLines_BothSeparatorsShown()
     {
-        // Même séquence A-B-A mais avec des lignes visibles : les deux séparateurs s'affichent.
         var scene = new Scene { StartGamePlace = "A" };
         var entries = new[]
         {
@@ -162,13 +153,11 @@ public sealed class PlaceChangeCleaningTests
         cleaned.Hidden.Should().BeEmpty();
     }
 
-    // ---------------------------------------------------------------- Choix manuels
 
     [Fact]
     public void PlaceChange_ManualShowOnFollowingMessage_MakesItVisible()
     {
-        // Calcul fait en dernier, après les choix manuels : le « Show » manuel du message
-        // le rend visible, donc le PlaceChange qui le précède a une ligne visible après lui.
+        // Les choix manuels précèdent le calcul des lieux : un « Show » rend la ligne visible.
         var scene = new Scene
         {
             StartGamePlace = "A",

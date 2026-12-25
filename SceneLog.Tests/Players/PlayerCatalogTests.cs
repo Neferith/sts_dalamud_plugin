@@ -5,10 +5,7 @@ using Xunit;
 
 namespace SceneLog.Tests.Players;
 
-/// <summary>
-/// Tests du filtrage pur des candidats (équipe, personnages autour) : jamais soi-même,
-/// jamais de doublon avec les personnes déjà choisies, tri et recherche.
-/// </summary>
+/// <summary>Tests du filtrage et du tri des candidats à ajouter.</summary>
 public sealed class PlayerCatalogTests
 {
     private static readonly Speaker Local = new("Lia Corven", "Cerberus");
@@ -17,7 +14,6 @@ public sealed class PlayerCatalogTests
     private static PlayerCandidate Cand(string name, string? world, float? distance = null)
         => new(name, world, distance);
 
-    // ---------------------------------------------------------------- Personnages autour
 
     [Fact]
     public void FilterNearby_ExcludesLocalPlayer()
@@ -101,7 +97,6 @@ public sealed class PlayerCatalogTests
         PlayerCatalog.FilterNearby(candidates, Local, [], "   ").Should().HaveCount(1);
     }
 
-    // ---------------------------------------------------------------- Équipe
 
     [Fact]
     public void FilterParty_ExcludesLocalAndChosen_SortsByName()

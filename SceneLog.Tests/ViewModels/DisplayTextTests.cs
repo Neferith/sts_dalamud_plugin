@@ -7,7 +7,6 @@ namespace SceneLog.Tests.ViewModels;
 /// <summary>Tests des compteurs et de la coupe de texte communs.</summary>
 public sealed class DisplayTextTests
 {
-    // ---------------------------------------------------------------- Pluriel (compteur)
 
     [Fact]
     public void CountLabel_Zero_Singulier()
@@ -31,7 +30,6 @@ public sealed class DisplayTextTests
         DisplayText.CountLabel(24, "message", "messages").Should().Be("24 messages");
     }
 
-    // ---------------------------------------------------------------- Coupe de texte
 
     [Fact]
     public void FitText_TientDansLaLargeur_Inchange()
@@ -45,7 +43,7 @@ public sealed class DisplayTextTests
         var result = DisplayText.FitText("un titre très long", 100f, t => t.Length * 10f);
         result.Should().EndWith("…");
         result.Length.Should().BeLessThan("un titre très long".Length);
-        DisplayText.FitText(result, 100f, t => t.Length * 10f).Should().Be(result); // idempotent
+        DisplayText.FitText(result, 100f, t => t.Length * 10f).Should().Be(result);
     }
 
     [Fact]

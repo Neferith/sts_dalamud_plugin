@@ -27,7 +27,10 @@ STS.sln
 ├── STS.Admin/               # Blazor WASM ; interface d'administration (CRUD, filtres, tri, gestion utilisateurs)
 ├── STS.Web/                 # Blazor WASM ; frontend public ; fiches personnages ; auth membre
 ├── STS.Discord/             # BackgroundService Discord.Net ; pattern décorateur sur les use cases
-└── STSPlugin/               # Plugin Dalamud ; référence STS.Domain + STS.Domain.Character
+├── STSPlugin/               # Plugin Dalamud ; référence STS.Domain + STS.Domain.Character
+├── SceneLog.Domain/         # Domaine SceneLog : capture, lecture, nettoyage et exports
+├── SceneLog/                # Plugin Dalamud SceneLog : conteneur, view models, vues et services
+└── SceneLog.Tests/          # Tests xUnit de SceneLog et de son domaine
 ```
 
 ---
@@ -58,6 +61,28 @@ STS.Web               →  STS.Domain.Character + STS.Domain.User
 `Character.UserId` est un `Guid?` nu — pas de référence directe à la classe `User` dans le modèle,
 mais `STS.Domain.Character` référence `STS.Domain.User` pour `UserRole` et `CharacterLimits`.
 Pas de dépendance circulaire (`STS.Domain.User` ne dépend de rien).
+
+---
+
+## SceneLog — architecture et pièges
+
+`SceneLog.Domain` porte les règles et les use cases, `SceneLog` le plugin Dalamud et `SceneLog.Tests` les tests. Dans le plugin, chaque classe a un seul rôle :
+
+- **Conteneur** (`MainDiContainer`) : seul endroit qui instancie les services et view models, sans logique.
+- **View model** : état et actions d'une vue, avec ses use cases en constructeur, sans type ImGui ou Dalamud.
+- **Vue** : dessin de l'état et appel des actions ; uniquement l'état graphique (popup, défilement, caches), pas de use case ni de `Task.Run`.
+- **Plugin** : point d'entrée Dalamud, création du conteneur et des fenêtres, abonnements et libération ; il n'expose aucun use case.
+
+Les dépendances vont de la vue vers le view model, puis vers les use cases et interfaces du Domain, jamais l'inverse. Ne passer ni `Plugin` ni `IPluginFactory` à une vue, un view model ou un service. L'état d'un view model change sur le fil du jeu ; le travail en arrière-plan revient par `IMainThread`. L'injection est manuelle (`Make…()`, singletons avec `??=`, nouvelle instance par scène si nécessaire). Un service partagé n'est pas `IDisposable` ; son implémentation Dalamud est libérée par le Plugin.
+
+Les view models de la fenêtre principale sont créés au démarrage. Lecture et Export en créent un nouveau à chaque scène ouverte et libèrent l'ancien, qui ignore alors les résultats tardifs.
+
+Pièges ImGui propres à SceneLog :
+
+- `Window` applique déjà `GlobalScale` à `Size` et `SizeConstraints` ; ne l'appliquer que aux dimensions utilisées dans `Draw()`. Les marges de fenêtre se poussent dans `PreDraw` et se retirent dans `PostDraw`.
+- Une popup s'ouvre au même niveau d'identifiants que son `BeginPopup`. Depuis un menu, poser un drapeau puis l'ouvrir après `EndPopup`. Garder les `Push`/`Pop` conditionnels dans une variable locale.
+- Utiliser `TextUnformatted` pour les textes des joueurs et `AllowWhenDisabled` pour leurs infobulles. Pas de `BeginTabBar` ni d'emoji : boutons manuels et icônes FontAwesome.
+- Pousser `WindowBg` dans `Draw()` n'a pas d'effet : le fond est déjà dessiné.
 
 ---
 

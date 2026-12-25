@@ -5,9 +5,8 @@ using System.Text.RegularExpressions;
 namespace SceneLog.Domain.Export;
 
 /// <summary>
-/// Nom de fichier d'export (lot 7.1) : « 2026-12-21 - Titre.md ». Retire les
-/// caractères interdits par Windows, les points et espaces finaux ; gère les noms
-/// réservés (CON, NUL…), le titre vide et 80 caractères maximum pour le titre.
+/// Construit un nom de fichier Windows sûr, avec date et titre de 80 caractères maximum.
+/// Retire les caractères interdits et gère les noms réservés et les titres vides.
 /// </summary>
 public static class ExportFileName
 {
@@ -32,11 +31,9 @@ public static class ExportFileName
     }
 
     /// <summary>
-    /// Garantit l'extension sur un chemin de retour de dialogue (lot 7.2, fix) :
-    /// le dialogue Dalamud n'ajoute JAMAIS l'extension avec les filtres à accolades.
-    /// Ajoute l'extension si le chemin ne se termine pas par elle (sans tenir compte
-    /// de la casse) — à la FIN, sans couper au dernier point (« M. Dupont » reste
-    /// entier). Accepte l'extension avec ou sans le point initial.
+    /// Garantit l'extension sur un chemin du dialogue Dalamud, qui ne l'ajoute pas avec
+    /// les filtres à accolades. L'ajoute en fin de chemin sans tenir compte de la casse
+    /// ni se fier au dernier point ; le paramètre accepte un point initial optionnel.
     /// </summary>
     public static string EnsureExtension(string path, string extension)
     {
@@ -45,9 +42,8 @@ public static class ExportFileName
     }
 
     /// <summary>
-    /// Assainit un titre pour un nom de fichier Windows : caractères interdits retirés,
-    /// espaces multiples réduits à une seule, points et espaces finaux retirés,
-    /// 80 caractères maximum, titre vide remplacé, nom réservé suffixé d'un « _ ».
+    /// Assainit un titre pour Windows : caractères interdits et espaces superflus retirés,
+    /// 80 caractères maximum. Gère les titres vides et noms réservés, sans couper les emoji.
     /// </summary>
     public static string SanitizeTitle(string title)
     {
@@ -59,13 +55,12 @@ public static class ExportFileName
             sb.Append(c);
         }
 
-        // Espaces multiples réduits à une seule (« DEMO : la nuit » → « DEMO la nuit »).
         var sanitized = Regex.Replace(sb.ToString(), " {2,}", " ");
         sanitized = sanitized.TrimStart(' ').TrimEnd(' ', '.');
         if (sanitized.Length > MaxTitleLength)
         {
             sanitized = sanitized[..MaxTitleLength];
-            // Ne pas couper un emoji (paire de substitution) en deux à la troncature.
+            // Ne pas couper une paire de substitution.
             if (sanitized.Length > 0 && char.IsHighSurrogate(sanitized[^1]))
                 sanitized = sanitized[..^1];
             sanitized = sanitized.TrimEnd(' ', '.');

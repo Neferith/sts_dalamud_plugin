@@ -5,14 +5,8 @@ using System;
 
 namespace SceneLog.Services;
 
-/// <summary>
-/// Analyse la commande /scenelog (start, pause, resume, stop, config, sans
-/// argument) et la traduit en appels aux use cases. Reçoit ses dépendances une par
-/// une — aucun type Dalamud. L'enregistrement auprès d'ICommandManager reste dans
-/// le plugin. Le rechargement de la bibliothèque et le rappel de première scène
-/// passent par les événements <see cref="SceneStarted"/> et <see cref="SceneStopped"/>,
-/// levés sur le fil du jeu seulement après un succès.
-/// </summary>
+/// <summary>Traduit la commande /scenelog en appels aux use cases, sans type Dalamud.</summary>
+/// <remarks>Les événements de rechargement et de rappel sont levés sur le fil du jeu après un succès.</remarks>
 public sealed class ChatCommandHandler
 {
     private readonly IStartSceneUseCase _startScene;
@@ -62,8 +56,7 @@ public sealed class ChatCommandHandler
         switch (verb)
         {
             case "start":
-                // La commande reste en « Tout le monde » : le mode Selected se règle
-                // dans la fenêtre, avant de cliquer sur Démarrer.
+                // La commande démarre en mode Everyone ; le mode Selected se règle dans la fenêtre.
                 _uiOperations.Run(
                     () => _startScene.ExecuteAsync(rest, _gameContext.GetCurrentPlace(),
                         includeRecentBuffer: false, _settings.Cleaning,

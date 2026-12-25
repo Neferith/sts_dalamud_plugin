@@ -8,27 +8,18 @@ using Xunit;
 
 namespace SceneLog.Tests.Reading;
 
-/// <summary>
-/// Tests d'alias DE BOUT EN BOUT (retouche 8.3) : SetAlias → SceneViewCoordinator →
-/// SceneCleaner → BuildRows → SceneRowText.Format. Scène contenant parole, emote
-/// (sans espace de tête, comme après TextSanitizer), émote standard, /random, jet STS,
-/// ligne masquée et deux homonymes.
-/// - alias posé : le vrai nom n'apparaît plus dans aucune ligne ;
-/// - alias retiré : il revient partout ;
-/// - alias sur un seul des homonymes : l'autre garde son nom (même dans son texte).
-/// </summary>
+/// <summary>Tests de bout en bout du remplacement des alias dans les lignes affichées.</summary>
 public sealed class AliasEndToEndTests
 {
     private static readonly Guid SceneId = Guid.NewGuid();
     private static readonly Speaker AriaR = new("Aria Volte", "Ragnarok");
-    private static readonly Speaker AriaL = new("Aria Volte", "Lich"); // homonyme
+    private static readonly Speaker AriaL = new("Aria Volte", "Lich");
     private static readonly Speaker Bruno = new("Bruno Dag", "Lich");
     private static readonly DateTimeOffset T0 = new(2026, 12, 20, 20, 0, 0, TimeSpan.Zero);
 
     private static SceneEntry Entry(int id, SceneChannel channel, Speaker speaker, string text)
         => new(id, T0.AddSeconds(id), channel, null, speaker, text);
 
-    /// <summary>Scène fixture : tous les types de lignes + une ligne masquée + deux homonymes.</summary>
     private static Scene Fixture(bool withHomonymLine = false)
     {
         var scene = new Scene
@@ -50,15 +41,15 @@ public sealed class AliasEndToEndTests
     {
         var entries = new List<SceneEntry>
         {
-            Entry(1, SceneChannel.Say, AriaR, "Bonjour tout le monde !"),                    // parole
-            Entry(2, SceneChannel.Emote, AriaR, "pose sa lanterne"),                          // emote SANS espace de tête
-            Entry(3, SceneChannel.StandardEmote, AriaR, "Vous affichez un sourire vicieux."), // émote standard
-            Entry(4, SceneChannel.Random, AriaR, "Vous jetez les dés et obtenez 832!"),       // /random
-            Entry(5, SceneChannel.Say, Bruno, "[STS] Jet de dés : 42"),                       // jet STS
-            Entry(6, SceneChannel.Say, AriaR, "une confidence"),                              // ligne masquée (override)
+            Entry(1, SceneChannel.Say, AriaR, "Bonjour tout le monde !"),
+            Entry(2, SceneChannel.Emote, AriaR, "pose sa lanterne"),
+            Entry(3, SceneChannel.StandardEmote, AriaR, "Vous affichez un sourire vicieux."),
+            Entry(4, SceneChannel.Random, AriaR, "Vous jetez les dés et obtenez 832!"),
+            Entry(5, SceneChannel.Say, Bruno, "[STS] Jet de dés : 42"),
+            Entry(6, SceneChannel.Say, AriaR, "une confidence"),
         };
         if (withHomonymLine)
-            entries.Add(Entry(7, SceneChannel.StandardEmote, AriaL, "Aria Volte sourit."));    // l'autre homonyme, nom DANS le texte
+            entries.Add(Entry(7, SceneChannel.StandardEmote, AriaL, "Aria Volte sourit."));
         return entries.ToArray();
     }
 
@@ -81,7 +72,7 @@ public sealed class AliasEndToEndTests
         c.TryCompleteRecalc(recalc, rows, out _).Should().BeTrue();
     }
 
-    /// <summary>Copie profonde de la scène (le coordinateur garde la référence passée).</summary>
+    /// <summary>Copie profonde, car le coordinateur conserve la référence passée.</summary>
     private static Scene CopyOf(Scene source) => new()
     {
         SchemaVersion = source.SchemaVersion,
@@ -113,7 +104,6 @@ public sealed class AliasEndToEndTests
         ApplyRecalc(c, recalc!);
     }
 
-    /// <summary>Textes AFFICHÉS de toutes les lignes, comme la fenêtre les compose.</summary>
     private static List<string> FormatAll(SceneViewCoordinator c)
     {
         var scene = c.Scene!;
@@ -138,9 +128,9 @@ public sealed class AliasEndToEndTests
         texts.Should().OnlyContain(t => !t.Contains("Aria Volte", StringComparison.Ordinal),
             "aucune ligne affichée ne doit contenir le vrai nom une fois l'alias posé");
         texts.Should().Contain(t => t.Contains("Ysolde", StringComparison.Ordinal));
-        // L'emote sans espace de tête garde son espace (retouche 1), de bout en bout.
+        // L'emote sans espace de tête conserve son espace de séparation à l'affichage.
         texts.Should().Contain("Ysolde pose sa lanterne");
-        // La ligne masquée est elle aussi aliasée.
+        // Les lignes masquées sont aliasées elles aussi.
         texts.Should().Contain(t => t.StartsWith("Ysolde : une confidence", StringComparison.Ordinal));
     }
 
@@ -167,10 +157,8 @@ public sealed class AliasEndToEndTests
         ApplyAlias(c, AriaR.Key, "Ysolde");
 
         var texts = FormatAll(c);
-        // Les lignes d'Aria@Ragnarok portent l'alias...
         texts.Should().Contain("Ysolde : Bonjour tout le monde !");
-        // ...mais l'autre homonyme garde SON nom, y compris dans son texte (règle
-        // AliasReplacer : le locuteur homonyme sans alias garde son nom).
+        // L'homonyme sans alias garde son nom, y compris dans son propre texte.
         texts.Should().Contain("Aria Volte sourit.");
         texts.Should().NotContain(t => t.StartsWith("Ysolde", StringComparison.Ordinal) && t.Contains("sourit", StringComparison.Ordinal));
     }

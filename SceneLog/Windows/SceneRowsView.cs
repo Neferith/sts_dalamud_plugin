@@ -9,10 +9,7 @@ using System.Numerics;
 
 namespace SceneLog.Windows;
 
-/// <summary>
-/// Dessine les lignes de la scène et garde leur état graphique : cache des
-/// hauteurs et première descente en bas. Le menu du clic droit lui est fourni.
-/// </summary>
+/// <summary>Dessine les lignes virtualisées avec cache de hauteurs et suivi du bas.</summary>
 internal sealed class SceneRowsView
 {
     private static readonly Vector4 ColHidden = new(0.55f, 0.55f, 0.55f, 1f);
@@ -26,7 +23,7 @@ internal sealed class SceneRowsView
     private float _totalHeight;
     private bool _firstScroll;
 
-    /// <summary>Mise en page d'une ligne, calculée une fois et partagée mesure/dessin.</summary>
+    /// <summary>Mise en page d'une ligne, calculée une fois et partagée entre la mesure et le dessin.</summary>
     private sealed record RowLayout(
         RowDisplayText? Display,
         string? ReasonLabel,
@@ -48,8 +45,7 @@ internal sealed class SceneRowsView
     {
         var vm = _vm;
 
-        // AlwaysVerticalScrollbar : la largeur ne change pas quand la barre apparaît.
-        // Largeur mesurée DANS le BeginChild.
+        // Mesurer dans le child ; la barre verticale permanente stabilise sa largeur.
         if (ImGui.BeginChild("##reader_rows", new Vector2(width, height), false, ImGuiWindowFlags.AlwaysVerticalScrollbar))
         {
             var rows = vm.VisibleRows;
@@ -65,7 +61,7 @@ internal sealed class SceneRowsView
                 var innerWidth = ImGui.GetContentRegionAvail().X;
                 if (innerWidth > 0)
                 {
-                    // Mesuré avant que le nouveau contenu n'étende la zone défilable.
+                    // Détecter le bas avant que le nouveau contenu n'étende la zone défilable.
                     var atBottom = ImGui.GetScrollY() >= ImGui.GetScrollMaxY() - 2f;
 
                     EnsureHeights(vm, rows, innerWidth);
@@ -90,8 +86,7 @@ internal sealed class SceneRowsView
                         y += h;
                     }
 
-                    // Viser la nouvelle hauteur : ImGui la borne à l'image suivante.
-                    // La demande n'est consommée que si des lignes ont été dessinées.
+                    // ImGui borne la hauteur à l'image suivante ; ne consommer la demande que si des lignes sont dessinées.
                     if (vm.ScrollToBottomRequested)
                     {
                         if (atBottom || _firstScroll)
@@ -130,11 +125,7 @@ internal sealed class SceneRowsView
     private static float TimeColumnWidth()
         => ImGui.CalcTextSize("00:00").X + 8f * ImGuiHelpers.GlobalScale;
 
-    /// <summary>
-    /// Calcule la mise en page d'une ligne — unique source de vérité pour la mesure
-    /// et le dessin. La largeur de texte réserve la colonne d'heure et, pour une
-    /// ligne masquée, la raison afin que le texte ne passe jamais dessous.
-    /// </summary>
+    /// <summary>Calcule une mise en page commune à la mesure et au dessin, en réservant l'heure et la raison de masquage.</summary>
     private RowLayout ComputeLayout(SceneViewModel vm, SceneDisplayRow row, float width)
     {
         var s = ImGuiHelpers.GlobalScale;

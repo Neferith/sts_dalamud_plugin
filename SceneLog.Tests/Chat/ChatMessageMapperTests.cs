@@ -5,13 +5,9 @@ using Xunit;
 
 namespace SceneLog.Tests.Chat;
 
-/// <summary>
-/// Tests du mapping pur des messages de chat (aucun type Dalamud), avec les structures
-/// issues des relevés en jeu. Noms inventés, jamais ceux des relevés.
-/// </summary>
+/// <summary>Tests du mapping des messages de chat, avec des noms inventés.</summary>
 public sealed class ChatMessageMapperTests
 {
-    // Joueur local inventé.
     private static readonly LocalPlayerDescriptor Local = new("Lia Corven", "Cerberus", "Cerberus");
 
     private static ChatPayloadDescriptor Text(string text)
@@ -30,7 +26,6 @@ public sealed class ChatMessageMapperTests
         bool sourceIsLocalPlayer = false)
         => new(chatType, sourceIsLocalPlayer, sender, message, Local);
 
-    // ---------------------------------------------------------------- Canaux (plan § 3)
 
     [Theory]
     [InlineData("Say", SceneChannel.Say)]
@@ -72,8 +67,8 @@ public sealed class ChatMessageMapperTests
         mapped.Value.Index.Should().Be(expectedIndex);
     }
 
-    // Piège connu : CrossLinkShell1 = 37 mais CrossLinkShell2..8 = 101..107.
-    // Un calcul d'index (type - 37 + 1) donnerait 65 pour le 2 : d'où ce test un par un.
+    // Piège des relevés : CrossLinkShell1 = 37, mais CrossLinkShell2..8 = 101..107.
+    // Un index calculé à partir de 37 serait faux ; chaque canal est donc testé séparément.
     [Theory]
     [InlineData("CrossLinkShell1", 1)]
     [InlineData("CrossLinkShell2", 2)]
@@ -102,7 +97,6 @@ public sealed class ChatMessageMapperTests
         ChatMessageMapper.MapChannel(name).Should().BeNull();
     }
 
-    // ---------------------------------------------------------------- Identité (relevés à plusieurs)
 
     [Fact]
     public void Say_PlayerPayloadInSender_SpeakerFromPayload()
@@ -240,7 +234,7 @@ public sealed class ChatMessageMapperTests
                 Player("Aria Volte", "Ragnarok"),
                 Text("Aria Volte"),
                 Text(" jette les dés et obtient "),
-                Icon(ChatIconKind.Other), // icône de dé
+                Icon(ChatIconKind.Other),
                 Text("648"),
                 Text("!"),
             ]));
@@ -270,13 +264,11 @@ public sealed class ChatMessageMapperTests
         mapped!.Speaker.Should().BeNull();
     }
 
-    // ---------------------------------------------------------------- Retouche 2 : Sender avec icône CrossWorld
 
     [Fact]
     public void Sender_CrossWorldIcon_StandardEmote_WithPlayerPayloadInMessage_SenderWorldWins()
     {
-        // Nom = textes avant l'icône, monde = texte après. Le monde du Sender fait foi,
-        // même si Message porte un PlayerPayload.
+        // Le monde du Sender fait foi, même si Message porte un PlayerPayload.
         var mapped = ChatMessageMapper.Map(Message("StandardEmote",
             [Text("Aria Volte"), Icon(ChatIconKind.CrossWorld), Text("Lich")],
             [Player("Aria Volte", "Ragnarok"), Text("Aria Volte"), Text(" vous caresse.")]));
@@ -311,8 +303,7 @@ public sealed class ChatMessageMapperTests
     [Fact]
     public void Sender_CrossWorldIcon_LocalPlayer_NameComparedAfterCleaning_LocalWins()
     {
-        // Le nom avant l'icône (nettoyé du symbole d'équipe) est comparé au joueur local ;
-        // c'est l'identité locale (HomeWorld) qui fait foi, pas le monde du Sender.
+        // L'identité locale (HomeWorld) fait foi pour IsLocal, pas le monde du Sender.
         var mapped = ChatMessageMapper.Map(Message("Say",
             [Text("\uE0E1"), Text("Lia Corven"), Icon(ChatIconKind.CrossWorld), Text("Lich")],
             [Text("Bonjour.")]));
@@ -321,7 +312,6 @@ public sealed class ChatMessageMapperTests
         mapped!.Speaker.Should().Be(new Speaker("Lia Corven", "Cerberus"));
     }
 
-    // ---------------------------------------------------------------- Retouche 4 : noms connus de MapChannel
 
     [Fact]
     public void KnownChannelNames_Unique_AndAllMapped()
@@ -332,13 +322,11 @@ public sealed class ChatMessageMapperTests
             ChatMessageMapper.MapChannel(n).Should().NotBeNull());
     }
 
-    // ---------------------------------------------------------------- Texte
 
     [Fact]
     public void Text_CrossWorldIcon_WritesAtSign()
     {
-        // Règle C : « @ » à la place de l'icône CrossWorld, sinon nom et monde sont collés.
-        // NON OBSERVÉ en jeu : à tester.
+        // Règle C non observée en jeu : « @ » remplace l'icône CrossWorld pour séparer nom et monde.
         var mapped = ChatMessageMapper.Map(Message("Say",
             [Player("Aria Volte", "Ragnarok")],
             [Text("Aria Volte"), Icon(ChatIconKind.CrossWorld), Text("Ragnarok"), Text(" bonjour")]));
@@ -379,7 +367,6 @@ public sealed class ChatMessageMapperTests
         mapped.Should().BeNull();
     }
 
-    // ---------------------------------------------------------------- IsLocal (lot 5.3)
 
     [Fact]
     public void IsLocal_SayLocalPlayer_IsTrue()

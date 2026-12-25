@@ -80,11 +80,7 @@ internal sealed class SceneOptionsPanel
         ImGui.PopStyleColor();
     }
 
-    /// <summary>
-    /// Une personne du panneau : case, pastille, vrai nom et champ d'alias.
-    /// Le brouillon est conservé pendant la frappe et en cas d'échec ; seul le
-    /// succès de SaveAlias le retire. Échap restaure l'alias sauvegardé.
-    /// </summary>
+    /// <summary>Dessine une personne avec son alias. Le brouillon survit à la frappe et aux échecs ; seul le succès le retire, et Échap restaure la valeur sauvegardée.</summary>
     private void DrawPersonOptionRow(SceneViewModel vm, Scene scene, Speaker speaker)
     {
         var s = ImGuiHelpers.GlobalScale;

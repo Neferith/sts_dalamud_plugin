@@ -7,10 +7,9 @@ public sealed class CleaningOptions
     public bool KeepRolls { get; set; } = true;
 
     /// <summary>
-    /// Masquer les messages entièrement entourés d'un seul groupe « ( … ) » (la première
-    /// parenthèse se ferme sur la dernière) comme hors personnage — typiquement de l'OOC.
-    /// Une parenthèse dans une phrase reste intacte, ainsi que « (1/3) » et « (suite) » seuls.
-    /// Activé par défaut.
+    /// Masque comme hors personnage un message entièrement entouré d'un seul groupe
+    /// « ( … ) », activé par défaut. Préserve les parenthèses dans une phrase et les
+    /// marqueurs « (1/3) » ou « (suite) ».
     /// </summary>
     public bool CleanSimpleParentheses { get; set; } = true;
 

@@ -6,17 +6,14 @@ using SceneLog.Domain.Services;
 
 namespace SceneLog.Domain.UseCases;
 
-/// <summary>Modifie les métadonnées de lecture d'une scène (lot 6.2).</summary>
+/// <summary>Modifie les métadonnées de lecture d'une scène.</summary>
 public interface IUpdateSceneReadingUseCase
 {
     /// <summary>
-    /// Applique une modification de LECTURE à une scène. Ne touche qu'à Overrides,
-    /// ExcludedSpeakers, ExcludedChannels, Aliases et Cleaning (discipline de l'action) :
-    /// entries.jsonl n'est jamais modifié. Modifications exécutées UNE PAR UNE (deux
-    /// clics rapides ne se perdent pas).
-    /// Scène active : UpdateCurrentScene puis EnqueueScene, Id et statut revérifiés
-    /// SOUS le verrou. Autre scène : même chemin que RenameSceneUseCase (flush, lecture
-    /// disque, revérifications, EnqueueScene, flush).
+    /// Applique une modification de lecture sans toucher à entries.jsonl, une par une
+    /// pour ne pas perdre les clics rapides. Sur une scène active, revérifie Id et statut
+    /// sous le verrou ; sinon, suit le chemin flush, lecture disque, revérifications et
+    /// écriture via la file.
     /// </summary>
     /// <param name="sceneId">Identifiant de la scène.</param>
     /// <param name="update">Modification à appliquer (champs de lecture uniquement).</param>
@@ -48,8 +45,7 @@ public sealed class UpdateSceneReadingUseCase : IUpdateSceneReadingUseCase
         {
             if (_recorder.ActiveSceneId == sceneId)
             {
-                // Scène active : UpdateCurrentScene puis EnqueueScene. Id et statut
-                // revérifiés SOUS le verrou : la scène a pu changer entre-temps.
+                // Id et statut revérifiés sous le verrou, car la scène a pu changer.
                 _recorder.UpdateCurrentScene(s =>
                 {
                     SceneReadingModifiers.EnsureActiveScene(s, sceneId);
@@ -60,7 +56,6 @@ public sealed class UpdateSceneReadingUseCase : IUpdateSceneReadingUseCase
                 return copy;
             }
 
-            // Autre scène : même chemin que RenameSceneUseCase.
             // Flush d'abord : ce qui peut être écrit doit l'être avant toute décision.
             await _writeQueue.FlushAsync();
 
@@ -68,8 +63,7 @@ public sealed class UpdateSceneReadingUseCase : IUpdateSceneReadingUseCase
             if (scene is null)
                 throw new SceneRefusedException(sceneId, "Cette scène est introuvable : recharge la bibliothèque.");
 
-            // Refus si des entrées sont encore en file : la copie fraîche que le writer
-            // déposerait après leur écriture écraserait la modification.
+            // Des entrées en file écriraient ensuite une copie qui écraserait la modification.
             if (_recorder.PeekPending().Any(p => p.SceneId == sceneId))
                 throw new SceneRefusedException(sceneId, "Cette scène a encore des entrées en attente d'écriture : réessaye dans quelques secondes.");
 
@@ -79,7 +73,6 @@ public sealed class UpdateSceneReadingUseCase : IUpdateSceneReadingUseCase
 
             update(scene);
 
-            // Via la file d'écriture, jamais directement par le repository.
             _writeQueue.EnqueueScene(scene);
             await _writeQueue.FlushAsync();
             return scene;

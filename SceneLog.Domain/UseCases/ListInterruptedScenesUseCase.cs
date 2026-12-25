@@ -7,10 +7,7 @@ namespace SceneLog.Domain.UseCases;
 /// <summary>Liste les scènes interrompues (non terminées), hors scène active.</summary>
 public interface IListInterruptedScenesUseCase
 {
-    /// <summary>
-    /// Retourne les scènes dont le statut est différent de Finished, en excluant
-    /// la scène active de l'enregistreur (qui n'est pas interrompue).
-    /// </summary>
+    /// <summary>Retourne les scènes non terminées, hors scène active de l'enregistreur.</summary>
     Task<IReadOnlyList<Scene>> ExecuteAsync();
 }
 

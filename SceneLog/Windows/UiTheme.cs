@@ -5,12 +5,7 @@ using System.Numerics;
 
 namespace SceneLog.Windows;
 
-/// <summary>
-/// Thème commun de l'interface SceneLog (lot 8) : styles et couleurs poussés autour
-/// du contenu de chaque fenêtre. Utilisée par MainWindow maintenant, par SceneWindow
-/// et ExportWindow dans les lots 8.3 et 8.4. Les tailles sont multipliées par
-/// ImGuiHelpers.GlobalScale ; les couleurs viennent de <see cref="UiColors"/>.
-/// </summary>
+/// <summary>Thème commun des fenêtres, avec tailles mises à l'échelle et couleurs de <see cref="UiColors"/>.</summary>
 public static class UiTheme
 {
     private const int Vars = 5;
@@ -56,14 +51,7 @@ public static class UiTheme
     /// <summary>Retire les trois couleurs poussées par <see cref="PushMainButton"/>.</summary>
     public static void PopMainButton() => ImGui.PopStyleColor(3);
 
-    /// <summary>
-    /// Commence une boîte avec une marge intérieure de 12 x 8 à l'échelle.
-    /// Appeler <see cref="EndBox"/> dans tous les cas, même si le child est replié.
-    /// </summary>
-    /// <param name="id">Identifiant ImGui du child.</param>
-    /// <param name="height">Hauteur de la boîte.</param>
-    /// <param name="border">Bordure du child, selon la boîte.</param>
-    /// <returns>Le résultat de <see cref="ImGui.BeginChild(string, Vector2, bool, ImGuiWindowFlags)"/>.</returns>
+    /// <summary>Commence une boîte avec marge intérieure à l'échelle. Appeler <see cref="EndBox"/> dans tous les cas, même si le child est replié.</summary>
     public static bool BeginBox(string id, float height, bool border)
     {
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, new Vector2(12, 8) * ImGuiHelpers.GlobalScale);
@@ -81,13 +69,7 @@ public static class UiTheme
         ImGui.PopStyleVar();
     }
 
-    /// <summary>
-    /// Place la suite sur la MÊME ligne, collée à droite.
-    /// NÉCESSITE un élément déjà dessiné sur la ligne : SameLine() remonte dessus
-    /// (sans élément avant, il remonterait sur la ligne précédente). Pour commencer
-    /// une ligne à droite, utiliser <see cref="AlignRightNewLine"/>.
-    /// </summary>
-    /// <param name="width">Largeur réservée à droite (boutons à venir).</param>
+    /// <summary>Place la suite sur la même ligne à droite. Nécessite un élément déjà dessiné, sinon SameLine remonte sur la ligne précédente ; utiliser <see cref="AlignRightNewLine"/> pour commencer une ligne.</summary>
     public static void AlignRight(float width)
     {
         ImGui.SameLine();
@@ -96,11 +78,7 @@ public static class UiTheme
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + free);
     }
 
-    /// <summary>
-    /// Place la suite sur une NOUVELLE ligne, collée à droite (SANS SameLine) :
-    /// à utiliser quand aucun élément n'a encore été dessiné sur la ligne.
-    /// </summary>
-    /// <param name="width">Largeur réservée à droite (boutons à venir).</param>
+    /// <summary>Place la suite sur une nouvelle ligne à droite, sans SameLine, quand aucun élément n'a encore été dessiné.</summary>
     public static void AlignRightNewLine(float width)
     {
         var free = ImGui.GetContentRegionAvail().X - width;
@@ -108,13 +86,7 @@ public static class UiTheme
             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + free);
     }
 
-    /// <summary>
-    /// Bouton radio dessiné à la main (cercle + texte, pas de widget natif ImGui) :
-    /// cercle vide, disque plein coloré si actif. Retourne vrai au clic.
-    /// </summary>
-    /// <param name="id">Identifiant ImGui unique.</param>
-    /// <param name="label">Texte à droite du cercle.</param>
-    /// <param name="active">État coché.</param>
+    /// <summary>Dessine un bouton radio personnalisé et retourne vrai au clic.</summary>
     public static bool Radio(string id, string label, bool active)
     {
         var s = ImGuiHelpers.GlobalScale;
@@ -148,9 +120,7 @@ public static class UiTheme
     public static void VSpace(float scale)
         => ImGui.Dummy(new Vector2(0, 14f * scale));
 
-    /// <summary>
-    /// Séparateur horizontal aux mêmes marges que le contenu, puis avance le curseur.
-    /// </summary>
+    /// <summary>Dessine un séparateur horizontal aux marges du contenu et avance le curseur.</summary>
     public static void HSeparator()
     {
         var style = ImGui.GetStyle();
@@ -184,10 +154,7 @@ public static class UiTheme
     private static void Color(ImGuiCol target, uint rgb)
         => ImGui.PushStyleColor(target, UiColors.FromHex(rgb));
 
-    /// <summary>
-    /// Largeur exacte de boutons côte à côte : CalcTextSize de chaque libellé +
-    /// FramePadding du style (×2) + ItemSpacing entre les boutons. Aucune valeur estimée.
-    /// </summary>
+    /// <summary>Calcule la largeur exacte des boutons à partir des libellés, de FramePadding et d'ItemSpacing.</summary>
     public static float MeasureButtonsWidth(params string[] labels)
     {
         var style = ImGui.GetStyle();
@@ -201,10 +168,7 @@ public static class UiTheme
         return width;
     }
 
-    /// <summary>
-    /// Point coloré dessiné au draw list (AddCircleFilled), centré verticalement sur
-    /// la hauteur d'un bouton. Avance le curseur de la largeur du point.
-    /// </summary>
+    /// <summary>Dessine un point centré sur la hauteur d'un bouton et avance le curseur.</summary>
     public static void DrawDot(Vector4 color, float scale)
     {
         var radius = 4f * scale;
@@ -215,27 +179,14 @@ public static class UiTheme
         ImGui.Dummy(new Vector2(radius * 2f, frameHeight));
     }
 
-    /// <summary>
-    /// Dessine un texte entier avec retour à la ligne (TextUnformatted), puis
-    /// redessine par-dessus (AddText, mêmes positions) une tête colorée : préfixe
-    /// puis nom. Technique extraite de SceneWindow (lot 8.5) et partagée avec
-    /// l'aperçu HTML de la fenêtre d'export — l'affichage de la lecture ne change
-    /// pas. La tête doit être EN TÊTE de <paramref name="text"/> (préfixe puis nom).
-    /// Elle n'est PAS redessinée si préfixe + nom sont plus larges que la ligne.
-    /// </summary>
-    /// <param name="text">Texte complet, tête comprise.</param>
-    /// <param name="wrapWidth">Largeur de retour à la ligne.</param>
-    /// <param name="prefix">Préfixe à redessiner en tête (heure, canal), null s'il n'y en a pas.</param>
-    /// <param name="prefixColor">Couleur du préfixe.</param>
-    /// <param name="name">Nom à redessiner juste après le préfixe, null s'il n'y en a pas.</param>
-    /// <param name="nameColor">Couleur du nom.</param>
+    /// <summary>Dessine le texte avec retour à la ligne puis redessine le préfixe et le nom colorés à sa tête.</summary>
+    /// <remarks>La tête doit être au début du texte et n'est pas redessinée si elle dépasse la largeur.</remarks>
     public static void DrawWrappedTextWithHead(string text, float wrapWidth,
         string? prefix, Vector4 prefixColor, string? name, Vector4 nameColor)
     {
         var pos = ImGui.GetCursorScreenPos();
 
-        // Texte entier avec retour à la ligne. TextUnformatted : jamais interprété
-        // comme un format ImGui (« % »).
+        // TextUnformatted évite toute interprétation des pourcentages comme format ImGui.
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + wrapWidth);
         ImGui.TextUnformatted(text);
         ImGui.PopTextWrapPos();
@@ -243,7 +194,7 @@ public static class UiTheme
         var prefixWidth = prefix is null ? 0f : ImGui.CalcTextSize(prefix).X;
         var nameWidth = name is null ? 0f : ImGui.CalcTextSize(name).X;
         if (prefixWidth + nameWidth > wrapWidth)
-            return; // tête plus large que la ligne : pas de redessin
+            return;
 
         var drawList = ImGui.GetWindowDrawList();
         if (prefix is not null)

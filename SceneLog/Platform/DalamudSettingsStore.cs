@@ -2,11 +2,7 @@ using Dalamud.Plugin;
 
 namespace SceneLog.Platform;
 
-/// <summary>
-/// <see cref="ISettingsStore"/> adossé à la Configuration persistée par Dalamud.
-/// Passe par IDalamudPluginInterface directement — pas par le statique Plugin —
-/// pour que le service n'ait aucune dépendance cachée.
-/// </summary>
+/// <summary>Persiste la configuration via IDalamudPluginInterface, sans dépendance au plugin statique.</summary>
 public sealed class DalamudSettingsStore : ISettingsStore
 {
     private readonly Configuration _configuration;

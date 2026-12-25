@@ -8,11 +8,7 @@ using System.Numerics;
 
 namespace SceneLog.Windows;
 
-/// <summary>
-/// Fenêtre de lecture d'une scène : durée de vie du view model, marges, thème,
-/// en-tête, erreurs et assemblage des vues. Une seule fenêtre change de scène ;
-/// chaque ouverture crée un nouveau view model et de nouvelles vues.
-/// </summary>
+/// <summary>Fenêtre de lecture qui assemble les vues et recrée le view model à chaque ouverture.</summary>
 public sealed class SceneWindow : SceneLogWindow, IDisposable
 {
     private static readonly Vector4 ColError = UiColors.Error;
@@ -45,7 +41,7 @@ public sealed class SceneWindow : SceneLogWindow, IDisposable
         _factory = factory;
     }
 
-    /// <summary>Ouvre la scène avec un NOUVEAU view model et de NOUVELLES vues.</summary>
+    /// <summary>Ouvre la scène avec un nouveau view model et de nouvelles vues.</summary>
     public void OpenScene(Guid sceneId, string title)
     {
         _views?.ViewModel.Dispose();
@@ -61,9 +57,6 @@ public sealed class SceneWindow : SceneLogWindow, IDisposable
         _views?.ViewModel.Dispose();
         _views = null;
     }
-
-    /// <inheritdoc/>
-    protected override Vector4? WindowBackground => UiColors.ReaderBackground;
 
     /// <inheritdoc/>
     protected override void DrawContent()

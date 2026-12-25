@@ -9,10 +9,7 @@ using Xunit;
 
 namespace SceneLog.Tests.ViewModels;
 
-/// <summary>
-/// Tests de SceneViewModel : chargement et recalcul en arrière-plan, rafraîchissement
-/// de la scène active, modifications, alias, filtre, suivi du bas et arrivées tardives.
-/// </summary>
+/// <summary>Tests du chargement, des modifications et du suivi de la vue scène.</summary>
 public sealed class SceneViewModelTests
 {
     private static readonly Speaker Alice = new("Alice Durand", "Cerberus");

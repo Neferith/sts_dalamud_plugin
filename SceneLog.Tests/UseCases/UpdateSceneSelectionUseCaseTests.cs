@@ -57,8 +57,7 @@ public sealed class UpdateSceneSelectionUseCaseTests
 
         await useCase.ExecuteAsync(ParticipantMode.Selected, [Alice, Bob]);
 
-        // UpdateCurrentScene puis EnqueueScene : la sélection survit à un crash
-        // dès le cycle d'écriture du writer. Pas de flush demandé ici.
+        // UpdateCurrentScene puis EnqueueScene préservent la sélection dès le cycle du writer, sans flush.
         writeQueue.Events.Should().Equal("Enqueue");
         recorder.CurrentScene!.ParticipantMode.Should().Be(ParticipantMode.Selected);
         recorder.CurrentScene.SelectedParticipants.Should().Equal(Alice, Bob);
@@ -111,7 +110,6 @@ public sealed class UpdateSceneSelectionUseCaseTests
         recorder.CurrentScene.SelectedParticipants.Should().BeEmpty();
     }
 
-    // ---------------------------------------------------------------- Préremplissage Everyone → Selected
 
     [Fact]
     public async Task Execute_EveryoneToSelected_EmptyList_PrefillsFromSpeakers_WithoutLocal()
@@ -120,20 +118,18 @@ public sealed class UpdateSceneSelectionUseCaseTests
         var writeQueue = new FakeSceneWriteQueue();
         var useCase = new UpdateSceneSelectionUseCase(recorder, writeQueue);
         var local = new Speaker("Lia", "MondeL");
-        recorder.Start("Scène", "Ul'dah", includeRecentBuffer: false); // Everyone
+        recorder.Start("Scène", "Ul'dah", includeRecentBuffer: false);
         recorder.Capture(SceneChannel.Say, null, Alice, "a", isLocal: false);
         recorder.Capture(SceneChannel.Say, null, Bob, "b", isLocal: false);
         recorder.Capture(SceneChannel.Say, null, local, "moi", isLocal: true);
 
         await useCase.ExecuteAsync(ParticipantMode.Selected, [], local);
 
-        // Prérempli avec les personnes ayant déjà parlé, SANS le joueur local,
-        // dans la même opération sous le verrou (ordre de première apparition).
+        // Le préremplissage exclut le joueur local et conserve l'ordre de première apparition sous le même verrou.
         recorder.CurrentScene!.ParticipantMode.Should().Be(ParticipantMode.Selected);
         recorder.CurrentScene.SelectedParticipants.Select(s => s.Key)
             .Should().Equal("Alice@MondeA", "Bob@MondeB");
 
-        // Aucun message d'une personne ayant déjà parlé n'est perdu.
         recorder.Capture(SceneChannel.Say, null, Bob, "toujours là", isLocal: false);
         recorder.PeekPending().Should().Contain(p => p.Entry.Text == "toujours là");
     }
@@ -166,8 +162,7 @@ public sealed class UpdateSceneSelectionUseCaseTests
             ParticipantMode.Selected, [Alice]);
         recorder.Capture(SceneChannel.Say, null, Bob, "b", isLocal: false);
 
-        // Déjà en Selected : vider la liste ne déclenche PAS de préremplissage
-        // (le retrait volontaire de tous est respecté).
+        // En Selected, une liste vidée volontairement ne déclenche pas de préremplissage.
         await useCase.ExecuteAsync(ParticipantMode.Selected, [], local);
 
         recorder.CurrentScene!.SelectedParticipants.Should().BeEmpty();

@@ -19,7 +19,6 @@ public sealed class SceneRecorderTests
         return (new SceneRecorder(clock, bufferMinutes, maxBufferEntries), clock);
     }
 
-    // ---------------------------------------------------------------- Transitions
 
     [Fact]
     public void InitialState_IsIdle()
@@ -138,7 +137,6 @@ public sealed class SceneRecorderTests
         act.Should().Throw<InvalidOperationException>();
     }
 
-    // ---------------------------------------------------------------- Capture en enregistrement
 
     [Fact]
     public void Capture_WhenRecording_AssignsContinuousIds()
@@ -194,7 +192,6 @@ public sealed class SceneRecorderTests
         recorder.CurrentScene!.EntryCount.Should().Be(0);
     }
 
-    // ---------------------------------------------------------------- File d'écriture : Peek / Acknowledge
 
     [Fact]
     public void PeekPending_WithoutAcknowledge_RemovesNothing()
@@ -328,7 +325,6 @@ public sealed class SceneRecorderTests
         pending[0].Entry.Text.Should().Be("A1");
     }
 
-    // ---------------------------------------------------------------- CurrentScene : copie profonde
 
     [Fact]
     public void CurrentScene_MutatingReturnedCopy_DoesNotAffectInternalScene()
@@ -401,7 +397,6 @@ public sealed class SceneRecorderTests
         act.Should().Throw<InvalidOperationException>();
     }
 
-    // ---------------------------------------------------------------- SetBufferMinutes
 
     [Fact]
     public void SetBufferMinutes_OutOfRange_Throws()
@@ -441,7 +436,6 @@ public sealed class SceneRecorderTests
         recorder.BufferedCount.Should().Be(0);
     }
 
-    // ---------------------------------------------------------------- Tampon (Idle)
 
     [Fact]
     public void Capture_WhenIdle_GoesToBufferNotToPending()
@@ -539,7 +533,6 @@ public sealed class SceneRecorderTests
         pending.Select(p => p.Entry.Text).Should().Equal("message 3", "message 4", "message 5");
     }
 
-    // ---------------------------------------------------------------- Démarrage avec / sans inclusion
 
     [Fact]
     public void Start_WithBufferInclusion_PromotesBufferAndSetsStartedAtToFirstEntry()
@@ -587,7 +580,6 @@ public sealed class SceneRecorderTests
         recorder.CurrentScene!.EntryCount.Should().Be(0);
     }
 
-    // ---------------------------------------------------------------- Pause
 
     [Fact]
     public void Capture_WhenPaused_IsIgnored()
@@ -603,7 +595,6 @@ public sealed class SceneRecorderTests
         recorder.CurrentScene!.EntryCount.Should().Be(0);
     }
 
-    // ---------------------------------------------------------------- Reprise après crash
 
     [Fact]
     public void ResumeInterrupted_NextIdIsMaxPlusOne()
@@ -665,13 +656,11 @@ public sealed class SceneRecorderTests
 
         recorder.ResumeInterrupted(scene, []);
 
-        // Modifier l'objet passé en paramètre ne change pas la scène interne.
         scene.Title = "Modifié dehors";
         scene.Speakers.Add(new Speaker("Intrus", null));
         recorder.CurrentScene!.Title.Should().Be("Original");
         recorder.CurrentScene!.Speakers.Should().BeEmpty();
 
-        // Inversement, modifier la scène interne ne change pas l'objet passé.
         recorder.UpdateCurrentScene(s => s.Title = "Modifié dedans");
         scene.Title.Should().Be("Modifié dehors");
     }

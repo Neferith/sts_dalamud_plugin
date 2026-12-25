@@ -14,14 +14,8 @@ using SceneLog.Resources;
 
 namespace SceneLog.Repository;
 
-/// <summary>
-/// Stockage local des scènes sur disque :
-/// {racine}/scenes/{id}/scene.json (métadonnées, écriture atomique) et
-/// {racine}/scenes/{id}/entries.jsonl (une entrée par ligne, ajout seul).
-/// UTF-8 sans BOM, énumérations en texte, accents lisibles, \n en fin de ligne.
-/// Un dossier sans scene.json est reconstruit depuis son journal, sans rien écrire.
-/// Aucun type Dalamud.
-/// </summary>
+/// <summary>Stocke les métadonnées dans scene.json et les entrées en ajout seul dans entries.jsonl, en UTF-8 sans BOM.</summary>
+/// <remarks>Un dossier sans scene.json est reconstruit depuis son journal, sans écriture.</remarks>
 public sealed class FileSceneRepository : ISceneRepository
 {
     private static readonly JsonSerializerOptions SceneJsonOptions = new()
@@ -40,11 +34,7 @@ public sealed class FileSceneRepository : ISceneRepository
 
     private static readonly UTF8Encoding Utf8NoBom = new(encoderShouldEmitUTF8Identifier: false);
 
-    /// <summary>
-    /// Mode de partage d'ouverture de scene.json en lecture (retouches 6.1) :
-    /// ReadWrite | Delete pour ne pas bloquer le remplacement atomique (AtomicFile)
-    /// ni un writer concurrent.
-    /// </summary>
+    /// <summary>Partage de lecture permettant le remplacement atomique et les écritures concurrentes.</summary>
     public const FileShare SceneJsonReadShare = FileShare.ReadWrite | FileShare.Delete;
 
     private readonly string _scenesRoot;
@@ -54,12 +44,7 @@ public sealed class FileSceneRepository : ISceneRepository
     private readonly object _unreadableLogLock = new();
 
     /// <summary>Initialise le repository.</summary>
-    /// <param name="rootDirectory">Dossier racine ; les scènes vivent dans le sous-dossier « scenes ».</param>
-    /// <param name="streamFactory">
-    /// Point d'injection pour les tests : fabrique le flux utilisé pour ajouter des entrées
-    /// (simulation d'échecs d'écriture). Null pour les flux fichiers normaux.
-    /// </param>
-    /// <param name="logger">Journal des dossiers illisibles ; null désactive cette journalisation.</param>
+    /// <param name="streamFactory">Flux injectable pour simuler les échecs d'écriture dans les tests ; null utilise les fichiers.</param>
     public FileSceneRepository(
         string rootDirectory,
         Func<string, FileMode, FileAccess, FileShare, Stream>? streamFactory = null,
@@ -82,7 +67,7 @@ public sealed class FileSceneRepository : ISceneRepository
         foreach (var dir in Directory.EnumerateDirectories(_scenesRoot))
         {
             if (!Guid.TryParse(Path.GetFileName(dir), out var id))
-                continue; // Dossier dont le nom n'est pas un Guid : ignoré.
+                continue;
 
             var scenePath = Path.Combine(dir, "scene.json");
             var entriesPath = Path.Combine(dir, "entries.jsonl");
@@ -96,17 +81,13 @@ public sealed class FileSceneRepository : ISceneRepository
                 }
                 else if (File.Exists(entriesPath))
                 {
-                    // Pas de métadonnées : scène reconstruite depuis le journal, sans rien écrire.
                     scenes.Add(await ReconstructFromJournalAsync(id));
                     MarkReadable(id);
                 }
-                // Ni scene.json ni entries.jsonl : dossier vide, ignoré.
             }
             catch (Exception ex)
             {
-                // Signalé sans bloquer les autres, jamais écrasé ni supprimé. Les
-                // exceptions techniques peuvent contenir le chemin, donc le GUID :
-                // seule l'erreur de scène au message sûr est reprise telle quelle.
+                // Une erreur technique peut contenir le chemin : seul un message de scène sûr est affiché.
                 var reason = SceneException.GetSceneId(ex) is not null
                     ? ex.Message
                     : Strings.SceneReadImpossibleError;
@@ -126,9 +107,9 @@ public sealed class FileSceneRepository : ISceneRepository
             return await ReadSceneJsonAsync(sceneId, scenePath);
 
         if (!File.Exists(EntriesPath(sceneId)))
-            return null; // La scène n'existe pas.
+            return null;
 
-        // Pas de scene.json : reconstruction depuis le journal (none écriture).
+        // Reconstruction depuis le journal, sans écriture.
         return await ReconstructFromJournalAsync(sceneId);
     }
 
@@ -141,7 +122,7 @@ public sealed class FileSceneRepository : ISceneRepository
 
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         if (offset < 0 || offset > stream.Length)
-            offset = 0; // défensif (fichier remplacé) : relire depuis le début, la fusion déduplique par Id
+            offset = 0; // Si le fichier a été remplacé, relire depuis le début ; la fusion déduplique par Id
         stream.Seek(offset, SeekOrigin.Begin);
 
         using var reader = new StreamReader(stream, Utf8NoBom);
@@ -154,7 +135,7 @@ public sealed class FileSceneRepository : ISceneRepository
 
         var endsWithNewline = text.EndsWith('\n');
         var lines = text.Split('\n');
-        // Si le texte finit par « \n », le dernier élément du split est un artefact vide.
+
         var lineCount = lines.Length - (endsWithNewline ? 1 : 0);
 
         for (var i = 0; i < lineCount; i++)
@@ -165,7 +146,7 @@ public sealed class FileSceneRepository : ISceneRepository
             if (line.Length == 0)
             {
                 if (terminated)
-                    consumedBytes += 1; // le « \n » seul
+                    consumedBytes += 1;
                 continue;
             }
 
@@ -174,15 +155,13 @@ public sealed class FileSceneRepository : ISceneRepository
                 if (seenIds.Add(entry!.Id))
                     entries.Add(entry);
 
-                // Une ligne valide NON terminée est incluse, mais l'offset ne la dépasse
-                // pas : elle sera relue à la page suivante (dédupliquée par Id à la fusion).
+                // Une ligne valide non terminée est incluse sans faire avancer l'offset : elle sera relue puis dédupliquée par Id.
                 if (terminated)
                     consumedBytes += Utf8NoBom.GetByteCount(line) + 1;
             }
             else if (terminated)
             {
-                // Ligne invalide terminée : sautée et comptée. Une ligne tronquée non
-                // terminée n'est ni comptée ni consommée (règle de la lecture complète).
+                // Seule une ligne invalide terminée est comptée et consommée ; une ligne tronquée sera relue.
                 ignored++;
                 consumedBytes += Utf8NoBom.GetByteCount(line) + 1;
             }
@@ -215,8 +194,8 @@ public sealed class FileSceneRepository : ISceneRepository
             if (!TryParseEntry(line, out var entry))
             {
                 if (isLast && !endsWithNewline)
-                    continue; // Dernière ligne tronquée (crash) : ignorée, non comptée.
-                ignored++; // Ligne invalide ailleurs : sautée et comptée.
+                    continue; // Dernière ligne tronquée : ignorée et non comptée.
+                ignored++;
                 continue;
             }
 
@@ -245,10 +224,9 @@ public sealed class FileSceneRepository : ISceneRepository
         Directory.CreateDirectory(SceneDir(sceneId));
         var path = EntriesPath(sceneId);
 
-        // Même règle de validité qu'à la lecture pour la dernière ligne sans \n.
-        await PrepareLastLineForAppendAsync(path);
+       await PrepareLastLineForAppendAsync(path);
 
-        // Tout le groupe est sérialisé dans un seul tableau d'octets, écrit en un seul WriteAsync.
+        // Écrire le groupe en une seule opération pour éviter les ajouts partiels.
         var builder = new StringBuilder();
         foreach (var entry in entries)
             builder.Append(JsonSerializer.Serialize(entry, EntryJsonOptions)).Append('\n');
@@ -270,14 +248,14 @@ public sealed class FileSceneRepository : ISceneRepository
             {
                 try
                 {
-                    // Ramener le fichier à sa taille d'avant : ni ligne coupée, ni doublon.
+                    // Restaurer la longueur initiale pour éviter une ligne coupée ou un doublon.
                     stream.SetLength(originalLength);
                 }
                 catch
                 {
                     // Si le retour arrière échoue aussi, on laisse remonter l'exception d'origine.
                 }
-                throw; // Exception d'origine, stack trace préservée.
+                throw;
             }
         }
     }
@@ -315,8 +293,7 @@ public sealed class FileSceneRepository : ISceneRepository
             if (!_loggedUnreadableSceneIds.Add(sceneId))
                 return;
 
-            // Garder le journal dans le verrou préserve l'ordre avec une lecture
-            // concurrente qui rendrait le dossier à nouveau lisible.
+            // Le verrou préserve aussi l'ordre avec une lecture concurrente qui rendrait le dossier lisible.
             logger.Error(exception, $"[SceneLog] Dossier illisible pour la scène {sceneId}.");
         }
     }
@@ -327,10 +304,7 @@ public sealed class FileSceneRepository : ISceneRepository
 
     private string EntriesPath(Guid id) => Path.Combine(SceneDir(id), "entries.jsonl");
 
-    /// <summary>
-    /// Règle de validité d'une ligne d'entrée, identique à la lecture et à l'ajout :
-    /// JSON désérialisable, Id &gt; 0 et Text non vide.
-    /// </summary>
+    /// <summary>Ligne valide si le JSON est désérialisable, avec Id &gt; 0 et Text non vide.</summary>
     private static bool TryParseEntry(string line, out SceneEntry? entry)
     {
         entry = null;
@@ -354,14 +328,13 @@ public sealed class FileSceneRepository : ISceneRepository
         Exception? innerException = null)
         => SceneException.WithSceneId(new InvalidDataException(message, innerException), sceneId);
 
-    /// <summary>Lit scene.json et le valide : Id identique au dossier et SchemaVersion = 1, sinon illisible.</summary>
+    /// <summary>Lit scene.json et exige un Id identique au dossier et SchemaVersion = 1.</summary>
     private static async Task<Scene> ReadSceneJsonAsync(Guid sceneId, string path)
     {
         string json;
         try
         {
-            // Partage large : ne bloque pas le remplacement atomique ni un writer concurrent.
-            await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, SceneJsonReadShare);
+           await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, SceneJsonReadShare);
             using var reader = new StreamReader(stream, Utf8NoBom);
             json = await reader.ReadToEndAsync();
         }
@@ -390,11 +363,7 @@ public sealed class FileSceneRepository : ISceneRepository
         return scene;
     }
 
-    /// <summary>
-    /// Reconstruit les métadonnées d'une scène depuis son journal, sans rien écrire :
-    /// Id du dossier, titre « Scène récupérée », Status Recording, StartedAt = première
-    /// entrée, EntryCount et Speakers recalculés. Exception si aucune entrée valide.
-    /// </summary>
+    /// <summary>Reconstruit les métadonnées depuis le journal sans écriture, ou échoue si aucune entrée valide n'existe.</summary>
     private async Task<Scene> ReconstructFromJournalAsync(Guid sceneId)
     {
         var result = await LoadEntriesAsync(sceneId);
@@ -408,7 +377,7 @@ public sealed class FileSceneRepository : ISceneRepository
             Title = Strings.RecoveredSceneTitle,
             Status = SceneStatus.Recording,
             StartedAt = entries[0].At,
-            // EntryCount ne compte jamais les PlaceChange (lot 5.4).
+            // Les changements de lieu ne comptent pas comme des lignes.
             EntryCount = entries.Count(e => e.Channel != SceneChannel.PlaceChange),
             Speakers = SceneSpeakers.FromEntries(entries),
         };
@@ -422,11 +391,7 @@ public sealed class FileSceneRepository : ISceneRepository
         return await reader.ReadToEndAsync();
     }
 
-    /// <summary>
-    /// Avant un ajout, examine la dernière ligne si le fichier ne se termine pas par \n :
-    /// si elle est valide, on la conserve et on ajoute le \n manquant ; si elle est
-    /// invalide (tronquée par un crash), on la retire. Même règle de validité qu'à la lecture.
-    /// </summary>
+    /// <summary>Prépare la dernière ligne pour un ajout : conserve une ligne valide en terminant par un saut de ligne, et retire une ligne tronquée.</summary>
     private static async Task PrepareLastLineForAppendAsync(string path)
     {
         const int blockSize = 8192;
@@ -439,10 +404,9 @@ public sealed class FileSceneRepository : ISceneRepository
 
         stream.Seek(-1, SeekOrigin.End);
         if (stream.ReadByte() == '\n')
-            return; // Dernière ligne complète : rien à faire.
+            return;
 
-        // Remonter par blocs jusqu'au \n précédent pour trouver le début de la dernière ligne.
-        var position = stream.Length - 1;
+       var position = stream.Length - 1;
         var lineStart = 0L;
         var buffer = new byte[blockSize];
         while (position > 0)
@@ -476,15 +440,13 @@ public sealed class FileSceneRepository : ISceneRepository
 
         if (TryParseEntry(lastLine, out _))
         {
-            // Entrée valide : la conserver et ajouter le \n manquant.
-            stream.Seek(0, SeekOrigin.End);
+           stream.Seek(0, SeekOrigin.End);
             var newlineBytes = Utf8NoBom.GetBytes("\n");
             await stream.WriteAsync(newlineBytes.AsMemory());
         }
         else
         {
-            // Ligne invalide (tronquée) : la retirer.
-            stream.SetLength(lineStart);
+           stream.SetLength(lineStart);
         }
     }
 }

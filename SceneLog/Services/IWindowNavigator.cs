@@ -2,12 +2,7 @@ using System;
 
 namespace SceneLog.Services;
 
-/// <summary>
-/// Navigation entre les fenêtres, sans connaître leur implémentation : ouvrir la
-/// lecture, ouvrir l'export, ouvrir ou basculer la fenêtre principale, ouvrir les
-/// réglages. Les commandes et les services passent par cette interface plutôt que
-/// de connaître les fenêtres.
-/// </summary>
+/// <summary>Navigation entre les fenêtres sans exposer leur implémentation aux commandes et services.</summary>
 public interface IWindowNavigator
 {
     /// <summary>Ouvre la vue lecture sur une scène.</summary>

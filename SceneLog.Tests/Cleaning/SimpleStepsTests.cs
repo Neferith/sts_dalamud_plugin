@@ -18,7 +18,6 @@ public sealed class SimpleStepsTests
         return new CleaningEntry(entry, isRoll);
     }
 
-    // ---------------------------------------------------------------- ManualOverrideStep
 
     [Fact]
     public void ManualOverride_Hide_Masks()
@@ -57,7 +56,6 @@ public sealed class SimpleStepsTests
         e.ForceShow.Should().BeFalse();
     }
 
-    // ---------------------------------------------------------------- ExcludedSpeakersStep
 
     [Fact]
     public void ExcludedSpeakers_MasksExcludedKey()
@@ -99,7 +97,6 @@ public sealed class SimpleStepsTests
         e.IsHidden.Should().BeFalse();
     }
 
-    // ---------------------------------------------------------------- RollsStep
 
     [Fact]
     public void Rolls_KeepRollsEnabled_DoesNothing()

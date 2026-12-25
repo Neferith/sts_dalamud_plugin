@@ -5,10 +5,7 @@ using Xunit;
 
 namespace SceneLog.Tests.Export;
 
-/// <summary>
-/// Tests du remplacement d'alias à l'export (lot 7.1) : confidentialité du vrai nom,
-/// « Nom@Monde » remplacé en entier, homonymes, passage unique sur des mots entiers.
-/// </summary>
+/// <summary>Tests de remplacement des alias et de protection des vrais noms.</summary>
 public sealed class AliasReplacerTests
 {
     private static readonly Speaker Aria = new("Aria Volte", "Ragnarok");
@@ -121,8 +118,7 @@ public sealed class AliasReplacerTests
     [Fact]
     public void AliasContenantUnAutreNom_PasDeDoubleRemplacement()
     {
-        // L'alias de Zoe est « Bram Keld », qui est aussi le nom réel d'une autre
-        // personne ayant l'alias « Bram » : le passage unique ne doit pas re-remplacer.
+        // Le passage unique évite de remplacer à nouveau un alias qui est aussi le nom réel d'une autre personne.
         var zoe = new Speaker("Zoe Amar", "MondeA");
         var bram = new Speaker("Bram Keld", "MondeB");
         var scene = SceneWith(("Zoe Amar@MondeA", "Bram Keld"), ("Bram Keld@MondeB", "Bram"));
@@ -151,7 +147,6 @@ public sealed class AliasReplacerTests
     [Fact]
     public void SansAlias_SansIncludeWorld_NomSeulDansLeTexte_Inchange()
     {
-        // Pas d'alias : le nom seul n'a rien à cacher, il reste tel quel.
         var r = Replacer(SceneWith(), Bram);
 
         r.Apply("Bram Keld salue.", Aria).Should().Be("Bram Keld salue.");
@@ -160,8 +155,7 @@ public sealed class AliasReplacerTests
     [Fact]
     public void MondeInconnu_AvecAlias_RemplaceLeToutMondeCompris()
     {
-        // Le monde dans le texte n'est pas celui connu (monde absent ou déduit par
-        // défaut à la capture) : le vrai nom ne doit pas rester dans l'export.
+        // Même avec un monde inconnu ou déduit, le vrai nom ne doit pas rester dans l'export.
         var r = Replacer(SceneWith(("Aria Volte@Ragnarok", "Aria")), Aria);
 
         var result = r.Apply("Aria Volte@MondeInconnu arrive.", Bram);
@@ -174,8 +168,7 @@ public sealed class AliasReplacerTests
     [Fact]
     public void PersonneConnueSansMonde_MondeDansLeTexte_RemplaceParAlias()
     {
-        // Personne connue SANS monde (clé « Nom ») : un « @Monde » dans le texte
-        // est un monde inconnu → remplacé en entier par l'alias.
+        // Pour une personne connue sans monde, « @Monde » est inconnu et remplacé en entier par l'alias.
         var sansMonde = new Speaker("Aria Volte", null);
         var r = Replacer(SceneWith(("Aria Volte", "Aria")), sansMonde);
 
@@ -194,14 +187,14 @@ public sealed class AliasReplacerTests
     [Fact]
     public void HomonymeLocuteurSansAlias_SonNomReste()
     {
-        // Ne pas attribuer à l'un l'alias de l'autre : une action qu'il n'a pas faite.
+        // Un homonyme ne doit pas recevoir l'alias d'une action qu'il n'a pas faite.
         var ariaR = new Speaker("Aria Volte", "Ragnarok");
-        var ariaL = new Speaker("Aria Volte", "Lich"); // sans alias
+        var ariaL = new Speaker("Aria Volte", "Lich");
         var scene = SceneWith(("Aria Volte@Ragnarok", "Aria R"));
         var r = Replacer(scene, ariaR, ariaL);
 
         r.Apply("Aria Volte salue.", ariaL).Should().Be("Aria Volte salue.");
-        // Mais l'autre homonyme, qui a un alias, reste protégé.
+        // L'autre homonyme, qui a un alias, reste protégé.
         r.Apply("Aria Volte salue.", ariaR).Should().Be("Aria R salue.");
     }
 }

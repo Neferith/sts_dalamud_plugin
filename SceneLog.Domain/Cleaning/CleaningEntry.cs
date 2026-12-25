@@ -3,14 +3,12 @@ using SceneLog.Domain.Models;
 namespace SceneLog.Domain.Cleaning;
 
 /// <summary>
-/// État de travail mutable d'une entrée dans le pipeline de nettoyage.
-/// Ne fait que porter l'état : la scène et les entrées d'origine ne sont jamais modifiées.
+/// État de travail mutable d'une entrée pendant le nettoyage.
+/// La scène et les entrées d'origine ne sont pas modifiées.
 /// </summary>
 public sealed class CleaningEntry
 {
     /// <summary>Initialise l'état de travail d'une entrée.</summary>
-    /// <param name="entry">Entrée d'origine (immuable).</param>
-    /// <param name="isRoll">Indique un jet.</param>
     public CleaningEntry(SceneEntry entry, bool isRoll)
     {
         Entry = entry;
@@ -34,15 +32,12 @@ public sealed class CleaningEntry
     public HiddenReason? Reason { get; private set; }
 
     /// <summary>
-    /// Choix manuel « Show » : garde le texte brut, saute les étapes de masquage
-    /// automatique (participants exclus, canaux exclus, jets, HRP),
-    /// mais la ligne peut être recollée.
+    /// Choix manuel « Show » : conserve le texte brut et saute les masquages automatiques.
+    /// La ligne peut encore être recollée.
     /// </summary>
     public bool ForceShow { get; set; }
 
-    /// <summary>
-    /// Segments du texte brut à retirer (HRP), en positions relatives au texte d'origine.
-    /// </summary>
+    /// <summary>Segments HRP à retirer, en positions dans le texte d'origine.</summary>
     public List<(int Start, int Length)> Removals { get; } = [];
 
     /// <summary>Masque l'entrée avec une raison.</summary>

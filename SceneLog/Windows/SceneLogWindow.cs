@@ -5,17 +5,10 @@ using System.Numerics;
 
 namespace SceneLog.Windows;
 
-/// <summary>
-/// Base commune des fenêtres SceneLog : contraintes partagées, opacité, marges
-/// et thème. Chaque fenêtre conserve ses dimensions et dessine son contenu dans
-/// <see cref="DrawContent"/>.
-/// </summary>
+/// <summary>Base commune des fenêtres SceneLog : dimensions, marges, opacité et thème.</summary>
 public abstract class SceneLogWindow : Window
 {
-    /// <summary>Initialise les paramètres communs et les dimensions de la fenêtre.</summary>
-    /// <param name="name">Titre et identifiant ImGui de la fenêtre.</param>
-    /// <param name="minimumSize">Taille minimale, mise à l'échelle par Window.</param>
-    /// <param name="size">Taille initiale, mise à l'échelle par Window.</param>
+    /// <summary>Initialise les paramètres communs et les dimensions mises à l'échelle par Window.</summary>
     protected SceneLogWindow(string name, Vector2 minimumSize, Vector2 size)
         : base(name)
     {
@@ -28,9 +21,6 @@ public abstract class SceneLogWindow : Window
         SizeCondition = ImGuiCond.FirstUseEver;
         BgAlpha = 0.97f;
     }
-
-    /// <summary>Couleur de fond supplémentaire, null pour le fond du thème commun.</summary>
-    protected virtual Vector4? WindowBackground => null;
 
     /// <inheritdoc/>
     public override void PreDraw()
@@ -49,18 +39,13 @@ public abstract class SceneLogWindow : Window
     /// <inheritdoc/>
     public override void Draw()
     {
-        var background = WindowBackground;
         UiTheme.Push();
-        if (background.HasValue)
-            ImGui.PushStyleColor(ImGuiCol.WindowBg, background.Value);
         try
         {
             DrawContent();
         }
         finally
         {
-            if (background.HasValue)
-                ImGui.PopStyleColor();
             UiTheme.Pop();
         }
     }

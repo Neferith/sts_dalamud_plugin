@@ -4,8 +4,8 @@ using System.IO;
 namespace SceneLog.Domain.Models;
 
 /// <summary>
-/// Base des refus liés à une scène. Le message est destiné au joueur, sans
-/// identifiant ; <see cref="SceneId"/> est conservé pour le journal.
+/// Base des refus liés à une scène. Le message destiné au joueur ne contient pas
+/// l'identifiant, conservé pour le journal.
 /// </summary>
 public abstract class SceneException : InvalidOperationException
 {
@@ -22,8 +22,8 @@ public abstract class SceneException : InvalidOperationException
     public Guid SceneId { get; }
 
     /// <summary>
-    /// Associe un identifiant à une <see cref="InvalidDataException"/> scellée,
-    /// sans changer son type : les catch existants continuent de la recevoir.
+    /// Associe un identifiant à une <see cref="InvalidDataException"/> sans changer son type.
+    /// Les catch existants continuent donc de la recevoir.
     /// </summary>
     public static InvalidDataException WithSceneId(InvalidDataException exception, Guid sceneId)
     {
@@ -33,9 +33,8 @@ public abstract class SceneException : InvalidOperationException
     }
 
     /// <summary>
-    /// Lit l'identifiant porté par une <see cref="SceneException"/> ou par les
-    /// <see cref="Exception.Data"/> d'une <see cref="InvalidDataException"/>.
-    /// Retourne null si l'exception n'est pas liée à une scène identifiée.
+    /// Lit l'identifiant porté par une <see cref="SceneException"/> ou les <see cref="Exception.Data"/>
+    /// d'une <see cref="InvalidDataException"/>. Null si aucune scène identifiée n'est liée.
     /// </summary>
     public static Guid? GetSceneId(Exception exception)
     {

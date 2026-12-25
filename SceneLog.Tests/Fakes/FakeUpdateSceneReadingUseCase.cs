@@ -4,10 +4,7 @@ using SceneLog.Domain.UseCases;
 
 namespace SceneLog.Tests.Fakes;
 
-/// <summary>
-/// Modification de lecture factice et contrôlable. Complete applique l'action à la
-/// scène fournie avant de la retourner, comme le use case réel.
-/// </summary>
+/// <summary>Modification de lecture factice et contrôlable.</summary>
 public sealed class FakeUpdateSceneReadingUseCase : IUpdateSceneReadingUseCase
 {
     private readonly List<TaskCompletionSource<Scene>> _tasks = new();

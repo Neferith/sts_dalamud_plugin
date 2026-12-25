@@ -9,10 +9,9 @@ namespace SceneLog.Domain.UseCases;
 public interface IStartSceneUseCase
 {
     /// <summary>
-    /// Démarre une scène. Le changement d'état est synchrone, avant tout await ;
-    /// les métadonnées sont mises en file immédiatement, puis le flush est lancé.
-    /// Un titre vide ou blanc est remplacé par « Scène du dd/MM/yyyy HH:mm » en heure locale.
-    /// Les options de nettoyage par défaut sont copiées dans la scène.
+    /// Démarre la scène de façon synchrone avant tout await, puis met les métadonnées
+    /// en file et lance le flush. Remplace un titre vide par « Scène du dd/MM/yyyy HH:mm »
+    /// en heure locale et copie les options de nettoyage par défaut.
     /// </summary>
     /// <param name="title">Titre de la scène (vide = titre généré).</param>
     /// <param name="place">Lieu de la scène.</param>
@@ -20,7 +19,7 @@ public interface IStartSceneUseCase
     /// <param name="defaultCleaning">Options de nettoyage par défaut, copiées dans la scène.</param>
     /// <param name="participantMode">Mode de choix des participants (Everyone par défaut).</param>
     /// <param name="selectedParticipants">Participants choisis en mode Selected, copiés dans la scène.</param>
-    /// <param name="gamePlace">Lieu du JEU au démarrage (lot 5.4), null si inconnu.</param>
+    /// <param name="gamePlace">Lieu du jeu au démarrage, null si inconnu.</param>
     Task ExecuteAsync(
         string title,
         string place,

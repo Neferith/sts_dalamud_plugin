@@ -19,10 +19,7 @@ using System.Linq;
 
 namespace SceneLog;
 
-/// <summary>
-/// Point d'entrée Dalamud : crée le conteneur et les fenêtres, branche les
-/// événements et libère tout. Aucun repository, use case ou service n'est exposé.
-/// </summary>
+/// <summary>Point d'entrée Dalamud qui assemble le conteneur et les fenêtres, puis les libère.</summary>
 public sealed class Plugin : IDalamudPlugin
 {
     private const string CmdMain = "/scenelog";
@@ -46,7 +43,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ExportWindow _exportWindow;
     private readonly FileDialogManager _fileDialogManager;
 
-    // Références capturées au démarrage : Dispose ne doit créer aucune instance.
+    // Références capturées au démarrage pour que Dispose ne crée aucune instance.
     private readonly SceneRecorder _recorder;
     private readonly SceneWriter _writer;
     private readonly ChatCaptureService _captureService;
@@ -113,17 +110,12 @@ public sealed class Plugin : IDalamudPlugin
     }
 
     /// <inheritdoc/>
-    /// <remarks>
-    /// Ordre imposé : arrêter la capture, retirer l'interface et les abonnements,
-    /// mettre en file la scène active, puis libérer le writer. Aucune instance n'est
-    /// créée ici : toutes les références ont été capturées au démarrage.
-    /// </remarks>
+    /// <summary>Libère le plugin dans l'ordre requis, sans créer d'instance.</summary>
+    /// <remarks>Arrête la capture et les abonnements, met la scène active en file, puis libère le writer.</remarks>
     public void Dispose()
     {
-        // 1. Arrêter de recevoir les messages.
         _captureService.Dispose();
 
-        // 2. Retirer l'interface, les commandes et les abonnements.
         _dtrIndicator.Dispose();
         _recordingViewModel.SceneStarted -= NotifySceneStarted;
         _recordingViewModel.Dispose();
@@ -139,15 +131,12 @@ public sealed class Plugin : IDalamudPlugin
         _sceneWindow.Dispose();
         _exportWindow.Dispose();
 
-        // 3. Métadonnées de la scène active en file, avant la fermeture du writer.
         if (_recorder.ActiveSceneId is not null && _recorder.CurrentScene is { } active)
             _writer.EnqueueScene(active);
 
-        // 4. Dernier flush du writer (3 s maximum).
         _writer.Dispose();
     }
 
-    /// <summary>Calcule et journalise l'avertissement sur les canaux inconnus.</summary>
     private string? ValidateChannelNames()
     {
         var existing = new HashSet<string>(Enum.GetNames(typeof(XivChatType)));
@@ -160,7 +149,6 @@ public sealed class Plugin : IDalamudPlugin
         return warning;
     }
 
-    /// <summary>Recharge si nécessaire puis ouvre la fenêtre pour le rappel.</summary>
     private void NotifySceneStarted()
     {
         ReloadLibraryIfOpen();
@@ -168,7 +156,6 @@ public sealed class Plugin : IDalamudPlugin
             _navigator.OpenMainWindow();
     }
 
-    /// <summary>Recharge la bibliothèque si la fenêtre principale est ouverte.</summary>
     private void ReloadLibraryIfOpen()
     {
         if (_mainWindow.IsOpen)
@@ -178,7 +165,7 @@ public sealed class Plugin : IDalamudPlugin
     private void DrawUi()
     {
         _windowSystem.Draw();
-        // Draw() du dialogue à chaque image, même pendant le choix d'un fichier.
+        // Dessiner le dialogue à chaque image, y compris pendant le choix d'un fichier.
         _fileDialogManager.Draw();
     }
 

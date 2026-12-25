@@ -4,9 +4,8 @@ using SceneLog.Domain.Models;
 namespace SceneLog.Domain.Reading;
 
 /// <summary>
-/// Ligne affichée par la vue lecture (lot 6.1). Une ligne visible vient de
-/// <see cref="SceneLine"/> (texte nettoyé) ; une ligne masquée montre le texte BRUT
-/// de l'entrée et sa raison.
+/// Ligne affichée par la vue lecture. Une ligne visible utilise le texte nettoyé ;
+/// une ligne masquée montre le texte brut et sa raison.
 /// </summary>
 /// <param name="PositionId">Id de positionnement : premier SourceId d'une ligne visible, Id d'une entrée masquée.</param>
 /// <param name="IsHidden">Indique une ligne masquée (grisée).</param>
@@ -16,8 +15,8 @@ namespace SceneLog.Domain.Reading;
 /// <param name="DisplayName">Nom affiché, "" si sans objet (jamais de nom vide affiché).</param>
 /// <param name="Text">Texte nettoyé (ligne visible) ou brut (ligne masquée).</param>
 /// <param name="IsPlaceChange">Indique un séparateur de lieu (« — Lieu — »).</param>
-/// <param name="SourceIds">Ids des entrées d'origine (tous, pour une ligne recollée — lot 6.2).</param>
-/// <param name="Speaker">Locuteur (lot 6.2 : clé pour masquer la personne, renommer).</param>
+/// <param name="SourceIds">Ids des entrées d'origine, tous pour une ligne recollée.</param>
+/// <param name="Speaker">Locuteur, pour masquer ou renommer la personne.</param>
 public sealed record SceneDisplayRow(
     int PositionId,
     bool IsHidden,

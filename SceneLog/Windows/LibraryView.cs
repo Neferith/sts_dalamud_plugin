@@ -11,10 +11,7 @@ using System.Numerics;
 
 namespace SceneLog.Windows;
 
-/// <summary>
-/// Recherche, tableau et menus de la bibliothèque. Les popups sont dessinées par
-/// la fenêtre après l'onglet, au même niveau d'identifiants que leur ouverture.
-/// </summary>
+/// <summary>Recherche, tableau et menus de la bibliothèque, avec popups dessinées au niveau de la fenêtre.</summary>
 internal sealed class LibraryView
 {
     private const string RenamePopupId = "##rename_scene_popup";
@@ -210,10 +207,7 @@ internal sealed class LibraryView
         }
     }
 
-    /// <summary>
-    /// Ouvre les popups demandées puis les dessine, après l'onglet et hors de tout
-    /// BeginChild. L'ordre reste renommage puis suppression.
-    /// </summary>
+    /// <summary>Ouvre puis dessine les popups hors de tout BeginChild, dans l'ordre renommage puis suppression.</summary>
     public void DrawPopups()
     {
         var busy = _vm.IsBusy;

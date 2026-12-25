@@ -3,11 +3,7 @@ using System;
 
 namespace SceneLog.Platform;
 
-/// <summary>
-/// <see cref="ISceneLogLogger"/> adossé à IPluginLog. Les messages passent par un
-/// gabarit « {0} » : un texte contenant des accolades (titre de scène saisi par le
-/// joueur) ne doit jamais être interprété comme un gabarit de format.
-/// </summary>
+/// <summary>Journal Dalamud utilisant un gabarit « {0} » pour ne jamais interpréter les accolades du texte joueur.</summary>
 public sealed class DalamudSceneLogLogger : ISceneLogLogger
 {
     private readonly IPluginLog _log;

@@ -4,24 +4,22 @@ using SceneLog.Domain.UseCases;
 namespace SceneLog.Domain.Reading;
 
 /// <summary>
-/// Modificateurs purs des métadonnées de lecture d'une scène (lot 6.2). Ne touchent
-/// qu'à Overrides, ExcludedSpeakers, ExcludedChannels, Aliases et Cleaning :
-/// entries.jsonl n'est jamais modifié. Appliqués dans l'action d'un use case.
+/// Modificateurs purs des métadonnées de lecture, appliqués dans l'action d'un use case.
+/// Ils ne touchent pas à entries.jsonl.
 /// </summary>
 public static class SceneReadingModifiers
 {
     /// <summary>
-    /// Garde-fou de scène active, à appeler SOUS le verrou de l'enregistreur : la scène
-    /// a pu changer (autre scène, scène terminée) entre le choix du chemin et l'écriture.
+    /// Vérifie la scène active sous le verrou de l'enregistreur, car elle a pu changer
+    /// avant l'écriture. Lève <see cref="SceneRefusedException"/> si elle ne correspond plus ou est terminée.
     /// </summary>
-    /// <exception cref="SceneRefusedException">Si la scène ne correspond plus ou est terminée.</exception>
     public static void EnsureActiveScene(Scene scene, Guid sceneId)
     {
         if (scene.Id != sceneId || scene.Status == SceneStatus.Finished)
             throw new SceneRefusedException(sceneId, "Cette scène a changé entre-temps : recharge la vue.");
     }
 
-    /// <summary>Applique un choix manuel à TOUS les Ids (tous les SourceIds d'une ligne recollée).</summary>
+    /// <summary>Applique un choix manuel à tous les SourceIds d'une ligne recollée.</summary>
     public static void SetOverride(Scene scene, IReadOnlyList<int> ids, EntryOverride choice)
     {
         foreach (var id in ids)

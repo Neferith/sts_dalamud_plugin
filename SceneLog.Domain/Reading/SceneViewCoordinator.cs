@@ -28,13 +28,9 @@ public sealed record LoadTicket(
 public sealed record RecalcRequest(int Version, Guid SceneId, Scene Scene, IReadOnlyList<SceneEntry> Entries);
 
 /// <summary>
-/// Orchestration pure de la vue lecture (lots 6.1/6.2), sans Dalamud ni ImGui.
-/// Sépare chargements et modifications pour qu'ils ne s'annulent plus :
-/// un chargement met à jour les entrées, l'offset et les lignes illisibles ; une
-/// modification met à jour la scène ; chacun demande ensuite un recalcul (Clean +
-/// BuildRows) avec SON numéro de version — seul le dernier recalcul est affiché.
-/// Un chargement ne remplace pas la scène si une modification a été lancée ou terminée
-/// depuis son départ. Tous les appels se font sur le fil du jeu (pas de verrou).
+/// Orchestre la vue lecture sans Dalamud ni ImGui, avec des appels sur le fil du jeu.
+/// Sépare chargements et modifications par versions : seul le dernier recalcul est affiché
+/// et un chargement ne remplace pas une scène modifiée depuis son départ.
 /// </summary>
 public sealed class SceneViewCoordinator
 {
@@ -79,9 +75,8 @@ public sealed class SceneViewCoordinator
     public int RowsVersion { get; private set; }
 
     /// <summary>
-    /// Demande de suivi du bas en attente. Posée au chargement (lot 6.2 retouche),
-    /// consommée SEULEMENT par le recalcul réellement appliqué : les nouvelles lignes
-    /// n'arrivent qu'au recalcul, au moins une image après le chargement.
+    /// Demande de suivi du bas consommée seulement par le recalcul appliqué.
+    /// Un recalcul périmé conserve la demande pour le prochain recalcul appliqué.
     /// </summary>
     public bool FollowBottomRequested { get; private set; }
 
@@ -121,10 +116,9 @@ public sealed class SceneViewCoordinator
     }
 
     /// <summary>
-    /// Applique un chargement terminé. Les entrées, l'offset et les illisibles sont
-    /// toujours appliqués (même si une modification est intervenue) ; la scène n'est
-    /// PAS remplacée si une modification a été lancée ou terminée depuis le départ
-    /// du chargement. Demande un recalcul si quelque chose a été appliqué.
+    /// Applique les entrées, l'offset et les lignes illisibles, puis demande un recalcul.
+    /// Ne remplace pas la scène si une modification a été lancée ou terminée depuis le
+    /// début du chargement.
     /// </summary>
     public LoadApply TryCompleteLoad(LoadTicket ticket, Guid sceneId, SceneEntriesPage page,
         IReadOnlyList<SceneEntry> pending, Scene scene, out RecalcRequest? recalc)
@@ -136,7 +130,6 @@ public sealed class SceneViewCoordinator
         var diskAll = SceneReading.MergeEntries(ticket.KnownEntries, page.Entries);
         var merged = SceneReading.MergeEntries(diskAll, pending);
 
-        // Rafraîchissement incrémental sans aucune nouvelle entrée : rien réappliquer.
         if (ticket.IsIncremental && page.Entries.Count == 0 && !pending.Any(e => e.Id > ticket.MaxAppliedId))
             return LoadApply.NothingNew;
 
@@ -146,8 +139,6 @@ public sealed class SceneViewCoordinator
         IgnoredLines = ticket.KnownIgnored + page.IgnoredLines;
         MaxAppliedId = merged.Count > 0 ? merged.Max(e => e.Id) : ticket.MaxAppliedId;
 
-        // Ne pas remplacer la scène si une modification a été lancée ou terminée
-        // depuis le départ de ce chargement.
         if (ticket.ModVersionAtStart == _modVersion)
             Scene = scene;
 
@@ -163,9 +154,8 @@ public sealed class SceneViewCoordinator
     }
 
     /// <summary>
-    /// Applique une modification terminée (si c'est la dernière) et demande un recalcul.
-    /// Incrémente la version des modifications : les chargements partis avant ne
-    /// remplaceront plus la scène.
+    /// Applique la dernière modification et demande un recalcul. Incrémente la version
+    /// pour empêcher les chargements plus anciens de remplacer la scène.
     /// </summary>
     public bool TryCompleteModification(int modVersion, Guid sceneId, Scene updated, out RecalcRequest? recalc)
     {
@@ -189,12 +179,8 @@ public sealed class SceneViewCoordinator
     }
 
     /// <summary>
-    /// N'Applique que le DERNIER recalcul demandé, pour la scène courante.
-    /// En cas de succès, consomme la demande de suivi du bas éventuelle :
-    /// <paramref name="followBottom"/> vaut vrai si le défilement doit suivre.
-    /// Un recalcul périmé (remplacé par celui d'une modification, autre scène)
-    /// ne consomme PAS la demande : elle est conservée pour le recalcul qui
-    /// sera réellement appliqué.
+    /// N'applique que le dernier recalcul pour la scène courante et consomme alors la
+    /// demande de suivi du bas. Un recalcul périmé conserve cette demande.
     /// </summary>
     public bool TryCompleteRecalc(RecalcRequest request, IReadOnlyList<SceneDisplayRow> rows, out bool followBottom)
     {

@@ -24,7 +24,6 @@ public sealed class RejoinStepTests
     private static CleaningEntry[] AliceSays(params string[] texts)
         => texts.Select((t, i) => Entry(i + 1, t, Alice)).ToArray();
 
-    // ---------------------------------------------------------------- Indice 1 : numérotation
 
     [Fact]
     public void Numbering_Parenthesized_RejoinsAndRemovesMarkers()
@@ -81,12 +80,12 @@ public sealed class RejoinStepTests
         groups[0].Text.Should().Be("un deux trois quatre");
     }
 
-    // Retouche 7 : une numérotation n'est valide que si 1 ≤ n ≤ total.
+    // Une numérotation n'est valide que si 1 ≤ n ≤ total.
 
     [Fact]
     public void Numbering_NGreaterThanTotal_IsInvalid_NoRejoin()
     {
-        // « 24/12 » : 24 > 12 → ce n'est pas une numérotation, une date.
+        // « 24/12 » : 24 > 12, donc ce n'est pas une numérotation mais une date.
         var groups = Apply(AliceSays("On part le 24/12", "On revient le 25/12"));
 
         groups.Should().HaveCount(2);
@@ -102,7 +101,7 @@ public sealed class RejoinStepTests
         groups.Should().HaveCount(2);
     }
 
-    // Retouche 7 : la numérotation n'est retirée que des morceaux recollés grâce à elle.
+    // Le marqueur n'est retiré que des morceaux recollés grâce à lui.
 
     [Fact]
     public void LongMessage_RejoinedByLength_KeepsNumberingMarker()
@@ -117,7 +116,6 @@ public sealed class RejoinStepTests
         groups[0].Text.Should().EndWith("les 3/4 suite du texte");
     }
 
-    // ---------------------------------------------------------------- Indice 2 : marqueur de fin
 
     [Theory]
     [InlineData("foo >", "foo")]
@@ -135,7 +133,6 @@ public sealed class RejoinStepTests
         groups[0].Text.Should().Be($"{expectedFirst} bar");
     }
 
-    // ---------------------------------------------------------------- Indice 3 : marqueur de début
 
     [Theory]
     [InlineData("> bar", "bar")]
@@ -167,12 +164,11 @@ public sealed class RejoinStepTests
         groups.Should().HaveCount(2);
     }
 
-    // ---------------------------------------------------------------- Indice 4 : message long
 
     [Fact]
     public void LongMessage_Over400BytesWithoutFinalPunctuation_Rejoins()
     {
-        var longText = new string('a', 450); // 450 octets UTF-8, sans ponctuation finale
+        var longText = new string('a', 450);
         var groups = Apply(AliceSays(longText, "suite"));
 
         groups.Should().ContainSingle();
@@ -206,7 +202,6 @@ public sealed class RejoinStepTests
         groups.Should().HaveCount(2);
     }
 
-    // ---------------------------------------------------------------- Écart et chaînes
 
     [Fact]
     public void Gap121Seconds_NoRejoin()
@@ -254,10 +249,9 @@ public sealed class RejoinStepTests
         var aliceGroup = groups.Single(g => g.Parts[0].Entry.Speaker == Alice);
         aliceGroup.Parts.Should().HaveCount(2);
         aliceGroup.Text.Should().Be("pomme poire");
-        groups.Should().HaveCount(2); // Alice recollée + Bob seul
+        groups.Should().HaveCount(2);
     }
 
-    // ---------------------------------------------------------------- Exclusions
 
     [Fact]
     public void NeverRejoin_Rolls()
@@ -329,7 +323,6 @@ public sealed class RejoinStepTests
         groups.Should().HaveCount(2);
     }
 
-    // ---------------------------------------------------------------- Ordre
 
     [Fact]
     public void Groups_AreOrderedByFirstPartId()
@@ -341,6 +334,6 @@ public sealed class RejoinStepTests
             Entry(4, "dernier", Bob, at: T0.AddSeconds(30)));
 
         groups.Select(g => g.Parts[0].Entry.Id).Should().Equal(1, 2, 4);
-        groups[1].Parts.Should().HaveCount(2); // foo > + bar recollés
+        groups[1].Parts.Should().HaveCount(2);
     }
 }

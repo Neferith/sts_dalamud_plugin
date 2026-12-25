@@ -3,10 +3,7 @@ using SceneLog.Domain.Repositories;
 
 namespace SceneLog.Tests.Fakes;
 
-/// <summary>
-/// Repository en mémoire qui enregistre ses appels, suit la concurrence maximale
-/// et peut ralentir les ajouts. Sert à vérifier l'ordre et le regroupement des écritures.
-/// </summary>
+/// <summary>Repository en mémoire qui trace les appels et la concurrence des écritures.</summary>
 public sealed class RecordingSceneRepository : ISceneRepository
 {
     private int _currentConcurrency;
@@ -100,7 +97,7 @@ public sealed class RecordingSceneRepository : ISceneRepository
         }
     }
 
-    /// <summary>Fake : l'offset est interprété comme un INDEX dans la liste (simplification).</summary>
+    /// <summary>L'offset factice est un index dans la liste, pas un offset d'octets.</summary>
     public Task<SceneEntriesPage> LoadEntriesPageAsync(Guid sceneId, long offset)
     {
         lock (Calls)

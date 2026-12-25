@@ -6,10 +6,7 @@ using System.Numerics;
 
 namespace SceneLog.Windows;
 
-/// <summary>
-/// Fenêtre principale : assemble les vues et conserve le thème, les erreurs, le
-/// rappel, les onglets et les updates. Les états et actions viennent des view models.
-/// </summary>
+/// <summary>Fenêtre principale qui assemble les vues ; les états et actions viennent des view models.</summary>
 public sealed class MainWindow : SceneLogWindow
 {
     private readonly MainViewModel _main;
@@ -22,10 +19,7 @@ public sealed class MainWindow : SceneLogWindow
     private readonly BannerView _bannerView;
 
     /// <summary>Initialise la fenêtre et ses vues.</summary>
-    /// <remarks>
-    /// Window applique déjà ImGuiHelpers.GlobalScale à Size et SizeConstraints ;
-    /// le facteur ne sert que pour les tailles utilisées dans Draw().
-    /// </remarks>
+    /// <remarks>Window applique déjà ImGuiHelpers.GlobalScale à Size et SizeConstraints ; le facteur ne sert que dans Draw.</remarks>
     public MainWindow(
         MainViewModel main,
         RecordingViewModel recording,

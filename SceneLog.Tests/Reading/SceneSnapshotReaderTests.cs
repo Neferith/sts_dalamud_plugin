@@ -7,10 +7,7 @@ using Xunit;
 
 namespace SceneLog.Tests.Reading;
 
-/// <summary>
-/// Tests du lecteur partagé (lot 7.2) : scène active avec entrées en file,
-/// scène arrêtée (flush puis disque), scène supprimée, offset transmis.
-/// </summary>
+/// <summary>Tests du lecteur partagé de scènes actives et arrêtées.</summary>
 public sealed class SceneSnapshotReaderTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 21, 20, 0, 0, TimeSpan.Zero);
@@ -30,19 +27,17 @@ public sealed class SceneSnapshotReaderTests
         var sceneId = recorder.ActiveSceneId!.Value;
         recorder.Capture(SceneChannel.Say, null, Aria, "en file", new DateTimeOffset(2026, 12, 21, 20, 0, 1, TimeSpan.Zero));
 
-        // Le disque a une version PLUS ANCIENNE des métadonnées et des entrées.
         repo.Scenes[sceneId] = new Scene { Id = sceneId, Title = "Version disque" };
         repo.Entries[sceneId] = [E(1, "déjà écrit")];
 
         var reader = new SceneSnapshotReader(repo, queue, recorder);
         var result = await reader.ReadAsync(sceneId, offset: 0);
 
-        // Métadonnées = copie MÉMOIRE (pas la version disque périmée).
+        // Les métadonnées proviennent de la copie mémoire, pas du disque périmé.
         result.Scene.Should().NotBeNull();
         result.Scene!.Title.Should().Be("Scène mémoire");
-        // Entrées en file retournées (lues avant le disque).
+        // Les entrées en file sont lues avant le disque.
         result.Pending.Select(e => e.Text).Should().Equal("en file");
-        // Page disque lue.
         result.Page.Entries.Select(e => e.Text).Should().Equal("déjà écrit");
         // Pas de flush pour une scène active.
         queue.Events.Should().NotContain("Flush");
@@ -65,7 +60,7 @@ public sealed class SceneSnapshotReaderTests
         result.Scene.Should().NotBeNull();
         result.Scene!.Title.Should().Be("Version disque");
         result.Pending.Should().BeEmpty();
-        // Flush AVANT la lecture disque des métadonnées.
+        // Le flush précède la lecture disque des métadonnées.
         trace.Should().Contain("Flush");
         trace.IndexOf("Flush").Should().BeLessThan(trace.IndexOf($"LoadScene:{sceneId}"));
     }
@@ -98,7 +93,6 @@ public sealed class SceneSnapshotReaderTests
         var reader = new SceneSnapshotReader(repo, queue, recorder);
         var result = await reader.ReadAsync(sceneId, offset: 2);
 
-        // Le fake interprète l'offset comme un index : seule l'entrée 3 reste.
         result.Page.Entries.Select(e => e.Id).Should().Equal(3);
     }
 }

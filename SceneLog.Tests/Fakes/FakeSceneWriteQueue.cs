@@ -3,10 +3,7 @@ using SceneLog.Domain.Services;
 
 namespace SceneLog.Tests.Fakes;
 
-/// <summary>
-/// File d'écriture factice : enregistre les événements, permet de contrôler la
-/// complétion du flush (PendingFlush) et de tracer l'ordre inter-composants (Trace).
-/// </summary>
+/// <summary>File d'écriture factice, avec flush contrôlable et trace d'ordre.</summary>
 public sealed class FakeSceneWriteQueue : ISceneWriteQueue
 {
     public List<string> Events { get; } = [];
@@ -20,7 +17,7 @@ public sealed class FakeSceneWriteQueue : ISceneWriteQueue
     /// <summary>Trace partagée optionnelle pour vérifier l'ordre avec d'autres fakes.</summary>
     public List<string>? Trace { get; set; }
 
-    /// <summary>Hook optionnel appelé à chaque flush, pour simuler des effets concurrents.</summary>
+    /// <summary>Hook optionnel pour simuler des effets concurrents pendant un flush.</summary>
     public Action? OnFlush { get; set; }
 
     public void EnqueueScene(Scene scene)

@@ -3,16 +3,13 @@ using System.Text;
 namespace SceneLog.Domain.Capture;
 
 /// <summary>
-/// Nettoie le texte brut capturé : retire les caractères privés du jeu
-/// (U+E000–U+F8FF), convertit \r, \n et \t en espace, supprime les autres
-/// caractères de contrôle, réduit les espaces multiples et supprime les espaces
-/// en début et fin. Accents, guillemets, tirets et apostrophes sont conservés tels quels.
+/// Nettoie le texte capturé en retirant les caractères privés et de contrôle du jeu.
+/// Convertit les sauts de ligne et tabulations en espaces, puis réduit et rogne les espaces.
 /// </summary>
 public static class TextSanitizer
 {
-    /// <summary>Nettoie un texte brut. Retourne une chaîne vide si le texte est null ou vide après nettoyage.</summary>
+    /// <summary>Nettoie un texte brut, ou retourne une chaîne vide si le résultat est vide.</summary>
     /// <param name="text">Texte brut à nettoyer.</param>
-    /// <returns>Le texte nettoyé.</returns>
     public static string Sanitize(string text)
     {
         if (string.IsNullOrEmpty(text))
@@ -22,18 +19,17 @@ public static class TextSanitizer
         foreach (var c in text)
         {
             if (c >= '\uE000' && c <= '\uF8FF')
-                continue; // Caractères privés du jeu.
+                continue;
             if (c is '\r' or '\n' or '\t')
             {
-                sb.Append(' '); // Sauts de ligne et tabulations devient une espace.
+                sb.Append(' ');
                 continue;
             }
             if (char.IsControl(c))
-                continue; // Autres caractères de contrôle.
+                continue;
             sb.Append(c);
         }
 
-        // Réduit les espaces multiples puis supprime ceux en début et fin.
         var cleaned = sb.ToString();
         var collapsed = new StringBuilder(cleaned.Length);
         var previousWasSpace = false;

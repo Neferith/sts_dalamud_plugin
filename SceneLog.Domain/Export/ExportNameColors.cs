@@ -1,16 +1,14 @@
 namespace SceneLog.Domain.Export;
 
 /// <summary>
-/// Attribution des couleurs des noms selon l'ORDRE D'APPARITION des noms affichés
-/// (jamais GetHashCode) — extraite d'HtmlExporter (lot 8.5) et partagée avec
-/// l'aperçu HTML mis en forme. Le HTML généré ne change pas.
+/// Attribue les couleurs selon l'ordre d'apparition des noms affichés, jamais via
+/// GetHashCode. Partage ce calcul entre le HTML et son aperçu.
 /// </summary>
 public static class ExportNameColors
 {
     /// <summary>
-    /// Assigne à chaque nom affiché un index selon son ordre d'apparition dans
-    /// les lignes (seuls les lignes avec un nom séparé comptent). L'index brut
-    /// est réduit modulo 8 par les consommateurs (cycle de la palette).
+    /// Assigne un index à chaque nom selon sa première apparition dans les lignes.
+    /// Les consommateurs appliquent le cycle de la palette.
     /// </summary>
     public static Dictionary<string, int> ByAppearance(IEnumerable<PreparedLine> lines)
     {

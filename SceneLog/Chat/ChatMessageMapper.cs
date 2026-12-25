@@ -28,15 +28,7 @@ public enum ChatIconKind
     Other,
 }
 
-/// <summary>
-/// Payload extrait de façon synchrone dans le handler de chat (IChatMessage est réutilisé
-/// par Dalamud : jamais conservé). Aucun type Dalamud : testable unitairement.
-/// </summary>
-/// <param name="Kind">Type de payload.</param>
-/// <param name="Text">Texte du TextPayload, "" sinon.</param>
-/// <param name="PlayerName">Nom du PlayerPayload, null sinon.</param>
-/// <param name="World">Monde du PlayerPayload (nom extrait), null si inconnu ou sans objet.</param>
-/// <param name="Icon">Icône de l'IconPayload, None sinon.</param>
+/// <summary>Payload pur extrait dans le handler, car Dalamud réutilise IChatMessage.</summary>
 public sealed record ChatPayloadDescriptor(
     ChatPayloadKind Kind,
     string Text = "",
@@ -44,18 +36,10 @@ public sealed record ChatPayloadDescriptor(
     string? World = null,
     ChatIconKind Icon = ChatIconKind.None);
 
-/// <summary>Joueur local, extrait sur le fil du jeu (IPlayerState).</summary>
-/// <param name="Name">Nom du personnage (CharacterName).</param>
-/// <param name="HomeWorld">Monde d'origine, null si inconnu.</param>
-/// <param name="CurrentWorld">Monde courant, null si inconnu.</param>
+/// <summary>Joueur local extrait sur le fil du jeu.</summary>
 public sealed record LocalPlayerDescriptor(string Name, string? HomeWorld, string? CurrentWorld);
 
 /// <summary>Message de chat extrait, prêt pour le mapping pur.</summary>
-/// <param name="ChatTypeName">Nom du type de chat (message.LogKind.ToString()).</param>
-/// <param name="SourceIsLocalPlayer">SourceKind == LocalPlayer.</param>
-/// <param name="Sender">Payloads de l'expéditeur affiché.</param>
-/// <param name="Message">Payloads du message.</param>
-/// <param name="LocalPlayer">Joueur local.</param>
 public sealed record ChatMessageDescriptor(
     string ChatTypeName,
     bool SourceIsLocalPlayer,
@@ -63,28 +47,13 @@ public sealed record ChatMessageDescriptor(
     IReadOnlyList<ChatPayloadDescriptor> Message,
     LocalPlayerDescriptor LocalPlayer);
 
-/// <summary>Résultat du mapping : l'entrée à transmettre à l'enregistreur.</summary>
-/// <param name="Channel">Canal de la scène.</param>
-/// <param name="ChannelIndex">Index du canal (linkshells), null si sans objet.</param>
-/// <param name="Speaker">Locuteur, null si indéterminé.</param>
-/// <param name="Text">Texte nettoyé (TextSanitizer).</param>
-/// <param name="IsLocal">
-/// True si le locuteur est le joueur local (le mapper le sait : SourceKind, TellOutgoing,
-/// comparaison du nom du Sender après nettoyage). Transmis à la capture, jamais réécrit
-/// sur disque, jamais recomparé dans l'enregistreur.
-/// </param>
+/// <summary>Résultat du mapping pur. IsLocal est déterminé ici, sans nouvelle comparaison dans l'enregistreur.</summary>
 public sealed record MappedChatMessage(SceneChannel Channel, int? ChannelIndex, Speaker? Speaker, string Text, bool IsLocal);
 
-/// <summary>
-/// Mapping pur d'un message de chat vers une entrée de scène : canal, locuteur, texte.
-/// Aucun type Dalamud — les règles d'identité issues des relevés en jeu y sont testées
-/// unitairement. Le service <see cref="ChatCaptureService"/> fait l'extraction Dalamud.
-/// </summary>
+/// <summary>Mapping pur d'un message vers une entrée de scène, selon les règles d'identité issues des relevés en jeu.</summary>
 public static class ChatMessageMapper
 {
-    // Table de correspondance, explicite nom par nom : aucun calcul d'index —
-    // CrossLinkShell1 vaut 37 mais CrossLinkShell2 à 8 valent 101 à 107.
-    // Source unique pour MapChannel et KnownChannelNames (validation au démarrage).
+    // Index explicites : les CrossLinkShell ne suivent pas les valeurs de XivChatType.
     private static readonly Dictionary<string, (SceneChannel Channel, int? Index)> Channels =
         new()
         {
@@ -118,23 +87,14 @@ public static class ChatMessageMapper
             ["TellOutgoing"] = (SceneChannel.TellOutgoing, null),
         };
 
-    /// <summary>
-    /// Noms de types de chat reconnus par <see cref="MapChannel"/>. Utilisés au démarrage
-    /// pour vérifier que chaque nom existe encore dans XivChatType (Dalamud).
-    /// </summary>
+    /// <summary>Noms de types de chat à valider dans XivChatType au démarrage.</summary>
     public static IReadOnlyCollection<string> KnownChannelNames => Channels.Keys;
 
-    /// <summary>
-    /// Canal du plan (§ 3), par nom du type de chat (message.LogKind.ToString()).
-    /// Null si ce type de chat est ignoré.
-    /// </summary>
+    /// <summary>Canal correspondant au type de chat, null s'il est ignoré.</summary>
     public static (SceneChannel Channel, int? Index)? MapChannel(string xivChatTypeName)
         => Channels.TryGetValue(xivChatTypeName, out var mapped) ? mapped : null;
 
-    /// <summary>
-    /// Mappe un message extrait vers une entrée de scène. Null si le canal est ignoré
-    /// ou si le texte est vide après nettoyage.
-    /// </summary>
+    /// <summary>Mappe un message, ou retourne null si le canal est ignoré ou le texte vide.</summary>
     public static MappedChatMessage? Map(ChatMessageDescriptor message)
     {
         var channel = MapChannel(message.ChatTypeName);
@@ -155,18 +115,8 @@ public static class ChatMessageMapper
             isLocal);
     }
 
-    /// <summary>
-    /// Locuteur et flag « joueur local », dans l'ordre (règles issues des relevés solo
-    /// et à plusieurs) : TellOutgoing → joueur local (le Sender affiché est le
-    /// destinataire) ; Random → joueur local si SourceKind = LocalPlayer, sinon premier
-    /// PlayerPayload de Message (null s'il n'y en a pas) ; PlayerPayload dans Sender ;
-    /// sinon nom du Sender (textes avant l'icône CrossWorld éventuelle, nettoyés) :
-    /// joueur local si le nom correspond (comparé après nettoyage), StandardEmote →
-    /// monde du Sender s'il est porté par l'icône CrossWorld, sinon PlayerPayload de
-    /// Message au même nom ; enfin nom + monde du Sender, ou CurrentWorld en dernier
-    /// recours. Le flag IsLocal est posé ICI, une seule fois : l'enregistreur ne
-    /// recompara jamais les noms.
-    /// </summary>
+    /// <summary>Locuteur et indicateur local selon les relevés en jeu.</summary>
+    /// <remarks>TellOutgoing désigne le joueur local ; Random utilise SourceKind puis le premier joueur du message. Le Sender est ensuite prioritaire et IsLocal est déterminé ici, une seule fois.</remarks>
     private static (Speaker? Speaker, bool IsLocal) ResolveSpeaker(SceneChannel channel, ChatMessageDescriptor message)
     {
         var local = message.LocalPlayer;
@@ -198,8 +148,7 @@ public static class ChatMessageMapper
 
         if (channel == SceneChannel.StandardEmote)
         {
-            // Le Sender porte le monde (icône CrossWorld) : il fait foi, même si Message
-            // contient un PlayerPayload.
+            // Pour StandardEmote, le monde du Sender fait foi avant le PlayerPayload du message.
             if (senderWorld is not null)
                 return (new Speaker(senderName, senderWorld), false);
 
@@ -209,7 +158,7 @@ public static class ChatMessageMapper
                 return (new Speaker(match.PlayerName!, match.World), false);
         }
 
-        // Monde du Sender s'il est connu (icône CrossWorld), sinon monde courant en dernier recours.
+        // Repli sur le monde courant si le Sender ne porte pas de monde.
         return (new Speaker(senderName, senderWorld ?? local.CurrentWorld), false);
     }
 
@@ -218,11 +167,7 @@ public static class ChatMessageMapper
     private static ChatPayloadDescriptor? FirstPlayer(IReadOnlyList<ChatPayloadDescriptor> payloads)
         => payloads.FirstOrDefault(p => p.Kind == ChatPayloadKind.Player);
 
-    /// <summary>
-    /// Nom et monde de l'expéditeur lus dans le Sender : textes avant l'icône CrossWorld
-    /// éventuelle = nom, textes après = monde. Nettoyés (symbole d'équipe \uE0E1, \uE091…
-    /// retiré). Monde null si absent.
-    /// </summary>
+    /// <summary>Le texte avant l'icône CrossWorld forme le nom, celui d'après le monde ; les deux sont nettoyés.</summary>
     private static (string Name, string? World) SenderIdentity(IReadOnlyList<ChatPayloadDescriptor> sender)
     {
         var name = new StringBuilder();
@@ -248,11 +193,7 @@ public static class ChatMessageMapper
         return (cleanedName, cleanedWorld.Length > 0 ? cleanedWorld : null);
     }
 
-    /// <summary>
-    /// Texte du message, payload par payload : TextPayload → son texte ; icône CrossWorld →
-    /// « @ » à sa place (sinon nom et monde seraient collés) ; autres icônes et PlayerPayload →
-    /// rien (le nom est porté par le TextPayload voisin).
-    /// </summary>
+    /// <summary>CrossWorld devient « @ » pour séparer nom et monde ; les autres icônes et PlayerPayload sont ignorés.</summary>
     private static string BuildText(IReadOnlyList<ChatPayloadDescriptor> message)
     {
         var sb = new StringBuilder();

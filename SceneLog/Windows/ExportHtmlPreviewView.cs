@@ -7,15 +7,8 @@ using System.Numerics;
 
 namespace SceneLog.Windows;
 
-/// <summary>
-/// Rendu de l'aperçu HTML MIS EN FORME (lot 8.5) : éléments construits par
-/// ExportPreviewBuilder (Domain, depuis le PreparedExport — mêmes alias, lignes et
-/// en-tête que le fichier), dessinés proche de la page HTML. Hauteurs calculées
-/// UNE fois, puis seulement si le résultat, la largeur ou la police changent ;
-/// seuls les éléments visibles sont dessinés. TextUnformatted partout : « % » et
-/// « &lt;script&gt; » affichés tels quels. Couleurs de noms : palette sombre du CSS
-/// (ExportNamePalette, définition unique). 10 px entre les éléments.
-/// </summary>
+/// <summary>Dessine l'aperçu HTML avec hauteurs mises en cache et uniquement les éléments visibles.</summary>
+/// <remarks>TextUnformatted préserve les pourcentages et balises ; les noms utilisent la palette sombre de l'export.</remarks>
 internal sealed class ExportHtmlPreviewView
 {
     private const float TitleScale = 1.3f;
@@ -26,7 +19,7 @@ internal sealed class ExportHtmlPreviewView
     private readonly List<float> _heights = new();
     private float _totalHeight;
 
-    /// <summary>Dessine l'aperçu dans le child courant (largeur mesurée DANS le child).</summary>
+    /// <summary>Dessine l'aperçu dans le child courant, avec largeur mesurée dans ce child.</summary>
     public void Draw(ExportPreview preview, float width, float viewHeight)
     {
         var font = ImGui.GetFontSize();
@@ -38,10 +31,8 @@ internal sealed class ExportHtmlPreviewView
             ComputeHeights(preview, width);
         }
 
-        // Réserve la hauteur totale pour la barre de défilement.
         ImGui.Dummy(new Vector2(0, _totalHeight));
 
-        // Ne dessiner que ce qui est visible.
         var scrollY = ImGui.GetScrollY();
         var top = scrollY - 10f;
         var bottom = scrollY + viewHeight + 10f;
@@ -71,7 +62,7 @@ internal sealed class ExportHtmlPreviewView
         }
     }
 
-    /// <summary>Hauteur d'un élément — DOIT suivre exactement le dessin.</summary>
+    /// <summary>Hauteur d'un élément, qui doit rester identique à son dessin.</summary>
     private static float ElementHeight(ExportPreviewElement element, float width)
     {
         var s = ImGuiHelpers.GlobalScale;
@@ -87,7 +78,7 @@ internal sealed class ExportHtmlPreviewView
                 return ImGui.GetTextLineHeight();
 
             case ExportPreviewElementKind.Quote:
-                // Texte décalé de 14 px : largeur de wrap réduite d'autant.
+                // Le retrait de 14 px réduit d'autant la largeur mesurée pour le retour à la ligne.
                 return ImGui.CalcTextSize(element.Text, false, width - 14f * s).Y;
 
             default:
@@ -100,7 +91,6 @@ internal sealed class ExportHtmlPreviewView
         switch (element.Kind)
         {
             case ExportPreviewElementKind.Title:
-                // Gros titre : échelle de police 1.3, remise à 1 aussitôt après.
                 ImGui.SetWindowFontScale(TitleScale);
                 ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + width);
                 ImGui.TextUnformatted(element.Text);
@@ -118,7 +108,6 @@ internal sealed class ExportHtmlPreviewView
                 break;
 
             case ExportPreviewElementKind.Place:
-                // Séparateur centré, #B9B9C2.
                 var size = ImGui.CalcTextSize(element.Text);
                 var pos = ImGui.GetCursorScreenPos();
                 ImGui.GetWindowDrawList().AddText(
@@ -139,8 +128,7 @@ internal sealed class ExportHtmlPreviewView
 
     private static void DrawLine(ExportPreviewElement element, float wrapWidth)
     {
-        // Texte entier en blanc avec retour à la ligne, puis préfixe #B9B9C2 et nom
-        // en couleur redessinés par-dessus (technique partagée UiTheme).
+        // Redessiner le préfixe et le nom colorés par-dessus le texte avec retour à la ligne.
         UiTheme.DrawWrappedTextWithHead(
             element.Text, wrapWidth,
             string.IsNullOrEmpty(element.Prefix) ? null : element.Prefix, UiColors.LabelText,
@@ -154,19 +142,17 @@ internal sealed class ExportHtmlPreviewView
         var min = ImGui.GetCursorScreenPos();
         var textHeight = ImGui.CalcTextSize(element.Text, false, textWidth).Y;
 
-        // Fond #1B1B1E et trait vertical de 3 px à gauche.
         var drawList = ImGui.GetWindowDrawList();
         drawList.AddRectFilled(min, min + new Vector2(width, textHeight),
             ImGui.GetColorU32(UiColors.ColumnBackground));
         drawList.AddRectFilled(min, min + new Vector2(3f * s, textHeight),
             ImGui.GetColorU32(UiColors.LabelText));
 
-        // Texte décalé de 14 px.
         ImGui.SetCursorPos(new Vector2(14f * s, ImGui.GetCursorPosY()));
         DrawLine(element, textWidth);
     }
 
-    /// <summary>Couleur d'un nom : palette sombre du CSS (définition unique Domain).</summary>
+    /// <summary>Couleur d'un nom dans la palette sombre de l'export.</summary>
     private static Vector4 NameColor(int colorIndex)
         => colorIndex >= 0 && colorIndex < ExportNamePalette.DarkRgb.Count
             ? UiColors.FromHex(ExportNamePalette.DarkRgb[colorIndex])

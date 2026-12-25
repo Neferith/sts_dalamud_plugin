@@ -2,11 +2,7 @@ using System;
 
 namespace SceneLog.Platform;
 
-/// <summary>
-/// Journal du plugin, sans type Dalamud. Règle absolue : JAMAIS le texte des
-/// messages de joueurs dans les logs — uniquement des motifs d'erreur et des
-/// identifiants techniques.
-/// </summary>
+/// <summary>Journal sans type Dalamud, limité aux erreurs et identifiants techniques : jamais le texte des messages de joueurs.</summary>
 public interface ISceneLogLogger
 {
     /// <summary>Journalise un avertissement.</summary>

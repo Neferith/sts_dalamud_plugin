@@ -4,12 +4,7 @@ using System.Text;
 
 namespace SceneLog.ViewModels;
 
-/// <summary>
-/// Logique pure de la fenêtre d'export (lot 8.4), testable sans ImGui ni Dalamud :
-/// premier bloc Discord à copier, début d'un bloc pour la liste (marques de mise en
-/// forme retirées, coupe sans casser une paire de substitution), découpe de l'aperçu
-/// (calculée UNE fois par résultat), libellés compteurs (« 1 message », « 6 messages »).
-/// </summary>
+/// <summary>Logique pure de l'export : blocs Discord, aperçus tronqués et libellés compteurs.</summary>
 public static class ExportWindowModel
 {
     /// <summary>Nombre de lignes max de l'aperçu (HTML et Markdown).</summary>
@@ -18,16 +13,11 @@ public static class ExportWindowModel
     /// <summary>Nombre de caractères max du début de bloc affiché dans la liste Discord.</summary>
     public const int MaxBlockPreviewChars = 48;
 
-    // Marques de mise en forme retirées à l'affichage : * _ > , backslash (code 92)
-    // et espace de largeur nulle U+200B (code 0x200B). Écrits en codes de caractères
-    // pour éviter tout littéral délicat dans le source.
+    // Marques retirées à l'affichage ; les codes évitent les littéraux délicats dans le source.
     private static bool IsFormattingMark(char c)
         => c is '*' or '_' or '>' || c == (char)92 || c == (char)0x200B;
 
-    /// <summary>
-    /// Index du premier bloc NON copié (mis en avant dans la liste), null s'il n'y a
-    /// aucun bloc ou si tous sont copiés.
-    /// </summary>
+    /// <summary>Premier bloc non copié, null s'il n'y en a pas ou si tous sont copiés.</summary>
     public static int? FirstUncopiedBlock(int blockCount, IReadOnlySet<int> copied)
     {
         for (var i = 0; i < blockCount; i++)
@@ -38,14 +28,7 @@ public static class ExportWindowModel
         return null;
     }
 
-    /// <summary>
-    /// Début d'un bloc pour la liste Discord — AFFICHAGE SEUL (le texte copié ne
-    /// change pas) : marques de mise en forme retirées, retours à la ligne remplacés
-    /// par une espace, espaces multiples réduites à une, « # » de tête retirés
-    /// (en-tête Markdown de la scène), espaces de tête retirés, coupé à
-    /// <see cref="MaxBlockPreviewChars"/> sans jamais couper une paire de
-    /// substitution (emoji), « … » ajouté si coupé. Bloc vide → "".
-    /// </summary>
+    /// <summary>Nettoie le début d'un bloc pour l'affichage seulement, sans modifier le texte copié ni casser une paire de substitution.</summary>
     public static string BlockPreview(string block)
     {
         var stripped = new StringBuilder(block.Length);
@@ -55,7 +38,6 @@ public static class ExportWindowModel
             if (IsFormattingMark(c))
                 continue;
 
-            // Retour à la ligne → espace ; espaces multiples réduites à une.
             var outChar = c is '\r' or '\n' ? ' ' : c;
             if (outChar == ' ')
             {
@@ -70,22 +52,18 @@ public static class ExportWindowModel
             stripped.Append(outChar);
         }
 
-        // Espaces de tête puis « # » de tête (en-tête Markdown), puis espaces
-        // qui les suivaient.
+        // Retirer aussi l'en-tête Markdown et les espaces qui l'entourent.
         var text = stripped.ToString().TrimStart().TrimStart('#').TrimStart();
         if (text.Length <= MaxBlockPreviewChars)
             return text;
 
         var cut = MaxBlockPreviewChars;
         if (char.IsHighSurrogate(text[cut - 1]))
-            cut--; // ne pas couper une paire de substitution (emoji) en deux
+            cut--; // Préserver les paires de substitution.
         return text[..cut] + "…";
     }
 
-    /// <summary>
-    /// Découpe l'aperçu UNE fois (à l'application d'un résultat, pas à chaque image) :
-    /// au plus <see cref="MaxPreviewLines"/> lignes + indicateur de troncature.
-    /// </summary>
+    /// <summary>Découpe l'aperçu à l'application du résultat, pas à chaque image, avec indicateur de troncature.</summary>
     public static (string[] Lines, bool Truncated) PreviewLines(string text)
     {
         var lines = text.Split('\n');

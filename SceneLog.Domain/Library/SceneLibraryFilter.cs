@@ -16,10 +16,9 @@ public enum LibraryDatePreset
 }
 
 /// <summary>
-/// Filtre pur de la bibliothèque : recherche (titre, lieu, participants — noms, mondes
-/// et alias — sans tenir compte des accents ni de la casse), filtre par dates en jours
-/// calendaires locaux (aujourd'hui inclus) et tri de la plus récente à la plus ancienne.
-/// Aucune I/O ; <see cref="TimeProvider"/> et <see cref="TimeZoneInfo"/> injectés.
+/// Filtre pur de la bibliothèque : recherche sans accents ni casse dans les titres, lieux,
+/// participants et alias, filtre par dates locales et tri antichronologique. Aucune I/O ;
+/// <see cref="TimeProvider"/> et <see cref="TimeZoneInfo"/> sont injectés.
 /// </summary>
 public static class SceneLibraryFilter
 {
@@ -41,8 +40,8 @@ public static class SceneLibraryFilter
     }
 
     /// <summary>
-    /// Indique si la scène correspond à la requête : titre, lieu, nom et monde de chaque
-    /// participant, valeurs et clés des alias. Requête vide = tout correspond.
+    /// Indique si la scène correspond à la requête dans le titre, le lieu, les participants
+    /// ou les alias. Une requête vide correspond à toutes les scènes.
     /// </summary>
     public static bool Matches(Scene scene, string? query)
     {
@@ -71,11 +70,7 @@ public static class SceneLibraryFilter
         return false;
     }
 
-    /// <summary>
-    /// Filtre et trie la bibliothèque : requête, puis preset de dates (jours calendaires
-    /// en heure locale, aujourd'hui inclus, sur <see cref="Scene.StartedAt"/>), puis tri
-    /// de la plus récente à la plus ancienne.
-    /// </summary>
+    /// <summary>Filtre par requête puis par date locale, aujourd'hui inclus, et trie de la plus récente à la plus ancienne.</summary>
     public static IReadOnlyList<Scene> Apply(
         IReadOnlyList<Scene> scenes,
         string? query,

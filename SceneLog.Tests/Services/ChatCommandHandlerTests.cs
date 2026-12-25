@@ -7,15 +7,9 @@ using Xunit;
 
 namespace SceneLog.Tests.Services;
 
-/// <summary>
-/// Tests de ChatCommandHandler : analyse de /scenelog start, pause, resume, stop,
-/// config et sans argument — majuscules, espaces en trop, titre avec espaces,
-/// commande inconnue — et événements SceneStarted/SceneStopped levés seulement
-/// après un succès (via le vrai UiOperations et un faux fil du jeu).
-/// </summary>
+/// <summary>Tests des commandes /scenelog et de leurs événements.</summary>
 public sealed class ChatCommandHandlerTests
 {
-    // ---------------------------------------------------------------- Fakes de use cases
 
     private sealed class FakeStartScene : IStartSceneUseCase
     {
@@ -55,7 +49,6 @@ public sealed class ChatCommandHandlerTests
         }
     }
 
-    // ---------------------------------------------------------------- Montage
 
     private readonly FakeMainThread _mainThread = new();
     private readonly FakeSceneLogLogger _logger = new();
@@ -80,17 +73,16 @@ public sealed class ChatCommandHandlerTests
         _handler.SceneStopped += () => _stoppedCount++;
     }
 
-    // ---------------------------------------------------------------- Commandes
 
     [Fact]
     public async Task Start_TitreAvecEspaces_LieuxDuContexte_EtEvenementApresSucces()
     {
         _handler.HandleCommand("/scenelog", "start Ma belle scène");
 
-        // L'action démarre de façon synchrone : le use case a déjà été appelé.
+        // L'action synchrone a déjà appelé le use case.
         _start.Title.Should().Be("Ma belle scène");
-        _start.Place.Should().Be("Taverne du Quai");       // lieu courant du contexte
-        _start.GamePlace.Should().Be("Lieu en cache");      // lieu en cache du contexte
+        _start.Place.Should().Be("Taverne du Quai");
+        _start.GamePlace.Should().Be("Lieu en cache");
         _start.IncludeRecentBuffer.Should().BeFalse("la commande reste sans rattrapage");
         _start.Mode.Should().Be(ParticipantMode.Everyone, "la commande start reste en « Tout le monde »");
         _start.Cleaning.Should().BeSameAs(_settings.Cleaning);
@@ -125,8 +117,7 @@ public sealed class ChatCommandHandlerTests
         _resume.Calls.Should().Be(1);
         _stop.Calls.Should().Be(1);
 
-        // TROIS opérations lancées : attendre les trois continuations avant de
-        // pomper, sinon les événements pourraient arriver après les assertions.
+        // Attendre les trois continuations avant de pomper, sinon les événements arrivent après les assertions.
         await _mainThread.WaitForPostsAsync(3);
         _mainThread.Pump();
 
@@ -170,8 +161,7 @@ public sealed class ChatCommandHandlerTests
         _handler.HandleCommand("/scenelog", "start");
         _handler.HandleCommand("/scenelog", "stop");
 
-        // DEUX opérations en échec : attendre les deux continuations, sinon le
-        // test pourrait réussir sans avoir rien vérifié.
+        // Attendre les deux échecs, sinon le test pourrait réussir sans rien vérifier.
         await _mainThread.WaitForPostsAsync(2);
         _mainThread.Pump();
 

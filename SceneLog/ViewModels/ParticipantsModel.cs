@@ -7,27 +7,13 @@ using System.Linq;
 
 namespace SceneLog.ViewModels;
 
-/// <summary>Ligne de la colonne « Enregistrés » (lot 8.2).</summary>
-/// <param name="DisplayName">Nom affiché (joueur local : nom + étiquette « (vous) », ou « Vous » si inconnu).</param>
-/// <param name="World">Monde affiché en retrait, null s'il est inconnu.</param>
-/// <param name="IsLocal">Ligne du joueur local (toujours la première, sans bouton).</param>
-/// <param name="CanRemove">Bouton « Retirer » disponible.</param>
-/// <param name="Speaker">Personne à retirer, null pour la ligne locale inconnue.</param>
+/// <summary>Ligne de la colonne « Enregistrés ».</summary>
 public sealed record EnrolledRow(string DisplayName, string? World, bool IsLocal, bool CanRemove, Speaker? Speaker);
 
-/// <summary>
-/// Logique pure des participants (lot 8.2), testable sans ImGui ni Dalamud :
-/// lignes de la colonne « Enregistrés » et filtrage des candidats de la colonne
-/// « Ajouter ». Aucun type Dalamud.
-/// </summary>
+/// <summary>Construit les lignes des participants et filtre les candidats, sans ImGui ni Dalamud.</summary>
 public static class ParticipantsModel
 {
-    /// <summary>
-    /// Lignes de la colonne « Enregistrés » : le joueur local TOUJOURS en première
-    /// ligne (même absent de la liste, même inconnu hors connexion), compté dans N,
-    /// sans bouton de retrait ; puis chaque participant, retirable. Si le joueur
-    /// local est dans la liste, il n'est pas dupliqué.
-    /// </summary>
+    /// <summary>Place toujours le joueur local en première ligne, sans retrait ni doublon, puis les participants retirables.</summary>
     public static IReadOnlyList<EnrolledRow> BuildEnrolledRows(IReadOnlyList<Speaker> participants, Speaker? local)
     {
         var rows = new List<EnrolledRow>();
@@ -40,19 +26,14 @@ public static class ParticipantsModel
         foreach (var participant in participants)
         {
             if (known && participant.Matches(local))
-                continue; // déjà représenté par la première ligne
+                continue;
             rows.Add(new EnrolledRow(participant.Name, participant.World, IsLocal: false, CanRemove: true, participant));
         }
 
         return rows;
     }
 
-    /// <summary>
-    /// Candidats de la source « Ont parlé » : jamais une personne déjà choisie
-    /// (comparaison <see cref="Speaker.Matches"/>), recherche sans accents ni casse
-    /// sur le nom et le monde (normalisation de <see cref="SceneLibraryFilter"/>).
-    /// Requête vide = tous les candidats non choisis.
-    /// </summary>
+    /// <summary>Exclut les personnes choisies et filtre sans accents ni casse sur le nom et le monde.</summary>
     public static IReadOnlyList<Speaker> FilterSpokenCandidates(
         IReadOnlyList<Speaker> candidates,
         IReadOnlyList<Speaker> chosen,

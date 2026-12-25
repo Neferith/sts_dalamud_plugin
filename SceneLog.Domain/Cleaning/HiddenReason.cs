@@ -14,7 +14,7 @@ public enum HiddenReason
     /// <summary>Jet masqué car l'option « garder les jets » est désactivée.</summary>
     RollsDisabled,
 
-    /// <summary>Changement de lieu sans aucune ligne visible après lui (avant le suivant ou la fin).</summary>
+    /// <summary>Changement de lieu sans ligne visible avant le suivant ou la fin.</summary>
     OrphanPlaceChange,
 
     /// <summary>Changement de lieu dont le lieu est déjà le dernier affiché.</summary>

@@ -6,13 +6,7 @@ using Xunit;
 
 namespace SceneLog.Tests.Services;
 
-/// <summary>
-/// Tests d'UiOperations (ex-RunCommand du plugin) : démarrage synchrone sur le fil
-/// du jeu, erreur effacée au départ, exceptions synchrones et asynchrones affichées,
-/// onSuccess sur le fil du jeu et seulement après un succès, identifiant de scène
-/// dans le log et pas à l'écran. Le faux IMainThread diffère les rappels comme
-/// Framework.RunOnTick.
-/// </summary>
+/// <summary>Tests des opérations UI sur le fil du jeu et de leurs erreurs.</summary>
 public sealed class UiOperationsTests
 {
     private readonly FakeMainThread _mainThread = new();
@@ -34,7 +28,6 @@ public sealed class UiOperationsTests
 
         _operations.Run(() => completion.Task, () => onSuccess = true);
 
-        // L'action a démarré de façon synchrone : l'opération est en cours.
         _operations.InProgress.Should().BeTrue();
         onSuccess.Should().BeFalse("onSuccess ne passe que par le fil du jeu");
 
@@ -108,7 +101,7 @@ public sealed class UiOperationsTests
         var completion = new TaskCompletionSource();
         _operations.Run(() => completion.Task);
 
-        // Effacée AU DÉPART du lancement suivant, pas à la fin.
+        // L'erreur est effacée au départ du lancement suivant, pas à la fin.
         _operations.LastError.Should().BeNull();
 
         completion.SetResult();

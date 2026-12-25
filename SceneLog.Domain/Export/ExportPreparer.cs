@@ -4,14 +4,14 @@ using SceneLog.Domain.Models;
 
 namespace SceneLog.Domain.Export;
 
-/// <summary>Sorte de ligne préparée pour l'export (lot 7.1).</summary>
+/// <summary>Sorte de ligne préparée pour l'export.</summary>
 public enum PreparedLineKind
 {
     /// <summary>Séparateur « — Lieu — », sans heure ni nom ni canal.</summary>
     PlaceChange,
     /// <summary>Parole : « **Nom** : texte ».</summary>
     Speech,
-    /// <summary>Emote personnalisée : « **Nom** texte » (le texte commence par une espace).</summary>
+    /// <summary>Emote personnalisée : « **Nom** texte » (le texte commence par un espace).</summary>
     Emote,
     /// <summary>Emote standard : texte en italique, le nom est dans le texte ou plié via « Nom — ».</summary>
     StandardEmote,
@@ -24,9 +24,8 @@ public enum PreparedLineKind
 }
 
 /// <summary>
-/// Ligne préparée, AVANT l'échappement propre à chaque format (lot 7.1).
-/// Le texte a déjà subi : retours à la ligne → espaces, préfixe « DisplayName — »
-/// des lignes « Vous… » (testé sur le texte d'origine), remplacement des alias.
+/// Ligne préparée avant l'échappement propre à chaque format. Les retours à la ligne,
+/// les alias et le préfixe des lignes « Vous… » sont déjà traités.
 /// </summary>
 /// <param name="Kind">Sorte de ligne.</param>
 /// <param name="Time">Heure locale « HH:mm » (style Journal), null sinon — jamais pour PlaceChange.</param>
@@ -40,11 +39,11 @@ public sealed record PreparedLine(
     string? DisplayName,
     string Text);
 
-/// <summary>Export préparé, partagé par les trois formats (lot 7.1).</summary>
-/// <param name="Title">Titre APRÈS remplacement d'alias (à échapper par le format) — réutilisé pour le nom de fichier au lot 7.2.</param>
+/// <summary>Export préparé, partagé par les trois formats.</summary>
+/// <param name="Title">Titre après remplacement d'alias, à échapper et à utiliser pour le nom de fichier.</param>
 /// <param name="Date">Date locale « dd/MM/yyyy HH:mm », null sans en-tête.</param>
 /// <param name="Place">Lieu après remplacement d'alias, null s'il est vide ou sans en-tête.</param>
-/// <param name="Participants">Noms affichés des lignes VISIBLES, ordre d'apparition, sans doublon.</param>
+/// <param name="Participants">Noms affichés des lignes visibles, par ordre d'apparition, sans doublon.</param>
 /// <param name="Lines">Lignes visibles préparées.</param>
 public sealed record PreparedExport(
     string Title,
@@ -54,12 +53,9 @@ public sealed record PreparedExport(
     IReadOnlyList<PreparedLine> Lines);
 
 /// <summary>
-/// Préparation partagée des exports (lot 7.1) : en-tête depuis les lignes VISIBLES
-/// (jamais Scene.Speakers — une personne masquée n'y apparaît pas), classement des
-/// lignes, préfixe « DisplayName — » des lignes « Vous… » (testé sur le texte
-/// d'ORIGINE, avant l'alias), remplacement des alias via <see cref="AliasReplacer"/>,
-/// retours à la ligne convertis en espaces. Le Domain ne connaît pas Strings.cs :
-/// les libellés de canaux sont passés au constructeur.
+/// Prépare les exports depuis les seules lignes visibles : en-tête, classification,
+/// alias et retours à la ligne. Le préfixe des lignes « Vous… » est testé sur le texte
+/// d'origine ; les libellés de canaux sont injectés car le Domain ne connaît pas Strings.cs.
 /// </summary>
 public sealed class ExportPreparer
 {
@@ -75,11 +71,10 @@ public sealed class ExportPreparer
         _channelLabels = channelLabels;
     }
 
-    /// <summary>Prépare l'export d'une scène nettoyée. Seules les lignes visibles sont lues.</summary>
+    /// <summary>Prépare l'export d'une scène nettoyée depuis ses lignes visibles.</summary>
     public PreparedExport Prepare(Scene scene, CleanedScene cleaned, ExportOptions options)
     {
-        // Personnes connues pour le remplacement d'alias : locuteurs de la scène,
-        // participants choisis, locuteurs des lignes visibles.
+        // Locuteurs, participants choisis et locuteurs visibles alimentent les alias.
         var known = new List<Speaker>();
         known.AddRange(scene.Speakers);
         known.AddRange(scene.SelectedParticipants);
@@ -90,9 +85,8 @@ public sealed class ExportPreparer
         }
         var replacer = new AliasReplacer(scene, known, options.IncludeWorld);
 
-        // Titre et lieu : remplacement d'alias AUSSI (confidentialité). Le titre
-        // remplacé est exposé (PreparedExport.Title) pour que le lot 7.2 l'utilise
-        // dans le nom de fichier.
+        // Le titre et le lieu subissent aussi le remplacement d'alias pour préserver
+        // la confidentialité. Le titre remplacé sert au nom de fichier.
         var title = replacer.Apply(scene.Title, null);
 
         string? date = null;
@@ -106,7 +100,7 @@ public sealed class ExportPreparer
                 ? null
                 : replacer.Apply(scene.Place, null);
 
-            // Participants : lignes VISIBLES uniquement, noms affichés, ordre d'apparition.
+            // Participants : lignes visibles uniquement, dans l'ordre d'apparition.
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var l in cleaned.Lines)
             {
@@ -122,7 +116,6 @@ public sealed class ExportPreparer
         {
             if (l.Channel == SceneChannel.PlaceChange)
             {
-                // Séparateur « — Lieu — » : sans heure, ni nom, ni canal, même en Journal.
                 lines.Add(new PreparedLine(PreparedLineKind.PlaceChange, null, null, null, l.Text));
                 continue;
             }
@@ -136,8 +129,6 @@ public sealed class ExportPreparer
                 ? label
                 : null;
 
-            // Règle de texte PARTAGÉE avec la fenêtre de lecture (lot 8.3) :
-            // LineTextPreparer, extraite d'ici sans changer le comportement.
             var resolved = LineTextPreparer.Resolve(
                 scene, l.Channel, l.Speaker, l.Text, l.IsRoll, replacer, options.IncludeWorld);
 

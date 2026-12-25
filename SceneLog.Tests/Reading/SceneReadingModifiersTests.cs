@@ -7,10 +7,7 @@ using Xunit;
 
 namespace SceneLog.Tests.Reading;
 
-/// <summary>
-/// Tests des modificateurs purs de la vue lecture (lot 6.2) : choix manuels (y compris
-/// sur ligne recollée), alias, exclusions, garde-fou de scène active.
-/// </summary>
+/// <summary>Tests des modificateurs de la vue lecture.</summary>
 public sealed class SceneReadingModifiersTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 22, 20, 0, 0, TimeSpan.Zero);
@@ -20,12 +17,11 @@ public sealed class SceneReadingModifiersTests
     private static SceneEntry E(int id, string text, Speaker? speaker = null, SceneChannel channel = SceneChannel.Say)
         => new(id, T0.AddSeconds(id * 10), channel, null, speaker, text);
 
-    // ---------------------------------------------------------------- Choix manuels
 
     [Fact]
     public void SetOverride_RejoinedLine_AppliesToAllSourceIds_ThenAutoRestores()
     {
-        // Ligne recollée [1,2] : le choix s'applique aux DEUX SourceIds.
+        // Pour une ligne recollée [1,2], le choix s'applique aux deux SourceIds.
         var scene = new Scene();
         var entries = new[] { E(1, "(1/2) pomme", Alice), E(2, "(2/2) poire", Alice) };
 
@@ -38,7 +34,6 @@ public sealed class SceneReadingModifiersTests
         hidden.Hidden.Select(h => h.Id).Should().Equal(1, 2);
         hidden.Hidden.Should().OnlyContain(h => h.Reason == HiddenReason.Manual);
 
-        // Retour au choix automatique : la ligne recollée réapparaît.
         SceneReadingModifiers.RemoveOverrides(scene, [1, 2]);
         var restored = SceneCleaner.Clean(scene, entries);
         restored.Lines.Should().ContainSingle().Which.SourceIds.Should().Equal(1, 2);
@@ -58,7 +53,6 @@ public sealed class SceneReadingModifiersTests
         cleaned.Hidden.Should().BeEmpty();
     }
 
-    // ---------------------------------------------------------------- Alias
 
     [Fact]
     public void SetAlias_EmptyOrWhite_RemovesAlias()
@@ -84,7 +78,6 @@ public sealed class SceneReadingModifiersTests
         DisplayNameResolver.Resolve(scene, Bob).Should().Be("Bobby");
     }
 
-    // ---------------------------------------------------------------- Exclusions et nettoyage
 
     [Fact]
     public void SetExcludedSpeaker_AddsAndRemoves()
@@ -122,7 +115,6 @@ public sealed class SceneReadingModifiersTests
         scene.Cleaning.CleanSimpleParentheses.Should().BeFalse();
     }
 
-    // ---------------------------------------------------------------- Garde-fou scène active
 
     [Fact]
     public void EnsureActiveScene_MatchingActiveScene_Passes()

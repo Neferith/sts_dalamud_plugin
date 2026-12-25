@@ -22,10 +22,7 @@ public enum MainTab
     Settings,
 }
 
-/// <summary>
-/// État et actions communes à la fenêtre principale : onglets, erreurs, bandeau
-/// et rappel. Le bandeau lit uniquement l'instantané de RecordingViewModel.
-/// </summary>
+/// <summary>État et actions de la fenêtre principale ; le bandeau lit l'instantané de RecordingViewModel.</summary>
 public sealed class MainViewModel
 {
     private readonly IPauseSceneUseCase _pauseScene;
@@ -78,9 +75,7 @@ public sealed class MainViewModel
             _libraryStore.Reload();
     }
 
-    /// <summary>
-    /// Erreurs affichées, dans l'ordre : commande, écriture, démarrage, bibliothèque.
-    /// </summary>
+    /// <summary>Erreurs dans l'ordre : commande, écriture, démarrage, bibliothèque.</summary>
     public IReadOnlyList<string> Errors
     {
         get
@@ -161,10 +156,7 @@ public sealed class MainViewModel
     /// <summary>Le rappel de première scène est affiché.</summary>
     public bool IsReminderVisible { get; private set; }
 
-    /// <summary>
-    /// Affiche le rappel s'il n'a jamais été fermé et indique si la fenêtre doit
-    /// être ouverte. Ne le note pas comme vu à cette étape.
-    /// </summary>
+    /// <summary>Affiche le rappel s'il n'a jamais été fermé, sans le noter comme vu à cette étape.</summary>
     public bool ShowReminderIfNeeded()
     {
         if (_settingsStore.Settings.ReminderSeen)

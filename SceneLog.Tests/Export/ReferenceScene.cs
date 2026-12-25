@@ -3,10 +3,7 @@ using SceneLog.Domain.Models;
 
 namespace SceneLog.Tests.Export;
 
-/// <summary>
-/// Scène de référence partagée par les tests de comparaison avec les fichiers de
-/// référence (lot 7.1). Noms inventés uniquement.
-/// </summary>
+/// <summary>Scène factice partagée par les tests d'export, avec des noms inventés.</summary>
 internal static class ReferenceScene
 {
     public static readonly TimeZoneInfo Tz = TimeZoneInfo.Utc;

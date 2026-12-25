@@ -4,14 +4,9 @@ using Xunit;
 
 namespace SceneLog.Tests.ViewModels;
 
-/// <summary>
-/// Tests de la logique pure de la fenêtre d'export (lot 8.4) : premier bloc à copier,
-/// début d'un bloc pour la liste (marques de mise en forme retirées, emoji à la coupe,
-/// bloc vide), limite de l'aperçu (200/201 lignes), textes « 1 message » / « 6 messages ».
-/// </summary>
+/// <summary>Tests de la logique d'affichage de la fenêtre d'export.</summary>
 public sealed class ExportWindowModelTests
 {
-    // ---------------------------------------------------------------- Premier bloc à copier
 
     [Fact]
     public void FirstUncopiedBlock_AucunBloc_Null()
@@ -38,7 +33,6 @@ public sealed class ExportWindowModelTests
         ExportWindowModel.FirstUncopiedBlock(2, new HashSet<int> { 0, 1 }).Should().BeNull();
     }
 
-    // ---------------------------------------------------------------- Début d'un bloc (affichage seulement)
 
     [Fact]
     public void BlockPreview_MarquesDeMiseEnForme_Retirees()
@@ -53,7 +47,6 @@ public sealed class ExportWindowModelTests
     [Fact]
     public void BlockPreview_EnTeteDeScene_DieseDeTeteRetire()
     {
-        // Un bloc qui commence par l'en-tête Markdown de la scène.
         ExportWindowModel.BlockPreview("# Scène du 22/12\n\npremière ligne")
             .Should().Be("Scène du 22/12 première ligne");
     }
@@ -96,12 +89,11 @@ public sealed class ExportWindowModelTests
     [Fact]
     public void BlockPreview_EmojiALaCoupe_PasDePaireCoupee()
     {
-        // 47 « a » puis l'emoji 😀 (paire de substitution, 2 caractères) : une coupe
-        // à 48 tomberait entre les deux moitiés — il faut reculer d'un caractère.
+        // À 48 unités, la coupe recule d'un caractère pour ne pas couper l'emoji en deux.
         var text = new string('a', 47) + "😀" + "xyz";
         var result = ExportWindowModel.BlockPreview(text);
         result.Should().EndWith("…");
-        result[..^1].Should().NotContain("😀"); // l'emoji n'est pas coupé en deux
+        result[..^1].Should().NotContain("😀");
         result[..^1].Should().Be(new string('a', 47));
 
         // 46 « a » + emoji : la paire tient entièrement dans la coupe.
@@ -110,7 +102,6 @@ public sealed class ExportWindowModelTests
         result2.Should().Be(new string('a', 46) + "😀…");
     }
 
-    // ---------------------------------------------------------------- Limite de l'aperçu
 
     [Fact]
     public void PreviewLines_200Lignes_PasTronque()
@@ -131,7 +122,6 @@ public sealed class ExportWindowModelTests
         truncated.Should().BeTrue();
     }
 
-    // ---------------------------------------------------------------- Textes compteurs
 
     [Fact]
     public void BlocksToCopyLabel_UnMessage()

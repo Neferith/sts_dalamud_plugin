@@ -65,12 +65,11 @@ public sealed class LibraryStoreTests
         store.Reload();
         await _listScenes.WaitForCallsAsync(2);
 
-        // Le second rechargement termine d'abord.
         _listScenes.Complete(1, second);
         await _listInterrupted.WaitForCallsAsync(1);
         _listInterrupted.Complete(0, secondInterrupted);
 
-        // Le premier termine ensuite : son résultat et ses interrompus sont périmés.
+        // Le premier rechargement termine ensuite : son résultat et ses interrompus sont périmés.
         _listScenes.Complete(0, first);
         await _listInterrupted.WaitForCallsAsync(2);
         _listInterrupted.Complete(1, firstInterrupted);

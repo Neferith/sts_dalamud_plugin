@@ -7,12 +7,7 @@ using Xunit;
 
 namespace SceneLog.Tests.Reading;
 
-/// <summary>
-/// Tests de la règle de texte des lignes de la fenêtre de lecture (lot 8.3) :
-/// parole « Nom : texte », emote « Nom texte », émote standard et /random (texte
-/// seul, « Nom — » plié si absent), jet STS « Nom — texte », locuteur null, alias
-/// remplacés dans le nom ET dans le texte, raison des lignes masquées.
-/// </summary>
+/// <summary>Tests du formatage des textes des lignes de lecture.</summary>
 public sealed class SceneRowTextTests
 {
     private static readonly Speaker Aria = new("Aria Volte", "Ragnarok");
@@ -71,8 +66,7 @@ public sealed class SceneRowTextTests
     [Fact]
     public void Emote_SansEspaceDeTete_EspaceAjoutee()
     {
-        // TextSanitizer retire l'espace de tête à la capture : le texte peut ne pas
-        // commencer par une espace. Comme EmoteText dans MarkdownRender, on l'ajoute.
+        // La capture peut retirer l'espace de tête ; le formatage d'une emote en ajoute un pour séparer nom et texte.
         var scene = SceneWith(Aria);
         var row = Row(SceneChannel.Emote, Aria, "pose sa lanterne");
 
@@ -90,7 +84,7 @@ public sealed class SceneRowTextTests
 
         var result = SceneRowText.Format(scene, row, Replacer(scene, Aria));
 
-        result.Text.Should().NotContain("  "); // pas de double espace
+        result.Text.Should().NotContain("  ");
     }
 
     [Fact]
@@ -190,7 +184,6 @@ public sealed class SceneRowTextTests
         result.Reason.Should().Be(HiddenReason.Manual);
     }
 
-    // ---------------------------------------------------------------- Compteur de lignes masquées
 
     [Fact]
     public void CountHidden_CompteLesLignesMasquees()
@@ -203,7 +196,6 @@ public sealed class SceneRowTextTests
         SceneReading.CountHidden([]).Should().Be(0);
     }
 
-    // ---------------------------------------------------------------- Recherche dans le texte AFFICHÉ (retouche 8.3)
 
     [Fact]
     public void FilterRows_RechercheDansLeTexteAffiche_AliasCompris()
@@ -214,12 +206,12 @@ public sealed class SceneRowTextTests
         var rows = new List<SceneDisplayRow> { row };
         var replacer = Replacer(scene, Aria);
 
-        // Le sélecteur compose le texte AFFICHÉ (alias compris), comme la fenêtre.
+        // Le sélecteur utilise le texte affiché, alias compris.
         Func<SceneDisplayRow, string> displayed = r => SceneRowText.Format(scene, r, replacer).Text;
 
-        // La recherche trouve ce que le joueur VOIT (l'alias)...
+        // La recherche trouve l'alias dans le texte affiché.
         SceneReading.FilterRows(rows, "ysolde", displayed).Should().ContainSingle();
-        // ...et ne trouve plus le vrai nom, absent du texte affiché.
+        // Elle ne trouve plus le vrai nom, absent de ce texte.
         SceneReading.FilterRows(rows, "aria volte", displayed).Should().BeEmpty();
     }
 }

@@ -1,8 +1,8 @@
 namespace SceneLog.Domain.Models;
 
 /// <summary>
-/// Une ligne brute enregistrée dans une scène. Immuable : une ligne enregistrée
-/// n'est jamais modifiée, le nettoyage est une vue calculée.
+/// Ligne brute enregistrée dans une scène, immuable. Le nettoyage calcule une vue
+/// sans la modifier.
 /// </summary>
 /// <param name="Id">Identifiant croissant, unique dans la scène.</param>
 /// <param name="At">Horodatage du message.</param>

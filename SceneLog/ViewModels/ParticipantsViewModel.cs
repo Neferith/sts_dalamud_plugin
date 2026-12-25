@@ -24,16 +24,10 @@ public enum CandidateSource
 }
 
 /// <summary>Personne candidate et distance éventuelle pour la vue.</summary>
-/// <param name="Speaker">Personne à ajouter.</param>
-/// <param name="Distance">Distance pour la source Autour, null sinon.</param>
 public sealed record CandidateRow(Speaker Speaker, float? Distance);
 
-/// <summary>
-/// Choix des participants avant le démarrage puis pendant la scène active.
-/// Update() prend un instantané de la scène et du joueur local ; les propriétés ne
-/// relisent jamais l'enregistreur. Autour et Équipe ne sont lus que par les actions
-/// de clic. Instance partagée, volontairement pas IDisposable.
-/// </summary>
+/// <summary>Gère le choix des participants en attente et pendant la scène active à partir d'un instantané.</summary>
+/// <remarks>Autour et Équipe sont lus uniquement au clic. Instance partagée, volontairement pas IDisposable.</remarks>
 public sealed class ParticipantsViewModel
 {
     private readonly IRecordingStatus _recordingStatus;
@@ -121,10 +115,7 @@ public sealed class ParticipantsViewModel
     /// <summary>Une opération UI est en cours.</summary>
     public bool IsBusy => _uiOperations.InProgress;
 
-    /// <summary>
-    /// Met à jour l'instantané une fois par image : CurrentScene et ActiveSceneId
-    /// sont lus une fois chacun, puis le joueur local et les candidats « Ont parlé ».
-    /// </summary>
+    /// <summary>Met à jour l'instantané une fois par image, avec une lecture de CurrentScene et ActiveSceneId.</summary>
     public void Update()
     {
         var scene = _recordingStatus.CurrentScene;
@@ -185,10 +176,7 @@ public sealed class ParticipantsViewModel
         RefreshCandidates();
     }
 
-    /// <summary>
-    /// Recharge les candidats de la source courante. Autour et Équipe sont lus ici,
-    /// au clic sur la source ou sur Actualiser, jamais dans Update().
-    /// </summary>
+    /// <summary>Recharge les candidats au clic sur la source ou Actualiser ; Autour et Équipe ne sont jamais lus dans Update.</summary>
     public void RefreshCandidates()
     {
         switch (Source)
@@ -202,10 +190,7 @@ public sealed class ParticipantsViewModel
         }
     }
 
-    /// <summary>
-    /// Réinitialise le choix d'avant-démarrage après un succès : Everyone, liste
-    /// vide, source Ont parlé et caches Autour/Équipe vidés. La recherche est conservée.
-    /// </summary>
+    /// <summary>Après un succès, réinitialise le mode, les participants et les caches en attente ; la recherche est conservée.</summary>
     public void ResetPending()
     {
         _pendingMode = ParticipantMode.Everyone;

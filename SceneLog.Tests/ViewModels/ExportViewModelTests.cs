@@ -7,15 +7,9 @@ using Xunit;
 
 namespace SceneLog.Tests.ViewModels;
 
-/// <summary>
-/// Tests d'ExportViewModel : une scène par instance, rien ne démarre avant Start,
-/// seul le dernier résultat est gardé, Dispose ignore les arrivées tardives,
-/// état calculé (Title, CanExport, CanCopyBlock, FirstUncopiedBlock, message),
-/// aperçu Markdown découpé seulement en Markdown, options conservées via la session.
-/// </summary>
+/// <summary>Tests de l'état de l'export, des générations et des messages.</summary>
 public sealed class ExportViewModelTests
 {
-    // ---------------------------------------------------------------- Montage
 
     private sealed class Fixture
     {
@@ -53,7 +47,6 @@ public sealed class ExportViewModelTests
 
     private readonly Fixture _f = new();
 
-    // ---------------------------------------------------------------- Démarrage
 
     [Fact]
     public void RienNeDemarreAvantStart()
@@ -84,7 +77,6 @@ public sealed class ExportViewModelTests
         vm.Title.Should().Be("Titre préparé", "le titre préparé (alias remplacés) prime");
     }
 
-    // ---------------------------------------------------------------- Périmé
 
     [Fact]
     public async Task ChangementOptionPendantGeneration_SeulDernierResultatGarde()
@@ -97,13 +89,12 @@ public sealed class ExportViewModelTests
         await _f.Prepare.WaitForCallsAsync(2);
         _f.Prepare.Requests[1].Format.Should().Be(ExportFormat.Discord);
 
-        // Le résultat de la SECONDE génération arrive en premier.
         var recent = Fixture.Result(text: "récent");
         _f.Prepare.Complete(1, recent);
         await _f.PumpOneAsync();
         vm.Result.Should().BeSameAs(recent);
 
-        // Le résultat de la première génération arrive en retard : jeté.
+        // Le résultat tardif de la première génération est jeté.
         _f.Prepare.Complete(0, Fixture.Result(text: "périmé"));
         await _f.PumpOneAsync();
         vm.Result.Should().BeSameAs(recent);
@@ -116,7 +107,7 @@ public sealed class ExportViewModelTests
         vm.Start();
         await _f.Prepare.WaitForCallsAsync(1);
 
-        vm.ChangeFormat(ExportFormat.Html); // déjà le format courant
+        vm.ChangeFormat(ExportFormat.Html);
         vm.ChangeStyle(ExportStyle.Narrative);
         vm.SetIncludeHeader(true);
         vm.SetIncludeWorld(false);
@@ -124,7 +115,6 @@ public sealed class ExportViewModelTests
         _f.Prepare.Calls.Should().Be(1, "un choix identique ne relance aucune génération");
     }
 
-    // ---------------------------------------------------------------- Dispose
 
     [Fact]
     public async Task ResultatArriveApresDispose_Ignore()
@@ -156,7 +146,6 @@ public sealed class ExportViewModelTests
         vm.Result.Should().BeNull();
     }
 
-    // ---------------------------------------------------------------- Erreurs
 
     [Fact]
     public async Task SceneSupprimee_MessageErreur()
@@ -210,7 +199,6 @@ public sealed class ExportViewModelTests
         log.Exception.Should().BeSameAs(exception);
     }
 
-    // ---------------------------------------------------------------- Blocs copiés
 
     [Fact]
     public async Task BlocsCopies_EffacesParUnNouveauResultat()
@@ -228,7 +216,6 @@ public sealed class ExportViewModelTests
         vm.FirstUncopiedBlock.Should().Be(1);
         vm.CopiedBlockCount.Should().Be(1);
 
-        // Nouveau résultat (changement de style) : les marques sont effacées.
         vm.ChangeStyle(ExportStyle.Journal);
         await _f.Prepare.WaitForCallsAsync(2);
         _f.Prepare.Complete(1, Fixture.Result(blocks: new[] { "bloc 1", "bloc 2" }));
@@ -239,7 +226,6 @@ public sealed class ExportViewModelTests
         vm.FirstUncopiedBlock.Should().Be(0);
     }
 
-    // ---------------------------------------------------------------- État calculé
 
     [Fact]
     public async Task CanExport_Et_CanCopyBlock_EtatNominal()
@@ -284,7 +270,7 @@ public sealed class ExportViewModelTests
         _f.Prepare.Complete(0, Fixture.Result());
         await _f.PumpOneAsync();
 
-        // Enregistrement lancé (fichier absent) : IsSaving synchrone.
+        // L'enregistrement d'un fichier absent rend IsSaving synchrone.
         _f.Session.OnPathChosen("/exports/scene", "contenu", ".html");
         _f.Session.IsSaving.Should().BeTrue();
         vm.CanExport.Should().BeFalse();
@@ -328,7 +314,6 @@ public sealed class ExportViewModelTests
         vm.CanCopyBlock.Should().BeFalse();
     }
 
-    // ---------------------------------------------------------------- Aperçu Markdown
 
     [Fact]
     public async Task ApercuMarkdown_DecoupeSeulementEnMarkdown()
@@ -355,7 +340,6 @@ public sealed class ExportViewModelTests
         vm.MarkdownPreviewText.Split('\n').Should().HaveCount(200);
     }
 
-    // ---------------------------------------------------------------- Deux scènes
 
     [Fact]
     public async Task DeuxScenesDeSuite_OptionsConservees_BlocsCopiesNon()
@@ -367,14 +351,13 @@ public sealed class ExportViewModelTests
         _f.Prepare.Complete(0, Fixture.Result(blocks: new[] { "a", "b" }));
         await _f.PumpOneAsync();
 
-        vm1.SetIncludeWorld(true); // relance une génération (appel 1)
+        vm1.SetIncludeWorld(true);
         await _f.Prepare.WaitForCallsAsync(2);
         _f.Prepare.Complete(1, Fixture.Result(blocks: new[] { "a", "b" }));
         await _f.PumpOneAsync();
         vm1.MarkBlockCopied(0);
         vm1.Dispose();
 
-        // Nouvelle scène : même session, nouveau view model.
         var vm2 = _f.CreateVm("Seconde");
         vm2.Format.Should().Be(ExportFormat.Discord, "le choix du joueur est conservé");
         vm2.IncludeWorld.Should().BeTrue("les options sont conservées");
@@ -390,7 +373,6 @@ public sealed class ExportViewModelTests
         vm2.Title.Should().Be("Titre préparé");
     }
 
-    // ---------------------------------------------------------------- Messages
 
     [Fact]
     public async Task Generation_EffaceLesMessages()
@@ -401,12 +383,10 @@ public sealed class ExportViewModelTests
         _f.Prepare.Complete(0, Fixture.Result());
         await _f.PumpOneAsync();
 
-        // Un message de succès d'enregistrement existe…
         _f.Session.OnPathChosen("/exports/scene", "contenu", ".html");
         await _f.PumpOneAsync();
         vm.Message.Should().Be("Enregistré : scene.html");
 
-        // … effacé au lancement d'une nouvelle génération.
         vm.ChangeStyle(ExportStyle.Journal);
         vm.Message.Should().BeNull();
 
@@ -430,7 +410,6 @@ public sealed class ExportViewModelTests
         vm.IsMessageError.Should().BeFalse();
     }
 
-    // ---------------------------------------------------------------- Message unique (session)
 
     [Fact]
     public async Task CopierPuisEnregistrer_LeSuccesSAffiche()
@@ -445,7 +424,7 @@ public sealed class ExportViewModelTests
         vm.MarkBlockCopied(0);
         vm.Message.Should().Be(Strings.ExportCopiedMessage);
 
-        // Enregistrer après avoir copié : le message de succès doit remplacer celui de copie.
+        // Le succès d'enregistrement remplace le message de copie.
         _f.Session.OnPathChosen("/exports/scene", "contenu", ".html");
         await _f.PumpOneAsync();
 
@@ -482,7 +461,7 @@ public sealed class ExportViewModelTests
         _f.Prepare.Complete(0, Fixture.Result());
         await _f.PumpOneAsync();
 
-        // Une génération suivante échoue, avec un ancien résultat toujours enregistrable.
+        // Une génération en échec laisse l'ancien résultat enregistrable.
         vm.ChangeStyle(ExportStyle.Journal);
         await _f.Prepare.WaitForCallsAsync(2);
         _f.Prepare.Fail(1, new InvalidOperationException("génération cassée"));
@@ -490,7 +469,7 @@ public sealed class ExportViewModelTests
         vm.Message.Should().Be("génération cassée");
         vm.CanExport.Should().BeTrue("l'ancien résultat reste enregistrable");
 
-        // Enregistrement réussi : le succès doit remplacer l'erreur de génération.
+        // Le succès d'enregistrement remplace l'erreur de génération.
         _f.Session.OnPathChosen("/exports/scene", "contenu", ".html");
         await _f.PumpOneAsync();
 
@@ -507,16 +486,16 @@ public sealed class ExportViewModelTests
         _f.Prepare.Complete(0, Fixture.Result(text: "ancien"));
         await _f.PumpOneAsync();
 
-        // Nouvelle génération en cours…
+        // Nouvelle génération en cours.
         vm.ChangeStyle(ExportStyle.Journal);
         await _f.Prepare.WaitForCallsAsync(2);
 
-        // … pendant laquelle un enregistrement se termine.
+        // Un enregistrement se termine pendant cette génération.
         _f.Session.OnPathChosen("/exports/scene", "contenu", ".html");
         await _f.PumpOneAsync();
         vm.Message.Should().Be("Enregistré : scene.html");
 
-        // L'arrivée du résultat ne doit PAS effacer ce message.
+        // Les résultats qui arrivent ne doivent pas effacer ce message.
         _f.Prepare.Complete(1, Fixture.Result(text: "nouveau"));
         await _f.PumpOneAsync();
 
@@ -531,7 +510,6 @@ public sealed class ExportViewModelTests
         vm.Start();
         await _f.Prepare.WaitForCallsAsync(1);
 
-        // Un message de session existe (enregistrement réussi).
         _f.Session.OnPathChosen("/exports/scene", "contenu", ".html");
         await _f.PumpOneAsync();
         _f.Session.Message.Should().Be("Enregistré : scene.html");

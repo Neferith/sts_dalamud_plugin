@@ -20,7 +20,7 @@ public sealed class SceneWriterTests
         return (new SceneRecorder(clock), clock);
     }
 
-    /// <summary>Writer dont la boucle périodique est neutralisée (intervalle d'1 h) : les tests pilotent via FlushAsync.</summary>
+    /// <summary>Writer sans boucle périodique : les tests pilotent via FlushAsync.</summary>
     private static SceneWriter MakeWriter(
         SceneLog.Domain.Repositories.ISceneRepository repo,
         SceneRecorder recorder,
@@ -76,7 +76,6 @@ public sealed class SceneWriterTests
         var sceneBId = recorder.CurrentScene!.Id;
         recorder.Stop();
 
-        // Reprise de A : une nouvelle entrée A2 s'ajoute après les B dans la file.
         recorder.ResumeInterrupted(sceneA, [entryA1]);
         recorder.Capture(SceneChannel.Say, null, Alice, "A2");
 
@@ -103,7 +102,7 @@ public sealed class SceneWriterTests
         recorder.Capture(SceneChannel.Say, null, new Speaker("Bob", null), "A2");
         var sceneId = recorder.CurrentScene!.Id;
 
-        await writer.FlushAsync(); // sans aucun EnqueueScene explicite
+        await writer.FlushAsync();
 
         var metadata = await repo.LoadSceneAsync(sceneId);
         metadata.Should().NotBeNull();
@@ -142,7 +141,7 @@ public sealed class SceneWriterTests
         recorder.Capture(SceneChannel.Say, null, Alice, "A2");
         var sceneA = recorder.CurrentScene!;
 
-        // Verrou réel : entries.jsonl existe et est ouvert sans partage.
+        // Verrou réel sur entries.jsonl, ouvert sans partage.
         Directory.CreateDirectory(temp.SceneDir(sceneA.Id));
         var entriesPath = Path.Combine(temp.SceneDir(sceneA.Id), "entries.jsonl");
         await File.WriteAllTextAsync(entriesPath, string.Empty);
@@ -151,15 +150,15 @@ public sealed class SceneWriterTests
         await writer.FlushAsync();
 
         writer.LastError.Should().NotBeNull();
-        recorder.PendingCount.Should().Be(2); // rien n'est perdu
+        recorder.PendingCount.Should().Be(2);
 
-        lockStream.Dispose(); // déverrouillage : nouvel essai au cycle suivant
+        lockStream.Dispose();
         await writer.FlushAsync();
 
         recorder.PendingCount.Should().Be(0);
         writer.LastError.Should().BeNull();
         var entries = await repo.LoadEntriesAsync(sceneA.Id);
-        entries.Entries.Select(e => e.Text).Should().Equal("A1", "A2"); // ni perte ni doublon
+        entries.Entries.Select(e => e.Text).Should().Equal("A1", "A2");
     }
 
     [Fact]
@@ -214,19 +213,19 @@ public sealed class SceneWriterTests
         recorder.Start("A", "Lieu", includeRecentBuffer: false);
         recorder.Capture(SceneChannel.Say, null, Alice, "A1");
         writer.EnqueueScene(recorder.CurrentScene!);
-        await writer.FlushAsync(); // scene.json de A existe (Recording)
+        await writer.FlushAsync();
 
         clock.Advance(TimeSpan.FromMinutes(30));
-        recorder.Stop(); // A devient Finished avec EndedAt
+        recorder.Stop();
         writer.EnqueueScene(recorder.CurrentScene!);
         var sceneAId = recorder.CurrentScene!.Id;
         var endedAt = recorder.CurrentScene!.EndedAt;
 
-        // Verrou réel sur scene.json de A : sa mise à jour Finished échoue.
+        // Verrou réel sur scene.json de A : la mise à jour Finished échoue.
         var scenePath = Path.Combine(temp.SceneDir(sceneAId), "scene.json");
         var lockStream = new FileStream(scenePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
 
-        // Pendant ce temps, on démarre B : A ne doit pas être perdu.
+        // Pendant ce verrou, B démarre sans perdre A.
         recorder.Start("B", "Lieu", includeRecentBuffer: false);
         recorder.Capture(SceneChannel.Say, null, Alice, "B1");
         writer.EnqueueScene(recorder.CurrentScene!);
@@ -238,7 +237,7 @@ public sealed class SceneWriterTests
         logger.Errors.Should().ContainSingle().Which.Message.Should().Contain(sceneAId.ToString());
 
         lockStream.Dispose();
-        await writer.FlushAsync(); // nouvel essai
+        await writer.FlushAsync();
 
         writer.LastError.Should().BeNull();
         var reloadedA = await repo.LoadSceneAsync(sceneAId);
@@ -253,8 +252,7 @@ public sealed class SceneWriterTests
         var repo = new FileSceneRepository(temp.Path);
         var (recorder, _) = MakeRecorder();
 
-        // Simule un crash entre l'écriture des entrées et celle de scene.json :
-        // le journal contient 3 lignes, les métadonnées n'en déclarent qu'1.
+        // Crash simulé entre les entrées et scene.json : trois lignes dans le journal, une dans les métadonnées.
         var scene = new Scene { Id = Guid.NewGuid(), Title = "Crash", Status = SceneStatus.Recording, StartedAt = T0, EntryCount = 1 };
         await repo.SaveSceneAsync(scene);
         await repo.AppendEntriesAsync(scene.Id,
@@ -344,10 +342,9 @@ public sealed class SceneWriterTests
         writer.Dispose();
         stopwatch.Stop();
 
-        stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5)); // 3 s max + marge
+        stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5));
     }
 
-    // ---------------------------------------------------------------- Suppression (lot 5.1)
 
     [Fact]
     public async Task Delete_ActiveScene_RefusedInsideWriter()
@@ -360,7 +357,7 @@ public sealed class SceneWriterTests
         recorder.Start("Active", "L", includeRecentBuffer: false);
         var activeId = recorder.CurrentScene!.Id;
 
-        // Appel direct du writer, sans use case : les vérifications sont DANS le writer.
+        // Les vérifications sont dans le writer, même sans use case.
         var act = () => writer.DeleteSceneAsync(activeId);
         var refusal = (await act.Should().ThrowAsync<SceneLog.Domain.UseCases.SceneRefusedException>()).Which;
         refusal.Message.Should().NotContain(activeId.ToString());
@@ -377,7 +374,7 @@ public sealed class SceneWriterTests
         recorder.Start("A", "L", includeRecentBuffer: false);
         recorder.Capture(SceneChannel.Say, null, Alice, "pas encore écrit");
         var id = recorder.CurrentScene!.Id;
-        recorder.Stop(); // entrées toujours en attente (aucun flush)
+        recorder.Stop();
 
         var act = () => writer.DeleteSceneAsync(id);
         var refusal = (await act.Should().ThrowAsync<SceneLog.Domain.UseCases.SceneRefusedException>()).Which;
@@ -389,7 +386,7 @@ public sealed class SceneWriterTests
     {
         using var temp = new TempDirectory();
         var repo = new FileSceneRepository(temp.Path);
-        var (recorder, _) = MakeRecorder(); // idle
+        var (recorder, _) = MakeRecorder();
         using var writer = MakeWriter(repo, recorder);
 
         var id = Guid.NewGuid();
@@ -407,7 +404,7 @@ public sealed class SceneWriterTests
     {
         using var temp = new TempDirectory();
         var repo = new FileSceneRepository(temp.Path);
-        var (recorder, _) = MakeRecorder(); // idle, rien en attente
+        var (recorder, _) = MakeRecorder();
         using var writer = MakeWriter(repo, recorder);
 
         var idA = Guid.NewGuid();
@@ -417,14 +414,13 @@ public sealed class SceneWriterTests
         await repo.SaveSceneAsync(sceneA);
         await repo.SaveSceneAsync(sceneB);
 
-        // Métadonnées en attente pour A et B.
         writer.EnqueueScene(sceneA);
         writer.EnqueueScene(sceneB);
 
         await writer.DeleteSceneAsync(idB);
         await writer.FlushAsync();
 
-        // A : métadonnées écrites. B : dossier supprimé et métadonnées en attente retirées → pas recréé.
+        // Les métadonnées de B sont retirées avec son dossier et ne le recréent pas.
         File.Exists(Path.Combine(temp.SceneDir(idA), "scene.json")).Should().BeTrue();
         Directory.Exists(temp.SceneDir(idB)).Should().BeFalse();
     }

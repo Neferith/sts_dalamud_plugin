@@ -5,10 +5,7 @@ using System;
 
 namespace SceneLog.ViewModels;
 
-/// <summary>
-/// Réglages partagés de la fenêtre principale. Les listes de canaux sont toujours
-/// remplacées plutôt que modifiées en place, car la capture les lit aussi.
-/// </summary>
+/// <summary>Réglages partagés dont les listes de canaux sont remplacées, car la capture les lit aussi.</summary>
 public sealed class SettingsViewModel
 {
     private readonly ISettingsStore _settingsStore;
@@ -27,10 +24,7 @@ public sealed class SettingsViewModel
     public bool IsChannelEnabled(SceneChannel channel)
         => _settingsStore.Settings.GetEnabledChannels().Contains(channel);
 
-    /// <summary>
-    /// Active ou désactive un canal en remplaçant la liste, puis sauvegarde une fois.
-    /// Une valeur inchangée ne fait rien.
-    /// </summary>
+    /// <summary>Remplace la liste des canaux puis sauvegarde une fois ; une valeur inchangée ne fait rien.</summary>
     public void SetChannelEnabled(SceneChannel channel, bool enabled)
     {
         var settings = _settingsStore.Settings;
@@ -44,10 +38,7 @@ public sealed class SettingsViewModel
     /// <summary>Durée courante du tampon, bornée à la lecture.</summary>
     public int BufferMinutes => _settingsStore.Settings.GetClampedBufferMinutes();
 
-    /// <summary>
-    /// Borne la durée de 0 à 60, l'applique à l'enregistreur PUIS la sauvegarde.
-    /// Si l'application échoue, les réglages ne changent pas et rien n'est sauvegardé.
-    /// </summary>
+    /// <summary>Borne la durée de 0 à 60, l'applique à l'enregistreur puis la sauvegarde. Un échec d'application ne change ni ne sauvegarde les réglages.</summary>
     public void SetBufferMinutes(int minutes)
     {
         var clamped = Math.Clamp(minutes, 0, 60);

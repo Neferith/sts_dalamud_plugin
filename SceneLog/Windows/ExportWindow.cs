@@ -11,25 +11,8 @@ using System.Numerics;
 
 namespace SceneLog.Windows;
 
-/// <summary>
-/// Fenêtre d'export d'une scène — VUE au sens de l'architecture : elle dessine
-/// l'état du view model et appelle ses actions. Pas de use case, pas de Task.Run,
-/// pas de règle métier. Elle garde le dialogue de fichiers, le presse-papiers et
-/// l'état purement graphique (cache de hauteurs de l'aperçu HTML).
-///
-/// Une seule instance qui change de scène. À chaque ouverture, un NOUVEAU
-/// <see cref="ExportViewModel"/> est créé par la factory et l'ancien est libéré ;
-/// les choix du joueur et l'enregistrement vivent dans <see cref="ExportSession"/>,
-/// partagée. Fermer la fenêtre ne libère pas le view model : le plugin libère la
-/// fenêtre (donc le view model) à la fermeture du plugin, avant le writer.
-///
-/// Le dialogue Dalamud ne confirme PAS l'écrasement : une bande ambre dans la
-/// fenêtre le fait (via la session), et l'événement OverwriteRequested rouvre la
-/// fenêtre si elle a été fermée pendant le choix du fichier. Changer de scène ou
-/// d'option n'efface pas la demande d'écrasement (elle vit dans la session, avec
-/// son contenu et son chemin). Succès et erreurs affichés ici ; jamais le contenu
-/// dans le log.
-/// </summary>
+/// <summary>Vue d'export qui dessine le view model et conserve le dialogue, le presse-papiers et les caches graphiques.</summary>
+/// <remarks>Chaque ouverture crée un view model ; les choix et demandes d'écrasement sont partagés par ExportSession. Le plugin libère la fenêtre avant le writer et le contenu n'est jamais journalisé.</remarks>
 public sealed class ExportWindow : SceneLogWindow, IDisposable
 {
     private readonly IViewModelFactory _viewModelFactory;
@@ -40,10 +23,7 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
     private ExportViewModel? _viewModel;
 
     /// <summary>Initialise une nouvelle instance de la fenêtre d'export.</summary>
-    /// <remarks>
-    /// Pas de facteur ImGuiHelpers.GlobalScale ici : Window l'applique DÉJÀ à Size et
-    /// SizeConstraints (WindowHost.cs). Le facteur ne sert que pour les tailles dans Draw().
-    /// </remarks>
+    /// <remarks>Window applique déjà ImGuiHelpers.GlobalScale à Size et SizeConstraints ; le facteur ne sert que dans Draw.</remarks>
     public ExportWindow(IViewModelFactory viewModelFactory, ExportSession session, FileDialogManager fileDialogManager)
         : base(Strings.ExportWindowTitle, new Vector2(620, 420), new Vector2(980, 660))
     {
@@ -51,16 +31,11 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
         _session = session;
         _fileDialogManager = fileDialogManager;
 
-        // Une demande d'écrasement rouvre la fenêtre si elle a été fermée pendant
-        // le choix du fichier — sinon la demande est invisible et rien n'est enregistré.
+        // Rouvrir la fenêtre pour rendre la demande d'écrasement visible.
         _session.OverwriteRequested += OnOverwriteRequested;
     }
 
-    /// <summary>
-    /// Ouvre la fenêtre sur une scène : libère l'ancien view model, en crée un
-    /// nouveau par la factory et le démarre. La demande d'écrasement en attente
-    /// n'est PAS effacée : elle vit dans la session, avec son contenu et son chemin.
-    /// </summary>
+    /// <summary>Crée et démarre un nouveau view model sans effacer la demande d'écrasement portée par la session.</summary>
     public void OpenScene(Guid sceneId, string title)
     {
         _viewModel?.Dispose();
@@ -69,11 +44,7 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
         IsOpen = true;
     }
 
-    /// <summary>
-    /// Libère la fenêtre : désabonne la session et libère le view model courant.
-    /// Appelée par le plugin à la fermeture, avant le writer. Fermer la fenêtre
-    /// (IsOpen = false) ne libère RIEN.
-    /// </summary>
+    /// <summary>Désabonne la session et libère le view model. Fermer la fenêtre ne le libère pas ; le plugin appelle Dispose avant le writer.</summary>
     public void Dispose()
     {
         _session.OverwriteRequested -= OnOverwriteRequested;
@@ -93,18 +64,15 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
         var style = ImGui.GetStyle();
         var frameH = ImGui.GetFrameHeight();
 
-        // Titre en haut : titre PRÉPARÉ (alias remplacés) dès qu'il est disponible.
         var title = vm.Title;
         DrawEllipsized(title, ImGui.GetContentRegionAvail().X, UiColors.CellTitleText, title);
 
-        // Réserve du pied (une ligne de boutons) et de la bande d'écrasement.
         var footerH = frameH + style.ItemSpacing.Y;
         var bandH = _session.HasPendingOverwrite ? frameH + 16f * s + style.ItemSpacing.Y : 0f;
         var bodyH = ImGui.GetContentRegionAvail().Y - footerH - bandH;
         if (bodyH < 100f * s)
             bodyH = 100f * s;
 
-        // Panneau de réglages à gauche (250 px, fond #1B1B1E, défilant).
         ImGui.PushStyleColor(ImGuiCol.ChildBg, UiColors.ColumnBackground);
         ImGui.BeginChild("##export_settings", new Vector2(250f * s, bodyH), true,
             ImGuiWindowFlags.AlwaysVerticalScrollbar);
@@ -114,7 +82,6 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
 
         ImGui.SameLine();
 
-        // Résultat à droite.
         ImGui.BeginChild("##export_result", new Vector2(0, bodyH), false);
         DrawResultArea(vm);
         ImGui.EndChild();
@@ -125,7 +92,6 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
         DrawFooter(vm);
     }
 
-    // ---------------------------------------------------------------- Réglages
 
     private void DrawSettings(ExportViewModel vm)
     {
@@ -157,11 +123,10 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
 
         ImGui.Separator();
 
-        // Encadré ambre permanent (confidentialité des alias).
+        // Rappeler en permanence la confidentialité des alias.
         DrawAmberNote(Strings.ExportAliasNote);
     }
 
-    /// <summary>Encadré ambre (fond #3A2C10, texte #FFDF9B) autour d'un texte long.</summary>
     private static void DrawAmberNote(string text)
     {
         var s = ImGuiHelpers.GlobalScale;
@@ -178,16 +143,15 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
         ImGui.TextUnformatted(text);
         ImGui.PopTextWrapPos();
         ImGui.PopStyleColor();
-        // Reserve la hauteur totale de l'encadré.
+        // Réserve la hauteur totale de l'encadré.
         ImGui.SetCursorScreenPos(pos + new Vector2(0f, textSize.Y + 2f * padding));
         ImGui.Dummy(new Vector2(width, 0f));
     }
 
-    // ---------------------------------------------------------------- Résultat
 
     private void DrawResultArea(ExportViewModel vm)
     {
-        // Copie locale : l'état ne doit pas être relu entre le Push et le Pop.
+        // Ne pas relire l'état entre le Push et le Pop.
         var generating = vm.IsGenerating;
         if (generating)
             ImGui.TextUnformatted(Strings.ExportGeneratingLabel);
@@ -201,7 +165,7 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
             return;
         }
 
-        // Pendant une génération, l'ancien aperçu reste visible, grisé.
+        // Pendant une génération, conserver l'ancien aperçu visible en grisé.
         if (generating)
             ImGui.PushStyleVar(ImGuiStyleVar.Alpha, 0.45f);
         try
@@ -220,10 +184,7 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
         }
     }
 
-    /// <summary>
-    /// Aperçu HTML mis en forme : éléments construits dans le use case depuis la
-    /// préparation, rendus par ExportHtmlPreviewView (proche de la page).
-    /// </summary>
+
     private void DrawHtmlPreview(PreparedSceneExport result)
     {
         var preview = result.HtmlPreview;
@@ -236,7 +197,7 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
 
         ImGui.BeginChild("##export_html_preview", Vector2.Zero, false,
             ImGuiWindowFlags.AlwaysVerticalScrollbar);
-        // Largeur mesurée DANS le child (AlwaysVerticalScrollbar : elle ne change pas).
+        // Mesurer dans le child ; la barre verticale permanente stabilise la largeur.
         var width = ImGui.GetContentRegionAvail().X;
         if (width > 0)
             _htmlPreviewView.Draw(preview, width, ImGui.GetWindowHeight());
@@ -250,8 +211,7 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
 
         ImGui.BeginChild("##export_preview", Vector2.Zero, false,
             ImGuiWindowFlags.AlwaysVerticalScrollbar);
-        // Retour à la ligne sur toute la largeur disponible. TextUnformatted :
-        // le texte n'est JAMAIS interprété comme un format ImGui.
+        // TextUnformatted évite toute interprétation du texte comme format ImGui.
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X);
         ImGui.TextUnformatted(vm.MarkdownPreviewText);
         ImGui.PopTextWrapPos();
@@ -283,7 +243,6 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
             var highlight = firstUncopied == index;
             var buttonLabel = copied ? Strings.ExportRecopyButton : Strings.ExportCopyButton;
 
-            // Ligne avec marge intérieure 10 x 8 (fond compris) et 6 px entre les lignes.
             var rowPos = ImGui.GetCursorScreenPos();
             var rowWidth = ImGui.GetContentRegionAvail().X;
             var rowH = ImGui.GetFrameHeight() + 2f * padY;
@@ -292,10 +251,8 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
                 rowPos + new Vector2(rowWidth, rowH),
                 ImGui.GetColorU32(background), 4f * s);
 
-            // Contenu DANS la marge intérieure.
             ImGui.SetCursorScreenPos(rowPos + new Vector2(padX, padY));
 
-            // Index « 3 / 6 » puis début du texte (marques de mise en forme retirées).
             var indexLabel = string.Format(Strings.ExportBlockIndexLabel, index + 1, blocks.Count);
             ImGui.AlignTextToFramePadding();
             ImGui.TextUnformatted(indexLabel);
@@ -305,7 +262,7 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
                 ? ImGui.CalcTextSize(Strings.ExportCopiedLabel).X + style.ItemSpacing.X
                 : 0f;
             var buttonWidth = UiTheme.MeasureButtonsWidth(buttonLabel);
-            var rightWidth = copiedWidth + buttonWidth + padX; // marge droite comprise
+            var rightWidth = copiedWidth + buttonWidth + padX;
             var indexWidth = ImGui.CalcTextSize(indexLabel).X;
             var previewMax = rowWidth - 2f * padX - indexWidth - copiedWidth - buttonWidth
                 - 3f * style.ItemSpacing.X;
@@ -313,7 +270,6 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
             ImGui.TextUnformatted(DisplayText.FitText(preview,
                 previewMax > 20f ? previewMax : 20f, t => ImGui.CalcTextSize(t).X));
 
-            // À droite : marque « Copié » verte puis le bouton.
             UiTheme.AlignRight(rightWidth);
             if (copied)
             {
@@ -335,13 +291,11 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
                 UiTheme.PopMainButton();
             ImGui.EndDisabled();
 
-            // Curseur pour la ligne suivante : sous le fond, plus l'espace de 6 px.
             ImGui.SetCursorScreenPos(rowPos + new Vector2(0f, rowH + gap));
         }
         ImGui.EndChild();
     }
 
-    // ---------------------------------------------------------------- Bande d'écrasement
 
     private void DrawOverwriteBand()
     {
@@ -349,9 +303,7 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
         var path = _session.PendingOverwritePath!;
         var height = ImGui.GetFrameHeight() + 16f * s;
 
-        // Marge intérieure 12 x 8 poussée AVANT le BeginChild (comme le bandeau de
-        // la fenêtre principale) : sans elle, le child hérite de 16 x 12 et son
-        // contenu est trop bas.
+        // Pousser la marge avant BeginChild : sinon le child hérite du padding par défaut et son contenu est trop bas.
         ImGui.PushStyleColor(ImGuiCol.ChildBg, UiColors.InterruptedBackground);
         UiTheme.BeginBox("##export_overwrite", height, border: true);
         ImGui.PopStyleColor();
@@ -365,7 +317,7 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
             t => ImGui.CalcTextSize(t).X));
         ImGui.PopStyleColor();
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip(path); // chemin complet au survol
+            ImGui.SetTooltip(path);
 
         UiTheme.AlignRight(buttonsWidth);
         if (ImGui.Button(Strings.ExportOverwriteCancel))
@@ -376,7 +328,6 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
         UiTheme.EndBox();
     }
 
-    // ---------------------------------------------------------------- Pied de fenêtre
 
     private void DrawFooter(ExportViewModel vm)
     {
@@ -387,7 +338,6 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
             ? UiTheme.MeasureButtonsWidth(saveLabel)
             : UiTheme.MeasureButtonsWidth(Strings.ExportCopyButton, saveLabel);
 
-        // À gauche : compteur Discord puis message (succès ou erreur).
         var leftWidth = ImGui.GetContentRegionAvail().X - rightWidth - ImGui.GetStyle().ItemSpacing.X;
         var drewLeft = false;
         if (isDiscord && result is { DiscordBlocks.Count: > 0 })
@@ -408,9 +358,7 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
             drewLeft = true;
         }
 
-        // À droite : les boutons. SANS élément dessiné à gauche, commencer une
-        // NOUVELLE ligne à droite (AlignRight et son SameLine remonteraient sur
-        // la ligne de la zone de résultat ou de la bande ambre).
+        // Sans élément à gauche, commencer une nouvelle ligne : AlignRight et SameLine remonteraient sur la zone précédente.
         if (drewLeft)
             UiTheme.AlignRight(rightWidth);
         else
@@ -427,8 +375,7 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
             ImGui.EndDisabled();
             ImGui.SameLine();
 
-            // Bouton principal rouge foncé (un seul par écran) : l'enregistrement.
-            // En Discord, le bouton principal est le « Copier » du premier bloc non copié.
+            // Un seul bouton principal par écran : enregistrement, ou copie du premier bloc en Discord.
             UiTheme.PushMainButton();
         }
         ImGui.BeginDisabled(!vm.CanExport);
@@ -439,22 +386,15 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
             UiTheme.PopMainButton();
     }
 
-    // ---------------------------------------------------------------- Enregistrement
 
-    /// <summary>
-    /// Ouvre le dialogue d'enregistrement. Le contenu enregistré est celui AFFICHÉ
-    /// au moment du clic : il est capturé ici et passé à la session, qui le
-    /// conserve même si la scène ou une option change pendant le dialogue.
-    /// </summary>
+    /// <summary>Capture le contenu affiché au clic pour que la session le conserve pendant le dialogue.</summary>
     private void StartSave(ExportViewModel vm, PreparedSceneExport result)
     {
         var content = result.Text;
         var fileName = result.FileName;
         var extension = Path.GetExtension(fileName);
 
-        // Nom COMPLET, extension comprise, comme nom par défaut : avec les filtres
-        // à accolades, le dialogue Dalamud n'ajoute JAMAIS l'extension.
-        // (Un filtre simple « .html » couperait le nom au dernier point.)
+        // Fournir le nom complet, extension comprise : les filtres à accolades empêchent Dalamud de l'ajouter ; un filtre simple couperait au dernier point.
         _fileDialogManager.SaveFileDialog(
             Strings.ExportDialogTitle,
             Filters(vm.Format),
@@ -462,7 +402,6 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
             extension,
             (isOk, path) =>
             {
-                // Annuler le dialogue : aucun message d'erreur.
                 if (!isOk || string.IsNullOrEmpty(path))
                     return;
                 _session.OnPathChosen(path, content, extension);
@@ -477,12 +416,8 @@ public sealed class ExportWindow : SceneLogWindow, IDisposable
         _ => "Texte (*.txt){.txt}",
     };
 
-    // ---------------------------------------------------------------- Texte coupé
 
-    /// <summary>
-    /// Texte coupé par « … » s'il dépasse la largeur (DisplayText.FitText,
-    /// fonction commune avec protection des emojis), complet au survol (tooltip).
-    /// </summary>
+    /// <summary>Coupe le texte avec protection des emojis et affiche le texte complet au survol.</summary>
     private static void DrawEllipsized(string text, float maxWidth, Vector4 color, string tooltip)
     {
         var shown = DisplayText.FitText(text, maxWidth, t => ImGui.CalcTextSize(t).X);

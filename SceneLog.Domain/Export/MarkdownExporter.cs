@@ -3,7 +3,7 @@ using SceneLog.Domain.Models;
 
 namespace SceneLog.Domain.Export;
 
-/// <summary>Exporteur Markdown (lot 7.1). Domain pur : aucune I/O.</summary>
+/// <summary>Exporteur Markdown pur, sans I/O.</summary>
 public sealed class MarkdownExporter : ISceneExporter
 {
     private readonly ExportPreparer _preparer;
@@ -26,7 +26,6 @@ public sealed class MarkdownExporter : ISceneExporter
     {
         var blocks = new List<string>();
 
-        // En-tête déduit de Date (remplie seulement si l'en-tête est demandé).
         if (prepared.Date is not null)
         {
             if (!string.IsNullOrWhiteSpace(prepared.Title))

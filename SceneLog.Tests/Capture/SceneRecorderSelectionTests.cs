@@ -6,11 +6,7 @@ using Xunit;
 
 namespace SceneLog.Tests.Capture;
 
-/// <summary>
-/// Tests du choix des participants (lot 5.3) : filtre en mode Selected, joueur local
-/// toujours enregistré (flag IsLocal posé par le mapper, jamais recomparé ici),
-/// tampon filtré à la promotion, liste « ont parlé hors sélection ».
-/// </summary>
+/// <summary>Tests du filtrage des participants et de leur tampon.</summary>
 public sealed class SceneRecorderSelectionTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 21, 20, 0, 0, TimeSpan.Zero);
@@ -29,7 +25,6 @@ public sealed class SceneRecorderSelectionTests
         => recorder.Start("Scène", "Ul'dah", includeRecentBuffer: false,
             ParticipantMode.Selected, participants);
 
-    // ---------------------------------------------------------------- Filtre en enregistrement
 
     [Fact]
     public void Capture_SelectedMode_OutOfSelection_IsNotRecorded()
@@ -75,7 +70,7 @@ public sealed class SceneRecorderSelectionTests
     public void Capture_SelectedMode_LocalPlayer_IsAlwaysRecorded()
     {
         var (recorder, _) = MakeRecorder();
-        StartSelected(recorder, Alice); // le joueur local n'est PAS dans la sélection
+        StartSelected(recorder, Alice);
 
         recorder.Capture(SceneChannel.Say, null, Local, "message du joueur local", isLocal: true);
 
@@ -88,11 +83,11 @@ public sealed class SceneRecorderSelectionTests
     public void Capture_SelectedMode_MatchesByNameOnly_WhenOneWorldUnknown()
     {
         var (recorder, _) = MakeRecorder();
-        StartSelected(recorder, Alice); // Alice@MondeA
+        StartSelected(recorder, Alice);
 
-        // Même nom, monde inconnu : correspondance par nom seul.
+        // À nom égal, un monde inconnu permet la correspondance par nom seul.
         recorder.Capture(SceneChannel.Say, null, new Speaker("Alice", null), "monde inconnu", isLocal: false);
-        // Même nom, autre monde : pas de correspondance.
+        // À nom égal, un autre monde connu empêche la correspondance.
         recorder.Capture(SceneChannel.Say, null, new Speaker("Alice", "MondeZ"), "autre monde", isLocal: false);
 
         recorder.PeekPending().Should().ContainSingle()
@@ -111,7 +106,6 @@ public sealed class SceneRecorderSelectionTests
         recorder.PendingCount.Should().Be(2);
     }
 
-    // ---------------------------------------------------------------- Modification en cours de scène
 
     [Fact]
     public void UpdateCurrentScene_AddParticipant_RecordsNewMessagesOnly()
@@ -125,7 +119,6 @@ public sealed class SceneRecorderSelectionTests
         recorder.UpdateCurrentScene(s => s.SelectedParticipants.Add(Alice));
         recorder.Capture(SceneChannel.Say, null, Alice, "après l'ajout", isLocal: false);
 
-        // Le passé n'est pas récupéré : seule la nouvelle entrée est en file.
         recorder.PeekPending().Should().ContainSingle()
             .Which.Entry.Text.Should().Be("après l'ajout");
     }
@@ -141,7 +134,6 @@ public sealed class SceneRecorderSelectionTests
         recorder.UpdateCurrentScene(s => s.SelectedParticipants.RemoveAll(p => p.Matches(Bob)));
         recorder.Capture(SceneChannel.Say, null, Bob, "après le retrait", isLocal: false);
 
-        // La ligne déjà écrite est conservée, la nouvelle est filtrée.
         recorder.PeekPending().Should().ContainSingle()
             .Which.Entry.Text.Should().Be("avant le retrait");
     }
@@ -173,7 +165,6 @@ public sealed class SceneRecorderSelectionTests
         recorder.CurrentScene!.SelectedParticipants.Should().ContainSingle().Which.Should().Be(Alice);
     }
 
-    // ---------------------------------------------------------------- Tampon filtré à la promotion
 
     [Fact]
     public void Start_SelectedMode_FiltersBufferAtPromotion()
@@ -189,9 +180,9 @@ public sealed class SceneRecorderSelectionTests
 
         var pending = recorder.PeekPending();
         pending.Select(p => p.Entry.Text).Should().Equal("d'Alice", "du local");
-        pending.Select(p => p.Entry.Id).Should().Equal(1, 2); // Ids continus
+        pending.Select(p => p.Entry.Id).Should().Equal(1, 2);
         recorder.CurrentScene!.EntryCount.Should().Be(2);
-        // StartedAt = première entrée RETENUE.
+        // StartedAt correspond à la première entrée retenue.
         recorder.CurrentScene.StartedAt.Should().Be(T0);
         recorder.BufferedCount.Should().Be(0);
     }
@@ -226,7 +217,6 @@ public sealed class SceneRecorderSelectionTests
         recorder.CurrentScene.SelectedParticipants.Should().BeEmpty();
     }
 
-    // ---------------------------------------------------------------- Ont parlé hors sélection
 
     [Fact]
     public void OutOfSelection_EachPersonOnce_MostRecentFirst()
@@ -252,8 +242,8 @@ public sealed class SceneRecorderSelectionTests
 
         var list = recorder.OutOfSelectionSpeakers;
         list.Should().HaveCount(50);
-        list[0].Name.Should().Be("P55"); // plus récente en premier
-        list[49].Name.Should().Be("P6"); // les 5 plus anciennes sont sorties
+        list[0].Name.Should().Be("P55");
+        list[49].Name.Should().Be("P6");
     }
 
     [Fact]
@@ -320,7 +310,6 @@ public sealed class SceneRecorderSelectionTests
         recorder.OutOfSelectionSpeakers.Should().BeEmpty();
     }
 
-    // ---------------------------------------------------------------- Reprise après crash
 
     [Fact]
     public void ResumeInterrupted_KeepsParticipantSelection_AndFilters()
@@ -360,8 +349,7 @@ public sealed class SceneRecorderSelectionTests
         recorder.Capture(SceneChannel.Say, null, Bob, "b", isLocal: false);
         recorder.OutOfSelectionSpeakers.Should().NotBeEmpty();
 
-        // Stop vide déjà la liste (à l'arrêt) : la reprise part d'une liste vide,
-        // et le nettoyage défensif de ResumeInterrupted garantit la post-condition.
+        // Stop vide la liste et ResumeInterrupted garantit défensivement cette postcondition à la reprise.
         recorder.Stop();
         recorder.ResumeInterrupted(new Scene
         {
@@ -376,7 +364,6 @@ public sealed class SceneRecorderSelectionTests
         recorder.OutOfSelectionSpeakers.Should().BeEmpty();
     }
 
-    // ---------------------------------------------------------------- Ont parlé récemment (tampon, avant démarrage)
 
     [Fact]
     public void RecentBufferSpeakers_Distinct_MostRecentFirst()
@@ -386,7 +373,7 @@ public sealed class SceneRecorderSelectionTests
         recorder.Capture(SceneChannel.Say, null, Bob, "b1", T0.AddMinutes(1), isLocal: false);
         recorder.Capture(SceneChannel.Say, null, Alice, "a2", T0.AddMinutes(2), isLocal: false);
 
-        // Une personne une seule fois, à sa position la plus récente.
+        // Chaque personne n'apparaît qu'une fois, à sa position la plus récente.
         recorder.RecentBufferSpeakers.Select(s => s.Key).Should().Equal("Alice@MondeA", "Bob@MondeB");
     }
 

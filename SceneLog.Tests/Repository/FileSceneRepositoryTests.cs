@@ -32,7 +32,6 @@ public sealed class FileSceneRepositoryTests
     private static SceneEntry MakeEntry(int id, string text = "Bonjour") =>
         new(id, T0.AddMinutes(id), SceneChannel.Say, null, Alice, text);
 
-    // ---------------------------------------------------------------- Métadonnées
 
     [Fact]
     public async Task SaveAndLoadScene_RoundTrip()
@@ -70,7 +69,7 @@ public sealed class FileSceneRepositoryTests
         var id = Guid.NewGuid();
         Directory.CreateDirectory(temp.SceneDir(id));
 
-        // scene.json écrit avant l'ajout d'ExcludedChannels : le champ est absent.
+        // Fichier sans ExcludedChannels : le champ absent est accepté.
         var json = """
         {
           "SchemaVersion": 1,
@@ -122,7 +121,7 @@ public sealed class FileSceneRepositoryTests
         var id = Guid.NewGuid();
         Directory.CreateDirectory(temp.SceneDir(id));
 
-        // scene.json écrit avant l'ajout de ParticipantMode/SelectedParticipants : absents.
+        // Fichier sans ParticipantMode/SelectedParticipants : les champs absents sont acceptés.
         var json = """
         {
           "SchemaVersion": 1,
@@ -173,7 +172,7 @@ public sealed class FileSceneRepositoryTests
         var id = Guid.NewGuid();
         Directory.CreateDirectory(temp.SceneDir(id));
 
-        // scene.json écrit avant l'ajout de StartGamePlace : le champ est absent.
+        // Fichier sans StartGamePlace : le champ absent est accepté.
         var json = """
         {
           "SchemaVersion": 1,
@@ -208,7 +207,6 @@ public sealed class FileSceneRepositoryTests
         var id = Guid.NewGuid();
         Directory.CreateDirectory(temp.SceneDir(id));
 
-        // Journal sans scene.json : message, PlaceChange, message.
         await repo.AppendEntriesAsync(id,
         [
             new SceneEntry(1, T0, SceneChannel.Say, null, Alice, "un"),
@@ -219,10 +217,10 @@ public sealed class FileSceneRepositoryTests
         var loaded = await repo.LoadSceneAsync(id);
 
         loaded.Should().NotBeNull();
-        loaded!.EntryCount.Should().Be(2); // messages seulement
+        loaded!.EntryCount.Should().Be(2);
         loaded.Speakers.Select(s => s.Key).Should().BeEquivalentTo("Alice@MondeA");
         loaded.StartedAt.Should().Be(T0);
-        // Rien n'est écrit à la lecture.
+        // La lecture n'écrit rien.
         File.Exists(System.IO.Path.Combine(temp.SceneDir(id), "scene.json")).Should().BeFalse();
     }
 
@@ -371,7 +369,6 @@ public sealed class FileSceneRepositoryTests
             .Which.Key.Should().Be("Alice@MondeA");
     }
 
-    // ---------------------------------------------------------------- Entrées
 
     [Fact]
     public async Task AppendAndLoadEntries_RoundTrip()
@@ -390,7 +387,7 @@ public sealed class FileSceneRepositoryTests
         var raw = await File.ReadAllTextAsync(System.IO.Path.Combine(temp.SceneDir(id), "entries.jsonl"));
         raw.Should().EndWith("\n");
         raw.Split('\n', StringSplitOptions.RemoveEmptyEntries).Should().HaveCount(3);
-        raw.Should().Contain("\"Say\""); // énumérations en texte
+        raw.Should().Contain("\"Say\"");
     }
 
     [Fact]
@@ -464,7 +461,6 @@ public sealed class FileSceneRepositoryTests
         (await File.ReadAllTextAsync(path)).Should().Be(contentBefore);
     }
 
-    // ---------------------------------------------------------------- Suppression
 
     [Fact]
     public async Task DeleteScene_RemovesOnlyTheSceneDirectory()
@@ -497,7 +493,6 @@ public sealed class FileSceneRepositoryTests
         await act.Should().NotThrowAsync();
     }
 
-    // ---------------------------------------------------------------- Reconstruction depuis le journal
 
     [Fact]
     public async Task LoadScene_WithoutSceneJson_ReconstructsFromJournalWithoutWriting()
@@ -520,7 +515,7 @@ public sealed class FileSceneRepositoryTests
         scene.StartedAt.Should().Be(T0);
         scene.EntryCount.Should().Be(2);
         scene.Speakers.Select(s => s.Key).Should().BeEquivalentTo("Alice@MondeA", "Bob");
-        // Ne rien écrire à la lecture :
+        // La reconstruction ne doit rien écrire.
         File.Exists(Path.Combine(temp.SceneDir(id), "scene.json")).Should().BeFalse();
     }
 
@@ -572,7 +567,6 @@ public sealed class FileSceneRepositoryTests
         library.Unreadable.Should().ContainSingle().Which.Error.Should().NotContain(id.ToString());
     }
 
-    // ---------------------------------------------------------------- Dernière ligne sans \n
 
     [Fact]
     public async Task LoadEntries_ValidLastLineWithoutNewline_IsKept()
@@ -582,7 +576,7 @@ public sealed class FileSceneRepositoryTests
         var id = Guid.NewGuid();
         await repo.AppendEntriesAsync(id, [MakeEntry(1)]);
         var path = Path.Combine(temp.SceneDir(id), "entries.jsonl");
-        // Ajoute une entrée VALIDE sans \n final (crash après écriture complète de la ligne).
+        // Ligne valide sans \n final, comme après un crash suivant son écriture.
         var validLine = System.Text.Json.JsonSerializer.Serialize(MakeEntry(2));
         await File.AppendAllTextAsync(path, validLine);
 
@@ -601,7 +595,7 @@ public sealed class FileSceneRepositoryTests
         await repo.AppendEntriesAsync(id, [MakeEntry(1)]);
         var path = Path.Combine(temp.SceneDir(id), "entries.jsonl");
         var validLine = System.Text.Json.JsonSerializer.Serialize(MakeEntry(2));
-        await File.AppendAllTextAsync(path, validLine); // sans \n final
+        await File.AppendAllTextAsync(path, validLine);
 
         await repo.AppendEntriesAsync(id, [MakeEntry(3)]);
 
@@ -611,7 +605,6 @@ public sealed class FileSceneRepositoryTests
         (await File.ReadAllTextAsync(path)).Should().EndWith("\n");
     }
 
-    // ---------------------------------------------------------------- Validité
 
     [Fact]
     public async Task LoadEntries_EntryWithInvalidIdOrEmptyText_IsCountedAsInvalid()
@@ -654,7 +647,6 @@ public sealed class FileSceneRepositoryTests
         var folderId = Guid.NewGuid();
         var otherId = Guid.NewGuid();
         await repo.SaveSceneAsync(MakeScene(otherId));
-        // Déplace le scene.json dans le dossier d'un autre id.
         Directory.CreateDirectory(temp.SceneDir(folderId));
         File.Move(Path.Combine(temp.SceneDir(otherId), "scene.json"), Path.Combine(temp.SceneDir(folderId), "scene.json"));
 
@@ -697,11 +689,9 @@ public sealed class FileSceneRepositoryTests
 
         library.Scenes.Should().BeEmpty();
         library.Unreadable.Should().ContainSingle().Which.SceneId.Should().Be(scene.Id);
-        // Jamais écrasé :
         (await File.ReadAllTextAsync(Path.Combine(temp.SceneDir(scene.Id), "scene.json"))).Should().Be(rawBefore);
     }
 
-    // ---------------------------------------------------------------- Partage de fichier
 
     [Fact]
     public async Task LoadEntries_DuringConcurrentWrite_Succeeds()
@@ -739,7 +729,6 @@ public sealed class FileSceneRepositoryTests
         result.Entries.Select(e => e.Id).Should().Equal(1, 2);
     }
 
-    // ---------------------------------------------------------------- Lisibilité du JSON
 
     [Fact]
     public async Task SaveScene_and_AppendEntries_KeepAccentsReadable()
@@ -759,7 +748,6 @@ public sealed class FileSceneRepositoryTests
         entriesJson.Should().NotContain("\\u00EB");
     }
 
-    // ---------------------------------------------------------------- Lecture incrémentale par pages (lot 6.1)
 
     [Fact]
     public async Task LoadEntriesPage_FromZero_ReturnsAll_ThenEmptyPageAtSameOffset()
@@ -795,7 +783,7 @@ public sealed class FileSceneRepositoryTests
 
         var page2 = await repo.LoadEntriesPageAsync(id, page1.NextOffset);
 
-        // Ne relit pas tout le fichier : seulement les nouvelles entrées.
+        // Seules les nouvelles entrées sont relues.
         page2.Entries.Select(e => e.Id).Should().Equal(3, 4);
     }
 
@@ -808,17 +796,16 @@ public sealed class FileSceneRepositoryTests
         await repo.AppendEntriesAsync(id, [MakeEntry(1), MakeEntry(2)]);
         var path = Path.Combine(temp.SceneDir(id), "entries.jsonl");
 
-        // Dernière ligne valide SANS \n (crash entre l'écriture et le retour à la ligne).
+        // Dernière ligne valide sans \n, après un crash avant le retour à la ligne.
         var content = await File.ReadAllTextAsync(path);
         await File.WriteAllTextAsync(path, content.TrimEnd('\n'));
 
         var page1 = await repo.LoadEntriesPageAsync(id, 0);
 
-        page1.Entries.Select(e => e.Id).Should().Equal(1, 2); // incluse
-        page1.NextOffset.Should().BeLessThan(new FileInfo(path).Length); // l'offset ne la dépasse pas
+        page1.Entries.Select(e => e.Id).Should().Equal(1, 2);
+        page1.NextOffset.Should().BeLessThan(new FileInfo(path).Length);
 
-        // Après un ajout (qui rétablit le \n), la page suivante RELIT cette ligne :
-        // la fusion déduplique par Id (SceneReading.MergeEntries).
+        // Après un ajout, la page suivante relit cette ligne et la fusion déduplique par Id.
         await repo.AppendEntriesAsync(id, [MakeEntry(3)]);
         var page2 = await repo.LoadEntriesPageAsync(id, page1.NextOffset);
 
@@ -857,7 +844,6 @@ public sealed class FileSceneRepositoryTests
         page.NextOffset.Should().Be(0);
     }
 
-    // ---------------------------------------------------------------- Partage de scene.json (retouches 6.1)
 
     [Fact]
     public async Task LoadSceneAsync_WhileWriterHoldsFileOpen_Succeeds()
@@ -868,8 +854,7 @@ public sealed class FileSceneRepositoryTests
         await repo.SaveSceneAsync(scene);
         var path = Path.Combine(temp.SceneDir(scene.Id), "scene.json");
 
-        // Un writer (remplacement atomique) tient le fichier ouvert EN ÉCRITURE :
-        // la lecture ne doit pas échouer (sinon le partage est trop strict).
+        // Pendant un remplacement atomique, la lecture doit rester possible avec le même partage.
         await using var writer = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileSceneRepository.SceneJsonReadShare);
 
         var loaded = await repo.LoadSceneAsync(scene.Id);
@@ -887,14 +872,12 @@ public sealed class FileSceneRepositoryTests
         await repo.SaveSceneAsync(scene);
         var path = Path.Combine(temp.SceneDir(scene.Id), "scene.json");
 
-        // Un lecteur (la vue lecture) tient scene.json ouvert avec le mode de partage
-        // du repository : le remplacement atomique ne doit PAS être bloqué.
-        // Éprouve le vrai chemin de production (AtomicFile), pas une simulation.
+        // Le remplacement atomique ne doit pas être bloqué par un lecteur utilisant le partage du repository.
         await using var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileSceneRepository.SceneJsonReadShare);
         var content = await File.ReadAllTextAsync(path);
         var newContent = content.Replace("\"Scène\"", "\"Scène remplacée\"");
 
-        await AtomicFile.WriteAllTextAsync(path, newContent); // ne doit pas lever d'exception
+        await AtomicFile.WriteAllTextAsync(path, newContent);
 
         var loaded = await repo.LoadSceneAsync(scene.Id);
         loaded!.Title.Should().Be("Scène remplacée");

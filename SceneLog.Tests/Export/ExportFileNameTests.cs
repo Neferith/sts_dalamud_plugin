@@ -4,7 +4,7 @@ using Xunit;
 
 namespace SceneLog.Tests.Export;
 
-/// <summary>Tests du nom de fichier d'export (lot 7.1) : caractères interdits, noms réservés, titre vide.</summary>
+/// <summary>Tests de sanitisation des noms de fichier d'export.</summary>
 public sealed class ExportFileNameTests
 {
     private static readonly DateTimeOffset StartedAt = new(2026, 12, 21, 20, 43, 0, TimeSpan.Zero);
@@ -20,7 +20,6 @@ public sealed class ExportFileNameTests
     public void Build_DateLocale_AvecFuseauInjecte()
     {
         var tz = TimeZoneInfo.CreateCustomTimeZone("Test", TimeSpan.FromHours(-5), "Test", "Test");
-        // 20:43 UTC → 15:43 en UTC-5, même jour.
         ExportFileName.Build(StartedAt, tz, "Titre", "html")
             .Should().Be("2026-12-21 - Titre.html");
     }
@@ -47,7 +46,7 @@ public sealed class ExportFileNameTests
         ExportFileName.SanitizeTitle("NUL").Should().Be("NUL_");
         ExportFileName.SanitizeTitle("COM1").Should().Be("COM1_");
         ExportFileName.SanitizeTitle("LPT9").Should().Be("LPT9_");
-        ExportFileName.SanitizeTitle("CONS").Should().Be("CONS"); // pas réservé
+        ExportFileName.SanitizeTitle("CONS").Should().Be("CONS");
     }
 
     [Fact]
@@ -103,7 +102,6 @@ public sealed class ExportFileNameTests
         ExportFileName.SanitizeTitle("a  b   c").Should().Be("a b c");
     }
 
-    // ---------------------------------------------------------------- EnsureExtension (lot 7.2 fix)
 
     [Fact]
     public void EnsureExtension_SansExtension_AjouteLesTroisFormats()

@@ -17,10 +17,10 @@ public enum ExportFormat
 
 /// <summary>Résultat d'une préparation d'export.</summary>
 /// <param name="Text">Texte du format demandé (à enregistrer / copier ; aperçu brut pour Markdown).</param>
-/// <param name="FileName">Nom de fichier proposé (titre APRÈS remplacement d'alias).</param>
+/// <param name="FileName">Nom de fichier proposé, avec le titre après remplacement d'alias.</param>
 /// <param name="DiscordBlocks">Blocs Discord (vides hors format Discord).</param>
 /// <param name="HasVisibleLines">Indique au moins une ligne visible (sinon boutons désactivés).</param>
-/// <param name="Title">Titre de la scène APRÈS remplacement d'alias (affiché en haut de la fenêtre).</param>
+/// <param name="Title">Titre de la scène après remplacement d'alias, affiché en haut de la fenêtre.</param>
 /// <param name="HtmlPreview">Aperçu HTML mis en forme (format HTML seulement, null sinon).</param>
 public sealed record PreparedSceneExport(
     string Text,
@@ -33,11 +33,7 @@ public sealed record PreparedSceneExport(
 /// <summary>Prépare l'export d'une scène. Domain pur, testée.</summary>
 public interface IPrepareSceneExportUseCase
 {
-    /// <summary>
-    /// Lit les entrées et les métadonnées (règles partagées via <see cref="ISceneReader"/>),
-    /// nettoie, exporte. Retourne null si la scène n'existe pas (supprimée).
-    /// Aucune modification de la scène.
-    /// </summary>
+    /// <summary>Lit, nettoie et exporte une scène sans la modifier. Retourne null si elle n'existe plus.</summary>
     Task<PreparedSceneExport?> ExecuteAsync(Guid sceneId, ExportFormat format, ExportOptions options);
 }
 
@@ -67,14 +63,13 @@ public sealed class PrepareSceneExportUseCase : IPrepareSceneExportUseCase
     {
         var read = await _reader.ReadAsync(sceneId, offset: 0);
         if (read.Scene is null)
-            return null; // scène supprimée
+            return null;
 
-        // Fusion disque + file, dédupliquée par Id (une entrée écrite entre les
-        // deux lectures ne doit ni disparaître ni doubler).
+        // Fusion disque et file dédupliquée par Id pour ne perdre ni doubler une entrée.
         var entries = SceneReading.MergeEntries(read.Page.Entries, read.Pending);
         var cleaned = SceneCleaner.Clean(read.Scene, entries);
 
-        // UNE seule préparation : titre remplacé (nom de fichier) + texte.
+        // Une seule préparation fournit le titre remplacé et le texte.
         var prepared = _preparer.Prepare(read.Scene, cleaned, options);
         var exporter = format switch
         {
@@ -90,9 +85,7 @@ public sealed class PrepareSceneExportUseCase : IPrepareSceneExportUseCase
             ? _discord.Split(text)
             : (IReadOnlyList<string>)[];
 
-        // Aperçu HTML mis en forme : construit DEPUIS le PreparedExport
-        // (mêmes alias, lignes et en-tête que le fichier). Plus de Markdown généré
-        // pour le format HTML ; l'aperçu Markdown brut est le texte lui-même.
+        // Aperçu HTML construit depuis le même export préparé que le fichier.
         var htmlPreview = format == ExportFormat.Html
             ? ExportPreviewBuilder.Build(prepared)
             : null;

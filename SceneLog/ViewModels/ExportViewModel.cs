@@ -8,17 +8,8 @@ using System.Threading.Tasks;
 
 namespace SceneLog.ViewModels;
 
-/// <summary>
-/// View model de la fenêtre d'export pour UNE scène : recréé à chaque ouverture,
-/// l'ancien est libéré (un résultat en retard arrive dans l'ancien, qui l'ignore).
-/// Porte la génération (en cours, résultat, erreur), les blocs Discord copiés et
-/// l'aperçu Markdown découpé. Les choix du joueur et l'enregistrement vivent dans
-/// <see cref="ExportSession"/>, partagée.
-///
-/// Aucun type Dalamud ni ImGui : testable sans le jeu. L'état n'est modifié que
-/// sur le fil du jeu ; le travail en arrière-plan (Task.Run) revient par
-/// IMainThread, et la vérification de Dispose se fait DANS l'action postée.
-/// </summary>
+/// <summary>View model d'export recréé à chaque ouverture ; les résultats tardifs atteignent une instance libérée qui les ignore.</summary>
+/// <remarks>L'état change sur le fil du jeu et la vérification de Dispose a lieu dans l'action postée. Les choix et l'enregistrement sont portés par ExportSession.</remarks>
 public sealed class ExportViewModel : IDisposable
 {
     private readonly Guid _sceneId;
@@ -32,7 +23,7 @@ public sealed class ExportViewModel : IDisposable
 
     private bool _disposed;
 
-    /// <summary>Initialise le view model. Ne lance RIEN : <see cref="Start"/> le fait.</summary>
+    /// <summary>Initialise le view model sans lancer de génération : <see cref="Start"/> le fait.</summary>
     public ExportViewModel(
         Guid sceneId,
         string title,
@@ -49,8 +40,6 @@ public sealed class ExportViewModel : IDisposable
         _logger = logger;
     }
 
-    // --- Choix du joueur (lus dans la session partagée) ---
-
     /// <summary>Format courant.</summary>
     public ExportFormat Format => _session.Format;
 
@@ -62,8 +51,6 @@ public sealed class ExportViewModel : IDisposable
 
     /// <summary>Monde inclus.</summary>
     public bool IncludeWorld => _session.IncludeWorld;
-
-    // --- Génération ---
 
     /// <summary>Une génération est en cours.</summary>
     public bool IsGenerating { get; private set; }
@@ -77,15 +64,10 @@ public sealed class ExportViewModel : IDisposable
     /// <summary>L'aperçu Markdown est tronqué à 200 lignes.</summary>
     public bool MarkdownPreviewTruncated { get; private set; }
 
-    // --- État calculé (plus dans le dessin) ---
-
     /// <summary>Titre affiché : titre préparé (alias remplacés) dès qu'il est disponible.</summary>
     public string Title => Result?.Title ?? _sceneTitle;
 
-    /// <summary>
-    /// Message à afficher : UN SEUL message, porté par la session — le dernier
-    /// écrit gagne (copie, génération, enregistrement).
-    /// </summary>
+    /// <summary>Message unique porté par la session ; le dernier écrit gagne.</summary>
     public string? Message => _session.Message;
 
     /// <summary>Le message courant est une erreur.</summary>
@@ -112,8 +94,6 @@ public sealed class ExportViewModel : IDisposable
 
     /// <summary>Le bloc d'index donné a été copié.</summary>
     public bool IsBlockCopied(int index) => _copiedBlocks.Contains(index);
-
-    // --- Actions ---
 
     /// <summary>Lance la première génération. À appeler une fois, après la construction.</summary>
     public void Start() => StartGeneration();
@@ -173,13 +153,8 @@ public sealed class ExportViewModel : IDisposable
 
     private void NoticeCopy() => _session.ShowSuccess(Strings.ExportCopiedMessage);
 
-    /// <summary>
-    /// Libère le view model : un résultat ou une erreur qui arrive ensuite est
-    /// ignoré — la vérification se fait sur le fil du jeu, dans l'action postée.
-    /// </summary>
+    /// <summary>Ignore les résultats et erreurs ultérieurs, vérifiés sur le fil du jeu dans l'action postée.</summary>
     public void Dispose() => _disposed = true;
-
-    // --- Génération ---
 
     private void StartGeneration()
     {
@@ -190,7 +165,6 @@ public sealed class ExportViewModel : IDisposable
         var format = _session.Format;
         var options = new ExportOptions(_session.Style, _session.IncludeHeader, _session.IncludeWorld);
 
-        // Efface le message unique de la session au lancement.
         IsGenerating = true;
         _session.ClearMessage();
 
@@ -203,7 +177,7 @@ public sealed class ExportViewModel : IDisposable
             }
             catch (Exception ex)
             {
-                // Jamais le contenu dans le log ; seul l'identifiant technique est ajouté.
+                // Ne jamais journaliser le contenu ; seul l'identifiant technique est ajouté.
                 var sceneSuffix = SceneException.GetSceneId(ex) is { } sceneId
                     ? $" (scène {sceneId})"
                     : string.Empty;
@@ -215,7 +189,7 @@ public sealed class ExportViewModel : IDisposable
 
     private void ApplyResult(int version, PreparedSceneExport? result)
     {
-        // Sur le fil du jeu : ignoré si libéré entre-temps, ou si périmé.
+        // Sur le fil du jeu, ignorer une instance libérée ou un résultat périmé.
         if (_disposed)
             return;
         if (!_latest.TryApply(version, result))
@@ -223,7 +197,7 @@ public sealed class ExportViewModel : IDisposable
 
         IsGenerating = false;
         Result = result;
-        _copiedBlocks.Clear(); // le texte a changé : marques effacées
+        _copiedBlocks.Clear(); // Le texte a changé : effacer les marques.
 
         if (result is null)
         {
@@ -231,11 +205,9 @@ public sealed class ExportViewModel : IDisposable
             return;
         }
 
-        // Un résultat réussi n'efface PAS le message : un enregistrement a pu se
-        // terminer entre-temps, son succès doit rester affiché.
+        // Conserver le succès d'un enregistrement terminé pendant la génération.
 
-        // Aperçu Markdown découpé UNE fois, au changement de résultat — seulement
-        // pour le format Markdown (HTML a ses éléments, Discord ses blocs).
+        // Découper l'aperçu Markdown au changement de résultat, pas à chaque image.
         if (_session.Format == ExportFormat.Markdown)
         {
             var (lines, truncated) = ExportWindowModel.PreviewLines(result.Text);

@@ -7,9 +7,8 @@ namespace SceneLog.Domain.UseCases;
 public interface IDeleteSceneUseCase
 {
     /// <summary>
-    /// Refuse la scène active et une scène avec des entrées en attente, puis délègue
-    /// au writer, qui **revérifie dans son sémaphore** avant de supprimer (métadonnées
-    /// en attente retirées, dossier supprimé via le repository).
+    /// Refuse la scène active ou avec des entrées en attente, puis délègue au writer.
+    /// Celui-ci revérifie dans son sémaphore avant de retirer les métadonnées et supprimer le dossier.
     /// </summary>
     /// <param name="sceneId">Identifiant de la scène à supprimer.</param>
     Task ExecuteAsync(Guid sceneId);

@@ -61,8 +61,7 @@ public sealed class SceneCleanerTests
             Entry(2, "(2/2) fin", Alice),
         ]);
 
-        // La ligne « Show » garde son texte brut mais participe au recollage avec la suivante
-        // si un indice existe ; ici « (( début » ne fournit aucun indice → pas de recollage.
+        // Une ligne « Show » participe au recollage si un indice existe, tout en gardant son texte brut.
         result.Lines.Should().HaveCount(2);
         result.Lines[0].Text.Should().Be("(( début");
     }
@@ -111,7 +110,6 @@ public sealed class SceneCleanerTests
         result.Hidden.Should().BeEmpty();
     }
 
-    // ---------------------------------------------------------------- Canaux exclus
 
     [Fact]
     public void ExcludedChannel_MasksWithReason()
@@ -142,7 +140,6 @@ public sealed class SceneCleanerTests
         result.Lines.Should().ContainSingle().Which.Text.Should().Be("Team speak");
     }
 
-    // ---------------------------------------------------------------- DisplayName
 
     [Fact]
     public void DisplayName_AliasWinsOverName()
@@ -171,7 +168,6 @@ public sealed class SceneCleanerTests
         result.Lines.Should().ContainSingle().Which.DisplayName.Should().BeEmpty();
     }
 
-    // ---------------------------------------------------------------- Ordre et invariant
 
     [Fact]
     public void Lines_OrderedByFirstPartId_AndHiddenById()
@@ -190,7 +186,7 @@ public sealed class SceneCleanerTests
         ]);
 
         result.Lines.Select(l => l.SourceIds[0]).Should().Equal(1, 5);
-        result.Lines[0].SourceIds.Should().Equal(1, 3); // recollés
+        result.Lines[0].SourceIds.Should().Equal(1, 3);
         result.Hidden.Select(h => h.Id).Should().Equal(2, 4);
     }
 
@@ -221,12 +217,11 @@ public sealed class SceneCleanerTests
         var hiddenIds = result.Hidden.Select(h => h.Id).ToList();
         var allIds = lineIds.Concat(hiddenIds).OrderBy(i => i).ToList();
 
-        allIds.Should().Equal(1, 2, 3, 4, 5, 6, 7, 8, 9); // chacune exactement une fois
+        allIds.Should().Equal(1, 2, 3, 4, 5, 6, 7, 8, 9);
         lineIds.Should().OnlyHaveUniqueItems();
         hiddenIds.Should().OnlyHaveUniqueItems();
     }
 
-    // ---------------------------------------------------------------- Pureté
 
     [Fact]
     public void Clean_IsPure_SameInputSameResult_AndDoesNotMutate()
@@ -246,12 +241,11 @@ public sealed class SceneCleanerTests
         var second = SceneCleaner.Clean(scene, entries);
 
         second.Should().BeEquivalentTo(first);
-        entries.Select(e => e.Text).Should().Equal(originalTexts); // entrées non modifiées
+        entries.Select(e => e.Text).Should().Equal(originalTexts);
         scene.EntryCount.Should().Be(originalCount);
         scene.Aliases.Should().ContainSingle();
     }
 
-    // ---------------------------------------------------------------- Performance
 
     [Fact]
     public void Clean_With5000EntriesFilledWithOpeningParentheses_StaysFast()
@@ -264,8 +258,7 @@ public sealed class SceneCleanerTests
         var result = SceneCleaner.Clean(new Scene(), entries);
         stopwatch.Stop();
 
-        // Toutes les entrées sont traitées exactement une fois, même dans ce cas pathologique
-        // (500 « (( » sans fermeture ⇒ texte retiré dès la première ouverture).
+        // Cas pathologique : 500 « (( » sans fermeture, traités une seule fois chacun.
         var processed = result.Lines.Sum(l => l.SourceIds.Count) + result.Hidden.Count;
         processed.Should().Be(5000);
         stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5),

@@ -8,8 +8,8 @@ namespace SceneLog.Domain.Repositories;
 public sealed record UnreadableScene(Guid SceneId, string Error);
 
 /// <summary>
-/// Résultat de la liste des scènes : les scènes valides, et les dossiers
-/// illisibles qui doivent être signalés sans bloquer les autres.
+/// Résultat de la liste des scènes : scènes valides et dossiers illisibles à signaler
+/// sans bloquer les autres.
 /// </summary>
 /// <param name="Scenes">Scènes lisibles, de la plus récente à la plus ancienne.</param>
 /// <param name="Unreadable">Dossiers dont le scene.json est illisible.</param>

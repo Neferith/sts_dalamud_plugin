@@ -6,13 +6,8 @@ using System.Numerics;
 
 namespace SceneLog.Players;
 
-/// <summary>
-/// Lecteur Dalamud des joueurs autour et des membres de l'équipe. À appeler SUR LE FIL
-/// DU JEU, au clic seulement (ouverture de la liste, bouton Actualiser) — jamais à
-/// chaque image. Copie noms, mondes et distances dans des <see cref="PlayerCandidate"/>
-/// purs : aucune référence aux objets du jeu n'est conservée. Joueurs uniquement
-/// (IPlayerCharacter exclut PNJ, montures et familiaris), jamais soi-même.
-/// </summary>
+/// <summary>Lit les joueurs autour et l'équipe au clic, sur le fil du jeu, dans des candidats sans référence aux objets du jeu.</summary>
+/// <remarks>Seuls les IPlayerCharacter sont retenus, jamais le joueur local.</remarks>
 public sealed class GamePlayerReader
 {
     private readonly IObjectTable _objectTable;
@@ -27,10 +22,7 @@ public sealed class GamePlayerReader
         _log = log;
     }
 
-    /// <summary>
-    /// Joueurs autour du joueur local, avec leur monde d'origine et leur distance.
-    /// Vide si introuvable, jamais d'exception.
-    /// </summary>
+    /// <summary>Joueurs autour avec monde et distance, ou une liste vide si leur lecture échoue.</summary>
     public IReadOnlyList<PlayerCandidate> ReadNearbyPlayers()
     {
         try
@@ -68,10 +60,7 @@ public sealed class GamePlayerReader
         }
     }
 
-    /// <summary>
-    /// Membres de l'équipe (ou de l'alliance), avec leur monde. Vide si introuvable,
-    /// jamais d'exception.
-    /// </summary>
+    /// <summary>Membres de l'équipe ou de l'alliance avec leur monde, ou une liste vide en cas d'échec.</summary>
     public IReadOnlyList<PlayerCandidate> ReadPartyMembers()
     {
         try

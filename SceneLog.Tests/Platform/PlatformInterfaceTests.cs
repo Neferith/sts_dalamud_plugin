@@ -5,12 +5,7 @@ using Xunit;
 
 namespace SceneLog.Tests.Platform;
 
-/// <summary>
-/// Les interfaces de SceneLog.Platform ne doivent exposer AUCUN type Dalamud :
-/// un view model qui en dépend se teste sans le jeu. Test par réflexion sur
-/// toutes les interfaces du namespace (méthodes, propriétés, événements,
-/// y compris arguments génériques et tableaux).
-/// </summary>
+/// <summary>Vérifie que les interfaces Platform n'exposent aucun type Dalamud.</summary>
 public sealed class PlatformInterfaceTests
 {
     private static readonly Type[] Interfaces = LoadPlatformInterfaces();
@@ -25,10 +20,8 @@ public sealed class PlatformInterfaceTests
         }
         catch (ReflectionTypeLoadException ex)
         {
-            // Dalamud n'est pas chargeable dans le contexte de test : certains types
-            // de l'assembly échouent au chargement. Les interfaces de Platform ne
-            // dépendant d'AUCUN type Dalamud, elles restent chargeables — c'est
-            // précisément ce que ce test vérifie.
+            // Dans le contexte de test, les types dépendant de Dalamud peuvent ne pas se charger.
+            // Ces interfaces doivent rester chargeables parce qu'elles en sont indépendantes.
             return ex.Types
                 .Where(t => t is not null && t.IsInterface && t.Namespace == "SceneLog.Platform")
                 .Cast<Type>()
@@ -39,8 +32,7 @@ public sealed class PlatformInterfaceTests
     [Fact]
     public void LesInterfacesAttenduesExistent()
     {
-        // Garde-fou : si le namespace était vide ou renommé, le test ne doit pas
-        // passer silencieusement.
+        // Garde-fou : un namespace vide ou renommé ne doit pas faire passer le test silencieusement.
         Interfaces.Select(t => t.Name).Should().Contain(
             new[] { "IMainThread", "ISceneLogLogger", "IGameContext" });
     }
@@ -71,7 +63,6 @@ public sealed class PlatformInterfaceTests
         }
     }
 
-    /// <summary>Type lui-même puis, récursivement, ses arguments génériques et son élément (tableaux).</summary>
     private static IEnumerable<Type> WithGenericArguments(Type type)
     {
         yield return type;

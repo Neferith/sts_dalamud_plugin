@@ -4,35 +4,24 @@ using System.Numerics;
 
 namespace SceneLog.Windows;
 
-/// <summary>
-/// Couleurs des personnes dans la fenêtre de lecture (lot 8.3) : huit couleurs
-/// distinctes, lisibles sur le fond #131315 (contraste WCAG d'au moins 4,5 — vérifié
-/// par les tests). Attribution selon la POSITION dans <see cref="Scene.Speakers"/>
-/// (par <see cref="Speaker.Key"/>) : masquer quelqu'un ou filtrer un canal ne change
-/// pas les couleurs des autres ; au-delà de 8 personnes, la palette cycle. Même
-/// couleur dans la liste des lignes et dans le panneau d'options. Logique pure.
-/// </summary>
+/// <summary>Palette de huit couleurs offrant un contraste WCAG d'au moins 4,5 sur #131315, attribuée selon la position stable dans Scene.Speakers.</summary>
+/// <remarks>Masquer une personne ou filtrer un canal ne change pas les autres couleurs ; la palette cycle au-delà de huit personnes.</remarks>
 public static class SpeakerColors
 {
     /// <summary>Les huit couleurs de la palette (contrastées sur #131315).</summary>
     public static readonly Vector4[] Palette =
     [
-        UiColors.FromHex(0xF44747), // rouge
-        UiColors.FromHex(0xCE9178), // orange
-        UiColors.FromHex(0xDCDCAA), // jaune
-        UiColors.FromHex(0x6A9955), // vert
-        UiColors.FromHex(0x4EC9B0), // turquoise
-        UiColors.FromHex(0x9CDCFE), // bleu clair
-        UiColors.FromHex(0xC586C0), // violet
-        UiColors.FromHex(0xE8A0BF), // rose
+        UiColors.FromHex(0xF44747),
+        UiColors.FromHex(0xCE9178),
+        UiColors.FromHex(0xDCDCAA),
+        UiColors.FromHex(0x6A9955),
+        UiColors.FromHex(0x4EC9B0),
+        UiColors.FromHex(0x9CDCFE),
+        UiColors.FromHex(0xC586C0),
+        UiColors.FromHex(0xE8A0BF),
     ];
 
-    /// <summary>
-    /// Couleur d'une personne : position dans Scene.Speakers modulo 8. Locuteur null :
-    /// pas de couleur de personne (<see cref="UiColors.LabelText"/>). Personnage absent
-    /// de Scene.Speakers (défensif) : repli stable dérivé de sa clé (FNV-1a sur les
-    /// caractères — GetHashCode changerait à chaque lancement).
-    /// </summary>
+    /// <summary>Couleur selon la position modulo huit, ou LabelText si le locuteur est null. Une clé absente utilise un repli FNV-1a stable, contrairement à GetHashCode.</summary>
     public static Vector4 For(Scene scene, Speaker? speaker)
     {
         if (speaker is null)

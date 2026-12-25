@@ -6,10 +6,7 @@ using Xunit;
 
 namespace SceneLog.Tests.Export;
 
-/// <summary>
-/// Tests de la préparation partagée des exports (lot 7.1) : en-tête depuis les lignes
-/// VISIBLES, séparateurs de lieu, locuteur null, lignes « Vous… », style Journal.
-/// </summary>
+/// <summary>Tests de la préparation partagée des exports.</summary>
 public sealed class ExportPreparerTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 21, 20, 43, 0, TimeSpan.Zero);
@@ -54,7 +51,7 @@ public sealed class ExportPreparerTests
     public void EnTete_ParticipantsDesdeLignesVisibles_PasLesPersonnesMasquees()
     {
         var scene = Scene();
-        scene.ExcludedSpeakers.Add(Bram.Key); // Bram masqué à la lecture
+        scene.ExcludedSpeakers.Add(Bram.Key);
         var entries = new[] { E(1, "Bonjour.", Aria), E(2, "Salut.", Bram) };
 
         var prepared = Prepare(scene, entries);
@@ -78,7 +75,7 @@ public sealed class ExportPreparerTests
     public void EnTete_DateLocale_AvecFuseauInjecte()
     {
         var tz = TimeZoneInfo.CreateCustomTimeZone("Test", TimeSpan.FromHours(2), "Test", "Test");
-        var scene = Scene(); // StartedAt = 20:43 UTC → 22:43 en UTC+2
+        var scene = Scene();
 
         var prepared = Prepare(scene, [E(1, "Bonjour.", Aria)], tz: tz);
 
@@ -141,8 +138,7 @@ public sealed class ExportPreparerTests
     [Fact]
     public void VousEmote_TestFaiteSurLeTexteOrigine_AvantAlias()
     {
-        // Le texte contient le VRAI nom : pas de préfixe, même si après remplacement
-        // par l'alias le nom n'y apparaît plus sous sa forme originale.
+        // Le préfixe repose sur le vrai nom présent dans le texte, même si l'alias le remplace ensuite.
         var scene = Scene();
         scene.Aliases[Aria.Key] = "Aria";
         var entries = new[] { E(1, "Aria Volte vous caresse.", Aria, SceneChannel.StandardEmote) };
@@ -188,8 +184,8 @@ public sealed class ExportPreparerTests
             new ExportOptions(ExportStyle.Journal, IncludeHeader: true, IncludeWorld: false));
 
         prepared.Lines[0].Time.Should().Be("20:44");
-        prepared.Lines[0].ChannelLabel.Should().BeNull(); // Say
-        prepared.Lines[1].ChannelLabel.Should().BeNull(); // Emote
+        prepared.Lines[0].ChannelLabel.Should().BeNull();
+        prepared.Lines[1].ChannelLabel.Should().BeNull();
         prepared.Lines[2].ChannelLabel.Should().Be("Équipe");
     }
 
@@ -269,8 +265,7 @@ public sealed class ExportPreparerTests
     [Fact]
     public void VousEmote_AliasContenantLeNomDunAutre_PasDeDoubleRemplacement()
     {
-        // L'alias d'Aria est « Bram Keld », nom réel d'une autre personne (alias « Bram »).
-        // Le préfixe est ajouté APRÈS le remplacement : il ne doit pas être re-traité.
+        // Le préfixe est ajouté après le remplacement des alias pour ne pas être retraité.
         var scene = Scene();
         scene.Aliases[Aria.Key] = "Bram Keld";
         scene.Aliases[Bram.Key] = "Bram";

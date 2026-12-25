@@ -9,10 +9,7 @@ using System.Linq;
 
 namespace SceneLog.Windows;
 
-/// <summary>
-/// Menu du clic droit et popup de renommage d'une ligne. Garde les Ids et le
-/// locuteur du clic ainsi que tout l'état graphique des popups.
-/// </summary>
+/// <summary>Menu contextuel et popup de renommage d'une ligne, avec état graphique et identité du clic conservés.</summary>
 internal sealed class SceneRowMenu
 {
     private const string RenamePopupId = "##rename_alias";
@@ -45,10 +42,7 @@ internal sealed class SceneRowMenu
         _vm = vm;
     }
 
-    /// <summary>
-    /// Capture le menu contextuel d'une ligne. Garde les Ids et le locuteur DU CLIC.
-    /// N'ouvre pas la popup ici : un drapeau est posé pour l'ouvrir au niveau de la fenêtre.
-    /// </summary>
+    /// <summary>Capture les Ids et le locuteur du clic, puis diffère l'ouverture de la popup au niveau de la fenêtre.</summary>
     public void Open(SceneDisplayRow row)
     {
         var vm = _vm;
@@ -72,10 +66,7 @@ internal sealed class SceneRowMenu
     /// <summary>Indique si le menu ouvert concerne la ligne à surligner.</summary>
     public bool IsOpenOn(int positionId) => _menuOpen && _menuPositionId == positionId;
 
-    /// <summary>
-    /// Ouvre le menu demandé, dessine le menu puis la popup de renommage.
-    /// À appeler au niveau de la fenêtre, hors de tout BeginChild.
-    /// </summary>
+    /// <summary>Ouvre le menu puis dessine la popup de renommage au niveau de la fenêtre, hors de tout BeginChild.</summary>
     public void Draw()
     {
         var vm = _vm;
@@ -122,7 +113,7 @@ internal sealed class SceneRowMenu
 
                 if (ImGui.MenuItem(string.Format(Strings.MenuAliasPersonFormat, _menuDisplayName), false, !busy))
                 {
-                    // OpenPopup sera appelé après EndPopup, au même niveau que BeginPopupModal.
+                    // Ouvrir la popup après EndPopup, au même niveau que BeginPopupModal.
                     _renameRequested = true;
                     _renameSpeakerKey = speakerKey;
                     _renameDisplayName = _menuDisplayName;

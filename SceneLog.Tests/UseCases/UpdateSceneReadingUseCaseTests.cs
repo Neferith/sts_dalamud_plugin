@@ -11,11 +11,7 @@ using Xunit;
 
 namespace SceneLog.Tests.UseCases;
 
-/// <summary>
-/// Tests de UpdateSceneReadingUseCase (lot 6.2) : chemin scène active (mémoire + file),
-/// chemin autre scène (flush, disque, revérifications, file, flush), courses,
-/// sérialisation des modifications, entries.jsonl jamais modifié.
-/// </summary>
+/// <summary>Tests des modifications de lecture, y compris les accès concurrents.</summary>
 public sealed class UpdateSceneReadingUseCaseTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 22, 20, 0, 0, TimeSpan.Zero);
@@ -33,7 +29,6 @@ public sealed class UpdateSceneReadingUseCaseTests
         Speakers = [Alice, Bob],
     };
 
-    // ---------------------------------------------------------------- Scène active
 
     [Fact]
     public async Task ExecuteAsync_ActiveScene_UpdatesMemoryThenEnqueues_WithoutDiskRead()
@@ -49,12 +44,11 @@ public sealed class UpdateSceneReadingUseCaseTests
             s => SceneReadingModifiers.SetOverride(s, [1], EntryOverride.Hide));
 
         updated.Overrides.Should().ContainKey(1);
-        recorder.CurrentScene!.Overrides.Should().ContainKey(1); // mémoire à jour
-        writeQueue.Events.Should().Equal("Enqueue"); // pas de flush dans ce chemin
-        repo.Calls.Should().NotContain(c => c.StartsWith("LoadScene")); // pas de lecture disque
+        recorder.CurrentScene!.Overrides.Should().ContainKey(1);
+        writeQueue.Events.Should().Equal("Enqueue");
+        repo.Calls.Should().NotContain(c => c.StartsWith("LoadScene"));
     }
 
-    // ---------------------------------------------------------------- Autre scène (disque)
 
     [Fact]
     public async Task ExecuteAsync_FinishedScene_UsesDiskPath_FlushLoadEnqueueFlush()
@@ -72,7 +66,7 @@ public sealed class UpdateSceneReadingUseCaseTests
 
         trace.Should().Equal("Flush", $"LoadScene:{id}", "Enqueue", "Flush");
         updated.Aliases["Bob@MondeB"].Should().Be("Bobby");
-        // Jamais d'écriture directe par le repository.
+        // Aucune écriture directe par le repository.
         repo.Calls.Should().NotContain(c => c.StartsWith("Save:"));
     }
 
@@ -82,7 +76,7 @@ public sealed class UpdateSceneReadingUseCaseTests
         var repo = new RecordingSceneRepository();
         var writeQueue = new FakeSceneWriteQueue();
         var recorder = MakeRecorder();
-        var id = Guid.NewGuid(); // absent du repository
+        var id = Guid.NewGuid();
         var useCase = new UpdateSceneReadingUseCase(repo, writeQueue, recorder);
 
         var act = () => useCase.ExecuteAsync(id, s => SceneReadingModifiers.SetOverride(s, [1], EntryOverride.Hide));
@@ -94,14 +88,13 @@ public sealed class UpdateSceneReadingUseCaseTests
     [Fact]
     public async Task ExecuteAsync_SceneWithPendingEntries_ThrowsRefused()
     {
-        // Évite l'écrasement par la copie fraîche que le writer dépose après une écriture
-        // d'entrées de cette scène.
+        // Évite l'écrasement par la copie fraîche déposée par le writer après ses écritures.
         var recorder = MakeRecorder();
         var writeQueue = new FakeSceneWriteQueue();
         var repo = new RecordingSceneRepository();
         recorder.Start("Scène", "Ul'dah", includeRecentBuffer: false);
         recorder.Capture(SceneChannel.Say, null, Alice, "en file", isLocal: false);
-        recorder.Stop(); // entrées toujours en file, scène plus active
+        recorder.Stop();
         var sceneId = recorder.CurrentScene!.Id;
         repo.Scenes[sceneId] = MakeScene(sceneId, SceneStatus.Finished);
         var useCase = new UpdateSceneReadingUseCase(repo, writeQueue, recorder);
@@ -120,7 +113,6 @@ public sealed class UpdateSceneReadingUseCaseTests
         using var writer = new SceneWriter(repo, recorder, new FakeSceneLogLogger(), TimeSpan.FromHours(1));
         var useCase = new UpdateSceneReadingUseCase(repo, writer, recorder);
 
-        // Scène démarrée puis arrêtée (« tout juste arrêtée »), avec une entrée.
         recorder.Start("Scène", "Ul'dah", includeRecentBuffer: false);
         recorder.Capture(SceneChannel.Say, null, Alice, "un", isLocal: false);
         recorder.Stop();
@@ -131,16 +123,14 @@ public sealed class UpdateSceneReadingUseCaseTests
 
         await useCase.ExecuteAsync(sceneId, s => SceneReadingModifiers.SetOverride(s, [1], EntryOverride.Hide));
 
-        // Relecture : la modification est persistée.
         var reloaded = await repo.LoadSceneAsync(sceneId);
         reloaded.Should().NotBeNull();
         reloaded!.Overrides.Should().ContainKey(1);
-        // entries.jsonl n'est JAMAIS modifié : identique à l'octet près.
+        // entries.jsonl reste identique à l'octet près.
         var bytesAfter = await File.ReadAllBytesAsync(entriesPath);
         bytesAfter.Should().Equal(bytesBefore);
     }
 
-    // ---------------------------------------------------------------- Sérialisation
 
     [Fact]
     public async Task ExecuteAsync_TwoSimultaneousModifications_BothConserved()
@@ -152,8 +142,7 @@ public sealed class UpdateSceneReadingUseCaseTests
         using var writer = new SceneWriter(repo, recorder, new FakeSceneLogLogger(), TimeSpan.FromHours(1));
         var useCase = new UpdateSceneReadingUseCase(repo, writer, recorder);
 
-        // Deux clics rapides : sans sérialisation, les deux lectures liraient le même
-        // état et la dernière écriture écraserait la première modification.
+        // Sans sérialisation, deux clics rapides liraient le même état et perdraient une modification.
         var t1 = useCase.ExecuteAsync(id, s => SceneReadingModifiers.SetOverride(s, [1], EntryOverride.Hide));
         var t2 = useCase.ExecuteAsync(id, s => SceneReadingModifiers.SetOverride(s, [2], EntryOverride.Hide));
         await Task.WhenAll(t1, t2);
@@ -163,10 +152,7 @@ public sealed class UpdateSceneReadingUseCaseTests
         final.Overrides.Should().ContainKey(2);
     }
 
-    /// <summary>
-    /// Repository factice à copie profonde (aller-retour JSON) et lecture lente :
-    /// éprouve la sérialisation des modifications lecture-modification-écriture.
-    /// </summary>
+    /// <summary>Repository factice à copie profonde et lecture lente, pour éprouver la sérialisation.</summary>
     private sealed class SlowCopyRepository : ISceneRepository
     {
         private Scene _scene;

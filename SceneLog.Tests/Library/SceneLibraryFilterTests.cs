@@ -30,7 +30,6 @@ public sealed class SceneLibraryFilterTests
         TimeZoneInfo? timeZone = null)
         => SceneLibraryFilter.Apply(scenes, query, preset, timeProvider ?? new FakeTimeProvider(T0), timeZone ?? Utc);
 
-    // ---------------------------------------------------------------- Normalisation
 
     [Fact]
     public void Normalize_NullOrEmpty_ReturnsEmpty()
@@ -45,7 +44,6 @@ public sealed class SceneLibraryFilterTests
         SceneLibraryFilter.Normalize("Éléonore ÀÇÖ").Should().Be("eleonore aco");
     }
 
-    // ---------------------------------------------------------------- Recherche
 
     [Fact]
     public void Matches_EmptyOrNullQuery_MatchesEverything()
@@ -99,7 +97,6 @@ public sealed class SceneLibraryFilterTests
         SceneLibraryFilter.Matches(scene, "zzz").Should().BeFalse();
     }
 
-    // ---------------------------------------------------------------- Tri et presets de dates
 
     [Fact]
     public void Apply_SortsMostRecentFirst()
@@ -152,8 +149,8 @@ public sealed class SceneLibraryFilterTests
         // « Maintenant » = 22/12 23:30 UTC → 23/12 01:30 en UTC+2 : aujourd'hui = 23/12,
         // seuil 7 jours = 17/12 en heure locale.
         var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 22, 23, 30, 0, TimeSpan.Zero));
-        var localIncluded = MakeScene(new DateTimeOffset(2026, 12, 16, 23, 0, 0, TimeSpan.Zero)); // 17/12 01:00 local
-        var localExcluded = MakeScene(new DateTimeOffset(2026, 12, 16, 21, 0, 0, TimeSpan.Zero)); // 16/12 23:00 local
+        var localIncluded = MakeScene(new DateTimeOffset(2026, 12, 16, 23, 0, 0, TimeSpan.Zero));
+        var localExcluded = MakeScene(new DateTimeOffset(2026, 12, 16, 21, 0, 0, TimeSpan.Zero));
 
         var result = Apply([localIncluded, localExcluded], preset: LibraryDatePreset.Last7Days, timeProvider: clock, timeZone: Plus2);
 

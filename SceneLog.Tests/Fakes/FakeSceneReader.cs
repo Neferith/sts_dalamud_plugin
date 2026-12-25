@@ -3,10 +3,7 @@ using SceneLog.Domain.Reading;
 
 namespace SceneLog.Tests.Fakes;
 
-/// <summary>
-/// Lecture de scène factice : chaque appel reste en attente jusqu'à Complete ou Fail,
-/// pour contrôler les chargements, les rafraîchissements et les arrivées tardives.
-/// </summary>
+/// <summary>Lecture factice contrôlable, pour simuler les arrivées tardives.</summary>
 public sealed class FakeSceneReader : ISceneReader
 {
     private readonly List<TaskCompletionSource<SceneReadResult>> _tasks = new();

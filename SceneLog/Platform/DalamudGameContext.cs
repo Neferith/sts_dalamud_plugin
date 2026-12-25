@@ -8,14 +8,8 @@ using Action = System.Action;
 
 namespace SceneLog.Platform;
 
-/// <summary>
-/// <see cref="IGameContext"/> adossé aux services Dalamud. Abonné au changement de
-/// zone et à la connexion dès la construction (le cache est rempli au chargement),
-/// désabonné dans <see cref="Dispose"/>. Le changement de zone met à jour le cache
-/// PUIS déclenche <see cref="IGameContext.PlaceChanged"/> ; la connexion met à jour
-/// le cache sans événement. Garde IDisposable : c'est le PLUGIN qui le libère,
-/// jamais un view model (service partagé).
-/// </summary>
+/// <summary>Contexte Dalamud partagé, libéré par le plugin.</summary>
+/// <remarks>Le cache est mis à jour avant PlaceChanged ; à la connexion, il l'est sans événement.</remarks>
 public sealed class DalamudGameContext : IGameContext, IDisposable
 {
     private readonly IClientState _clientState;
@@ -97,7 +91,7 @@ public sealed class DalamudGameContext : IGameContext, IDisposable
 
     private void OnTerritoryChanged(uint territoryId)
     {
-        // Cache d'abord : les auditeurs lisent le NOUVEAU lieu dans PlaceChanged.
+        // Mettre le cache à jour avant de notifier les auditeurs.
         RefreshCache();
         PlaceChanged?.Invoke();
     }

@@ -5,12 +5,7 @@ using Xunit;
 
 namespace SceneLog.Tests.Windows;
 
-/// <summary>
-/// Tests des couleurs des personnes (lot 8.3) : huit couleurs distinctes, contraste
-/// WCAG d'au moins 4,5 sur le fond de lecture #131315, attribution selon la position
-/// dans Scene.Speakers (par Speaker.Key) — masquer ou filtrer ne change pas les
-/// couleurs des autres, plus de 8 personnes cycle, locuteur inconnu stable.
-/// </summary>
+/// <summary>Tests des couleurs, de leur contraste et de leur attribution stable.</summary>
 public sealed class SpeakerColorsTests
 {
     private static Speaker S(string name, string world = "Ragnarok") => new(name, world);
@@ -59,7 +54,7 @@ public sealed class SpeakerColorsTests
         var beforeA = SpeakerColors.For(scene, a);
         var beforeC = SpeakerColors.For(scene, c);
 
-        // Masquer Bruno à la lecture ne change PAS les couleurs des autres.
+        // Masquer Bruno ne change pas les couleurs des autres.
         scene.ExcludedSpeakers.Add(b.Key);
 
         SpeakerColors.For(scene, a).Should().Be(beforeA);
@@ -87,7 +82,6 @@ public sealed class SpeakerColorsTests
 
         SpeakerColors.For(scene, speakers[8]).Should().Be(SpeakerColors.Palette[0]);
         SpeakerColors.For(scene, speakers[9]).Should().Be(SpeakerColors.Palette[1]);
-        // Et chaque attribution reste déterministe.
         SpeakerColors.For(scene, speakers[8]).Should().Be(SpeakerColors.For(scene, speakers[8]));
     }
 
@@ -104,9 +98,8 @@ public sealed class SpeakerColorsTests
     [Fact]
     public void Attribution_RepliInconnu_HashStableVerrouille()
     {
-        // Verrouille l'algorithme de repli (FNV-1a sur les caractères) : GetHashCode
-        // changerait à chaque lancement, ce calcul doit donner le MÊME index toujours.
-        // « Inconnu@Lich » → FNV-1a = 2644472913 → index 1.
+        // Le repli FNV-1a reste stable entre les lancements, contrairement à GetHashCode.
+        // « Inconnu@Lich » → 2644472913 → index 1.
         var scene = SceneWith(S("Aria Volte"));
         var unknown = S("Inconnu", "Lich");
 

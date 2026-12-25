@@ -3,8 +3,8 @@ using SceneLog.Domain.Models;
 namespace SceneLog.Domain.Capture;
 
 /// <summary>
-/// État de l'enregistrement en lecture seule, sans exposer les commandes de
-/// l'enregistreur aux view models. Les propriétés sont lues sur le fil du jeu.
+/// État de l'enregistrement en lecture seule pour les view models.
+/// Les propriétés sont lues sur le fil du jeu.
 /// </summary>
 public interface IRecordingStatus : IActiveScene
 {

@@ -1,9 +1,8 @@
 namespace SceneLog.Domain.Export;
 
 /// <summary>
-/// Garde « seul le DERNIER résultat est affiché » (lot 7.2) : chaque génération
-/// reprend un numéro de version ; un résultat périmé (option changée pendant la
-/// génération, autre scène) est jeté. Classe pure, testée sans Dalamud ni ImGui.
+/// Ne conserve que le résultat de la dernière génération commencée. Les résultats
+/// périmés sont jetés, y compris les erreurs ; classe pure sans Dalamud ni ImGui.
 /// </summary>
 /// <typeparam name="T">Type du résultat.</typeparam>
 public sealed class LatestResult<T> where T : class
@@ -20,8 +19,8 @@ public sealed class LatestResult<T> where T : class
     public int Begin() => ++_version;
 
     /// <summary>
-    /// Applique un résultat SEULEMENT s'il appartient à la dernière génération commencée.
-    /// Un résultat null (scène supprimée) est applicable comme les autres.
+    /// Applique un résultat seulement s'il appartient à la dernière génération.
+    /// Un résultat null est applicable comme les autres.
     /// </summary>
     /// <returns>Vrai si le résultat a été appliqué, faux s'il est périmé (jeté).</returns>
     public bool TryApply(int version, T? result)

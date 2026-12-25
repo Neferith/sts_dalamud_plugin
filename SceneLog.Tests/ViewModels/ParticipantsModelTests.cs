@@ -6,16 +6,11 @@ using Xunit;
 
 namespace SceneLog.Tests.ViewModels;
 
-/// <summary>
-/// Tests de la logique pure des participants (lot 8.2) : lignes de la colonne
-/// « Enregistrés » (joueur local toujours présent, compté dans N) et filtrage des
-/// candidats de la colonne « Ajouter » (déjà choisis exclus, recherche sans accents).
-/// </summary>
+/// <summary>Tests des listes de participants enregistrés et de candidats.</summary>
 public sealed class ParticipantsModelTests
 {
     private static Speaker S(string name, string? world = "Ragnarok") => new(name, world);
 
-    // ---------------------------------------------------------------- Colonne « Enregistrés »
 
     [Fact]
     public void EnrolledRows_LocalPresentDansLaListe_PremiereLigneSansDoublon()
@@ -25,7 +20,7 @@ public sealed class ParticipantsModelTests
 
         var rows = ParticipantsModel.BuildEnrolledRows(participants, local);
 
-        // Le joueur local est compté UNE seule fois dans N, même s'il est dans la liste.
+        // Le joueur local n'est compté qu'une fois dans N, même s'il est dans la liste.
         rows.Should().HaveCount(2);
         rows[0].IsLocal.Should().BeTrue();
         rows[0].CanRemove.Should().BeFalse();
@@ -76,7 +71,6 @@ public sealed class ParticipantsModelTests
         rows[0].IsLocal.Should().BeTrue();
     }
 
-    // ---------------------------------------------------------------- Colonne « Ajouter »
 
     [Fact]
     public void SpokenCandidates_DejaChoisis_Exclus()
@@ -84,8 +78,8 @@ public sealed class ParticipantsModelTests
         var chosen = new List<Speaker> { S("Aria Volte") };
         var candidates = new List<Speaker>
         {
-            S("Aria Volte"),              // même nom, même monde : exclue
-            S("Aria Volte", "Lich"),      // même nom, autre monde connu : conservée
+            S("Aria Volte"),
+            S("Aria Volte", "Lich"),
             S("Bruno Dag", "Lich"),
         };
 

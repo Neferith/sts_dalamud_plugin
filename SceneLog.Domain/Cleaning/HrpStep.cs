@@ -4,10 +4,9 @@ using System.Text;
 namespace SceneLog.Domain.Cleaning;
 
 /// <summary>
-/// Étape HRP : retire les groupes « (( … )) » fermés dans le même message, gère les
-/// ouvertures sans fermeture (multi-messages : même locuteur, canal et index, 60 s depuis
-/// l'ouverture), masque les « )) » orphelins, et applique l'option parenthèses simples
-/// (message entièrement entouré d'un groupe « ( … ) »).
+/// Nettoie le HRP : groupes « (( … )) », ouvertures sur plusieurs messages (même
+/// locuteur, canal et index, 60 s) et « )) » orphelins. Applique aussi l'option des
+/// parenthèses simples.
 /// </summary>
 public sealed class HrpStep : ICleaningStep
 {
@@ -37,12 +36,9 @@ public sealed class HrpStep : ICleaningStep
             var text = e.Entry.Text;
             var (pairs, orphanOpens, orphanCloses) = PairUp(HrpParser.ParseDouble(text));
 
-            // Groupes « (( … )) » fermés dans le même message.
             foreach (var (open, close) in pairs)
                 e.Removals.Add((open.Position, close.Position + 2 - open.Position));
 
-            // Ouvertures sans fermeture dans le message : retrait à partir de « (( »,
-            // et mise en attente pour une éventuelle fermeture multi-messages.
             foreach (var open in orphanOpens)
             {
                 e.Removals.Add((open.Position, text.Length - open.Position));
@@ -55,24 +51,24 @@ public sealed class HrpStep : ICleaningStep
                 }
             }
 
-            // Fermetures orphelines : konsommées par une ouverture en attente, sinon
-            // masquées — sauf si elles ferment des « ( » simples du même message.
+            // Fermetures orphelines : consommées par une ouverture en attente, sinon
+            // masquées, sauf si elles ferment des « ( » simples du même message.
             foreach (var close in orphanCloses)
             {
                 var consumed = TryConsumeClose(e, close, pendingByKey, out var existedButTooLate);
                 if (consumed is not null)
                 {
-                    // Ouverture refermée dans les 60 s : masquer aussi les messages
-                    // intermédiaires de la même personne, du même canal et du même index.
+                    // Dans les 60 s, masque aussi les messages intermédiaires du même
+                    // locuteur, canal et index.
                     MaskIntermediates(entries, e, consumed);
                     continue;
                 }
 
                 if (existedButTooLate)
-                    continue; // Une ouverture existe (trop ancienne) : pas orphelin.
+                    continue; // Ouverture trop ancienne : pas orpheline.
 
                 if (HrpParser.UnclosedParenDepthBefore(text, close.Position) > 0)
-                    continue; // Ferme des « ( » simples du même message : pas orphelin.
+                    continue;
 
                 e.Hide(HiddenReason.OutOfCharacter);
             }
@@ -81,7 +77,6 @@ public sealed class HrpStep : ICleaningStep
                 ApplySimpleParentheses(e);
         }
 
-        // Reconstruction des textes, puis masquage de ce qu'il ne reste rien.
         foreach (var e in entries)
         {
             if (e.IsHidden || e.ForceShow || e.Removals.Count == 0)
@@ -96,7 +91,6 @@ public sealed class HrpStep : ICleaningStep
     private static string KeyOf(SceneEntry entry)
         => $"{entry.Speaker!.Key}|{entry.Channel}|{entry.ChannelIndex?.ToString() ?? "-"}";
 
-    /// <summary>Apparie ouvertures et fermetures dans l'ordre ; retourne paires et orphelins.</summary>
     private static (List<(HrpMarker Open, HrpMarker Close)> Pairs, List<HrpMarker> OrphanOpens, List<HrpMarker> OrphanCloses)
         PairUp(List<HrpMarker> markers)
     {
@@ -128,9 +122,9 @@ public sealed class HrpStep : ICleaningStep
     }
 
     /// <summary>
-    /// Konsomme une fermeture avec la dernière ouverture en attente de la même clé.
-    /// Retourne l'ouverture konsommée, ou null. <paramref name="existedButTooLate"/> vaut
-    /// true si une ouverture existait mais est trop ancienne (pas orphelin dans ce cas).
+    /// Consomme une fermeture avec la dernière ouverture en attente de la même clé.
+    /// <paramref name="existedButTooLate"/> indique une ouverture trop ancienne, qui
+    /// empêche de traiter la fermeture comme orpheline.
     /// </summary>
     private static PendingOpen? TryConsumeClose(CleaningEntry e, HrpMarker close, Dictionary<string, List<PendingOpen>> pendingByKey, out bool existedButTooLate)
     {
@@ -155,12 +149,10 @@ public sealed class HrpStep : ICleaningStep
             if (elapsed <= MultiMessageWindow)
             {
                 open.Consumed = true;
-                // Retirer du message courant tout jusqu'à « )) » inclus.
                 e.Removals.Add((0, close.Position + 2));
                 return open;
             }
 
-            // Dans les deux cas (konsommé ou trop tardif), une ouverture existe : pas orphelin.
             existedButTooLate = true;
             return null;
         }
@@ -169,8 +161,8 @@ public sealed class HrpStep : ICleaningStep
     }
 
     /// <summary>
-    /// Masque les messages strictement entre l'ouverture et sa fermeture (même personne,
-    /// même canal, même index), hors choix manuel « Show » et entrées déjà masquées.
+    /// Masque les messages strictement entre l'ouverture et sa fermeture pour la même clé.
+    /// Ignore les choix « Show » et les entrées déjà masquées.
     /// </summary>
     private static void MaskIntermediates(List<CleaningEntry> entries, CleaningEntry closer, PendingOpen open)
     {
@@ -191,10 +183,8 @@ public sealed class HrpStep : ICleaningStep
     }
 
     /// <summary>
-    /// Option parenthèses simples (activée par défaut) : masque comme hors personnage un
-    /// message entièrement entouré d'UN groupe « ( … ) » (la première parenthèse se ferme
-    /// sur la dernière) — typiquement de l'OOC. Une parenthèse dans une phrase reste
-    /// intacte, ainsi que les marqueurs de recollage « (1/3) » et « (suite) » seuls.
+    /// Masque un message entièrement entre parenthèses simples comme hors personnage.
+    /// Préserve les parenthèses dans une phrase et les marqueurs « (1/3) » ou « (suite) ».
     /// </summary>
     private static void ApplySimpleParentheses(CleaningEntry e)
     {
@@ -210,14 +200,12 @@ public sealed class HrpStep : ICleaningStep
         if (content.Equals("suite", StringComparison.OrdinalIgnoreCase))
             return true;
 
-        // Numérotation « n/total ».
         var slash = content.IndexOf('/');
         if (slash <= 0 || slash != content.LastIndexOf('/'))
             return false;
         return int.TryParse(content[..slash], out _) && int.TryParse(content[(slash + 1)..], out _);
     }
 
-    /// <summary>Reconstruit le texte en retirant les segments (fusionnés s'ils se chevauchent), puis nettoie les espaces.</summary>
     private static string RebuildText(string text, List<(int Start, int Length)> removals)
     {
         var sorted = removals.OrderBy(r => r.Start).ToList();

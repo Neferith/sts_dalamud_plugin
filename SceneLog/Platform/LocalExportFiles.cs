@@ -3,10 +3,7 @@ using System.IO;
 
 namespace SceneLog.Platform;
 
-/// <summary>
-/// <see cref="IExportFiles"/> adossé à System.IO. Aucun type Dalamud : l'implémentation
-/// est directe, le disque réel est le seul effet de bord.
-/// </summary>
+/// <summary>Implémentation System.IO de <see cref="IExportFiles"/>.</summary>
 public sealed class LocalExportFiles : IExportFiles
 {
     /// <inheritdoc/>

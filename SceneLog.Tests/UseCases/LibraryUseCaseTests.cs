@@ -24,7 +24,6 @@ public sealed class LibraryUseCaseTests
         StartedAt = T0,
     };
 
-    // ---------------------------------------------------------------- Renommage
 
     [Fact]
     public async Task Rename_FlushesThenReads_ThenEnqueuesViaQueue()
@@ -39,7 +38,7 @@ public sealed class LibraryUseCaseTests
         var useCase = new RenameSceneUseCase(repo, writeQueue, recorder);
         await useCase.ExecuteAsync(id, "Nouveau titre", "Nouvel lieu");
 
-        // Flush d'abord, puis lecture, puis écriture via la file (jamais le repository directement).
+        // Ordre imposé : flush, lecture, puis écriture via la file.
         trace.Should().Equal("Flush", $"LoadScene:{id}", "Enqueue", "Flush");
         var enqueued = writeQueue.EnqueuedScenes.Should().ContainSingle().Which;
         enqueued.Title.Should().Be("Nouveau titre");
@@ -61,7 +60,7 @@ public sealed class LibraryUseCaseTests
         var useCase = new RenameSceneUseCase(repo, writeQueue, recorder);
         var act = () => useCase.ExecuteAsync(id, "X", "Y");
 
-        // Refus synchrone, avant tout await : sa copie en mémoire écraserait la modification.
+        // Le refus synchrone avant await évite l'écrasement par la copie en mémoire.
         // Message joueur sans identifiant (l'identifiant reste dans le log).
         var refusal = (await act.Should().ThrowAsync<SceneRefusedException>()).Which;
         refusal.Message.Should().Be("Cette scène est en cours : arrête-la avant de la renommer.");
@@ -75,7 +74,7 @@ public sealed class LibraryUseCaseTests
     {
         var trace = new List<string>();
         var repo = new RecordingSceneRepository { Trace = trace };
-        var writeQueue = new FakeSceneWriteQueue { Trace = trace }; // flush factice : ne vide pas la file
+        var writeQueue = new FakeSceneWriteQueue { Trace = trace };
         var recorder = MakeRecorder();
         recorder.Start("A", "L", includeRecentBuffer: false);
         recorder.Capture(SceneChannel.Say, null, Alice, "pas encore écrit");
@@ -128,7 +127,6 @@ public sealed class LibraryUseCaseTests
         writeQueue.EnqueuedScenes.Should().BeEmpty();
     }
 
-    // ---------------------------------------------------------------- Suppression
 
     [Fact]
     public async Task Delete_ActiveScene_RefusedBeforeDelegating()
@@ -150,7 +148,7 @@ public sealed class LibraryUseCaseTests
     [Fact]
     public async Task Delete_SceneWithPendingEntries_RefusedBeforeDelegating()
     {
-        var writeQueue = new FakeSceneWriteQueue(); // flush factice : ne vide pas la file
+        var writeQueue = new FakeSceneWriteQueue();
         var recorder = MakeRecorder();
         recorder.Start("A", "L", includeRecentBuffer: false);
         recorder.Capture(SceneChannel.Say, null, Alice, "pas encore écrit");
@@ -170,7 +168,7 @@ public sealed class LibraryUseCaseTests
     {
         var trace = new List<string>();
         var writeQueue = new FakeSceneWriteQueue { Trace = trace };
-        var recorder = MakeRecorder(); // idle, rien en attente
+        var recorder = MakeRecorder();
         var id = Guid.NewGuid();
 
         var useCase = new DeleteSceneUseCase(writeQueue, recorder);

@@ -5,49 +5,43 @@ using System.Text.RegularExpressions;
 namespace SceneLog.Domain.Cleaning;
 
 /// <summary>
-/// Étape 6 — recollage : fusionne les messages coupés d'un même locuteur (même
-/// <see cref="Speaker.Key"/>, canal et index), jamais pour les jets, « [STS] »,
-/// StandardEmote, Random ni locuteur null. Les marqueurs ne sont retirés que dans
-/// une chaîne réellement recollée, et la numérotation seulement des morceaux
-/// recollés grâce à elle. Regex précompilées, sans retour arrière coûteux.
+/// Recolle les messages coupés d'un même locuteur, canal et index, sauf jets, « [STS] »,
+/// StandardEmote, Random et locuteur null. Les marqueurs ne sont retirés que des chaînes
+/// recollées ; les regex sont précompilées.
 /// </summary>
 public sealed class RejoinStep
 {
     private static readonly TimeSpan MaxGap = TimeSpan.FromSeconds(120);
     private const int LongMessageBytes = 400;
 
-    // « >> » avant « > » pour ne pas en retirer qu'un.
+    // « >> » avant « > » pour retirer le marqueur complet.
     private static readonly string[] EndMarkers = [">>", ">", "→", "+", "[…]", "[...]", "(suite)"];
     private static readonly string[] StartMarkers = [">", "→", "[…]", "[...]", "(suite)"];
 
-    // Numérotation « n/total » (1 à 2 chiffres) en début ou fin de texte, parenthèses optionnelles.
+    // Numérotation « n/total » (1 à 2 chiffres), en début ou fin de texte.
     private static readonly Regex NumberingAtStart = new(@"^\s*\(?\s*(\d{1,2})\s*/\s*(\d{1,2})\s*\)?", RegexOptions.Compiled);
     private static readonly Regex NumberingAtEnd = new(@"\(?\s*(\d{1,2})\s*/\s*(\d{1,2})\s*\)?\s*$", RegexOptions.Compiled);
     private static readonly Regex NumberingStartToRemove = new(@"^\s*\(?\s*\d{1,2}\s*/\s*\d{1,2}\s*\)?\s*", RegexOptions.Compiled);
     private static readonly Regex NumberingEndToRemove = new(@"\s*\(?\s*\d{1,2}\s*/\s*\d{1,2}\s*\)?\s*$", RegexOptions.Compiled);
 
-    /// <summary>Cause d'un recollage entre deux morceaux voisins.</summary>
     private enum RejoinCause { None, Numbering, EndMarker, StartMarker, Length }
 
-    /// <summary>Lien entre deux morceaux voisins : cause, et position de la numérotation qui a servi au lien.</summary>
     private sealed record Link(RejoinCause Cause, bool LeftNumberingAtStart, bool RightNumberingAtStart);
 
     /// <summary>
     /// Retourne des groupes dans l'ordre des Id du premier morceau. Les entrées non
-    /// recollables forment des groupes d'un seul morceau, texte intact.
+    /// recollables forment des groupes singletons au texte intact.
     /// </summary>
-    /// <param name="scene">Scène (réglages), en lecture seule.</param>
-    /// <param name="entries">Entrées visibles, dans l'ordre des Id.</param>
     /// <param name="interruptingIds">
-    /// Ids d'entrées qui INTERROMPE un recollage (changements de lieu, visibles ou non) :
-    /// deux messages de part et d'autre d'un tel Id ne sont jamais recollés.
+    /// Ids d'entrées qui interrompent un recollage, y compris les changements de lieu
+    /// masqués. Deux messages séparés par un tel Id ne sont jamais recollés.
     /// </param>
     public List<RejoinGroup> Apply(Scene scene, List<CleaningEntry> entries, IReadOnlyCollection<int>? interruptingIds = null)
     {
         var result = new List<RejoinGroup>();
         var interrupting = interruptingIds is null ? null : interruptingIds.OrderBy(i => i).ToList();
 
-        // Chaînes par locuteur/canal/index : les messages d'autres personnes peuvent s'intercaler.
+        // Les messages d'autres personnes peuvent s'intercaler dans une chaîne.
         foreach (var group in entries.Where(CanRejoin).GroupBy(KeyOf))
         {
             var chain = new List<CleaningEntry>();
@@ -79,7 +73,6 @@ public sealed class RejoinStep
                 result.Add(MakeGroup(chain, links));
         }
 
-        // Entrées non recollables : groupes d'un morceau, texte intact.
         foreach (var e in entries.Where(e => !CanRejoin(e)))
             result.Add(new RejoinGroup([e], e.Text));
 
@@ -99,7 +92,7 @@ public sealed class RejoinStep
         if (index < 0)
             index = ~index;
         else
-            index++; // strictement après afterId
+            index++;
 
         return index < sorted.Count && sorted[index] < beforeId;
     }
@@ -115,7 +108,6 @@ public sealed class RejoinStep
 
     private static Link GetLink(CleaningEntry a, CleaningEntry b)
     {
-        // 1. Numérotation qui se suit, même total, valide (1 ≤ n ≤ total).
         if (TryGetNumbering(a.Text, out var na, out var ta, out var aStart)
             && TryGetNumbering(b.Text, out var nb, out var tb, out var bStart)
             && ta == tb && nb == na + 1)
@@ -124,15 +116,12 @@ public sealed class RejoinStep
         var aTrimmed = a.Text.TrimEnd();
         var bTrimmed = b.Text.TrimStart();
 
-        // 2. Le premier finit par un marqueur de fin.
         if (EndMarkers.Any(m => aTrimmed.EndsWith(m, StringComparison.Ordinal)))
             return new Link(RejoinCause.EndMarker, false, false);
 
-        // 3. Le second commence par un marqueur de début.
         if (StartMarkers.Any(m => bTrimmed.StartsWith(m, StringComparison.Ordinal)))
             return new Link(RejoinCause.StartMarker, false, false);
 
-        // 4. Le premier fait au moins 400 octets UTF-8 sans ponctuation finale ni guillemet fermant.
         if (Encoding.UTF8.GetByteCount(a.Text) >= LongMessageBytes && !EndsWithSentenceEnd(aTrimmed))
             return new Link(RejoinCause.Length, false, false);
 
@@ -141,7 +130,7 @@ public sealed class RejoinStep
 
     /// <summary>
     /// Extrait une numérotation « n/total » en début (prioritaire) ou fin de texte.
-    /// Valide seulement si 1 ≤ n ≤ total — « 24/12 » (une date) n'en est pas une.
+    /// Exige 1 ≤ n ≤ total pour ne pas confondre une date avec une numérotation.
     /// </summary>
     private static bool TryGetNumbering(string text, out int n, out int total, out bool atStart)
     {
@@ -176,11 +165,10 @@ public sealed class RejoinStep
     private static RejoinGroup MakeGroup(List<CleaningEntry> chain, List<Link> links)
     {
         if (chain.Count == 1)
-            return new RejoinGroup(chain, chain[0].Text); // isolé : marqueurs conservés
+            return new RejoinGroup(chain, chain[0].Text);
 
-        // La numérotation n'est retirée que des morceaux recollés grâce à elle :
-        // pour chaque lien de cause Numbering, le marqueur qui a servi au lien dans
-        // chaque morceau (début ou fin selon l'endroit où il a été trouvé).
+        // Ne retire la numérotation que des morceaux recollés grâce à elle, à la
+        // position qui a servi au lien.
         var removeStart = new bool[chain.Count];
         var removeEnd = new bool[chain.Count];
         for (var i = 0; i < links.Count; i++)

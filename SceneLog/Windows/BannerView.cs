@@ -14,7 +14,7 @@ internal sealed class BannerView
     /// <summary>Initialise la vue avec son view model.</summary>
     public BannerView(MainViewModel vm) => _vm = vm;
 
-    /// <summary>Dessine le bandeau et retourne vrai, ou ne dessine rien et retourne faux.</summary>
+    /// <summary>Dessine le bandeau si une scène est active.</summary>
     public bool Draw()
     {
         if (!_vm.HasBanner)

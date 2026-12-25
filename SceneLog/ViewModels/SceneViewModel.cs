@@ -14,14 +14,8 @@ using System.Threading.Tasks;
 
 namespace SceneLog.ViewModels;
 
-/// <summary>
-/// View model de la vue lecture pour UNE scène. Une nouvelle instance est créée à
-/// chaque ouverture ; les continuations d'une instance libérée sont ignorées.
-/// Porte les chargements, modifications, recalculs, le filtre et les brouillons
-/// d'alias. Le coordinateur conserve l'orchestration pure des versions et des données.
-/// Aucun type Dalamud ni ImGui : le travail en arrière-plan revient par IMainThread
-/// et l'état n'est modifié que sur le fil du jeu.
-/// </summary>
+/// <summary>View model de lecture recréé à chaque ouverture, avec chargements, modifications, filtres et brouillons d'alias.</summary>
+/// <remarks>Les continuations d'une instance libérée sont ignorées et l'état ne change que sur le fil du jeu.</remarks>
 public sealed class SceneViewModel : IDisposable
 {
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(1);
@@ -60,7 +54,7 @@ public sealed class SceneViewModel : IDisposable
     private AliasReplacer? _replacer;
     private int _replacerVersion = -1;
 
-    /// <summary>Initialise le view model. Ne lance aucune lecture : <see cref="Start"/> le fait.</summary>
+    /// <summary>Initialise le view model sans lecture : <see cref="Start"/> la lance.</summary>
     public SceneViewModel(
         Guid sceneId,
         string title,
@@ -140,7 +134,7 @@ public sealed class SceneViewModel : IDisposable
     /// <summary>Erreur de modification, distincte de l'erreur de chargement.</summary>
     public string? ModificationError => _modError;
 
-    /// <summary>Un chargement OU un recalcul est en cours.</summary>
+    /// <summary>Un chargement ou un recalcul est en cours.</summary>
     public bool IsLoading => _loading || _recalcInProgress;
 
     /// <summary>Une modification est en cours.</summary>
@@ -164,11 +158,7 @@ public sealed class SceneViewModel : IDisposable
         StartLoad(incremental: false, followBottom: _isCurrentScene);
     }
 
-    /// <summary>
-    /// Fait avancer les rafraîchissements à chaque image : fin de scène, dernier
-    /// rafraîchissement puis rafraîchissement de la scène active au plus une fois par seconde.
-    /// Ne fait rien si aucun rafraîchissement n'est dû.
-    /// </summary>
+    /// <summary>Planifie le rafraîchissement final et celui de la scène active au plus une fois par seconde, sans rien faire si aucune échéance n'est atteinte.</summary>
     public void Update()
     {
         if (_disposed || !_started)
@@ -236,10 +226,7 @@ public sealed class SceneViewModel : IDisposable
     /// <summary>Indique si un brouillon d'alias est conservé pour cette personne.</summary>
     public bool HasAliasDraft(string speakerKey) => _aliasDrafts.ContainsKey(speakerKey);
 
-    /// <summary>
-    /// Enregistre un alias. Une valeur inchangée retire seulement le brouillon ;
-    /// sinon le brouillon est conservé jusqu'au succès de la modification.
-    /// </summary>
+    /// <summary>Enregistre un alias ; une valeur inchangée retire le brouillon, sinon celui-ci est conservé jusqu'au succès.</summary>
     public void SaveAlias(string speakerKey, string value)
     {
         if (_disposed)
@@ -286,10 +273,7 @@ public sealed class SceneViewModel : IDisposable
         ScrollToBottomRequested = false;
     }
 
-    /// <summary>
-    /// Libère le view model. Les actions postées ensuite sont ignorées ; une modification
-    /// déjà lancée continue néanmoins son exécution dans le use case.
-    /// </summary>
+    /// <summary>Ignore les actions postées ensuite ; une modification déjà lancée continue dans le use case.</summary>
     public void Dispose() => _disposed = true;
 
     private static string SceneSuffix(Exception ex)

@@ -5,16 +5,15 @@ using SceneLog.Domain.Models;
 namespace SceneLog.Domain.Reading;
 
 /// <summary>
-/// Logique pure de la vue lecture (lot 6.1) : fusion disque + file d'écriture,
-/// construction des lignes d'affichage (insertion des masquées selon l'Id),
-/// recherche normalisée, résultat périmé. Aucune I/O, aucune modification des entrées.
+/// Logique pure de la vue lecture : fusion disque et file, construction et recherche
+/// des lignes, gestion des résultats périmés. Aucune I/O ni modification des entrées.
 /// </summary>
 public static class SceneReading
 {
     /// <summary>
-    /// Fusionne les entrées du disque et celles de la file d'écriture (PeekPending),
-    /// dédupliquées par Id — le disque fait foi — et triées par Id. Lire la file AVANT
-    /// le disque garantit qu'une entrée écrite entre les deux lectures n'est pas perdue.
+    /// Fusionne les entrées du disque et de la file, dédupliquées par Id avec priorité
+    /// au disque, puis les trie. Lire la file avant le disque évite de perdre une entrée
+    /// écrite entre les deux lectures.
     /// </summary>
     public static List<SceneEntry> MergeEntries(IReadOnlyList<SceneEntry> disk, IReadOnlyList<SceneEntry> pending)
     {
@@ -33,11 +32,9 @@ public static class SceneReading
     }
 
     /// <summary>
-    /// Construit les lignes d'affichage : les lignes visibles du nettoyage, plus — si
-    /// <paramref name="showHidden"/> — les entrées masquées insérées À LEUR PLACE selon
-    /// l'Id (texte brut et nom du locuteur — alias compris via
-    /// <see cref="DisplayNameResolver"/> — relus dans <paramref name="entries"/>).
-    /// Tri final par PositionId.
+    /// Construit les lignes visibles et, si <paramref name="showHidden"/>, insère les
+    /// entrées masquées à leur position selon l'Id. Celles-ci reprennent le texte brut
+    /// et le nom du locuteur depuis <paramref name="entries"/>, puis l'ensemble est trié.
     /// </summary>
     public static List<SceneDisplayRow> BuildRows(Scene scene, CleanedScene cleaned, IReadOnlyList<SceneEntry> entries, bool showHidden)
     {
@@ -60,7 +57,6 @@ public static class SceneReading
 
         if (showHidden)
         {
-            // Dictionnaire par Id : pas de recherche linéaire par ligne masquée.
             var byId = new Dictionary<int, SceneEntry>();
             foreach (var e in entries)
                 byId.TryAdd(e.Id, e);
@@ -68,7 +64,7 @@ public static class SceneReading
             foreach (var hidden in cleaned.Hidden)
             {
                 if (!byId.TryGetValue(hidden.Id, out var raw))
-                    continue; // défensif : une masquée sans entrée brute est ignorée
+                    continue;
 
                 rows.Add(new SceneDisplayRow(
                     PositionId: hidden.Id,
@@ -88,21 +84,20 @@ public static class SceneReading
         return rows;
     }
 
-    /// <summary>Nombre de lignes masquées dans les lignes d'affichage (compteur du panneau, lot 8.3).</summary>
+    /// <summary>Nombre de lignes masquées dans les lignes d'affichage.</summary>
     public static int CountHidden(IReadOnlyList<SceneDisplayRow> rows)
         => rows.Count(r => r.IsHidden);
 
     /// <summary>
-    /// Recherche dans la scène (texte et nom affiché), sans casse ni accents :
-    /// réutilise <see cref="SceneLibraryFilter.Normalize"/>. Requête blanche = tout.
+    /// Recherche dans le texte et le nom affiché, sans casse ni accents.
+    /// Une requête blanche retourne toutes les lignes.
     /// </summary>
     public static List<SceneDisplayRow> FilterRows(IReadOnlyList<SceneDisplayRow> rows, string? query)
         => FilterRows(rows, query, r => r.Text + " " + r.DisplayName);
 
     /// <summary>
-    /// Recherche dans le texte AFFICHÉ (retouche 8.3) : le sélecteur compose ce que le
-    /// joueur voit (alias compris, préfixes pliés) — la recherche doit trouver ce qui
-    /// est à l'écran, pas le texte brut. Sans casse ni accents ; requête blanche = tout.
+    /// Recherche dans le texte affiché composé par le sélecteur, alias et préfixes compris.
+    /// Sans casse ni accents ; une requête blanche retourne toutes les lignes.
     /// </summary>
     public static List<SceneDisplayRow> FilterRows(
         IReadOnlyList<SceneDisplayRow> rows,

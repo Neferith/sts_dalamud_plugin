@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SceneLog.Tests.Export;
 
-/// <summary>Tests de l'exporteur Discord (lot 7.1) : U+200B, découpe en blocs de 1900.</summary>
+/// <summary>Tests de l'exporteur Discord et de sa découpe en blocs.</summary>
 public sealed class DiscordExporterTests
 {
     private static DiscordExporter Exporter() => new(ReferenceScene.Tz, ReferenceScene.Labels);
@@ -58,7 +58,6 @@ public sealed class DiscordExporterTests
         output.Should().NotContain("\\[STS\\]");
     }
 
-    // ---------------------------------------------------------------- Découpe
 
     [Fact]
     public void Split_Blocs1900Max_AucunBlocVide()
@@ -70,7 +69,6 @@ public sealed class DiscordExporterTests
         blocks.Should().HaveCountGreaterThan(1);
         blocks.Should().OnlyContain(b => b.Length <= 1900);
         blocks.Should().OnlyContain(b => b.Length > 0);
-        // Coupes entre les lignes : la jointure restitue l'original.
         string.Join("\n", blocks).Should().Be(lines);
     }
 
@@ -84,7 +82,6 @@ public sealed class DiscordExporterTests
 
         blocks.Should().HaveCountGreaterThan(2);
         blocks.Should().OnlyContain(b => b.Length <= 1900);
-        // Chaque coupe a consommé une espace : la jointure par espace restitue la ligne.
         string.Join(" ", blocks).Should().Be(line);
     }
 
@@ -104,7 +101,7 @@ public sealed class DiscordExporterTests
     public void Split_EmojiALaLimite_PasDePaireDeSubstitutionCassée()
     {
         // 1899 « a » puis un emoji (paire de substitution) à cheval sur la limite 1900.
-        var emoji = "😀"; // U+1F600 : paire haute + basse
+        var emoji = "😀";
         var line = new string('a', 1899) + emoji + new string('b', 100);
 
         var blocks = Exporter().Split(line);
@@ -175,8 +172,7 @@ public sealed class DiscordExporterTests
     [Fact]
     public void Split_ItaliqueEcritParUnJoueur_SuiviEntreBlocs()
     {
-        // « *…* » tapé par un joueur (étoiles en nombre pair, donc gardées) :
-        // la découpe doit refermer puis rouvrir l'italique.
+        // Aux limites, la découpe referme et rouvre l'italique sans couper les marqueurs.
         var line = "*" + new string('x', 2000) + "*";
 
         var blocks = Exporter().Split(line);
@@ -202,11 +198,7 @@ public sealed class DiscordExporterTests
     [Fact]
     public async Task Split_EtoilesMalAppariees_FinGarantie()
     {
-        // 5 000 caractères d'étoiles mal appariées : la découpe ne doit JAMAIS
-        // boucler sans fin. Garde-fou temporel : le test ÉCHOUE au lieu de
-        // suspendre le runner si une régression réintroduit la boucle.
-        // (a) mix « * ** » avec espaces (spec) ; (b) alternance sans espaces de
-        // marqueurs différents — c'est elle qui bouclait avant le fix CutLine.
+        // Garde-fou temporel : une boucle infinie doit faire échouer le test, pas suspendre le runner.
         var inputs = new[]
         {
             MixStars(withSpaces: true),
@@ -232,8 +224,7 @@ public sealed class DiscordExporterTests
         var rnd = new Random(42);
         while (sb.Length < 5000)
         {
-            // Marqueurs différents alternés : la pile de mise en forme grandit
-            // sans jamais se vider (jamais de dépilement).
+            // Des marqueurs alternés font grandir la pile sans dépilement.
             sb.Append(rnd.Next(2) == 0 ? "*" : "**");
             sb.Append(withSpaces ? " " : "_");
         }

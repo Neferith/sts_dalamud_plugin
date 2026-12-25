@@ -7,7 +7,7 @@ using Xunit;
 
 namespace SceneLog.Tests.ViewModels;
 
-/// <summary>Tests de la logique pure de la fenêtre principale (lot 8.1).</summary>
+/// <summary>Tests de la logique pure de la fenêtre principale.</summary>
 public sealed class MainWindowModelTests
 {
     private static Scene Scene(SceneStatus status, DateTimeOffset started, DateTimeOffset? ended = null, string title = "Scène", int entries = 0)
@@ -23,7 +23,6 @@ public sealed class MainWindowModelTests
 
     private static readonly DateTimeOffset T0 = new(2026, 12, 21, 20, 0, 0, TimeSpan.Zero);
 
-    // ---------------------------------------------------------------- Dernière scène
 
     [Fact]
     public void LastFinishedScene_PlusRecenteTerminee()
@@ -54,7 +53,6 @@ public sealed class MainWindowModelTests
         MainWindowModel.LastFinishedScene([a, b]).Should().BeSameAs(b);
     }
 
-    // ---------------------------------------------------------------- Texte du bandeau
 
     [Fact]
     public void BannerText_EnCours_DureeTitreLignes()
@@ -93,7 +91,6 @@ public sealed class MainWindowModelTests
             .Should().Be("1:05:09  Longue, 3 lignes");
     }
 
-    // ---------------------------------------------------------------- Durée partagée avec le DTR
 
     [Fact]
     public void Elapsed_MemeCalculQueLIndicateurDtr()

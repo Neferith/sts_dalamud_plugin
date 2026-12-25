@@ -6,7 +6,6 @@ namespace SceneLog.Tests.Models;
 
 public sealed class SpeakerTests
 {
-    // ---------------------------------------------------------------- Matches
 
     [Fact]
     public void Matches_SameNameAndWorld_IsTrue()
@@ -57,7 +56,7 @@ public sealed class SpeakerTests
         var a = new Speaker("Alice", "MondeA");
         var b = new Speaker("Alice", "MondeA");
 
-        a.Should().Be(b); // l'égalité du record est inchangée
+        a.Should().Be(b);
         a.Key.Should().Be("Alice@MondeA");
         a.Matches(b).Should().BeTrue();
         a.Key.Should().Be("Alice@MondeA");

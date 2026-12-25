@@ -4,22 +4,13 @@ using System.Collections.Generic;
 
 namespace SceneLog.ViewModels;
 
-/// <summary>Case à cocher d'un canal dans les réglages (lot 8.2).</summary>
-/// <param name="Channel">Canal concerné.</param>
-/// <param name="Label">Libellé affiché.</param>
+/// <summary>Case à cocher d'un canal dans les réglages.</summary>
 public sealed record ChannelCheckbox(SceneChannel Channel, string Label);
 
 /// <summary>Groupe de canaux des réglages, affiché en colonne.</summary>
-/// <param name="Title">Sous-titre du groupe (#B9B9C2).</param>
-/// <param name="Channels">Cases du groupe.</param>
 public sealed record ChannelGroup(string Title, IReadOnlyList<ChannelCheckbox> Channels);
 
-/// <summary>
-/// Groupes de canaux des réglages (lot 8.2), en trois colonnes : « Autour de vous »,
-/// « Groupes », « Privé ». TOUT canal de <see cref="SceneChannel"/> sauf PlaceChange
-/// doit figurer dans un groupe, une seule fois — un canal ajouté à l'enum sans être
-/// ajouté ici fait échouer SettingsModelTests. Logique pure, testable sans ImGui.
-/// </summary>
+/// <summary>Trois groupes de canaux dans l'ordre d'affichage. Chaque canal sauf PlaceChange doit y figurer une seule fois.</summary>
 public static class SettingsModel
 {
     /// <summary>Les trois groupes de canaux, dans l'ordre d'affichage.</summary>

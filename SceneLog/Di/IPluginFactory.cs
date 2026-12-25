@@ -12,16 +12,9 @@ using SceneLog.Windows;
 
 namespace SceneLog.Di;
 
-/// <summary>
-/// Contrat de la factory du plugin : tout ce que le point d'entrée demande au
-/// démarrage. Les implémentations décident de la stratégie (singleton ici).
-/// Seul endroit, avec <see cref="MainDiContainer"/>, où l'on fait « new » sur un
-/// service, un repository ou un use case.
-/// </summary>
+/// <summary>Fournit les services et use cases du point d'entrée, avec <see cref="MainDiContainer"/> comme seul point de construction.</summary>
 public interface IPluginFactory
 {
-    // --- Stockage et enregistrement ---
-
     /// <summary>Repository de scènes (même instance à chaque appel).</summary>
     ISceneRepository MakeRepository();
 
@@ -31,21 +24,17 @@ public interface IPluginFactory
     /// <summary>Enregistreur de scènes (créé au démarrage).</summary>
     SceneRecorder MakeRecorder();
 
-    /// <summary>File d'écriture disque (créée au démarrage, lance sa boucle dans son constructeur).</summary>
+    /// <summary>File d'écriture disque, dont la boucle démarre à la construction.</summary>
     SceneWriter MakeWriter();
 
     /// <summary>Capture des messages de chat.</summary>
     ChatCaptureService MakeCaptureService();
-
-    // --- Lecture et export ---
 
     /// <summary>Lecture partagée d'une scène (vue lecture et export).</summary>
     ISceneReader MakeSceneReader();
 
     /// <summary>Écriture d'un export vers un fichier.</summary>
     ISceneExportWriter MakeExportWriter();
-
-    // --- Use cases ---
 
     /// <summary>Démarrer une scène.</summary>
     IStartSceneUseCase MakeStartScene();
@@ -86,15 +75,13 @@ public interface IPluginFactory
     /// <summary>Préparer l'export d'une scène.</summary>
     IPrepareSceneExportUseCase MakePrepareSceneExport();
 
-    // --- Services partagés ---
-
     /// <summary>Fil du jeu.</summary>
     IMainThread MakeMainThread();
 
     /// <summary>Journal du plugin.</summary>
     ISceneLogLogger MakeLogger();
 
-    /// <summary>Contexte du jeu (lieu, joueur local, joueurs autour, équipe). Type concret : seul le plugin le libère.</summary>
+    /// <summary>Contexte du jeu partagé, libéré uniquement par le plugin.</summary>
     DalamudGameContext MakeGameContext();
 
     /// <summary>Exécution des actions UI et commandes, avec gestion d'erreur unique.</summary>

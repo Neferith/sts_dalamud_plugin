@@ -1,8 +1,8 @@
 namespace SceneLog.Domain.Models;
 
 /// <summary>
-/// Mode de choix des participants d'une scène (lot 5.3) : tout le monde, ou seulement
-/// une sélection (le joueur local est dans tous les cas enregistré).
+/// Mode de choix des participants : tout le monde ou une sélection.
+/// Le joueur local est toujours enregistré.
 /// </summary>
 public enum ParticipantMode
 {

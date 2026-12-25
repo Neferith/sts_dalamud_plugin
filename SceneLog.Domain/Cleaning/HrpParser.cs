@@ -4,8 +4,8 @@ namespace SceneLog.Domain.Cleaning;
 public readonly record struct HrpMarker(int Position, bool IsOpen);
 
 /// <summary>
-/// Repère les marqueurs HRP dans un texte, sans regex (pas de retour arrière).
-/// « (( » et « )) » immédiatement précédés de « : », « ; », « = » ou « ^ » sont ignorés (smileys).
+/// Repère les marqueurs HRP sans regex. Ignore les smileys dont les parenthèses
+/// sont précédées de « : », « ; », « = » ou « ^ ».
 /// </summary>
 public static class HrpParser
 {
@@ -42,14 +42,9 @@ public static class HrpParser
     }
 
     /// <summary>
-    /// Détecte un message entièrement entouré d'UN groupe « ( … ) » : le texte (après
-    /// suppression des espaces aux bords) commence par « ( » et la première parenthèse
-    /// ouvrante se referme sur le tout dernier caractère. Retourne le contenu interne
-    /// (sans les parenthèses, espaces des bords retirés), ou null sinon.
-    /// Chaque parenthèse compte (y compris celles des doubles « (( »/» )) ») ; un « ( »
-    /// ou « ) » précédé de « : », « ; », « = » ou « ^ » est un smiley et ne compte pas,
-    /// SAUF s'il termine le message alors qu'un seul groupe reste ouvert : il le ferme.
-    /// Scan linéaire, sans regex.
+    /// Retourne le contenu si le texte est entièrement entouré d'un groupe « ( … ) »,
+    /// null sinon. Chaque parenthèse compte, sauf les smileys précédés de « : », « ; »,
+    /// « = » ou « ^ » ; un smiley final ferme toutefois un dernier groupe ouvert.
     /// </summary>
     public static string? EnclosedSimpleGroupContent(string text)
     {
@@ -66,8 +61,6 @@ public static class HrpParser
 
             if (IsSmileyPrefix(trimmed, i))
             {
-                // Un smiley ne compte pas, sauf s'il termine le message alors qu'un seul
-                // groupe reste ouvert : il le ferme.
                 if (c != ')' || i != trimmed.Length - 1 || depth != 1)
                     continue;
             }
@@ -78,8 +71,6 @@ public static class HrpParser
 
             if (depth == 0)
             {
-                // La première ouvrante se referme ici : le groupe n'englobe le message
-                // que si c'est le tout dernier caractère.
                 if (i != trimmed.Length - 1)
                     return null;
 
@@ -87,13 +78,12 @@ public static class HrpParser
             }
         }
 
-        return null; // Jamais refermé.
+        return null;
     }
 
     /// <summary>
-    /// Profondeur des parenthèses restées ouvertes avant la position donnée : chaque
-    /// « ( » compte +1, chaque « ) » -1, smileys ignorés. Sert à savoir si un « )) »
-    /// ferme des « ( » simples du même message (profondeur &gt; 0).
+    /// Profondeur des parenthèses ouvertes avant la position, smileys ignorés.
+    /// Sert à distinguer un « )) » qui ferme des parenthèses simples du même message.
     /// </summary>
     public static int UnclosedParenDepthBefore(string text, int position)
     {

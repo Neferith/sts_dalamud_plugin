@@ -2,7 +2,7 @@ using SceneLog.Domain.Models;
 
 namespace SceneLog.Domain.Cleaning;
 
-/// <summary>Étape 1 — choix manuel : « Hide » masque, « Show » garde le texte brut et saute les étapes de masquage automatique.</summary>
+/// <summary>Applique les choix manuels « Hide » et « Show » avant le nettoyage automatique.</summary>
 public sealed class ManualOverrideStep : ICleaningStep
 {
     /// <inheritdoc/>

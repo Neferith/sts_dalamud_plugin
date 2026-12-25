@@ -6,7 +6,7 @@ namespace SceneLog.Domain.UseCases;
 /// <summary>Arrête la scène en cours.</summary>
 public interface IStopSceneUseCase
 {
-    /// <summary>Arrêt synchrone (Finished + EndedAt), puis enqueue des métadonnées et flush.</summary>
+    /// <summary>Arrêt synchrone (Finished + EndedAt), puis métadonnées mises en file et flush.</summary>
     Task ExecuteAsync();
 }
 

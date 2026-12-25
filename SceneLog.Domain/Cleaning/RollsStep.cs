@@ -2,7 +2,7 @@ using SceneLog.Domain.Models;
 
 namespace SceneLog.Domain.Cleaning;
 
-/// <summary>Étape 4 — jets : masque les jets si l'option « garder les jets » est désactivée.</summary>
+/// <summary>Masque les jets si l'option « garder les jets » est désactivée.</summary>
 public sealed class RollsStep : ICleaningStep
 {
     /// <inheritdoc/>

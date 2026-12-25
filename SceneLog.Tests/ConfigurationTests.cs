@@ -31,7 +31,6 @@ public sealed class ConfigurationTests
     public void UncheckedChannel_StaysUncheckedAfterReload_NewtonsoftLikeDalamud()
     {
         var settings = new SceneSettings();
-        // L'utilisateur décoche « Yell » et « Random » : on matérialise la liste sauvegardée sans eux.
         var saved = settings.GetEnabledChannels();
         saved.Remove(SceneChannel.Yell);
         saved.Remove(SceneChannel.Random);
@@ -95,7 +94,6 @@ public sealed class ConfigurationTests
         reloaded!.BufferMinutes.Should().Be(25);
     }
 
-    // ---------------------------------------------------------------- Lot 5.2 : canaux et rappel
 
     [Fact]
     public void WithChannel_NullList_MaterializesDefaultsThenToggles()
@@ -105,7 +103,7 @@ public sealed class ConfigurationTests
         var updated = settings.WithChannel(SceneChannel.Yell, enabled: false);
 
         updated.Should().NotContain(SceneChannel.Yell);
-        updated.Should().Contain(SceneChannel.Say); // les autres défauts sont conservés
+        updated.Should().Contain(SceneChannel.Say);
         settings.EnabledChannels.Should().BeNull("WithChannel ne modifie pas l'original en place");
     }
 

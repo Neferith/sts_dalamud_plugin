@@ -2,11 +2,7 @@ using System.Numerics;
 
 namespace SceneLog.Windows;
 
-/// <summary>
-/// Couleurs communes de l'interface (lot 8) : UNE seule classe pour toutes les
-/// fenêtres. Les tailles, elles, sont multipliées par ImGuiHelpers.GlobalScale
-/// au point d'usage.
-/// </summary>
+/// <summary>Couleurs communes aux fenêtres ; les tailles sont mises à l'échelle au point d'usage.</summary>
 public static class UiColors
 {
     /// <summary>Rouge des erreurs (#FF9095, lisible sur fond sombre).</summary>
@@ -66,7 +62,7 @@ public static class UiColors
     /// <summary>Fond du bouton de source actif (#5B5B64).</summary>
     public static readonly Vector4 SourceActiveBackground = FromHex(0x5B5B64);
 
-    /// <summary>Fond de la fenêtre de lecture (#131315) — référence des contrastes des couleurs de personnes.</summary>
+    /// <summary>Couleur de référence pour les contrastes des personnes (#131315), et non un fond appliqué par SceneWindow.</summary>
     public static readonly Vector4 ReaderBackground = FromHex(0x131315);
 
     /// <summary>Fond d'une ligne au survol ou menu ouvert (#2C2C31).</summary>

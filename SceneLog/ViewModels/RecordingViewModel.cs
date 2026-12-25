@@ -9,12 +9,8 @@ using System.Linq;
 
 namespace SceneLog.ViewModels;
 
-/// <summary>
-/// Formulaire et actions d'enregistrement pour une instance partagée. Update()
-/// conserve une copie de la scène par image pour le formulaire et le bandeau.
-/// Le view model s'abonne lui-même aux changements de lieu et se désabonne dans
-/// Dispose().
-/// </summary>
+/// <summary>Formulaire et actions d'enregistrement partagés, avec copie de la scène à chaque Update.</summary>
+/// <remarks>Le view model s'abonne aux changements de lieu et se désabonne dans Dispose.</remarks>
 public sealed class RecordingViewModel : IDisposable
 {
     private readonly IStartSceneUseCase _startScene;
@@ -125,10 +121,7 @@ public sealed class RecordingViewModel : IDisposable
     private Guid? _activeSceneId;
     private RecorderState _state;
 
-    /// <summary>
-    /// Lit une fois CurrentScene et ActiveSceneId, conserve State et BufferedCount,
-    /// puis désactive le rattrapage si le tampon est vide.
-    /// </summary>
+    /// <summary>Conserve l'instantané de la scène et de l'enregistreur, puis désactive le rattrapage si le tampon est vide.</summary>
     public void Update()
     {
         if (_disposed)
@@ -142,7 +135,7 @@ public sealed class RecordingViewModel : IDisposable
             _includeRecent = false;
     }
 
-    /// <summary>À l'ouverture : reprérempli le lieu si nécessaire et recharge la bibliothèque.</summary>
+    /// <summary>À l'ouverture, préremplit le lieu si nécessaire et recharge la bibliothèque.</summary>
     public void OnOpened()
     {
         if (_disposed)
@@ -151,10 +144,7 @@ public sealed class RecordingViewModel : IDisposable
         _libraryStore.Reload();
     }
 
-    /// <summary>
-    /// Démarre avec les valeurs capturées au clic. Après un succès seulement : titre
-    /// vidé, lieu reprérempli, sélection pending réinitialisée puis SceneStarted levé.
-    /// </summary>
+    /// <summary>Démarre avec les valeurs capturées au clic ; en cas de succès, réinitialise le formulaire et lève SceneStarted.</summary>
     public void Start()
     {
         if (_disposed)

@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SceneLog.Tests.Export;
 
-/// <summary>Tests de l'exporteur Markdown (lot 7.1) : échappement, étoiles, lignes sans locuteur.</summary>
+/// <summary>Tests de l'exporteur Markdown et de l'échappement.</summary>
 public sealed class MarkdownExporterTests
 {
     private static MarkdownExporter Exporter() => new(ReferenceScene.Tz, ReferenceScene.Labels);
@@ -83,7 +83,7 @@ public sealed class MarkdownExporterTests
     [Fact]
     public void Alias_LeVraiNomNApparaitNullePart()
     {
-        var scene = ReferenceScene.Scene(); // alias « Aria » pour Aria Volte@Ragnarok
+        var scene = ReferenceScene.Scene();
         var cleaned = new CleanedScene(new[]
         {
             Line(1, "Bonjour.", ReferenceScene.Aria),
@@ -105,7 +105,6 @@ public sealed class MarkdownExporterTests
     {
         var output = Exporter().Export(ReferenceScene.Scene(), new CleanedScene([], []), Narrative);
 
-        // Aucun participant : la liste vient des lignes visibles, qui sont vides.
         output.Should().Be("# Soirée au cantinier\n\n21/12/2026 20:43 — Cantinier");
     }
 
@@ -144,7 +143,7 @@ public sealed class MarkdownExporterTests
     public void LigneSansLocuteur_ProtegeAussiEtoileEspaceEtParenthese()
     {
         var output = ExportLines(NoHeader,
-            Line(1, "* item *"),   // étoiles en nombre pair : gardées, mais « * » + espace = liste
+            Line(1, "* item *"),
             Line(2, "1) item"));
 
         output.Should().Be("\\* item *\n\n1\\) item");

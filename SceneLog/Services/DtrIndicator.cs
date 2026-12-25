@@ -6,13 +6,8 @@ using System;
 
 namespace SceneLog.Services;
 
-/// <summary>
-/// Indicateur de la barre d'infos (DTR) : point d'entrée de la fenêtre principale
-/// au clic, texte mis à jour avec la durée écoulée depuis StartedAt. Texte modifié
-/// UNIQUEMENT s'il change, recalcul limité à 2 fois par seconde hors changement
-/// d'état. S'abonne à Framework.Update à la construction et libère tout dans
-/// <see cref="Dispose"/> (désabonnement et retrait de l'entrée).
-/// </summary>
+/// <summary>Indicateur DTR actualisé au plus deux fois par seconde, et immédiatement au changement d'état.</summary>
+/// <remarks>Le clic ouvre la fenêtre principale ; Dispose désabonne le framework et retire l'entrée.</remarks>
 public sealed class DtrIndicator : IDisposable
 {
     private const string DtrTitle = "SceneLog";
@@ -73,7 +68,7 @@ public sealed class DtrIndicator : IDisposable
             text = SceneLogFormat.FormatDtrText(state, elapsed);
         }
 
-        // Ne modifier Text que si le texte change.
+        // Éviter de reconstruire le SeString si le texte est inchangé.
         if (text != _lastText)
         {
             _lastText = text;

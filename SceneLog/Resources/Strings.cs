@@ -3,10 +3,7 @@ namespace SceneLog.Resources;
 using SceneLog.Domain.Models;
 using System.Collections.Generic;
 
-/// <summary>
-/// Libellés affichés par le plugin. Tous les textes visible par le joueur
-/// passent par cette classe pour permettre une traduction future.
-/// </summary>
+/// <summary>Libellés affichés par le plugin, centralisés pour permettre une traduction future.</summary>
 public static class Strings
 {
     /// <summary>Titre de la fenêtre principale.</summary>
@@ -114,7 +111,7 @@ public static class Strings
     /// <summary>Sous-titre du groupe de canaux de groupe.</summary>
     public const string GroupGroupsLabel = "Groupes";
 
-    /// <summary>Sous-titre du groupe de canaux privés (remplace l'ancien avertissement tells).</summary>
+    /// <summary>Sous-titre du groupe de canaux privés et rappel de confidentialité.</summary>
     public const string GroupPrivateLabel = "Privé : ces messages peuvent être confidentiels";
 
     /// <summary>Libellé court du canal Linkshell dans les réglages.</summary>
@@ -150,7 +147,7 @@ public static class Strings
     /// <summary>Bouton fermer du rappel (note le rappel comme vu).</summary>
     public const string ReminderCloseButton = "Fermer";
 
-    /// <summary>Libellé du choix « qui enregistrer » (remplace le combo, lot 8.2).</summary>
+    /// <summary>Libellé du choix « qui enregistrer ».</summary>
     public const string WhoRecordLabel = "Qui enregistrer ?";
 
     /// <summary>Mode : tout le monde est enregistré.</summary>
@@ -216,16 +213,16 @@ public static class Strings
     /// <summary>Bouton ouvrant/fermant le panneau d'options de la vue lecture.</summary>
     public const string OptionsButton = "Options";
 
-    /// <summary>En-tête de la section personnes et alias du panneau (lot 8.3).</summary>
+    /// <summary>En-tête de la section personnes et alias du panneau.</summary>
     public const string PeopleAndAliasesHeader = "Personnes et alias";
 
-    /// <summary>En-tête de la section canaux du panneau (lot 8.3).</summary>
+    /// <summary>En-tête de la section canaux du panneau.</summary>
     public const string ReadingChannelsHeader = "Canaux";
 
-    /// <summary>En-tête de la section nettoyage du panneau (lot 8.3).</summary>
+    /// <summary>En-tête de la section nettoyage du panneau.</summary>
     public const string ReadingCleaningHeader = "Nettoyage";
 
-    /// <summary>Pied du panneau d'options (lot 8.3).</summary>
+    /// <summary>Pied du panneau d'options.</summary>
     public const string ReadingOptionsFooter = "Pour cette scène seulement. Rien n'est effacé.";
 
     /// <summary>Nombre de lignes illisibles du journal. {0} = nombre.</summary>
@@ -258,7 +255,7 @@ public static class Strings
     /// <summary>Menu contextuel : donner un alias à la personne. {0} = nom affiché.</summary>
     public const string MenuAliasPersonFormat = "Donner un alias à {0}";
 
-    /// <summary>Menu contextuel : renommer (bibliothèque, lot 8.1).</summary>
+    /// <summary>Menu contextuel : renommer la scène.</summary>
     public const string MenuRename = "Renommer";
 
     /// <summary>Titre de la popup de renommage.</summary>
@@ -300,7 +297,6 @@ public static class Strings
         _ => channel.ToString(),
     };
 
-    // ---- Export (lots 7.2 et 8.4) ----
 
     /// <summary>Bouton d'ouverture de la fenêtre d'export.</summary>
     public const string ExportButton = "Exporter";
@@ -344,10 +340,10 @@ public static class Strings
     /// <summary>Mention au-dessus d'un aperçu Markdown tronqué.</summary>
     public const string ExportPreviewLimited = "Aperçu du début";
 
-    /// <summary>Libellé au-dessus de l'aperçu HTML mis en forme (lot 8.5).</summary>
+    /// <summary>Libellé au-dessus de l'aperçu HTML mis en forme.</summary>
     public const string ExportPreviewLabel = "Aperçu";
 
-    /// <summary>Libellé au-dessus de l'aperçu HTML tronqué à 200 lignes (lot 8.5).</summary>
+    /// <summary>Libellé au-dessus de l'aperçu HTML tronqué à 200 lignes.</summary>
     public const string ExportPreviewTruncatedLabel = "Aperçu des 200 premières lignes";
 
     /// <summary>Message quand aucune ligne n'est visible.</summary>
@@ -407,10 +403,7 @@ public static class Strings
     /// <summary>Erreur quand la scène n'existe plus.</summary>
     public const string ExportSceneDeletedError = "Cette scène n'existe plus : recharge la bibliothèque.";
 
-    /// <summary>
-    /// Libellés courts des canaux, propres à l'export (lot 7.1) : « Linkshell »,
-    /// pas « Linkshell (1 à 8) ». PlaceChange n'y figure jamais.
-    /// </summary>
+    /// <summary>Libellés courts des canaux pour l'export, sans PlaceChange.</summary>
     public static readonly IReadOnlyDictionary<SceneChannel, string> ExportChannelLabels =
         new Dictionary<SceneChannel, string>
         {
@@ -429,7 +422,6 @@ public static class Strings
             [SceneChannel.Random] = "Dé",
         };
 
-    // ---- Refonte de la fenêtre principale (lot 8.1) ----
 
     /// <summary>Onglet Enregistrement.</summary>
     public const string TabRecording = "Enregistrement";
@@ -476,7 +468,6 @@ public static class Strings
     /// <summary>Motif de blocage : entrées en attente d'écriture.</summary>
     public const string BlockedPendingEntries = "Des entrées sont encore en attente d'écriture : réessaie dans un instant.";
 
-    // ---- Messages de stockage et de bibliothèque ----
 
     /// <summary>Erreur affichée quand l'écriture d'une scène échoue et sera réessayée.</summary>
     public const string SceneWriteRetryError = "Impossible d'écrire la scène sur le disque. Nouvel essai automatique.";

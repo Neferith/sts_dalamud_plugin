@@ -8,13 +8,7 @@ using Xunit;
 
 namespace SceneLog.Tests.Export;
 
-/// <summary>
-/// Tests de l'aperçu HTML mis en forme (lot 8.5) : ExportPreviewBuilder transforme
-/// un PreparedExport en éléments (types, préfixes, noms, index de couleur, texte
-/// composé comme le HTML), troncature à 200 lignes, en-tête non compté, alias,
-/// parité des index de couleur avec le HTML, palette sombre (distincte, contraste).
-/// Noms inventés uniquement.
-/// </summary>
+/// <summary>Tests de la transformation de l'aperçu HTML en éléments affichables.</summary>
 public sealed class ExportPreviewBuilderTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 21, 20, 43, 0, TimeSpan.Zero);
@@ -35,7 +29,6 @@ public sealed class ExportPreviewBuilderTests
         string? place = "Cantinier", string title = "Soirée", IReadOnlyList<string>? participants = null)
         => new(title, date, place, participants ?? (IReadOnlyList<string>)[], lines);
 
-    // ---------------------------------------------------------------- Types de ligne
 
     [Fact]
     public void Parole_Journal_PrefixeHeureEtCanal_NomEtCouleur()
@@ -72,7 +65,7 @@ public sealed class ExportPreviewBuilderTests
         ], date: null));
 
         preview.Elements[0].Text.Should().Be("Aria pose son arme.");
-        preview.Elements[1].Text.Should().Be("Aria sourit."); // pas de double espace
+        preview.Elements[1].Text.Should().Be("Aria sourit.");
         preview.Elements[0].Name.Should().Be("Aria");
     }
 
@@ -149,12 +142,11 @@ public sealed class ExportPreviewBuilderTests
             L(PreparedLineKind.Speech, null, null, "Bram", "trois"),
         ], date: null));
 
-        preview.Elements[0].ColorIndex.Should().Be(0); // Bram en premier
-        preview.Elements[1].ColorIndex.Should().Be(1); // Aria ensuite
-        preview.Elements[2].ColorIndex.Should().Be(0); // Bram retrouve sa couleur
+        preview.Elements[0].ColorIndex.Should().Be(0);
+        preview.Elements[1].ColorIndex.Should().Be(1);
+        preview.Elements[2].ColorIndex.Should().Be(0);
     }
 
-    // ---------------------------------------------------------------- En-tête
 
     [Fact]
     public void EnTetePresent_TitreDateLieuParticipants()
@@ -204,7 +196,6 @@ public sealed class ExportPreviewBuilderTests
         preview.Elements.Select(e => e.Kind).Should().NotContain(ExportPreviewElementKind.Participants);
     }
 
-    // ---------------------------------------------------------------- Troncature
 
     [Fact]
     public void DeuxCentsLignes_PasTronque_EnTeteNonCompte()
@@ -216,7 +207,7 @@ public sealed class ExportPreviewBuilderTests
         var preview = ExportPreviewBuilder.Build(P(lines, participants: new[] { "Aria" }));
 
         preview.Truncated.Should().BeFalse();
-        preview.Elements.Should().HaveCount(203); // 3 en-tête (titre, date, participants) + 200 lignes
+        preview.Elements.Should().HaveCount(203);
     }
 
     [Fact]
@@ -229,11 +220,10 @@ public sealed class ExportPreviewBuilderTests
         var preview = ExportPreviewBuilder.Build(P(lines, participants: new[] { "Aria" }));
 
         preview.Truncated.Should().BeTrue();
-        preview.Elements.Should().HaveCount(203); // en-tête NON compté dans les 200
+        preview.Elements.Should().HaveCount(203);
         preview.Elements[^1].Text.Should().Be("ligne 200");
     }
 
-    // ---------------------------------------------------------------- Alias
 
     [Fact]
     public void Alias_LeVraiNomNApparaitDansAucunElement()
@@ -268,7 +258,6 @@ public sealed class ExportPreviewBuilderTests
         preview.Elements.Should().Contain(e => e.Text.Contains("Merci Aria !"));
     }
 
-    // ---------------------------------------------------------------- Parité HTML
 
     [Fact]
     public void MemesIndexDeCouleurDansApercuEtHtml_AvecNeufPersonnes()
@@ -293,7 +282,6 @@ public sealed class ExportPreviewBuilderTests
         var html = new HtmlExporter(TimeZoneInfo.Utc, Labels).ExportPrepared(prepared);
         var preview = ExportPreviewBuilder.Build(prepared);
 
-        // Index lus dans le HTML : <span class="name cN">Nom</span>.
         var htmlIndexes = new Dictionary<string, int>();
         foreach (Match m in Regex.Matches(html, "<span class=\"name c(\\d)\">([^<]+)</span>"))
             htmlIndexes[m.Groups[2].Value] = int.Parse(m.Groups[1].Value);
@@ -307,7 +295,6 @@ public sealed class ExportPreviewBuilderTests
         preview.Elements.Last(e => e.Name == "India").ColorIndex.Should().Be(0);
     }
 
-    // ---------------------------------------------------------------- Palette sombre
 
     [Fact]
     public void PaletteSombre_HuitCouleursToutesDifferentes()

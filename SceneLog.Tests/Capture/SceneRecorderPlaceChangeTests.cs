@@ -6,11 +6,7 @@ using Xunit;
 
 namespace SceneLog.Tests.Capture;
 
-/// <summary>
-/// Tests des changements de lieu (lot 5.4) : entrée PlaceChange écrite avant le message
-/// dont le lieu diffère, sous le même verrou ; jamais en pause, vide ou hors sélection ;
-/// tampon et reprise ; EntryCount qui ne compte jamais les PlaceChange.
-/// </summary>
+/// <summary>Tests des changements de lieu, du tampon et de la reprise.</summary>
 public sealed class SceneRecorderPlaceChangeTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 22, 20, 0, 0, TimeSpan.Zero);
@@ -25,7 +21,6 @@ public sealed class SceneRecorderPlaceChangeTests
         return (new SceneRecorder(clock, bufferMinutes), clock);
     }
 
-    // ---------------------------------------------------------------- Capture en enregistrement
 
     [Fact]
     public void Capture_DifferentPlace_WritesPlaceChangeThenMessage_ContinuousIds_EntryCountPlusOne()
@@ -38,8 +33,7 @@ public sealed class SceneRecorderPlaceChangeTests
         var pending = recorder.PeekPending();
         pending.Should().HaveCount(2);
 
-        // PlaceChange d'abord : canal dédié, sans locuteur ni index, texte = nom du lieu,
-        // At = heure du message qui suit, Id juste avant celui du message.
+        // PlaceChange précède le message, avec le même horodatage et l'Id immédiatement inférieur.
         pending[0].Entry.Channel.Should().Be(SceneChannel.PlaceChange);
         pending[0].Entry.Text.Should().Be("B");
         pending[0].Entry.Speaker.Should().BeNull();
@@ -48,7 +42,6 @@ public sealed class SceneRecorderPlaceChangeTests
         pending[1].Entry.Channel.Should().Be(SceneChannel.Say);
         pending.Select(p => p.Entry.Id).Should().Equal(1, 2);
 
-        // EntryCount ne compte que les messages.
         recorder.CurrentScene!.EntryCount.Should().Be(1);
         recorder.CurrentScene.StartGamePlace.Should().Be("A");
     }
@@ -78,7 +71,6 @@ public sealed class SceneRecorderPlaceChangeTests
         recorder.PeekPending().Should().HaveCount(2);
         recorder.PeekPending().Should().OnlyContain(p => p.Entry.Channel != SceneChannel.PlaceChange);
 
-        // _lastGamePlace est resté « A » : un message en « B » écrit bien un PlaceChange.
         recorder.Capture(SceneChannel.Say, null, Alice, "trois", isLocal: false, gamePlace: "B");
         recorder.PeekPending().Should().HaveCount(4);
         recorder.PeekPending()[2].Entry.Channel.Should().Be(SceneChannel.PlaceChange);
@@ -95,7 +87,6 @@ public sealed class SceneRecorderPlaceChangeTests
 
         recorder.PendingCount.Should().Be(0);
 
-        // À la reprise, _lastGamePlace est toujours « A » : le PlaceChange s'écrit.
         recorder.Resume();
         recorder.Capture(SceneChannel.Say, null, Alice, "après", isLocal: false, gamePlace: "B");
         recorder.PeekPending().Should().HaveCount(2);
@@ -134,7 +125,6 @@ public sealed class SceneRecorderPlaceChangeTests
     {
         var (recorder, _) = MakeRecorder();
 
-        // Trois « zones » traversées en idle, avec messages : rien n'est écrit.
         recorder.Capture(SceneChannel.Say, null, Alice, "un", T0, isLocal: false, gamePlace: "A");
         recorder.Capture(SceneChannel.Say, null, Bob, "deux", T0.AddMinutes(1), isLocal: false, gamePlace: "B");
         recorder.Capture(SceneChannel.Say, null, Alice, "trois", T0.AddMinutes(2), isLocal: false, gamePlace: "C");
@@ -142,12 +132,10 @@ public sealed class SceneRecorderPlaceChangeTests
         recorder.PendingCount.Should().Be(0);
         recorder.BufferedCount.Should().Be(3);
 
-        // Démarrage SANS inclusion du tampon : rien du tout n'est écrit.
         recorder.Start("Scène", "Ul'dah", includeRecentBuffer: false, gamePlace: "A");
         recorder.PendingCount.Should().Be(0);
     }
 
-    // ---------------------------------------------------------------- Démarrage et tampon
 
     [Fact]
     public void Start_Promotion_FirstRetainedFromOtherPlace_StartsWithPlaceChange()
@@ -180,9 +168,9 @@ public sealed class SceneRecorderPlaceChangeTests
         pending.Select(p => p.Entry.Channel).Should().Equal(
             SceneChannel.Say, SceneChannel.PlaceChange, SceneChannel.Say);
         pending.Select(p => p.Entry.Id).Should().Equal(1, 2, 3);
-        recorder.CurrentScene!.EntryCount.Should().Be(2); // messages seulement
+        recorder.CurrentScene!.EntryCount.Should().Be(2);
         recorder.CurrentScene.StartedAt.Should().Be(T0);
-        // PlaceChange n'entre jamais dans Speakers.
+        // Les PlaceChange sont exclus de Speakers.
         recorder.CurrentScene.Speakers.Select(s => s.Key).Should().BeEquivalentTo("Alice@MondeA", "Bob@MondeB");
     }
 
@@ -190,15 +178,13 @@ public sealed class SceneRecorderPlaceChangeTests
     public void Start_Promotion_PlaceRuleAppliesToRetainedEntriesOnly()
     {
         var (recorder, _) = MakeRecorder();
-        // Tampon : Bob en « B » (sera filtré en Selected), Alice en « C » (retenue).
         recorder.Capture(SceneChannel.Say, null, Bob, "jeté", T0, isLocal: false, gamePlace: "B");
         recorder.Capture(SceneChannel.Say, null, Alice, "retenu", T0.AddMinutes(1), isLocal: false, gamePlace: "C");
 
         recorder.Start("Scène", "Ul'dah", includeRecentBuffer: true,
             ParticipantMode.Selected, [Alice], gamePlace: "A");
 
-        // Seul le message retenu est promu, avec son PlaceChange : le lieu de Bob,
-        // jeté avec le tampon, n'apparaît jamais.
+        // Seuls le message retenu et son PlaceChange sont promus ; celui de Bob est jeté avec le tampon.
         var pending = recorder.PeekPending();
         pending.Should().HaveCount(2);
         pending[0].Entry.Channel.Should().Be(SceneChannel.PlaceChange);
@@ -215,7 +201,7 @@ public sealed class SceneRecorderPlaceChangeTests
 
         recorder.Capture(SceneChannel.Say, null, Alice, "un", isLocal: false, gamePlace: "A");
 
-        // Pas de PlaceChange : le premier message fixe _lastGamePlace sans rien écrire.
+        // Sans PlaceChange, le premier message initialise _lastGamePlace sans écriture.
         recorder.PeekPending().Should().ContainSingle();
         recorder.PeekPending()[0].Entry.Channel.Should().Be(SceneChannel.Say);
 
@@ -230,8 +216,7 @@ public sealed class SceneRecorderPlaceChangeTests
         var (recorder, _) = MakeRecorder();
         recorder.Start("Scène", "Ul'dah", includeRecentBuffer: false, gamePlace: "A");
 
-        // Le joueur modifie le lieu de la scène : sans effet sur la détection
-        // (comparaison avec le lieu du JEU, jamais avec Scene.Place).
+        // La détection compare le lieu du jeu, jamais Scene.Place modifiable par le joueur.
         recorder.UpdateCurrentScene(s => s.Place = "Ailleurs");
 
         recorder.Capture(SceneChannel.Say, null, Alice, "un", isLocal: false, gamePlace: "A");
@@ -243,7 +228,6 @@ public sealed class SceneRecorderPlaceChangeTests
         recorder.PeekPending()[1].Entry.Text.Should().Be("B");
     }
 
-    // ---------------------------------------------------------------- Reprise après crash
 
     [Fact]
     public void ResumeInterrupted_WithPlaceChange_LastGamePlaceFromLastPlaceChange()
@@ -266,10 +250,10 @@ public sealed class SceneRecorderPlaceChangeTests
 
         recorder.ResumeInterrupted(scene, entries);
 
-        // EntryCount exclut le PlaceChange ; le prochain Id compte TOUTES les entrées.
+        // EntryCount exclut PlaceChange, mais le prochain Id compte toutes les entrées.
         recorder.CurrentScene!.EntryCount.Should().Be(2);
 
-        // _lastGamePlace = « B » (dernier PlaceChange) : même lieu = rien, autre lieu = PlaceChange.
+        // À la reprise, _lastGamePlace repart du dernier PlaceChange.
         recorder.Capture(SceneChannel.Say, null, Alice, "toujours B", isLocal: false, gamePlace: "B");
         recorder.PeekPending().Should().ContainSingle();
         recorder.PeekPending()[0].Entry.Id.Should().Be(4);
@@ -314,21 +298,20 @@ public sealed class SceneRecorderPlaceChangeTests
             Title = "Ancienne scène",
             Status = SceneStatus.Recording,
             StartedAt = T0,
-            StartGamePlace = null, // ancien fichier : absent
+            StartGamePlace = null,
         };
         var entries = new[] { new SceneEntry(1, T0, SceneChannel.Say, null, Alice, "un") };
 
         recorder.ResumeInterrupted(scene, entries);
 
         recorder.Capture(SceneChannel.Say, null, Alice, "deux", isLocal: false, gamePlace: "A");
-        recorder.PeekPending().Should().ContainSingle(); // fixé sans rien écrire
+        recorder.PeekPending().Should().ContainSingle();
 
         recorder.Capture(SceneChannel.Say, null, Alice, "trois", isLocal: false, gamePlace: "B");
         recorder.PeekPending().Should().HaveCount(3);
         recorder.PeekPending()[1].Entry.Channel.Should().Be(SceneChannel.PlaceChange);
     }
 
-    // ---------------------------------------------------------------- Listes annexes
 
     [Fact]
     public void PlaceChange_NeverInSpeakersNorOutOfSelection()
@@ -341,7 +324,6 @@ public sealed class SceneRecorderPlaceChangeTests
         recorder.OutOfSelectionSpeakers.Select(s => s.Key).Should().Equal("Bob@MondeB");
         recorder.PendingCount.Should().Be(0);
 
-        // Message du joueur local en « B » : PlaceChange + message, sans polluer les listes.
         recorder.Capture(SceneChannel.Say, null, Local, "moi", isLocal: true, gamePlace: "B");
 
         recorder.PeekPending().Should().HaveCount(2);

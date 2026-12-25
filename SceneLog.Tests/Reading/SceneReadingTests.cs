@@ -6,11 +6,7 @@ using Xunit;
 
 namespace SceneLog.Tests.Reading;
 
-/// <summary>
-/// Tests de la logique pure de la vue lecture (lot 6.1) : fusion disque + file,
-/// construction des lignes (insertion des masquées selon l'Id), recherche normalisée,
-/// résultat périmé.
-/// </summary>
+/// <summary>Tests de fusion, de construction et de recherche des lignes de lecture.</summary>
 public sealed class SceneReadingTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 22, 20, 0, 0, TimeSpan.Zero);
@@ -20,13 +16,12 @@ public sealed class SceneReadingTests
     private static SceneEntry E(int id, string text, Speaker? speaker = null, SceneChannel channel = SceneChannel.Say)
         => new(id, T0.AddSeconds(id * 10), channel, null, speaker, text);
 
-    // ---------------------------------------------------------------- Fusion disque + file
 
     [Fact]
     public void MergeEntries_DedupById_OrderedById()
     {
         var disk = new[] { E(1, "un"), E(2, "deux"), E(3, "trois") };
-        // L'entrée 3 est écrite sur disque mais pas encore acquittée : elle est aussi dans la file.
+        // Une entrée écrite sur disque mais non acquittée est aussi dans la file.
         var pending = new[] { E(3, "trois"), E(4, "quatre") };
 
         var merged = SceneReading.MergeEntries(disk, pending);
@@ -38,9 +33,7 @@ public sealed class SceneReadingTests
     [Fact]
     public void MergeEntries_PendingReadBeforeDisk_NoEntryLost()
     {
-        // Scénario du plan : PeekPending lu AVANT le disque. L'entrée 4 a été écrite
-        // entre les deux lectures : elle est dans les DEUX sources, et ne doit ni
-        // disparaître ni être dupliquée.
+        // Entre PeekPending et la lecture disque, une entrée peut être dans les deux sources sans être perdue ni dupliquée.
         var pending = new[] { E(4, "quatre") };
         var disk = new[] { E(1, "un"), E(2, "deux"), E(3, "trois"), E(4, "quatre") };
 
@@ -63,8 +56,7 @@ public sealed class SceneReadingTests
     [Fact]
     public void MergeEntries_StoppedSceneWithPendingEntries_MergedWithoutDuplicates()
     {
-        // Scène arrêtée : le disque a 1 et 2, la file contient encore 2 (écrite mais pas
-        // acquittée) et 3 (pas encore écrite). La fusion ne perd rien et ne duplique rien.
+        // À l'arrêt, la fusion déduplique les entrées communes au disque et à la file sans en perdre.
         var disk = new[] { E(1, "un"), E(2, "deux") };
         var pending = new[] { E(2, "deux"), E(3, "trois") };
 
@@ -73,7 +65,6 @@ public sealed class SceneReadingTests
         merged.Select(e => e.Id).Should().Equal(1, 2, 3);
     }
 
-    // ---------------------------------------------------------------- Construction des lignes
 
     [Fact]
     public void BuildRows_WithoutShowHidden_VisibleLinesOnly()
@@ -104,20 +95,18 @@ public sealed class SceneReadingTests
 
         var rows = SceneReading.BuildRows(new Scene(), cleaned, entries, showHidden: true);
 
-        // Insérées à leur place selon l'Id, entre les lignes visibles.
         rows.Select(r => r.PositionId).Should().Equal(1, 2, 3, 5);
         var hidden = rows[1];
         hidden.IsHidden.Should().BeTrue();
         hidden.Reason.Should().Be(HiddenReason.ExcludedSpeaker);
-        hidden.Text.Should().Be("texte brut"); // texte BRUT, pas nettoyé
+        hidden.Text.Should().Be("texte brut");
         rows[2].Reason.Should().Be(HiddenReason.OutOfCharacter);
     }
 
     [Fact]
     public void BuildRows_HiddenRow_ShowsSpeakerName_AndAlias()
     {
-        // Le nom du locuteur d'une ligne masquée est affiché (DisplayNameResolver),
-        // avec l'alias s'il existe.
+        // Une ligne masquée conserve le nom du locuteur, alias compris.
         var scene = new Scene { Aliases = { ["Bob@MondeB"] = "Bobby" } };
         var entries = new[] { E(1, "un", Alice), E(2, "caché", Bob) };
         var cleaned = new CleanedScene(
@@ -126,10 +115,10 @@ public sealed class SceneReadingTests
 
         var rows = SceneReading.BuildRows(scene, cleaned, entries, showHidden: true);
 
-        rows[1].DisplayName.Should().Be("Bobby"); // alias
+        rows[1].DisplayName.Should().Be("Bobby");
 
         var withoutAlias = SceneReading.BuildRows(new Scene(), cleaned, entries, showHidden: true);
-        withoutAlias[1].DisplayName.Should().Be("Bob"); // nom sinon
+        withoutAlias[1].DisplayName.Should().Be("Bob");
     }
 
     [Fact]
@@ -148,8 +137,7 @@ public sealed class SceneReadingTests
     [Fact]
     public void BuildRows_HiddenInsideRejoinedRange_PositionedById()
     {
-        // Ligne recollée [1,4] et entrée masquée 2 : la masquée se positionne par son Id,
-        // après la ligne dont le premier Id est 1.
+        // Une entrée masquée est positionnée par son Id, y compris autour d'une ligne recollée.
         var entries = new[] { E(1, "un", Alice), E(2, "caché", Bob), E(4, "quatre", Alice) };
         var cleaned = new CleanedScene(
             Lines: [new SceneLine([1, 4], T0, SceneChannel.Say, Alice, "Alice", "un quatre", false)],
@@ -165,7 +153,7 @@ public sealed class SceneReadingTests
     [Fact]
     public void BuildRows_RejoinedLine_KeepsAllSourceIds()
     {
-        // Lot 6.2 : le choix manuel d'une ligne recollée s'applique à TOUS ses SourceIds.
+        // Le choix manuel d'une ligne recollée s'applique à tous ses SourceIds.
         var entries = new[] { E(1, "un", Alice), E(2, "deux", Alice) };
         var cleaned = new CleanedScene(
             Lines: [new SceneLine([1, 2], T0, SceneChannel.Say, Alice, "Alice", "un deux", false)],
@@ -209,7 +197,6 @@ public sealed class SceneReadingTests
         rows[1].IsPlaceChange.Should().BeFalse();
     }
 
-    // ---------------------------------------------------------------- Recherche
 
     [Fact]
     public void FilterRows_IgnoresCaseAndAccents()
@@ -223,7 +210,7 @@ public sealed class SceneReadingTests
 
         SceneReading.FilterRows(rows, "ETE").Select(r => r.PositionId).Should().Equal(1);
         SceneReading.FilterRows(rows, "eleadrila").Select(r => r.PositionId).Should().Equal(2);
-        SceneReading.FilterRows(rows, "ALICE").Select(r => r.PositionId).Should().Equal(1); // nom affiché
+        SceneReading.FilterRows(rows, "ALICE").Select(r => r.PositionId).Should().Equal(1);
     }
 
     [Fact]
@@ -247,7 +234,7 @@ public sealed class SceneReadingTests
     [Fact]
     public void FilterRows_HiddenRow_FoundByAlias()
     {
-        // Le nom (alias compris) d'une ligne masquée est pris en compte dans la recherche.
+        // La recherche d'une ligne masquée inclut son nom et son alias.
         var rows = new[]
         {
             new SceneDisplayRow(1, true, HiddenReason.Manual, T0, SceneChannel.Say, "Bobby", "texte brut", false, [1], Bob),
@@ -257,7 +244,6 @@ public sealed class SceneReadingTests
         SceneReading.FilterRows(rows, "bobby").Select(r => r.PositionId).Should().Equal(1);
     }
 
-    // ---------------------------------------------------------------- Helpers
 
     private static SceneLine Line(int id, string text, Speaker speaker)
         => new([id], T0.AddSeconds(id * 10), SceneChannel.Say, speaker, speaker.Name, text, false);

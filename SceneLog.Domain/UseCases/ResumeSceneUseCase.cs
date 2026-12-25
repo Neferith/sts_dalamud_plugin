@@ -6,7 +6,7 @@ namespace SceneLog.Domain.UseCases;
 /// <summary>Reprend une scène en pause.</summary>
 public interface IResumeSceneUseCase
 {
-    /// <summary>Reprise synchrone, puis enqueue des métadonnées et flush.</summary>
+    /// <summary>Reprise synchrone, puis métadonnées mises en file et flush.</summary>
     Task ExecuteAsync();
 }
 

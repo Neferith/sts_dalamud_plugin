@@ -3,14 +3,14 @@ using SceneLog.Domain.Models;
 namespace SceneLog.Domain.Repositories;
 
 /// <summary>
-/// Accès au stockage local des scènes. L'implémentation fichier est fournie
-/// par le plugin (lot 2) ; le domain ne fait aucune I/O.
+/// Accès au stockage local des scènes, implémenté par le plugin.
+/// Le domain ne fait aucune I/O.
 /// </summary>
 public interface ISceneRepository
 {
     /// <summary>
-    /// Liste les scènes connues. Les dossiers au scene.json illisible ne bloquent
-    /// pas les autres : ils sont renvoyés dans <see cref="SceneLibrary.Unreadable"/>.
+    /// Liste les scènes connues sans bloquer sur les dossiers illisibles, renvoyés
+    /// dans <see cref="SceneLibrary.Unreadable"/>.
     /// </summary>
     /// <returns>Les scènes lisibles et les dossiers illisibles.</returns>
     Task<SceneLibrary> ListScenesAsync();
@@ -20,19 +20,15 @@ public interface ISceneRepository
     /// <returns>La scène, ou null si elle est introuvable.</returns>
     Task<Scene?> LoadSceneAsync(Guid sceneId);
 
-    /// <summary>
-    /// Charge les entrées brutes d'une scène. Les lignes invalides sont sautées
-    /// et comptées dans <see cref="SceneEntriesResult.IgnoredLines"/>.
-    /// </summary>
+    /// <summary>Charge les entrées valides et compte les lignes invalides ignorées.</summary>
     /// <param name="sceneId">Identifiant de la scène.</param>
     /// <returns>Les entrées valides et le nombre de lignes ignorées.</returns>
     Task<SceneEntriesResult> LoadEntriesAsync(Guid sceneId);
 
     /// <summary>
-    /// Lecture INCRÉMENTALE du journal depuis un offset d'octets (lot 6.1) : ne relit
-    /// pas tout le fichier à chaque rafraîchissement. L'offset n'avance que sur les
-    /// lignes terminées par « \n » ; une dernière ligne valide non terminée est incluse
-    /// mais relue à la page suivante (dédupliquée par Id à la fusion).
+    /// Lit le journal depuis un offset d'octets sans relire tout le fichier.
+    /// L'offset n'avance que sur les lignes terminées ; une dernière ligne valide non
+    /// terminée est incluse puis relue et dédupliquée à la fusion.
     /// </summary>
     /// <param name="sceneId">Identifiant de la scène.</param>
     /// <param name="offset">Offset d'octets de départ (0 pour tout lire).</param>

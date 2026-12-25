@@ -5,10 +5,7 @@ using Xunit;
 
 namespace SceneLog.Tests.Services;
 
-/// <summary>
-/// Tests de l'écriture d'export sur un vrai dossier temporaire (lot 7.2) :
-/// UTF-8 sans BOM, écriture atomique, écrasement compris.
-/// </summary>
+/// <summary>Tests de l'écriture atomique des exports en UTF-8 sans BOM.</summary>
 public sealed class SceneExportWriterTests
 {
     [Fact]
@@ -21,11 +18,9 @@ public sealed class SceneExportWriterTests
         await writer.WriteAsync(path, "premier jet");
         (await File.ReadAllTextAsync(path)).Should().Be("premier jet");
 
-        // Écrasement : le fichier existe déjà.
         await writer.WriteAsync(path, "second jet plus long");
         (await File.ReadAllTextAsync(path)).Should().Be("second jet plus long");
 
-        // Pas de fichier temporaire résiduel.
         File.Exists(path + ".tmp").Should().BeFalse();
     }
 
@@ -39,7 +34,6 @@ public sealed class SceneExportWriterTests
         await writer.WriteAsync(path, "Soirée au cantinier — déjà vu");
 
         var bytes = await File.ReadAllBytesAsync(path);
-        // Pas de BOM UTF-8 (EF BB BF) en tête.
         bytes.Take(3).Should().NotEqual(new byte[] { 0xEF, 0xBB, 0xBF });
         (await File.ReadAllTextAsync(path)).Should().Be("Soirée au cantinier — déjà vu");
     }

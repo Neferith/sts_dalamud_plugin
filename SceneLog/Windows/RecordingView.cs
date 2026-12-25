@@ -7,10 +7,7 @@ using System.Numerics;
 
 namespace SceneLog.Windows;
 
-/// <summary>
-/// Formulaire d'enregistrement, scènes interrompues, bouton Démarrer et dernière
-/// scène. Les participants sont dessinés par la vue qui lui est fournie.
-/// </summary>
+/// <summary>Formulaire d'enregistrement, scènes interrompues et dernière scène, avec vue des participants fournie.</summary>
 internal sealed class RecordingView
 {
     private readonly RecordingViewModel _vm;
@@ -23,7 +20,7 @@ internal sealed class RecordingView
         _participantsView = participantsView;
     }
 
-    /// <summary>Dessine l'onglet Enregistrement avec le même ordre qu'auparavant.</summary>
+    /// <summary>Dessine l'onglet Enregistrement.</summary>
     public void DrawRecordingTab()
     {
         if (_vm.IsRecording)

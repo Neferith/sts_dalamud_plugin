@@ -6,16 +6,13 @@ using SceneLog.Domain.Models;
 namespace SceneLog.Domain.Export;
 
 /// <summary>
-/// Exporteur HTML (lot 7.1) : fichier autonome, CSS intégré, clair et sombre
-/// (prefers-color-scheme), lisible à l'impression. Aucun script, aucune ressource
-/// externe. TOUT texte passe par <see cref="WebUtility.HtmlEncode"/>. Couleur des
-/// noms selon l'ordre d'apparition, jamais selon GetHashCode.
+/// Exporte un fichier HTML autonome, sans script ni ressource externe, avec styles clair,
+/// sombre et impression. Tout texte passe par <see cref="WebUtility.HtmlEncode"/> et les
+/// couleurs suivent l'ordre d'apparition.
 /// </summary>
 public sealed class HtmlExporter : ISceneExporter
 {
-    // CSS construit depuis la palette sombre PARTAGÉE (ExportNamePalette, lot 8.5) :
-    // une seule définition des couleurs pour le CSS et l'aperçu. Seul --n6 change
-    // de valeur (#ff9bce, avant identique à --n1) ; tout le reste est inchangé.
+    // CSS construit depuis la palette sombre partagée avec l'aperçu.
     private static readonly string Css = BuildCss();
 
     private static string BuildCss()
@@ -56,8 +53,7 @@ public sealed class HtmlExporter : ISceneExporter
     /// <inheritdoc/>
     public string ExportPrepared(PreparedExport prepared)
     {
-        // Couleur des noms selon l'ordre d'apparition (jamais GetHashCode) —
-        // fonction PARTAGÉE avec l'aperçu HTML (lot 8.5).
+        // Couleurs selon l'ordre d'apparition, avec la fonction partagée avec l'aperçu.
         var colorIndex = ExportNameColors.ByAppearance(prepared.Lines);
 
         var sb = new StringBuilder();
@@ -65,7 +61,6 @@ public sealed class HtmlExporter : ISceneExporter
           .Append(Encode(prepared.Title))
           .Append("</title>\n<style>\n").Append(Css).Append("\n</style>\n</head>\n<body>\n");
 
-        // En-tête déduit de Date (remplie seulement si l'en-tête est demandé).
         if (prepared.Date is not null)
         {
             if (!string.IsNullOrWhiteSpace(prepared.Title))

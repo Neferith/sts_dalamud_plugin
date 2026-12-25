@@ -1,8 +1,6 @@
 namespace SceneLog.Domain.Models;
 
-/// <summary>
-/// Métadonnées et réglages d'une scène, SANS les entrées (stockées à part).
-/// </summary>
+/// <summary>Métadonnées et réglages d'une scène, sans les entrées stockées à part.</summary>
 public sealed class Scene
 {
     /// <summary>Version du schéma de sérialisation.</summary>
@@ -17,7 +15,7 @@ public sealed class Scene
     /// <summary>Lieu de la scène.</summary>
     public string Place { get; set; } = "";
 
-    /// <summary>Lieu du JEU au démarrage (lot 5.4), distinct de <see cref="Place"/> que le joueur peut modifier. Null dans les anciens fichiers.</summary>
+    /// <summary>Lieu du jeu au démarrage, distinct du lieu modifiable <see cref="Place"/>. Null s'il est inconnu.</summary>
     public string? StartGamePlace { get; set; }
 
     /// <summary>Début de la scène.</summary>
@@ -29,7 +27,7 @@ public sealed class Scene
     /// <summary>État de la scène.</summary>
     public SceneStatus Status { get; set; }
 
-    /// <summary>Nombre d'entrées enregistrées.</summary>
+    /// <summary>Nombre d'entrées enregistrées, hors PlaceChange.</summary>
     public int EntryCount { get; set; }
 
     /// <summary>Participants ayant parlé dans la scène.</summary>
@@ -41,7 +39,7 @@ public sealed class Scene
     /// <summary>Canaux masqués dans la vue nettoyée. Vide par défaut (tout est visible).</summary>
     public HashSet<SceneChannel> ExcludedChannels { get; set; } = [];
 
-    /// <summary>Mode de choix des participants. Everyone par défaut (anciens fichiers inclus).</summary>
+    /// <summary>Mode de choix des participants, Everyone par défaut.</summary>
     public ParticipantMode ParticipantMode { get; set; } = ParticipantMode.Everyone;
 
     /// <summary>Participants choisis en mode Selected. Le joueur local est toujours enregistré.</summary>

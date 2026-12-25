@@ -11,7 +11,7 @@ public sealed class FakeExportFiles : IExportFiles
     /// <summary>Dossiers qui « existent ».</summary>
     public HashSet<string> ExistingDirectories { get; } = new();
 
-    /// <summary>Chemins passés à <see cref="FileExists"/> (pour vérifier l'ordre extension/existence).</summary>
+    /// <summary>Chemins vérifiés, pour contrôler l'ordre extension/existence.</summary>
     public List<string> FileExistsChecks { get; } = new();
 
     /// <summary>Dossier Documents simulé.</summary>

@@ -9,8 +9,8 @@ namespace SceneLog.Domain.UseCases;
 public interface IResumeInterruptedSceneUseCase
 {
     /// <summary>
-    /// Flush d'abord, puis lecture. Refuse si la scène est Finished ou s'il lui
-    /// reste des entrées en attente d'écriture (risque d'Id en double).
+    /// Flush puis lecture. Refuse une scène terminée ou avec des entrées en attente
+    /// pour éviter les Id en double.
     /// </summary>
     /// <param name="sceneId">Identifiant de la scène à reprendre.</param>
     Task ExecuteAsync(Guid sceneId);
@@ -42,14 +42,12 @@ public sealed class ResumeInterruptedSceneUseCase : IResumeInterruptedSceneUseCa
         if (scene.Status == SceneStatus.Finished)
             throw new SceneRefusedException(sceneId, "Cette scène est terminée : on ne peut pas la reprendre.");
 
-        // S'il reste des entrées de cette scène en attente, les ré-écrire après une
-        // reprise recalculerait les Id : refus pour éviter les doublons.
+        // Des entrées en attente seraient réécrites avec des Id recalculés : refus pour éviter les doublons.
         if (_recorder.PeekPending().Any(p => p.SceneId == sceneId))
             throw new SceneRefusedException(sceneId, "Cette scène a encore des entrées en attente d'écriture : réessaye dans quelques secondes.");
 
         var entries = await _repository.LoadEntriesAsync(sceneId);
 
-        // Synchrone : exception directe si l'enregistreur n'est pas idle.
         _recorder.ResumeInterrupted(scene, entries.Entries);
         _writeQueue.EnqueueScene(_recorder.CurrentScene!);
         await _writeQueue.FlushAsync();

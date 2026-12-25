@@ -1,9 +1,6 @@
 namespace SceneLog.Tests.Fakes;
 
-/// <summary>
-/// Flux qui échoue après un nombre d'octets écrits : simule un disque qui lâche
-/// en cours d'écriture pour éprouver le rollback d'AppendEntriesAsync.
-/// </summary>
+/// <summary>Flux factice qui échoue en cours d'écriture pour tester le rollback.</summary>
 public sealed class FailingStream : Stream
 {
     private readonly Stream _inner;

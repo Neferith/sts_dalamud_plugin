@@ -2,7 +2,7 @@ using SceneLog.Domain.Models;
 
 namespace SceneLog.Domain.Cleaning;
 
-/// <summary>Étape 3 — canaux exclus : masque les entrées dont le canal est exclu de la scène.</summary>
+/// <summary>Masque les entrées dont le canal est exclu de la scène.</summary>
 public sealed class ExcludedChannelsStep : ICleaningStep
 {
     /// <inheritdoc/>

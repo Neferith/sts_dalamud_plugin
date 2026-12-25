@@ -4,11 +4,7 @@ using System.Threading.Tasks;
 
 namespace SceneLog.Services;
 
-/// <summary>
-/// Écriture d'un export vers un fichier (lot 7.2) : délègue à <see cref="AtomicFile"/>
-/// (UTF-8 sans BOM, écriture atomique par fichier temporaire puis remplacement,
-/// écrasement si la destination existe).
-/// </summary>
+/// <summary>Écrit un export par <see cref="AtomicFile"/>, en UTF-8 sans BOM et avec remplacement atomique.</summary>
 public sealed class SceneExportWriter : ISceneExportWriter
 {
     /// <inheritdoc/>

@@ -4,20 +4,17 @@ using SceneLog.Domain.Models;
 namespace SceneLog.Domain.Export;
 
 /// <summary>
-/// Exporteur Discord (lot 7.1) : comme Markdown, sans échapper [ ], avec U+200B
-/// après chaque « @ ». Méthode <see cref="Split"/> : blocs de 1 900 caractères
-/// maximum (U+200B et échappements compris), coupés entre deux lignes ; une ligne
-/// trop longue est coupée à une espace proche de la limite, sinon à la limite.
-/// Jamais de coupe dans une paire de substitution (emoji) ni dans une séquence
-/// d'échappement ; une ligne coupée garde sa mise en forme (refermer puis rouvrir
-/// _ ou **, répéter « &gt; ») ; aucun bloc vide.
+/// Exporte pour Discord comme Markdown, sans échapper les crochets et avec U+200B après
+/// chaque « @ ». <see cref="Split"/> produit des blocs de 1 900 caractères maximum, sans
+/// couper une paire de substitution ni une séquence d'échappement et en préservant la
+/// mise en forme.
 /// </summary>
 public sealed class DiscordExporter : ISceneExporter
 {
     /// <summary>Taille maximale d'un bloc Discord.</summary>
     public const int MaxBlockLength = 1900;
 
-    // Fenêtre de recherche d'une espace avant la limite : au-delà, coupe franche.
+    // Fenêtre de recherche d'un espace avant la limite : au-delà, coupe franche.
     private const int SpaceWindow = 500;
 
     private readonly ExportPreparer _preparer;
@@ -61,10 +58,7 @@ public sealed class DiscordExporter : ISceneExporter
         return string.Join("\n\n", blocks);
     }
 
-    /// <summary>
-    /// Découpe un texte exporté en blocs de <see cref="MaxBlockLength"/> caractères
-    /// maximum. Attend un texte DÉJÀ échappé (séquences « \X » bien formées).
-    /// </summary>
+    /// <summary>Découpe un texte déjà échappé en blocs de <see cref="MaxBlockLength"/> caractères maximum.</summary>
     public IReadOnlyList<string> Split(string text)
     {
         var blocks = new List<string>();
@@ -83,13 +77,10 @@ public sealed class DiscordExporter : ISceneExporter
                 }
                 if (current.Length > 0)
                 {
-                    // La ligne ne tient pas avec le bloc courant : on ferme le bloc
-                    // et on réessaie la ligne seule.
                     blocks.Add(current);
                     current = "";
                     continue;
                 }
-                // Ligne seule trop longue : la couper.
                 var (part, remaining) = CutLine(line);
                 blocks.Add(part);
                 line = remaining;
@@ -102,11 +93,8 @@ public sealed class DiscordExporter : ISceneExporter
     }
 
     /// <summary>
-    /// Coupe une ligne trop longue en (partie, reste), mise en forme préservée.
-    /// SÉCURITÉ anti-boucle : si le reste n'est pas STRICTEMENT plus court que la
-    /// ligne (pile de mise en forme qui grandit sans fin sur des marqueurs mal
-    /// appariés), coupe franche SANS refermer ni rouvrir — le reste rétrécit
-    /// toujours, la découpe terminate garantit.
+    /// Coupe une ligne en préservant sa mise en forme. Si refermer et rouvrir les
+    /// marqueurs empêcherait le reste de rétrécir, une coupe franche garantit la terminaison.
     /// </summary>
     private static (string Part, string Remaining) CutLine(string line)
     {
@@ -126,15 +114,13 @@ public sealed class DiscordExporter : ISceneExporter
                 // Coupe franche de secours : le reste rétrécit strictement.
                 return (line[..cut], atSpace ? line[(cut + 1)..] : line[cut..]);
             }
-            // Refermer la mise en forme dépasserait la limite : couper plus court.
             (cut, atSpace) = FindCut(line, cut - 1);
         }
     }
 
     /// <summary>
-    /// Position de coupe : dernière espace dans la fenêtre [limite-500, limite),
-    /// sinon coupe franche à la limite (jamais dans une séquence d'échappement
-    /// ni une paire de substitution).
+    /// Choisit la dernière espace dans la fenêtre de recherche, sinon la limite.
+    /// Évite les séquences d'échappement, paires de substitution et doubles étoiles.
     /// </summary>
     private static (int Cut, bool AtSpace) FindCut(string line, int limit)
     {
@@ -146,8 +132,6 @@ public sealed class DiscordExporter : ISceneExporter
         }
 
         var cut = Math.Max(1, Math.Min(limit, line.Length - 1)); // jamais 0 : le reste doit rétrécir
-        // Ne jamais couper entre « \ » et son caractère, dans une paire de
-        // substitution, ni entre les deux étoiles de « ** ».
         while (cut > 1
                && (line[cut - 1] == '\\'
                    || (char.IsHighSurrogate(line[cut - 1]) && cut < line.Length && char.IsLowSurrogate(line[cut]))
@@ -159,9 +143,8 @@ public sealed class DiscordExporter : ISceneExporter
     }
 
     /// <summary>
-    /// Analyse la mise en forme ouverte dans line[0..cut) : pile de marqueurs
-    /// (« ** », « _ » ou « * » italique écrit par un joueur) encore ouverts, et
-    /// citation « &gt; » en tête de ligne. Les séquences échappées (« \X ») sont ignorées.
+    /// Analyse les marqueurs encore ouverts avant la coupe et la citation en tête de ligne.
+    /// Ignore les séquences échappées.
     /// </summary>
     private static (List<string> Stack, bool Quote) ScanFormatting(string line, int cut)
     {
@@ -172,7 +155,7 @@ public sealed class DiscordExporter : ISceneExporter
             var c = line[i];
             if (c == '\\')
             {
-                i++; // séquence d'échappement : ignorer les deux caractères
+                i++;
                 continue;
             }
             if (c == '*')
@@ -184,7 +167,7 @@ public sealed class DiscordExporter : ISceneExporter
                 }
                 else
                 {
-                    Toggle(stack, "*"); // italique « *…* » écrit par un joueur
+                    Toggle(stack, "*");
                 }
                 continue;
             }

@@ -6,12 +6,7 @@ using Xunit;
 
 namespace SceneLog.Tests.ViewModels;
 
-/// <summary>
-/// Tests d'ExportSession (instance unique partagée) : choix du joueur conservés,
-/// enregistrement (fichier absent/existant, confirmation, annulation), extension
-/// ajoutée AVANT le test d'existence, contenu du clic conservé, dossier mémorisé
-/// et réglages sauvegardés après succès seulement, dossier de départ.
-/// </summary>
+/// <summary>Tests de la session d'export et de l'enregistrement des fichiers.</summary>
 public sealed class ExportSessionTests
 {
     private readonly FakeExportWriter _writer = new();
@@ -34,7 +29,6 @@ public sealed class ExportSessionTests
         _mainThread.Pump();
     }
 
-    // ---------------------------------------------------------------- Choix conservés
 
     [Fact]
     public void ChoixParDefaut_HtmlRecitEnTeteSansMonde()
@@ -45,7 +39,6 @@ public sealed class ExportSessionTests
         _session.IncludeWorld.Should().BeFalse();
     }
 
-    // ---------------------------------------------------------------- Enregistrement
 
     [Fact]
     public async Task FichierAbsent_EnregistreDirectement()
@@ -113,7 +106,7 @@ public sealed class ExportSessionTests
     [Fact]
     public async Task ExtensionAjouteeAVANT_LeTestExistence()
     {
-        // Sans extension : le test d'existence porte sur le chemin AVEC extension.
+        // Sans extension, l'existence est testée sur le chemin avec extension.
         _session.OnPathChosen("/exports/sans extension", "c", ".html");
         // Extension déjà présente, casse différente : pas de double extension.
         _session.OnPathChosen("/exports/deja.HTML", "c", ".html");
@@ -135,8 +128,7 @@ public sealed class ExportSessionTests
         _files.ExistingFiles.Add("/exports/scene.html");
         _session.OnPathChosen("/exports/scene", "CONTENU DU CLIC", ".html");
 
-        // Entre-temps : une autre scène est ouverte, les options changent
-        // (nouvelle génération qui efface les messages).
+        // Une autre scène ou des options changées lance une génération qui efface les messages.
         _session.SetFormat(ExportFormat.Discord);
         _session.ClearMessage();
 
@@ -148,7 +140,6 @@ public sealed class ExportSessionTests
             "le contenu enregistré est celui affiché au moment du clic");
     }
 
-    // ---------------------------------------------------------------- Succès / échec
 
     [Fact]
     public async Task Succes_DossierMemoriseEtReglagesSauvegardes()
@@ -177,7 +168,6 @@ public sealed class ExportSessionTests
         _logger.Errors.Should().ContainSingle("l'exception est journalisée, jamais le contenu");
     }
 
-    // ---------------------------------------------------------------- Dossier de départ
 
     [Fact]
     public void DossierDepart_DernierDossierSIlExiste_SinonDocuments()

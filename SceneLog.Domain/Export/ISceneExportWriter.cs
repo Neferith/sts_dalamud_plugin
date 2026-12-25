@@ -1,9 +1,8 @@
 namespace SceneLog.Domain.Export;
 
 /// <summary>
-/// Écriture d'un export vers un fichier (lot 7.2). Interface dans le Domain,
-/// implémentation dans le plugin : UTF-8 sans BOM, écriture atomique, écrasement
-/// si le fichier existe.
+/// Écriture d'un export vers un fichier, implémentée par le plugin. UTF-8 sans BOM,
+/// écriture atomique et écrasement si le fichier existe.
 /// </summary>
 public interface ISceneExportWriter
 {

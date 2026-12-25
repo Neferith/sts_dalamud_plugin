@@ -10,11 +10,7 @@ using System.Collections.Generic;
 
 namespace SceneLog.ViewModels;
 
-/// <summary>
-/// Bibliothèque affichée : filtre et cache, instantané des blocages et actions.
-/// Le chargement reste porté par <see cref="LibraryStore"/>. Update() est appelé
-/// seulement quand l'onglet est visible.
-/// </summary>
+/// <summary>Filtre et met en cache la bibliothèque chargée par <see cref="LibraryStore"/>, avec instantané des blocages.</summary>
 public sealed class LibraryViewModel
 {
     private readonly LibraryStore _libraryStore;
@@ -58,10 +54,7 @@ public sealed class LibraryViewModel
     /// <summary>Période affichée.</summary>
     public LibraryDatePreset DatePreset { get; set; } = LibraryDatePreset.All;
 
-    /// <summary>
-    /// Scènes filtrées. Le résultat est recalculé seulement si la liste, la recherche,
-    /// la période ou le jour local change.
-    /// </summary>
+    /// <summary>Scènes filtrées, recalculées seulement si la liste, la recherche, la période ou le jour change.</summary>
     public IReadOnlyList<Scene> VisibleScenes
     {
         get
@@ -103,10 +96,7 @@ public sealed class LibraryViewModel
     /// <summary>Indique si la scène est active dans l'instantané courant.</summary>
     public bool IsActive(Guid sceneId) => _activeSceneId == sceneId;
 
-    /// <summary>
-    /// Motif de blocage : opération occupée, scène active, puis entrées en attente.
-    /// Null si l'action est disponible.
-    /// </summary>
+    /// <summary>Motif de blocage par opération, scène active puis entrées en attente ; null si l'action est disponible.</summary>
     public string? BlockedReason(Guid sceneId)
     {
         if (IsBusy)

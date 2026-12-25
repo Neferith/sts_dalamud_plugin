@@ -5,11 +5,7 @@ using Xunit;
 
 namespace SceneLog.Tests.Windows;
 
-/// <summary>
-/// Tests de l'étiquette « à qui est l'alias » du panneau (retouche 8.3) : toujours
-/// le VRAI nom ; le monde est ajouté (en #B9B9C2 dans la fenêtre) s'il existe un
-/// homonyme dans la scène.
-/// </summary>
+/// <summary>Tests de l'étiquette du vrai nom et de ses homonymes.</summary>
 public sealed class PersonNameLabelTests
 {
     private static Speaker S(string name, string? world) => new(name, world);
@@ -41,7 +37,6 @@ public sealed class PersonNameLabelTests
         infoR.World.Should().Be("Ragnarok");
         infoL.HasHomonym.Should().BeTrue();
         infoL.World.Should().Be("Lich");
-        // Le vrai nom reste le vrai nom, jamais l'alias.
         infoR.Name.Should().Be("Aria Volte");
     }
 

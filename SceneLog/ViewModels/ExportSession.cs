@@ -7,16 +7,8 @@ using System.Threading.Tasks;
 
 namespace SceneLog.ViewModels;
 
-/// <summary>
-/// Session d'export PARTAGÉE (une seule instance, dans le conteneur) : conserve
-/// les choix du joueur (format, style, en-tête, monde) d'une scène à l'autre et
-/// porte l'état de l'enregistrement (en cours, demande d'écrasement avec son
-/// chemin ET son contenu, message de succès ou d'erreur).
-///
-/// Service partagé : n'hérite pas d'IDisposable. Aucun type Dalamud — testable
-/// avec des faux IExportFiles/ISettingsStore/IMainThread. L'état n'est modifié
-/// que sur le fil du jeu ; le travail disque revient par IMainThread.
-/// </summary>
+/// <summary>Session d'export partagée qui conserve les choix et l'état d'enregistrement entre les scènes.</summary>
+/// <remarks>L'état change sur le fil du jeu ; le travail disque revient par IMainThread. Le service n'est pas IDisposable.</remarks>
 public sealed class ExportSession
 {
     private readonly ISceneExportWriter _writer;
@@ -41,11 +33,8 @@ public sealed class ExportSession
         _logger = logger;
     }
 
-    /// <summary>Levée quand un écrasement est demandé : la fenêtre se rouvre si elle
-    /// a été fermée pendant le choix du fichier.</summary>
+    /// <summary>Demande l'écrasement et rouvre la fenêtre si elle a été fermée pendant le choix du fichier.</summary>
     public event Action? OverwriteRequested;
-
-    // --- Choix du joueur, conservés d'une scène à l'autre ---
 
     /// <summary>Format choisi (HTML par défaut).</summary>
     public ExportFormat Format { get; private set; } = ExportFormat.Html;
@@ -71,8 +60,6 @@ public sealed class ExportSession
     /// <summary>Inclut ou non le monde.</summary>
     public void SetIncludeWorld(bool include) => IncludeWorld = include;
 
-    // --- Enregistrement ---
-
     /// <summary>Une écriture de fichier est en cours.</summary>
     public bool IsSaving { get; private set; }
 
@@ -82,17 +69,13 @@ public sealed class ExportSession
     /// <summary>Une demande d'écrasement est en attente.</summary>
     public bool HasPendingOverwrite => PendingOverwritePath is not null;
 
-    /// <summary>Message de succès ou d'erreur, null s'il n'y en a pas. UN SEUL message :
-    /// le dernier écrit gagne (copie, génération, enregistrement).</summary>
+    /// <summary>Message unique de succès ou d'erreur ; le dernier écrit gagne.</summary>
     public string? Message { get; private set; }
 
     /// <summary>Le message courant est une erreur.</summary>
     public bool IsMessageError { get; private set; }
 
-    /// <summary>
-    /// Dossier de départ du dialogue : dernier dossier utilisé s'il existe
-    /// encore, sinon le dossier Documents.
-    /// </summary>
+    /// <summary>Dernier dossier utilisé s'il existe encore, sinon le dossier Documents.</summary>
     public string StartDirectory
     {
         get
@@ -125,17 +108,12 @@ public sealed class ExportSession
         IsMessageError = true;
     }
 
-    /// <summary>
-    /// Retour du dialogue de fichiers. Le contenu est celui affiché AU CLIC :
-    /// il est capturé par l'appelant et conservé ici jusqu'à l'écriture, même si
-    /// la scène ou une option change ensuite. L'extension est ajoutée AVANT le
-    /// test d'existence du fichier.
-    /// </summary>
+    /// <summary>Conserve le contenu affiché au clic jusqu'à l'écriture, même si la scène ou une option change. L'extension est ajoutée avant le test d'existence.</summary>
     public void OnPathChosen(string path, string content, string extension)
     {
         path = ExportFileName.EnsureExtension(path, extension);
 
-        // Le dialogue Dalamud ne confirme PAS l'écrasement : la session le demande.
+        // Le dialogue Dalamud ne confirme pas l'écrasement : la session le demande.
         if (_files.FileExists(path))
         {
             PendingOverwritePath = path;
@@ -180,7 +158,7 @@ public sealed class ExportSession
                     IsSaving = false;
                     ShowSuccess(string.Format(Strings.ExportSavedFileLabel, Path.GetFileName(path)));
 
-                    // Dernier dossier utilisé, persisté — seulement après un succès.
+                    // Ne sauvegarder le dossier qu'après un succès.
                     if (!string.IsNullOrEmpty(directory))
                     {
                         _settingsStore.Settings.LastExportDirectory = directory;
@@ -190,7 +168,7 @@ public sealed class ExportSession
             }
             catch (Exception ex)
             {
-                // Jamais le contenu dans le log.
+                // Ne jamais journaliser le contenu.
                 _logger.Error(ex, "[SceneLog] Échec de l'enregistrement d'un export (contenu non journalisé).");
                 _mainThread.Post(() =>
                 {

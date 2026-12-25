@@ -9,10 +9,8 @@ namespace SceneLog.Domain.UseCases;
 public interface IRenameSceneUseCase
 {
     /// <summary>
-    /// Flush d'abord, puis lecture. Refuse la scène active (sa copie en mémoire
-    /// écraserait la modification) et une scène avec des entrées en attente.
-    /// L'absence d'activité est revérifiée juste avant l'écriture. Écriture via la
-    /// file, jamais directement par le repository.
+    /// Flush puis lecture, avec refus si la scène est active ou a des entrées en attente.
+    /// Revérifie l'activité avant l'écriture via la file, jamais directement par le repository.
     /// </summary>
     /// <param name="sceneId">Identifiant de la scène à renommer.</param>
     /// <param name="title">Nouveau titre.</param>
@@ -58,7 +56,6 @@ public sealed class RenameSceneUseCase : IRenameSceneUseCase
         scene.Title = title;
         scene.Place = place;
 
-        // Via la file d'écriture, jamais directement par le repository.
         _writeQueue.EnqueueScene(scene);
         await _writeQueue.FlushAsync();
     }

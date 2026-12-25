@@ -4,18 +4,15 @@ using SceneLog.Domain.Models;
 namespace SceneLog.Domain.Export;
 
 /// <summary>
-/// Rendu partagé des formats « Markdown like » (Markdown et Discord, lot 7.1) :
-/// échappement et rendu des lignes préparées. Discord diffère par les crochets
-/// (non échappés) et l'insertion d'U+200B après chaque « @ ».
+/// Rendu partagé de Markdown et Discord : échappement et lignes préparées.
+/// Discord conserve les crochets et insère U+200B après chaque « @ ».
 /// </summary>
 internal static class MarkdownRender
 {
     /// <summary>
-    /// Échappe un texte pour Markdown/Discord : \ ` _ &lt; &gt; ~ | et [ ] (sauf Discord),
-    /// étoiles gardées si leur nombre est pair sinon échappées, U+200B après chaque @
-    /// (Discord uniquement). <paramref name="protectLineStart"/> empêche une ligne sans
-    /// locuteur de devenir un titre, une liste ou une citation (#, -, +, « 1. » en tête ;
-    /// « &gt; » est déjà échappé).
+    /// Échappe un texte pour Markdown ou Discord, avec U+200B après chaque « @ » pour
+    /// Discord ; les étoiles ne sont échappées que si leur nombre est impair.
+    /// <paramref name="protectLineStart"/> empêche un texte sans locuteur de devenir un titre, une liste ou une citation.
     /// </summary>
     public static string Escape(string text, bool discord, bool protectLineStart = false)
     {
@@ -46,13 +43,11 @@ internal static class MarkdownRender
         if (text[0] is '#' or '-' or '+')
             return "\\" + escaped;
 
-        // « * » suivi d'une espace (liste) : protéger seulement si les étoiles sont
-        // gardées (nombre pair) — sinon la première est déjà échappée.
+        // Protège une liste à puces seulement si les étoiles sont conservées.
         if (text.Length > 1 && text[0] == '*' && text[1] == ' ' && !escapeStars)
             return "\\*" + escaped[1..];
 
-        // « 1. » ou « 1) » en tête : échapper le point ou la parenthèse. Les chiffres
-        // ne sont pas échappés, les positions correspondent entre texte et échappé.
+        // Les positions restent identiques entre le texte et sa version échappée.
         var digits = 0;
         while (digits < text.Length && char.IsDigit(text[digits]))
             digits++;
@@ -76,8 +71,7 @@ internal static class MarkdownRender
         if (line.ChannelLabel is not null)
             prefix += $"[{Escape(line.ChannelLabel, discord)}] ";
 
-        // « > » n'est une citation qu'EN DÉBUT DE LIGNE : pour les jets, il passe
-        // DEVANT le préfixe Journal (« > [20:48] [Dé] … »), en Markdown comme en Discord.
+        // Pour les jets, « > » passe devant le préfixe Journal.
         switch (line.Kind)
         {
             case PreparedLineKind.Roll:

@@ -18,17 +18,8 @@ using System;
 
 namespace SceneLog.Di;
 
-/// <summary>
-/// Conteneur d'injection principal : SEUL endroit où l'on fait « new » sur un
-/// service, un repository, un use case ou un view model. Aucune logique ici —
-/// uniquement de la création. Tous les services sont des singletons, créés à la
-/// première demande (??=) et réutilisés ensuite, SAUF l'enregistreur et le writer,
-/// créés explicitement à la construction : le writer lance sa boucle d'écriture
-/// dans son constructeur et la capture a besoin de l'enregistreur dès le démarrage.
-/// Les view models à instance unique sont des singletons (??=) ; seuls ceux créés
-/// pour une scène (IViewModelFactory) sont NOUVEAUX à chaque appel.
-/// Les services Dalamud et la Configuration arrivent par le constructeur.
-/// </summary>
+/// <summary>Point unique de construction des services, partagés sauf les view models liés à une scène.</summary>
+/// <remarks>L'enregistreur et le writer sont créés immédiatement : la capture doit enregistrer dès le démarrage et le writer lance sa boucle dans son constructeur.</remarks>
 public sealed class MainDiContainer : IPluginFactory, IViewModelFactory
 {
     private readonly IDalamudPluginInterface _pluginInterface;
@@ -83,11 +74,7 @@ public sealed class MainDiContainer : IPluginFactory, IViewModelFactory
     private ISettingsStore? _settingsStore;
     private readonly string? _startupWarning;
 
-    /// <summary>
-    /// Initialise le conteneur. Crée explicitement l'enregistreur et le writer :
-    /// le writer lance sa boucle d'écriture dans son constructeur, et la capture
-    /// doit pouvoir enregistrer dès le démarrage.
-    /// </summary>
+    /// <summary>Initialise le conteneur et les services requis dès le démarrage.</summary>
     public MainDiContainer(
         IDalamudPluginInterface pluginInterface,
         IChatGui chatGui,
@@ -327,12 +314,12 @@ public sealed class MainDiContainer : IPluginFactory, IViewModelFactory
         => _settingsStore ??= new DalamudSettingsStore(_configuration, _pluginInterface);
 
     /// <inheritdoc/>
-    /// <remarks>NOUVELLE instance à chaque appel : pas de ??= ici.</remarks>
+    /// <summary>Crée une nouvelle instance à chaque appel.</summary>
     public ExportViewModel MakeExportViewModel(Guid sceneId, string title)
         => new(sceneId, title, MakePrepareSceneExport(), MakeExportSession(), MakeMainThread(), MakeLogger());
 
     /// <inheritdoc/>
-    /// <remarks>NOUVELLE instance à chaque appel : pas de ??= ici.</remarks>
+    /// <summary>Crée une nouvelle instance à chaque appel.</summary>
     public SceneViewModel MakeSceneViewModel(Guid sceneId, string title)
         => new(
             sceneId,

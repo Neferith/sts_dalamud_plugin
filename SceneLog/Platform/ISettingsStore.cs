@@ -1,10 +1,6 @@
 namespace SceneLog.Platform;
 
-/// <summary>
-/// Stockage des réglages, sans type Dalamud : les données pures
-/// (<see cref="SceneSettings"/>) et leur persistance. Sépare la lecture des
-/// réglages de leur sauvegarde Dalamud.
-/// </summary>
+/// <summary>Lit les réglages purs et sépare leur sauvegarde Dalamud.</summary>
 public interface ISettingsStore
 {
     /// <summary>Réglages courants (données pures).</summary>

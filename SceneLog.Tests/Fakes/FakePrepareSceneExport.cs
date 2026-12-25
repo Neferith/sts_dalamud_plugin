@@ -3,12 +3,7 @@ using SceneLog.Domain.Export;
 
 namespace SceneLog.Tests.Fakes;
 
-/// <summary>
-/// Préparation d'export factice : chaque appel est enregistré et retourne une tâche
-/// que le test complète QUAND il veut (Complete/Fail par index d'appel) — pour
-/// éprouver les résultats périmés et les arrivées tardives. Appels thread-safe :
-/// ExecuteAsync tourne sur le pool de threads (Task.Run du view model).
-/// </summary>
+/// <summary>Préparation d'export contrôlable et thread-safe, pour tester les résultats périmés.</summary>
 public sealed class FakePrepareSceneExport : IPrepareSceneExportUseCase
 {
     private readonly List<TaskCompletionSource<PreparedSceneExport?>> _tasks = new();

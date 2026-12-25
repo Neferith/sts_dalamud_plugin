@@ -8,12 +8,8 @@ using System.Threading.Tasks;
 
 namespace SceneLog.ViewModels;
 
-/// <summary>
-/// Bibliothèque partagée par les vues. Les chargements partent en arrière-plan et
-/// leurs résultats reviennent sur le fil du jeu avec un numéro de version : seul le
-/// dernier rechargement est appliqué. Une erreur est mémorisée, sans nouvel essai
-/// automatique. Service partagé : volontairement pas IDisposable.
-/// </summary>
+/// <summary>Bibliothèque partagée dont seul le dernier rechargement est appliqué sur le fil du jeu.</summary>
+/// <remarks>Les erreurs sont mémorisées sans nouvel essai automatique ; le service n'est pas IDisposable.</remarks>
 public sealed class LibraryStore
 {
     private readonly IListScenesUseCase _listScenes;
@@ -47,10 +43,7 @@ public sealed class LibraryStore
     /// <summary>Dernière erreur de chargement, null après un lancement ou un succès.</summary>
     public string? Error { get; private set; }
 
-    /// <summary>
-    /// Lance un rechargement. Les listes actuelles sont conservées pendant le
-    /// chargement et en cas d'erreur ; un résultat périmé est jeté sur le fil du jeu.
-    /// </summary>
+    /// <summary>Recharge en conservant les listes actuelles ; un résultat périmé est ignoré sur le fil du jeu.</summary>
     public void Reload()
     {
         var version = ++_version;

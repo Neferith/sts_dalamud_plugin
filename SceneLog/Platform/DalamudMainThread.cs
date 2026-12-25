@@ -3,10 +3,7 @@ using System;
 
 namespace SceneLog.Platform;
 
-/// <summary>
-/// <see cref="IMainThread"/> adossé à IFramework : chaque action postée est
-/// exécutée au prochain tick du jeu (Framework.RunOnTick).
-/// </summary>
+/// <summary>Exécute les actions au prochain tick du jeu via IFramework.</summary>
 public sealed class DalamudMainThread : IMainThread
 {
     private readonly IFramework _framework;

@@ -9,11 +9,9 @@ namespace SceneLog.Domain.UseCases;
 public interface IFinishInterruptedSceneUseCase
 {
     /// <summary>
-    /// Flush d'abord, puis lecture. Refuse la scène active, une scène déjà Finished
-    /// ou une scène avec des entrées en attente. EndedAt = heure de la dernière entrée
-    /// (ou StartedAt s'il n'y en a aucune) ; EntryCount et Speakers recalculés.
-    /// L'absence d'activité est revérifiée juste avant l'écriture. Écriture via la
-    /// file, jamais directement par le repository.
+    /// Flush puis lecture, avec refus si la scène est active, terminée ou avec des entrées
+    /// en attente. Recalcule EndedAt, EntryCount et Speakers, revérifie l'activité avant
+    /// l'écriture via la file.
     /// </summary>
     /// <param name="sceneId">Identifiant de la scène à terminer.</param>
     Task ExecuteAsync(Guid sceneId);
@@ -53,7 +51,7 @@ public sealed class FinishInterruptedSceneUseCase : IFinishInterruptedSceneUseCa
 
         var entries = await _repository.LoadEntriesAsync(sceneId);
 
-        // EntryCount ne compte jamais les PlaceChange (lot 5.4) ; EndedAt = dernière entrée.
+        // EntryCount exclut les PlaceChange ; EndedAt utilise la dernière entrée.
         scene.EntryCount = entries.Entries.Count(e => e.Channel != SceneChannel.PlaceChange);
         scene.Speakers = SceneSpeakers.FromEntries(entries.Entries);
         scene.EndedAt = entries.Entries.Count > 0 ? entries.Entries[^1].At : scene.StartedAt;
@@ -63,7 +61,6 @@ public sealed class FinishInterruptedSceneUseCase : IFinishInterruptedSceneUseCa
         if (_recorder.ActiveSceneId == sceneId)
             throw new SceneRefusedException(sceneId, "Cette scène est en cours : opération annulée.");
 
-        // Via la file d'écriture, jamais directement par le repository.
         _writeQueue.EnqueueScene(scene);
         await _writeQueue.FlushAsync();
     }

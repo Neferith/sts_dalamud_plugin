@@ -25,7 +25,6 @@ public sealed class SceneLifecycleUseCaseTests
     private static StartSceneUseCase MakeStart(SceneRecorder recorder, FakeSceneWriteQueue writeQueue, FakeTimeProvider clock)
         => new(recorder, writeQueue, clock, TestTimeZone);
 
-    // ---------------------------------------------------------------- Démarrer
 
     [Fact]
     public async Task Start_ChangesStateSynchronously_ThenEnqueuesThenFlushes()
@@ -36,7 +35,7 @@ public sealed class SceneLifecycleUseCaseTests
 
         var task = useCase.ExecuteAsync("Scène", "Ul'dah", includeRecentBuffer: false, new CleaningOptions());
 
-        // Sans avoir attendu le flush : l'état a déjà changé, de façon synchrone.
+        // L'état change synchrone, sans attendre le flush.
         recorder.State.Should().Be(RecorderState.Recording);
         recorder.CurrentScene!.Title.Should().Be("Scène");
         recorder.CurrentScene.Place.Should().Be("Ul'dah");
@@ -85,7 +84,7 @@ public sealed class SceneLifecycleUseCaseTests
 
         await useCase.ExecuteAsync("Scène", "Ul'dah", includeRecentBuffer: false, defaults);
 
-        // Modifier la configuration ensuite ne change pas la scène :
+        // Les modifications ultérieures de la configuration ne changent pas la scène.
         defaults.KeepRolls = false;
         defaults.CleanSimpleParentheses = true;
 
@@ -188,14 +187,13 @@ public sealed class SceneLifecycleUseCaseTests
         await useCase.ExecuteAsync("Scène", "Ul'dah", includeRecentBuffer: false, new CleaningOptions(),
             gamePlace: "Ul'dah - Hall des marché");
 
-        // StartGamePlace = lieu du JEU, distinct de Scene.Place (modifiable par le joueur).
+        // StartGamePlace est le lieu du jeu, distinct de Scene.Place modifiable par le joueur.
         recorder.CurrentScene!.StartGamePlace.Should().Be("Ul'dah - Hall des marché");
         recorder.CurrentScene.Place.Should().Be("Ul'dah");
         writeQueue.EnqueuedScenes.Should().ContainSingle()
             .Which.StartGamePlace.Should().Be("Ul'dah - Hall des marché");
     }
 
-    // ---------------------------------------------------------------- Pause
 
     [Fact]
     public async Task Pause_ChangesStateSynchronously_ThenEnqueuesThenFlushes()
@@ -228,7 +226,6 @@ public sealed class SceneLifecycleUseCaseTests
         writeQueue.Events.Should().BeEmpty();
     }
 
-    // ---------------------------------------------------------------- Reprendre (pause)
 
     [Fact]
     public async Task Resume_FromPaused_ChangesStateSynchronously_ThenEnqueuesThenFlushes()
@@ -261,7 +258,6 @@ public sealed class SceneLifecycleUseCaseTests
         act.Should().Throw<InvalidOperationException>();
     }
 
-    // ---------------------------------------------------------------- Arrêter
 
     [Fact]
     public async Task Stop_SetsFinishedSynchronously_ThenEnqueuesThenFlushes()

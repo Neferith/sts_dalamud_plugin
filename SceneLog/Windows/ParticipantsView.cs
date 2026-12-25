@@ -10,10 +10,7 @@ using System.Numerics;
 
 namespace SceneLog.Windows;
 
-/// <summary>
-/// Boutons radio, colonnes et lignes de personnes pour le choix des participants.
-/// Le contexte avant/après démarrage et toutes les données viennent du view model.
-/// </summary>
+/// <summary>Boutons radio, colonnes et lignes de personnes pour le choix des participants.</summary>
 internal sealed class ParticipantsView
 {
     private readonly ParticipantsViewModel _vm;
@@ -21,11 +18,7 @@ internal sealed class ParticipantsView
     /// <summary>Initialise la vue avec son view model.</summary>
     public ParticipantsView(ParticipantsViewModel vm) => _vm = vm;
 
-    /// <summary>
-    /// Dessine « Qui enregistrer ? ». Pendant une scène les radios sont sur une ligne,
-    /// avant le démarrage elles sont empilées. En mode Selected, les deux colonnes
-    /// occupent l'espace restant moins la réserve inférieure.
-    /// </summary>
+    /// <summary>Dessine le choix des participants : radios sur une ligne pendant une scène, empilées sinon, et colonnes en mode Selected.</summary>
     public void DrawParticipantsSection(float reservedBottom)
     {
         var mode = _vm.Mode;
@@ -50,7 +43,7 @@ internal sealed class ParticipantsView
         if (mode != ParticipantMode.Selected)
             return;
 
-        // Marge de 2 px anti-arrondi et hauteur minimale de 200 px.
+        // Marge anti-arrondi et hauteur minimale de 200 px.
         var s = ImGuiHelpers.GlobalScale;
         var columnsHeight = Math.Max(200f * s, ImGui.GetContentRegionAvail().Y - reservedBottom - 2f * s);
         DrawParticipantColumns(columnsHeight);

@@ -8,29 +8,17 @@ using System.Linq;
 
 namespace SceneLog.ViewModels;
 
-/// <summary>
-/// Logique pure de la fenêtre principale (lot 8.1), testable sans ImGui ni Dalamud :
-/// dernière scène à proposer et texte du bandeau.
-/// </summary>
+/// <summary>Logique pure de la fenêtre principale : dernière scène et texte du bandeau.</summary>
 public static class MainWindowModel
 {
-    /// <summary>
-    /// Dernière scène à proposer en bas de l'onglet Enregistrement : la plus récente
-    /// TERMINÉE (EndedAt, sinon StartedAt). Null s'il n'y en a aucune.
-    /// </summary>
+    /// <summary>Scène terminée la plus récente selon EndedAt, sinon StartedAt, ou null.</summary>
     public static Scene? LastFinishedScene(IReadOnlyList<Scene> scenes)
         => scenes
             .Where(s => s.Status == SceneStatus.Finished)
             .OrderByDescending(s => s.EndedAt ?? s.StartedAt)
             .FirstOrDefault();
 
-    /// <summary>
-    /// Texte du bandeau de la scène en cours : « mm:ss  Titre, N ligne(s) » en
-    /// enregistrement — même calcul de durée que l'indicateur DTR via
-    /// <see cref="SceneLogFormat.FormatElapsed"/> —, « En pause » à la place de la
-    /// durée quand la scène est en pause. Le compteur est au singulier pour 0 et 1
-    /// (règle française : « zéro ligne »), au pluriel sinon.
-    /// </summary>
+    /// <summary>Texte du bandeau avec la durée partagée avec le DTR, ou « En pause ». Le compteur est au singulier pour 0 et 1.</summary>
     public static string BannerText(RecorderState state, Scene scene, TimeSpan elapsed)
     {
         var head = state == RecorderState.Paused

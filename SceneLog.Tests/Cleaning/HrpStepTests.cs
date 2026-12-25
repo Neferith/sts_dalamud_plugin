@@ -26,7 +26,6 @@ public sealed class HrpStepTests
     private static void Apply(Scene scene, params CleaningEntry[] entries)
         => new HrpStep().Apply(scene, entries.ToList());
 
-    // ---------------------------------------------------------------- Tableau HRP du plan
 
     [Fact]
     public void FullyClosedGroup_MasksEntry()
@@ -58,7 +57,7 @@ public sealed class HrpStepTests
 
         Apply(Scene(), opener, following);
 
-        opener.IsHidden.Should().BeTrue(); // il ne reste rien
+        opener.IsHidden.Should().BeTrue();
         opener.Reason.Should().Be(HiddenReason.OutOfCharacter);
         following.IsHidden.Should().BeFalse();
         following.Text.Should().Be("Bonjour tout le monde");
@@ -119,7 +118,6 @@ public sealed class HrpStepTests
         e.Text.Should().Be("(elle hésite)");
     }
 
-    // ---------------------------------------------------------------- Multi-messages
 
     [Fact]
     public void MultiMessage_BothMasked_WhenCloseWithin60Seconds()
@@ -199,12 +197,11 @@ public sealed class HrpStepTests
 
         Apply(Scene(), opener, otherChannel, closer);
 
-        // Le « )) » de l'Emote n'a pas konsommé l'ouverture du Say : c'est bien le « )) »
-        // du Say qui ferme, donc le texte après est conservé.
+        // Le « )) » de l'Emote ne consomme pas l'ouverture du Say : celle du Say ferme et le texte suivant est conservé.
         closer.IsHidden.Should().BeFalse();
         closer.Text.Should().Be("et voilà");
         opener.IsHidden.Should().BeTrue();
-        // Le « )) » de l'Emote n'a aucune ouverture de ce canal : orphelin → masqué (plan).
+        // Sans ouverture de ce canal, le « )) » de l'Emote est orphelin et masqué.
         otherChannel.IsHidden.Should().BeTrue();
     }
 
@@ -232,8 +229,7 @@ public sealed class HrpStepTests
         Apply(Scene(), opener, closer);
 
         opener.IsHidden.Should().BeTrue();
-        // Speaker null : l'ouverture n'est pas mise en attente, le « )) » ne peut pas être
-        // konsommé ; s'il l'était, le texte « et voilà » serait conservé. Orphelin → masqué.
+        // Sans locuteur, l'ouverture n'est pas mise en attente : le « )) » est orphelin et masqué.
         closer.IsHidden.Should().BeTrue();
     }
 
@@ -246,8 +242,7 @@ public sealed class HrpStepTests
         Apply(Scene(), opener, lateCloser);
 
         opener.IsHidden.Should().BeTrue();
-        // Ouverture trop ancienne pour konsommer, mais elle existe : le « )) » n'est pas
-        // orphelin, le message reste intact.
+        // Une ouverture trop ancienne ne peut pas être consommée, mais elle évite le statut orphelin.
         lateCloser.IsHidden.Should().BeFalse();
         lateCloser.Text.Should().Be("la suite)) et voilà");
     }
@@ -264,7 +259,6 @@ public sealed class HrpStepTests
         e.Text.Should().Be("((je reviens))");
     }
 
-    // ---------------------------------------------------------------- Retouche 5 : smileys et parenthèses comptées une à une
 
     [Fact]
     public void SimpleParentheses_SmileyCloseAtEnd_ClosesSingleOpenGroup_Masks()
@@ -321,7 +315,6 @@ public sealed class HrpStepTests
         e.Text.Should().Be("Elle sourit :)");
     }
 
-    // ---------------------------------------------------------------- Retouche 6 : « )) » fermant des « ( » simples du même message
 
     [Fact]
     public void OrphanClose_ClosingSimpleOpensOfSameMessage_Intact()
@@ -334,7 +327,6 @@ public sealed class HrpStepTests
         e.Text.Should().Be("Elle sourit (un peu (beaucoup))");
     }
 
-    // ---------------------------------------------------------------- Retouche 8 : messages intermédiaires HRP masqués
 
     [Fact]
     public void MultiMessage_IntermediatesOfSameKey_Masked()
@@ -404,11 +396,8 @@ public sealed class HrpStepTests
         middle.Text.Should().Be("je suis occupational");
     }
 
-    // ---------------------------------------------------------------- CleanSimpleParentheses
-    // Sémantique (retouche Vivien, lot 4) : option ACTIVÉE par défaut ; masque un message
-    // entièrement entouré d'UN groupe « ( … ) » (la première parenthèse se ferme sur la
-    // dernière). Une parenthèse dans une phrase reste intacte. « (1/3) » ou « (suite) »
-    // seuls ne sont pas du HRP.
+    // Option activée par défaut : masque un message entièrement entouré d'un groupe « ( … ) ».
+    // Une parenthèse dans une phrase, « (1/3) » ou « (suite) » seul reste intact.
 
     [Fact]
     public void CleaningOptions_SimpleParentheses_EnabledByDefault()

@@ -3,22 +3,18 @@ using SceneLog.Domain.Models;
 namespace SceneLog.Domain.Capture;
 
 /// <summary>
-/// Enregistre les messages capturés dans une scène. Sans I/O : les entrées
-/// prêtes à être persistées sont lues via <see cref="PeekPending"/> puis
-/// retirées par <see cref="AcknowledgePending"/> après écriture réussie.
-/// Tous les accès sont protégés par un seul verrou, sans I/O à l'intérieur.
+/// Enregistre les messages capturés sans I/O sous un seul verrou. Les entrées sont
+/// lues via <see cref="PeekPending"/> puis retirées par <see cref="AcknowledgePending"/>
+/// après écriture réussie.
 /// </summary>
 public sealed class SceneRecorder : IRecordingStatus
 {
-    /// <summary>Nombre maximum de personnes dans la liste « ont parlé hors sélection ».</summary>
     private const int MaxOutOfSelection = 50;
 
     private readonly TimeProvider _timeProvider;
     private readonly int _maxBufferEntries;
     private readonly object _lock = new();
 
-    /// <summary>Entrée du tampon : le flag IsLocal (posé par le mapper) et le lieu du jeu
-    /// y sont conservés jusqu'à la promotion, sans jamais être écrits sur disque.</summary>
     private sealed record BufferedEntry(SceneEntry Entry, bool IsLocal, string? GamePlace);
 
     private readonly List<BufferedEntry> _buffer = [];
@@ -53,9 +49,8 @@ public sealed class SceneRecorder : IRecordingStatus
     }
 
     /// <summary>
-    /// Copie profonde de la scène en cours (ou de la dernière scène terminée),
-    /// faite sous le verrou. Modifier la copie ne change pas la scène interne :
-    /// utiliser <see cref="UpdateCurrentScene"/> pour cela. Null si aucune scène.
+    /// Copie profonde de la scène courante ou de la dernière terminée, sous le verrou.
+    /// Null si aucune scène ; utiliser <see cref="UpdateCurrentScene"/> pour la modifier.
     /// </summary>
     public Scene? CurrentScene
     {
@@ -88,8 +83,8 @@ public sealed class SceneRecorder : IRecordingStatus
     }
 
     /// <summary>
-    /// Identifiants distincts des scènes ayant des entrées en attente. Seuls les
-    /// identifiants sont copiés sous le verrou, jamais les entrées.
+    /// Identifiants des scènes ayant des entrées en attente.
+    /// Seuls les identifiants sont copiés sous le verrou.
     /// </summary>
     public IReadOnlySet<Guid> PendingSceneIds
     {
@@ -97,10 +92,9 @@ public sealed class SceneRecorder : IRecordingStatus
     }
 
     /// <summary>
-    /// Personnes ayant parlé hors sélection pendant la scène en cours (noms seulement,
-    /// en mémoire, sans texte) : une personne une seule fois, de la plus récente à la
-    /// plus ancienne, 50 au maximum. Vidée à l'arrêt et au démarrage. Une personne
-    /// ajoutée à la sélection en disparaît ; la liste est vide hors mode Selected.
+    /// Personnes ayant parlé hors sélection, de la plus récente à la plus ancienne
+    /// (50 maximum, noms seulement). Propre au mode Selected, sans les personnes
+    /// ajoutées à la sélection.
     /// </summary>
     public IReadOnlyList<Speaker> OutOfSelectionSpeakers
     {
@@ -117,11 +111,9 @@ public sealed class SceneRecorder : IRecordingStatus
     }
 
     /// <summary>
-    /// Personnes ayant parlé récemment (contenu du tampon), utile AVANT le démarrage :
-    /// noms distincts (par clé), du plus récent au plus ancien, sans le joueur local
-    /// (flag isLocal posé par le mapper) ni les messages sans locuteur. Sans texte,
-    /// en mémoire seulement, lecture seule. La sélection d'avant-démarrage vivant dans
-    /// la fenêtre, le filtrage des personnes déjà choisies se fait à l'affichage.
+    /// Personnes récentes du tampon avant le démarrage, par clé et de la plus récente
+    /// à la plus ancienne. Noms seulement, sans joueur local ni message sans locuteur ;
+    /// le filtrage de la sélection se fait à l'affichage.
     /// </summary>
     public IReadOnlyList<Speaker> RecentBufferSpeakers
     {
@@ -146,28 +138,19 @@ public sealed class SceneRecorder : IRecordingStatus
         }
     }
 
-    /// <summary>
-    /// Traite un message capturé, horodaté à l'heure courante.
-    /// Le texte est nettoyé ; un texte vide après nettoyage n'est pas enregistré.
-    /// </summary>
+    /// <summary>Traite un message à l'heure courante ; un texte vide après nettoyage est ignoré.</summary>
     /// <param name="isLocal">
-    /// Flag posé par le mapper (il sait qui est le joueur local) : le joueur local est
-    /// toujours enregistré, sans comparaison de noms ici. Jamais écrit sur disque.
+    /// Flag posé par le mapper pour identifier le joueur local, toujours enregistré.
+    /// Jamais écrit sur disque.
     /// </param>
     /// <param name="gamePlace">Lieu du jeu au moment du message (cache du plugin), null si inconnu.</param>
     public void Capture(SceneChannel channel, int? channelIndex, Speaker? speaker, string text, bool isLocal = false, string? gamePlace = null)
         => Capture(channel, channelIndex, speaker, text, _timeProvider.GetUtcNow(), isLocal, gamePlace);
 
     /// <summary>
-    /// Traite un message capturé à une heure donnée. En <see cref="RecorderState.Idle"/>,
-    /// le message rejoint le tampon (si actif) ; en <see cref="RecorderState.Recording"/>,
-    /// il reçoit un Id et rejoint la file d'écriture ; en pause, il est ignoré.
-    /// En mode Selected, un message hors sélection n'est PAS enregistré : ni Id, ni file,
-    /// ni disque (Speaker null = hors sélection ; isLocal = toujours enregistré).
-    /// Quand le message est RÉELLEMENT enregistré et que son lieu diffère de
-    /// <c>_lastGamePlace</c>, une entrée PlaceChange est écrite AVANT lui, sous le même
-    /// verrou (lot 5.4). Lieu null ou vide : ignoré. Pause, vide, hors sélection :
-    /// aucun PlaceChange.
+    /// Traite un message à une heure donnée : tampon en Idle, file en Recording, ignoré
+    /// en pause ou hors sélection en mode Selected. Un changement de lieu précède le message
+    /// retenu dans le même verrou ; les messages ignorés ne le déclenchent pas.
     /// </summary>
     public void Capture(SceneChannel channel, int? channelIndex, Speaker? speaker, string text, DateTimeOffset at, bool isLocal = false, string? gamePlace = null)
     {
@@ -197,8 +180,7 @@ public sealed class SceneRecorder : IRecordingStatus
                 return;
             }
 
-            // Idle : tampon, si actif. Aucune scène n'existe donc aucune sélection :
-            // le tampon garde tout, en mémoire seulement (filtre à la promotion).
+            // En Idle, le tampon conserve tout en mémoire ; le filtre s'applique à la promotion.
             if (_bufferMinutes == 0)
                 return;
 
@@ -210,12 +192,9 @@ public sealed class SceneRecorder : IRecordingStatus
     }
 
     /// <summary>
-    /// Écrit une entrée PlaceChange si le lieu du message diffère du dernier lieu connu
-    /// (lot 5.4). Appelé sous le verrou, juste avant l'enregistrement du message :
-    /// l'entrée PlaceChange prend l'Id juste avant celui du message et la même heure.
-    /// Lieu null ou vide : ignoré, _lastGamePlace ne change pas. Si _lastGamePlace est
-    /// null (ancien fichier, départ sans lieu), le premier message le fixe SANS rien écrire.
-    /// EntryCount n'est pas incrémenté : un PlaceChange ne compte pas.
+    /// Écrit un PlaceChange avant un message retenu si le lieu change, sous le verrou
+    /// et à la même heure. Un lieu null ou vide est ignoré, le premier lieu connu est
+    /// seulement mémorisé et les PlaceChange ne comptent pas dans EntryCount.
     /// </summary>
     private void WritePlaceChangeIfNeeded(string? gamePlace, DateTimeOffset at)
     {
@@ -236,25 +215,24 @@ public sealed class SceneRecorder : IRecordingStatus
         _lastGamePlace = gamePlace;
     }
 
-    /// <summary>Démarre une nouvelle scène. Le tampon est vidé dans tous les cas ;
-    /// la file d'écriture, elle, n'est jamais vidée. La liste « ont parlé hors
-    /// sélection » est vidée.</summary>
+    /// <summary>
+    /// Démarre une scène et vide le tampon sans vider la file d'écriture.
+    /// Réinitialise aussi la liste des personnes hors sélection.
+    /// </summary>
     /// <param name="title">Titre de la scène.</param>
     /// <param name="place">Lieu de la scène.</param>
     /// <param name="includeRecentBuffer">
-    /// Si true, le contenu du tampon devient le début de la scène et
-    /// <see cref="Scene.StartedAt"/> prend l'heure de la première entrée RETENUE
-    /// (l'heure du démarrage s'il n'y en a aucune).
+    /// Si true, promeut le tampon et utilise l'heure de la première entrée retenue pour
+    /// <see cref="Scene.StartedAt"/>, ou l'heure du démarrage si aucune.
     /// </param>
     /// <param name="participantMode">Mode de choix des participants (Everyone par défaut).</param>
     /// <param name="selectedParticipants">
-    /// Participants choisis en mode Selected, COPIÉS dans la scène. En Selected, le tampon
-    /// est filtré à la promotion : les messages hors sélection sont jetés, jamais écrits.
+    /// Participants copiés dans la scène. En Selected, le tampon est filtré à la promotion
+    /// et les messages hors sélection sont ignorés.
     /// </param>
     /// <param name="gamePlace">
-    /// Lieu du JEU au démarrage (lot 5.4), distinct de <paramref name="place"/> que le
-    /// joueur peut modifier. Remplit <see cref="Scene.StartGamePlace"/> et initialise
-    /// le dernier lieu connu pour la détection des changements de lieu.
+    /// Lieu du jeu distinct du lieu modifiable <paramref name="place"/>. Initialise
+    /// <see cref="Scene.StartGamePlace"/> et le dernier lieu connu.
     /// </param>
     public void Start(
         string title,
@@ -290,17 +268,14 @@ public sealed class SceneRecorder : IRecordingStatus
 
             if (includeRecentBuffer && _buffer.Count > 0)
             {
-                // Filtre à la promotion : en Selected, les messages hors sélection sont
-                // jetés avec le reste du tampon, jamais écrits.
                 var retained = _buffer.Where(b => IsAllowed(b.Entry.Speaker, b.IsLocal)).ToList();
                 if (retained.Count > 0)
                     scene.StartedAt = retained[0].Entry.At;
 
                 foreach (var buffered in retained)
                 {
-                    // Même règle de lieu que pour un message normal, sur les seules
-                    // entrées retenues : si la première vient d'un autre lieu, la scène
-                    // commence par un PlaceChange.
+                    // Même règle de lieu sur les seules entrées retenues : la scène peut
+                    // commencer par un PlaceChange.
                     WritePlaceChangeIfNeeded(buffered.GamePlace, buffered.Entry.At);
 
                     var promoted = buffered.Entry with { Id = _nextId++ };
@@ -341,8 +316,7 @@ public sealed class SceneRecorder : IRecordingStatus
         }
     }
 
-    /// <summary>Termine la scène en cours et repasse à l'état idle.
-    /// La liste « ont parlé hors sélection » est vidée.</summary>
+    /// <summary>Termine la scène, repasse à l'état idle et vide la liste hors sélection.</summary>
     public void Stop()
     {
         lock (_lock)
@@ -358,10 +332,9 @@ public sealed class SceneRecorder : IRecordingStatus
     }
 
     /// <summary>
-    /// Reprend une scène interrompue (après un crash) à partir de son contenu relu.
-    /// Le prochain Id est le maximum existant + 1 ; EntryCount et Speakers sont recalculés.
-    /// La scène reçue est copiée avant modification : l'objet passé n'est ni modifié
-    /// ni conservé. La file d'écriture n'est pas vidée.
+    /// Reprend une scène interrompue à partir de son contenu relu, sans modifier ni
+    /// conserver l'objet fourni. Recalcule le prochain Id, EntryCount et Speakers sans
+    /// vider la file d'écriture.
     /// </summary>
     /// <param name="scene">Métadonnées de la scène relues depuis le disque.</param>
     /// <param name="existingEntries">Entrées déjà persistées de la scène.</param>
@@ -377,13 +350,12 @@ public sealed class SceneRecorder : IRecordingStatus
 
             var copy = CopyScene(scene);
             copy.Status = SceneStatus.Recording;
-            // EntryCount ne compte jamais les PlaceChange ; le prochain Id compte TOUTES
-            // les entrées (déjà le cas via Max).
+            // EntryCount exclut les PlaceChange ; le prochain Id tient compte de toutes les entrées.
             copy.EntryCount = existingEntries.Count(e => e.Channel != SceneChannel.PlaceChange);
             copy.Speakers = SceneSpeakers.FromEntries(existingEntries);
 
-            // Dernier lieu connu : texte du dernier PlaceChange, sinon StartGamePlace,
-            // sinon null (ancien fichier : le premier message le fixera sans rien écrire).
+            // Dernier lieu connu : dernier PlaceChange, sinon StartGamePlace. Sans lieu
+            // connu, le premier message le mémorise sans rien écrire.
             _lastGamePlace = existingEntries
                 .LastOrDefault(e => e.Channel == SceneChannel.PlaceChange)?.Text
                 ?? copy.StartGamePlace;
@@ -395,8 +367,8 @@ public sealed class SceneRecorder : IRecordingStatus
     }
 
     /// <summary>
-    /// Applique une modification à la scène interne, sous le verrou
-    /// (titre, lieu, réglages…). Exception si aucune scène n'existe.
+    /// Applique une modification à la scène interne sous le verrou.
+    /// Exception si aucune scène n'existe.
     /// </summary>
     /// <param name="update">Action de modification appliquée à la scène interne.</param>
     public void UpdateCurrentScene(Action<Scene> update)
@@ -411,8 +383,8 @@ public sealed class SceneRecorder : IRecordingStatus
     }
 
     /// <summary>
-    /// Change la durée du tampon (mêmes bornes que le constructeur) et purge
-    /// immédiatement les entrées trop anciennes. 0 vide le tampon et le désactive.
+    /// Change la durée du tampon et purge les entrées expirées.
+    /// Zéro vide et désactive le tampon.
     /// </summary>
     /// <param name="minutes">Nouvelle durée en minutes (0 à 60).</param>
     public void SetBufferMinutes(int minutes)
@@ -442,10 +414,7 @@ public sealed class SceneRecorder : IRecordingStatus
         }
     }
 
-    /// <summary>
-    /// Retire les <paramref name="count"/> premières entrées en attente,
-    /// à appeler après une écriture réussie.
-    /// </summary>
+    /// <summary>Retire les <paramref name="count"/> premières entrées après une écriture réussie.</summary>
     /// <param name="count">Nombre d'entrées à retirer.</param>
     /// <exception cref="ArgumentOutOfRangeException">Si count est négatif ou supérieur au nombre d'entrées en attente.</exception>
     public void AcknowledgePending(int count)
@@ -469,10 +438,8 @@ public sealed class SceneRecorder : IRecordingStatus
     }
 
     /// <summary>
-    /// Filtre de capture, sous le verrou : le joueur local (flag isLocal posé par le
-    /// mapper) est toujours enregistré ; en Everyone tout est enregistré ; en Selected,
-    /// un message hors sélection (Speaker null inclus) ne l'est pas. Aucune comparaison
-    /// de noms avec le joueur local n'est faite ici.
+    /// Le joueur local est toujours autorisé. En Selected, les autres messages exigent
+    /// un locuteur dans la sélection ; aucune comparaison de noms avec le joueur local.
     /// </summary>
     private bool IsAllowed(Speaker? speaker, bool isLocal)
     {
@@ -489,10 +456,8 @@ public sealed class SceneRecorder : IRecordingStatus
            && _currentScene.SelectedParticipants.Any(p => p.Matches(speaker));
 
     /// <summary>
-    /// Suit les personnes ayant parlé hors sélection : une personne une seule fois
-    /// (par clé), de la plus récente à la plus ancienne, 50 au maximum. Noms seulement,
-    /// en mémoire, sans texte. Le joueur local et les messages sans locuteur ne sont
-    /// pas suivis.
+    /// Noms seulement, sans texte, par clé et de la plus récente à la plus ancienne
+    /// (50 maximum). Le joueur local et les locuteurs null ne sont pas suivis.
     /// </summary>
     private void TrackOutOfSelection(Speaker? speaker, bool isLocal)
     {

@@ -8,7 +8,7 @@ using Xunit;
 
 namespace SceneLog.Tests.Export;
 
-/// <summary>Tests du use case de préparation d'export (lot 7.2).</summary>
+/// <summary>Tests du use case de préparation d'export.</summary>
 public sealed class PrepareSceneExportUseCaseTests
 {
     private static readonly DateTimeOffset T0 = new(2026, 12, 21, 20, 43, 0, TimeSpan.Zero);
@@ -24,7 +24,6 @@ public sealed class PrepareSceneExportUseCaseTests
             [SceneChannel.Random] = "Dé",
         };
 
-    /// <summary>Lecteur factice : retourne un résultat configuré.</summary>
     private sealed class FakeReader(SceneReadResult result) : ISceneReader
     {
         public Task<SceneReadResult> ReadAsync(Guid sceneId, long offset)
@@ -82,8 +81,7 @@ public sealed class PrepareSceneExportUseCaseTests
     public async Task EntreesFusionnees_DisquePlusFile_DedupliqueesParId()
     {
         var scene = Scene();
-        // L'entrée 2 est écrite sur disque mais pas encore acquittée : elle est
-        // aussi dans la file. La fusion ne doit pas la dupliquer.
+        // Une entrée sur disque et dans la file non acquittée ne doit pas être dupliquée.
         var useCase = UseCase(Read(scene,
             disk: [E(1, "un", Aria), E(2, "deux", Aria)],
             pending: [E(2, "deux", Aria), E(3, "trois", Aria)]));
@@ -91,7 +89,7 @@ public sealed class PrepareSceneExportUseCaseTests
         var result = await useCase.ExecuteAsync(scene.Id, ExportFormat.Markdown, Options);
 
         result!.Text.Should().Contain("un").And.Contain("deux").And.Contain("trois");
-        result.Text.Split("deux").Length.Should().Be(2); // une seule occurrence
+        result.Text.Split("deux").Length.Should().Be(2);
     }
 
     [Fact]
@@ -121,7 +119,6 @@ public sealed class PrepareSceneExportUseCaseTests
 
         result!.Text.Should().StartWith("<!DOCTYPE html>");
         result.FileName.Should().EndWith(".html");
-        // Aperçu construit depuis la préparation (vérifié par HtmlPreview et Text).
         result.HtmlPreview.Should().NotBeNull();
         result.HtmlPreview!.Elements.Should().Contain(e => e.Text == "Aria : Bonjour.");
         result.HtmlPreview.Elements.Should().OnlyContain(e => !e.Text.Contains("**"));
@@ -163,7 +160,7 @@ public sealed class PrepareSceneExportUseCaseTests
     }
 }
 
-/// <summary>Tests du garde « seul le dernier résultat » (lot 7.2).</summary>
+/// <summary>Tests du garde contre les résultats périmés.</summary>
 public sealed class LatestResultTests
 {
     [Fact]
@@ -183,10 +180,10 @@ public sealed class LatestResultTests
     public void OptionsChangeesPendantLaGeneration_AncienResultatJete()
     {
         var gate = new LatestResult<string>();
-        var v1 = gate.Begin();          // génération lancée avec l'option A
-        var v2 = gate.Begin();          // l'utilisateur change l'option → nouvelle génération
+        var v1 = gate.Begin();
+        var v2 = gate.Begin();
         gate.TryApply(v2, "option B").Should().BeTrue();
-        // Le résultat de la génération A arrive en retard : jeté.
+        // Un résultat tardif d'une génération périmée est jeté.
         gate.TryApply(v1, "option A").Should().BeFalse();
         gate.Current.Should().Be("option B");
     }

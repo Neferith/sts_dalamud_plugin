@@ -6,17 +6,10 @@ using System.Linq;
 
 namespace SceneLog.Players;
 
-/// <summary>
-/// Filtrage pur des candidats à l'ajout (équipe, personnages autour) : jamais soi-même,
-/// jamais de doublon avec les personnes déjà choisies, recherche par nom, tri.
-/// Aucun type Dalamud : testable unitairement.
-/// </summary>
+/// <summary>Filtre les candidats sans doublon ni joueur local, avec recherche et tri purs.</summary>
 public static class PlayerCatalog
 {
-    /// <summary>
-    /// Personnages autour : exclut le joueur local et les personnes déjà choisies,
-    /// filtre par la recherche, trie par distance (inconnue en dernier) puis par nom.
-    /// </summary>
+    /// <summary>Filtre les personnages autour et les trie par distance, puis par nom.</summary>
     public static List<PlayerCandidate> FilterNearby(
         IEnumerable<PlayerCandidate> candidates,
         Speaker local,
@@ -27,10 +20,7 @@ public static class PlayerCatalog
             .ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-    /// <summary>
-    /// Équipe : exclut le joueur local et les personnes déjà choisies,
-    /// filtre par la recherche, trie par nom.
-    /// </summary>
+    /// <summary>Filtre les membres de l'équipe et les trie par nom.</summary>
     public static List<PlayerCandidate> FilterParty(
         IEnumerable<PlayerCandidate> candidates,
         Speaker local,
@@ -46,14 +36,12 @@ public static class PlayerCatalog
         IReadOnlyList<Speaker> chosen,
         string query)
     {
-        // Recherche sans accents ni casse, sur le nom et le monde (même normalisation
-        // que la bibliothèque, lot 8.2).
+        // Recherche sans accents ni casse sur le nom et le monde.
         var normalized = SceneLibraryFilter.Normalize(query).Trim();
         foreach (var candidate in candidates)
         {
             var speaker = new Speaker(candidate.Name, candidate.World);
 
-            // Jamais soi-même, jamais de doublon avec les personnes déjà choisies.
             if (speaker.Matches(local))
                 continue;
             if (chosen.Any(s => s.Matches(speaker)))

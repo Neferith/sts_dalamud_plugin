@@ -23,7 +23,6 @@ public sealed class InterruptedScenesUseCaseTests
         StartedAt = T0,
     };
 
-    // ---------------------------------------------------------------- Lister les scènes interrompues
 
     [Fact]
     public async Task List_ReturnsNonFinished_ExcludingActiveScene()
@@ -40,7 +39,7 @@ public sealed class InterruptedScenesUseCaseTests
         var recorder = MakeRecorder();
         recorder.Start("Active", "L", includeRecentBuffer: false);
         var activeId = recorder.CurrentScene!.Id;
-        repo.Scenes[activeId] = recorder.CurrentScene!; // active aussi sur disque
+        repo.Scenes[activeId] = recorder.CurrentScene!;
 
         var useCase = new ListInterruptedScenesUseCase(repo, recorder);
         var result = await useCase.ExecuteAsync();
@@ -54,7 +53,7 @@ public sealed class InterruptedScenesUseCaseTests
         var repo = new RecordingSceneRepository();
         var interrupted = MakeScene(Guid.NewGuid(), SceneStatus.Recording);
         repo.Scenes[interrupted.Id] = interrupted;
-        var recorder = MakeRecorder(); // idle
+        var recorder = MakeRecorder();
 
         var useCase = new ListInterruptedScenesUseCase(repo, recorder);
         var result = await useCase.ExecuteAsync();
@@ -62,7 +61,6 @@ public sealed class InterruptedScenesUseCaseTests
         result.Should().ContainSingle().Which.Id.Should().Be(interrupted.Id);
     }
 
-    // ---------------------------------------------------------------- Reprendre une scène interrompue
 
     [Fact]
     public async Task ResumeInterrupted_FlushesFirst_ThenReads_ThenResumes()
@@ -82,7 +80,7 @@ public sealed class InterruptedScenesUseCaseTests
         var useCase = new ResumeInterruptedSceneUseCase(recorder, writeQueue, repo);
         await useCase.ExecuteAsync(id);
 
-        // Flush d'abord, puis lecture, puis enqueue + flush.
+        // Ordre imposé : flush, lecture, puis enqueue et flush.
         trace.Should().Equal(
             "Flush",
             $"LoadScene:{id}",
@@ -117,10 +115,9 @@ public sealed class InterruptedScenesUseCaseTests
     public async Task ResumeInterrupted_WithEntriesStillPending_RefusedToAvoidDuplicateIds()
     {
         var repo = new RecordingSceneRepository();
-        var writeQueue = new FakeSceneWriteQueue(); // flush factice : ne vide pas la file
+        var writeQueue = new FakeSceneWriteQueue();
         var recorder = MakeRecorder();
 
-        // Des entrées de CETTE scène sont encore en attente d'écriture.
         recorder.Start("A", "L", includeRecentBuffer: false);
         recorder.Capture(SceneChannel.Say, null, Alice, "pas encore écrit");
         var sceneId = recorder.CurrentScene!.Id;
@@ -148,7 +145,6 @@ public sealed class InterruptedScenesUseCaseTests
         await act.Should().ThrowAsync<SceneRefusedException>();
     }
 
-    // ---------------------------------------------------------------- Terminer une scène interrompue
 
     [Fact]
     public async Task FinishInterrupted_FlushesFirst_ThenReads_ThenWritesViaQueue()
@@ -183,7 +179,7 @@ public sealed class InterruptedScenesUseCaseTests
         enqueued.EntryCount.Should().Be(3);
         enqueued.Speakers.Select(s => s.Key).Should().BeEquivalentTo("Alice@MondeA", "Bob");
 
-        // Écrit via la file, jamais directement par le repository :
+        // L'écriture passe par la file, jamais directement par le repository.
         repo.Calls.Should().NotContain(c => c.StartsWith("Save:"));
     }
 
@@ -232,7 +228,7 @@ public sealed class InterruptedScenesUseCaseTests
     public async Task FinishInterrupted_WithEntriesStillPending_Refused()
     {
         var repo = new RecordingSceneRepository();
-        var writeQueue = new FakeSceneWriteQueue(); // flush factice : ne vide pas la file
+        var writeQueue = new FakeSceneWriteQueue();
         var recorder = MakeRecorder();
 
         recorder.Start("A", "L", includeRecentBuffer: false);

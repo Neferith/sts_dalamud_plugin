@@ -6,7 +6,7 @@ using Xunit;
 
 namespace SceneLog.Tests.Export;
 
-/// <summary>Tests de l'exporteur HTML (lot 7.1) : encodage systématique, autonomie, couleurs.</summary>
+/// <summary>Tests de l'exporteur HTML, de l'encodage et des couleurs.</summary>
 public sealed class HtmlExporterTests
 {
     private static HtmlExporter Exporter() => new(ReferenceScene.Tz, ReferenceScene.Labels);
@@ -75,7 +75,6 @@ public sealed class HtmlExporterTests
 
         var output = Exporter().Export(ReferenceScene.Scene(), cleaned, Narrative);
 
-        // Bram apparaît en premier : c0. Aria (alias « Aria ») ensuite : c1.
         output.Should().Contain("<span class=\"name c0\">Bram Keld</span>");
         output.Should().Contain("<span class=\"name c1\">Aria</span>");
     }

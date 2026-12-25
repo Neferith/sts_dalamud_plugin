@@ -9,14 +9,9 @@ using Xunit;
 
 namespace SceneLog.Tests.ViewModels;
 
-/// <summary>
-/// Architecture des view models : aucun constructeur, champ ou membre public de
-/// SceneLog.ViewModels n'utilise un type Dalamud (test par réflexion), et
-/// MakeExportViewModel et MakeSceneViewModel renvoient une NOUVELLE instance à chaque appel.
-/// </summary>
+/// <summary>Vérifie l'indépendance des view models envers Dalamud et les factories.</summary>
 public sealed class ViewModelArchitectureTests
 {
-    // ---------------------------------------------------------------- Sans Dalamud
 
     private static readonly Type[] ViewModelTypes = LoadViewModelTypes();
 
@@ -30,8 +25,7 @@ public sealed class ViewModelArchitectureTests
         }
         catch (ReflectionTypeLoadException ex)
         {
-            // Sans Dalamud chargeable, seuls les types indépendants de Dalamud se chargent —
-            // précisément ceux que ce test vérifie.
+            // Seuls les types indépendants de Dalamud se chargent dans ce contexte.
             return ex.Types
                 .Where(t => t is not null && t.Namespace == "SceneLog.ViewModels")
                 .Cast<Type>()
@@ -42,8 +36,7 @@ public sealed class ViewModelArchitectureTests
     [Fact]
     public void LesViewModelsAttendusExistent()
     {
-        // Garde-fou : si le namespace était vide ou renommé, le test ne doit pas
-        // passer silencieusement.
+        // Garde-fou : un namespace vide ou renommé ne doit pas faire passer le test silencieusement.
         ViewModelTypes.Select(t => t.Name).Should().Contain(
             new[]
             {
@@ -185,13 +178,8 @@ public sealed class ViewModelArchitectureTests
 
     private static string SourceFilePath([CallerFilePath] string path = "") => path;
 
-    // ---------------------------------------------------------------- Factory
 
-    /// <summary>
-    /// Proxy dynamique pour les services Dalamud : retourne des valeurs par défaut,
-    /// sauf ConfigDirectory qui pointe vers un dossier temporaire. Permet de
-    /// construire le conteneur sans le jeu.
-    /// </summary>
+    /// <summary>Proxy Dalamud avec valeurs par défaut et dossier temporaire, pour construire le conteneur sans le jeu.</summary>
     public class StubDalamudProxy : DispatchProxy
     {
         /// <inheritdoc/>
@@ -212,8 +200,6 @@ public sealed class ViewModelArchitectureTests
     {
         var pluginInterface = DispatchProxy.Create<IDalamudPluginInterface, StubDalamudProxy>();
 
-        // Les autres services Dalamud ne sont pas utilisés par MakeExportViewModel :
-        // le conteneur se contente de les stocker.
         var container = new MainDiContainer(
             pluginInterface,
             null!, null!, null!, null!, null!, null!, null!, null!, null!,
