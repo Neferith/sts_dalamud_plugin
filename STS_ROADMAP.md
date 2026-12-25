@@ -8,6 +8,7 @@
 - [ ] Mode remote : `_selectedId` pointe vers un Id local qui n'existe pas côté serveur
 - [ ] `PUT RemoteCharacterRepository` ignore le statut de la réponse
 - [ ] Portrait modifié depuis le site ne s'affiche qu'au redémarrage du plugin (cache de session — v2 : bouton refresh ou TTL)
+- [ ] `Plugin.cs`, `OnChatMessage` : le log Debug contient l'expéditeur et le texte de chaque message, tells compris → ne garder que le `logKind` (non urgent)
 
 ### API
 - [ ] `UserRepository.CreateAsync` : `catch { return null; }` avale les exceptions sans log
@@ -65,6 +66,12 @@ Objectif : fiche personnage complète et utilisable en event.
 - [x] Auth du plugin vers l'API (`ILoginUseCase`, `ILogoutUseCase`, `IGetTokenUseCase`, `AuthState`)
 - [x] **Portraits** — affichage (cache mémoire, textures Dalamud), upload (local + remote), suppression avec la fiche
 - [ ] 🖼️ Portrait capture — détection GPOSE via `ICondition` (déféré)
+
+---
+
+## 📖 SceneLog (idées après la 1.0)
+- [ ] **Emotes longues envoyées en deux** — trouver une technique pour les recoller. Déjà fait : numérotation `(1/2)`, marqueurs (`>`, `+`, `(suite)`…), ou premier message d'au moins 400 octets sans ponctuation finale. Reste le cas sans aucun de ces indices
+- [ ] **Ajouter un terme à un wiki** — sélectionner un terme dans une scène pour l'envoyer vers un wiki ou un autre outil (à voir plus tard)
 
 ---
 
