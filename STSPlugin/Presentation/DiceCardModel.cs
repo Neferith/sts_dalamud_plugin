@@ -60,6 +60,19 @@ public sealed record DiceCardModel(
     bool CanReroll,
     string? RerollDisabledReason)
 {
+    /// <summary>Résume le jet en quelques mots, pour la barre de raccourcis.</summary>
+    /// <param name="input">État du moteur et de l'attente.</param>
+    /// <returns>Le résumé, ou null si rien n'a été lancé.</returns>
+    public static DiceCardText? Summarize(DiceCardInput input)
+    {
+        if (input.State == EngineState.WaitingDice)
+            return new DiceCardText("En attente…", TextTone.Warning);
+
+        return input.HasNoResponse
+            ? new DiceCardText("Pas de réponse", TextTone.Warning)
+            : CreateContent(input).Successes;
+    }
+
     /// <summary>Construit le contenu de la zone selon l'état du jet.</summary>
     /// <param name="input">État du moteur et de l'attente.</param>
     /// <returns>Le contenu à dessiner.</returns>

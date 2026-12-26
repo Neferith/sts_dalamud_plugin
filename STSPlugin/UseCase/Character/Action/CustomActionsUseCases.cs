@@ -12,6 +12,7 @@ public interface CreateCustomActionUseCase
 {
     /// <summary>
     /// Crée une action personnalisée et la persiste dans la fiche du personnage.
+    /// Si une sélection existe, l'action y est ajoutée dans le même enregistrement.
     /// </summary>
     /// <param name="character">Le personnage cible.</param>
     /// <param name="name">Nom de l'action.</param>
@@ -40,6 +41,9 @@ public class DefaultCreateCustomActionUseCase : CreateCustomActionUseCase
         };
 
         character.CustomActions.Add(action);
+        // Une sélection vide affiche déjà toutes les actions.
+        if (character.QuickbarActionIds.Count > 0)
+            character.QuickbarActionIds.Add(action.Id);
         await _characterRepository.SaveAsync(character);
         return action;
     }
@@ -52,7 +56,7 @@ public class DefaultCreateCustomActionUseCase : CreateCustomActionUseCase
 public interface DeleteCustomActionUseCase
 {
     /// <summary>
-    /// Supprime l'action personnalisée du personnage et persiste la modification.
+    /// Supprime l'action personnalisée du personnage et de sa sélection, puis persiste la modification.
     /// Si l'action est prédéfinie ou introuvable, l'opération est ignorée.
     /// </summary>
     /// <param name="character">Le personnage cible.</param>
@@ -75,6 +79,7 @@ public class DefaultDeleteCustomActionUseCase : DeleteCustomActionUseCase
         if (action is null || action.IsPredefined) return;
 
         character.CustomActions.Remove(action);
+        character.QuickbarActionIds.Remove(actionId);
         await _characterRepository.SaveAsync(character);
     }
 }

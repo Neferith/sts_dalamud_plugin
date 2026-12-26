@@ -16,6 +16,14 @@ public sealed class WidgetLayoutTests
         WidgetLayout.SegmentedButtonWidth(10f, 3, 8f).Should().Be(0f);
     }
 
+    /// <summary>Vérifie le passage à la ligne, à la limite exacte et au-delà.</summary>
+    [Fact]
+    public void FitsOnLine_CompteLEspacement()
+    {
+        WidgetLayout.FitsOnLine(100f, 92f, 8f, 200f).Should().BeTrue();
+        WidgetLayout.FitsOnLine(100f, 93f, 8f, 200f).Should().BeFalse();
+    }
+
     /// <summary>Vérifie la largeur totale d'une case avec son libellé.</summary>
     [Fact]
     public void ChoiceWidth_AjouteLaCaseLeLibelleEtEspacement()

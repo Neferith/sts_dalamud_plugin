@@ -11,7 +11,7 @@ internal static class UiTheme
     private const int WindowColorCount = 5;
     private const int WindowVarCount = 1;
     private const int ContentColorCount = 14;
-    private const int ContentVarCount = 4;
+    private const int ContentVarCount = 5;
 
     internal static void PushWindow()
     {
@@ -80,6 +80,7 @@ internal static class UiTheme
             ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, Scale(new Vector2(10f, 6f))); vars++;
             ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, Scale(4f)); vars++;
             ImGui.PushStyleVar(ImGuiStyleVar.ChildRounding, Scale(4f)); vars++;
+            ImGui.PushStyleVar(ImGuiStyleVar.PopupBorderSize, 1f); vars++;
         }
         catch
         {

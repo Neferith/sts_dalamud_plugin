@@ -48,14 +48,18 @@ public sealed class Plugin : IDalamudPlugin
 
     public CharacterStore CharacterStore { get; init; }
 
-    /// <summary>Éditeur sur copie, pas encore utilisé par les fenêtres.</summary>
+    /// <summary>Modification des fiches sur copie.</summary>
     public CharacterEditor CharacterEditor { get; }
 
     /// <summary>Rechargement, création et suppression des fiches.</summary>
     public CharacterRoster CharacterRoster { get; }
 
     /// <summary>Indique qu'une fiche est en cours d'écriture ou que la liste se recharge.</summary>
-    public bool IsCharacterOperationRunning => CharacterRoster.IsBusy || CharacterEditor.IsBusy;
+    public bool IsCharacterOperationRunning
+        => CharacterRoster.IsBusy || CharacterEditor.IsBusy || QuickbarDraft.HasPending;
+
+    /// <summary>Actions cochées en attente d'enregistrement.</summary>
+    public QuickbarSelectionDraft QuickbarDraft { get; }
 
     /// <summary>Indique que les fiches viennent du site, et non de ce PC.</summary>
     public bool UsesSiteCharacters => _factory.UsesSiteCharacters;
@@ -114,6 +118,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WindowSystem windowSystem = new("STSPlugin");
     private readonly MainWindow mainWindow;
     private readonly ConfigWindow configWindow;
+    private readonly ActionsWindow actionsWindow;
     private QuickbarWindow? quickbarWindow;
 
     private readonly Dictionary<Guid, CharacterWindow> _characterWindows = new();
@@ -137,11 +142,23 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>Nom de l'action du dernier jet demandé, ou null pour un jet libre.</summary>
     public string? RequestedActionName { get; private set; }
 
+    /// <summary>État du jet, lu par la zone de résultat et la barre de raccourcis.</summary>
+    internal DiceCardInput DiceCardInput => new(
+        Engine.State,
+        Engine.LastResult,
+        RequestedActionName,
+        HasNoResponse,
+        IsRerollBlocked,
+        Engine.EffectivePalier,
+        Engine.RerollsLeft,
+        Engine.RerollsTotal);
+
     public Plugin()
     {
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         CharacterStore = new CharacterStore();
         CharacterEditor = new CharacterEditor(CharacterStore, action => Framework.RunOnTick(action));
+        QuickbarDraft = new QuickbarSelectionDraft(CharacterEditor, () => UpdateCharacter!);
         CharacterRoster = new CharacterRoster(
             CharacterStore,
             action => Framework.RunOnTick(action),
@@ -300,9 +317,11 @@ public sealed class Plugin : IDalamudPlugin
         Widgets = new Widgets(PluginInterface.UiBuilder);
         mainWindow = new MainWindow(this);
         configWindow = new ConfigWindow(this);
+        actionsWindow = new ActionsWindow(this);
 
         windowSystem.AddWindow(mainWindow);
         windowSystem.AddWindow(configWindow);
+        windowSystem.AddWindow(actionsWindow);
 
         // --- Fetch initial — peuple le store → OnActiveChanged → RefreshEquippedTraits ---
         _ = Task.Run(() => GetAllCharacters.ExecuteAsync());
@@ -378,6 +397,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             case "roll":
             case "r":
+                mainWindow.IsOpen = true;
                 StartRoll(action: null);
                 break;
             case string s when s.StartsWith("roll ") || s.StartsWith("r "):
@@ -389,7 +409,11 @@ public sealed class Plugin : IDalamudPlugin
                         : null;
 
                     if (action is null) PrintInfo($"Action inconnue : {actionId}");
-                    else StartRoll(action);
+                    else
+                    {
+                        mainWindow.IsOpen = true;
+                        StartRoll(action);
+                    }
                     break;
                 }
             case "reroll":
@@ -505,8 +529,6 @@ public sealed class Plugin : IDalamudPlugin
     public void StartRoll(RollAction? action)
     {
         if (Engine.State == EngineState.WaitingDice) return;
-
-        mainWindow.IsOpen = true;
 
         RequestedActionName = action?.Name;
         Engine.PalierOverride = null;
@@ -738,7 +760,7 @@ public sealed class Plugin : IDalamudPlugin
     public void ToggleQuickbar() => GetQuickbar().Toggle();
 
     /// <summary>Ouvre le choix des actions affichées.</summary>
-    public void OpenActionPicker() => GetQuickbar().OpenActionPicker();
+    public void OpenActionPicker() => actionsWindow.IsOpen = true;
 
     private QuickbarWindow GetQuickbar()
     {
@@ -784,6 +806,8 @@ public sealed class Plugin : IDalamudPlugin
     {
         if (Engine.State == EngineState.WaitingDice && _rollTimeout.TryExpire())
             Engine.CancelPendingRoll();
+
+        QuickbarDraft.Update();
 
         // Traiter la file de textures à libérer (fil UI uniquement)
         CharacterImages.ProcessDisposeQueue();

@@ -252,6 +252,33 @@ public sealed class CharacterEditorTests
         }
     }
 
+    /// <summary>Un succès prévient l'appelant une fois la fiche remplacée, un refus ne le prévient pas.</summary>
+    [Fact]
+    public async Task TryRun_OnSuccess_AppeleSeulementApresUnSucces()
+    {
+        var original = new Character { Id = Guid.NewGuid(), Name = "Original" };
+        var store = new CharacterStore();
+        store.SetAll([original]);
+        var main = new FakeMainThread();
+        var editor = new CharacterEditor(store, main.Run);
+        string? nameAtSuccess = null;
+
+        editor.TryRun(original.Id, _ => Task.FromResult<string?>("refus"), () => nameAtSuccess = "appelé");
+        await main.DrainOneAsync();
+        nameAtSuccess.Should().BeNull();
+
+        editor.TryRun(
+            original.Id,
+            copy =>
+            {
+                copy.Name = "Updated";
+                return Task.FromResult<string?>(null);
+            },
+            () => nameAtSuccess = store.All[0].Name);
+        await main.DrainOneAsync();
+        nameAtSuccess.Should().Be("Updated");
+    }
+
     private sealed class FakeMainThread
     {
         private readonly Queue<Action> _actions = new();

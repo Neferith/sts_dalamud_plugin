@@ -41,8 +41,9 @@ public sealed class CharacterEditor
     /// <summary>Démarre une opération sur une copie de la fiche.</summary>
     /// <param name="characterId">Identifiant de la fiche à modifier.</param>
     /// <param name="operation">Opération recevant la copie et rendant null ou un motif de refus.</param>
+    /// <param name="onSuccess">Appelé sur le fil principal une fois la fiche remplacée.</param>
     /// <returns>True si l'opération est acceptée, false sinon.</returns>
-    public bool TryRun(Guid characterId, Func<Character, Task<string?>> operation)
+    public bool TryRun(Guid characterId, Func<Character, Task<string?>> operation, Action? onSuccess = null)
     {
         Character copy;
         lock (_sync)
@@ -77,7 +78,10 @@ public sealed class CharacterEditor
                 try
                 {
                     if (error is null)
+                    {
                         _store.Replace(copy);
+                        onSuccess?.Invoke();
+                    }
                     else
                     {
                         ErrorCharacterId = characterId;

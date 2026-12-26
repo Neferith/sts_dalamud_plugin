@@ -24,6 +24,15 @@ public static class WidgetLayout
         return Math.Max(0f, (availableWidth - spacing * (count - 1)) / count);
     }
 
+    /// <summary>Indique si un élément tient à la suite des précédents sur sa ligne.</summary>
+    /// <param name="usedWidth">Largeur déjà occupée sur la ligne.</param>
+    /// <param name="itemWidth">Largeur de l'élément.</param>
+    /// <param name="spacing">Espacement avant l'élément.</param>
+    /// <param name="availableWidth">Largeur de la ligne.</param>
+    /// <returns>Vrai si l'élément reste sur la ligne.</returns>
+    public static bool FitsOnLine(float usedWidth, float itemWidth, float spacing, float availableWidth)
+        => usedWidth + spacing + itemWidth <= availableWidth;
+
     /// <summary>Calcule la largeur d'une case ou d'un radio avec son libellé.</summary>
     /// <param name="boxSize">Largeur de la case.</param>
     /// <param name="textWidth">Largeur du libellé.</param>

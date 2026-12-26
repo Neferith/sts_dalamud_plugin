@@ -101,15 +101,7 @@ internal sealed class DiceTab
 
     private void DrawCard()
     {
-        var card = DiceCardModel.Create(new DiceCardInput(
-            Engine.State,
-            Engine.LastResult,
-            _plugin.RequestedActionName,
-            _plugin.HasNoResponse,
-            _plugin.IsRerollBlocked,
-            Engine.EffectivePalier,
-            Engine.RerollsLeft,
-            Engine.RerollsTotal));
+        var card = DiceCardModel.Create(_plugin.DiceCardInput);
 
         Widgets.Card("dice_card", UiTheme.Scale(CardHeight), () => DrawCardContent(card));
     }

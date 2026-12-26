@@ -63,6 +63,7 @@ public sealed class Widgets : IDisposable
         string? disabledReason = null)
     {
         var colors = 0;
+        var vars = 0;
         bool clicked;
         try
         {
@@ -102,10 +103,14 @@ public sealed class Widgets : IDisposable
             }
 
             var actualSize = size == Vector2.Zero ? new Vector2(0f, Scale(32f)) : size;
+            // Même ligne de base que RowText : sinon la ligne grandit de quelques pixels.
+            ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, CenteredFramePadding(actualSize.Y)); vars++;
             clicked = ImGui.Button(label, actualSize);
         }
         finally
         {
+            if (vars > 0)
+                ImGui.PopStyleVar(vars);
             if (colors > 0)
                 ImGui.PopStyleColor(colors);
         }
@@ -266,16 +271,14 @@ public sealed class Widgets : IDisposable
         }
     }
 
-    /// <summary>Écrit un texte centré sur la hauteur des boutons de sa ligne.</summary>
+    /// <summary>Écrit un texte centré sur la hauteur de sa ligne.</summary>
     /// <param name="text">Texte affiché.</param>
     /// <param name="color">Couleur du texte.</param>
     /// <param name="maxWidth">Largeur maximale, au-delà de laquelle le texte est coupé avec une infobulle.</param>
-    public void RowText(string text, Vector4 color, float maxWidth = float.MaxValue)
+    /// <param name="rowHeight">Hauteur de la ligne avant mise à l'échelle, celle d'un bouton par défaut.</param>
+    public void RowText(string text, Vector4 color, float maxWidth = float.MaxValue, float rowHeight = 32f)
     {
-        var padding = WidgetMetrics.CenteredOffset(
-            new Vector2(0f, Scale(32f)),
-            new Vector2(0f, ImGui.GetTextLineHeight()));
-        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, padding);
+        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, CenteredFramePadding(Scale(rowHeight)));
         try
         {
             ImGui.AlignTextToFramePadding();
@@ -349,14 +352,7 @@ public sealed class Widgets : IDisposable
     /// <returns>Vrai si le texte a changé.</returns>
     public bool TextField(string id, ref string value, string hint, float width, int maxLength)
     {
-        var padding = new Vector2(
-            ImGui.GetStyle().FramePadding.X,
-            WidgetMetrics.CenteredOffset(
-                new Vector2(0f, Scale(32f)),
-                new Vector2(0f, ImGui.GetTextLineHeight())).Y);
-        ImGui.PushStyleColor(ImGuiCol.Border, UiColors.FieldBorder);
-        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, padding);
-        ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1f);
+        PushFieldStyle();
         try
         {
             ImGui.SetNextItemWidth(width);
@@ -364,8 +360,41 @@ public sealed class Widgets : IDisposable
         }
         finally
         {
-            ImGui.PopStyleVar(2);
-            ImGui.PopStyleColor();
+            PopFieldStyle();
+        }
+    }
+
+    /// <summary>Dessine une liste déroulante qui reste ouverte pendant les choix.</summary>
+    /// <param name="id">Identifiant stable de la liste.</param>
+    /// <param name="preview">Résumé affiché quand la liste est fermée.</param>
+    /// <param name="width">Largeur du champ.</param>
+    /// <param name="drawOptions">Dessin des choix.</param>
+    public void Dropdown(string id, string preview, float width, Action drawOptions)
+    {
+        ArgumentNullException.ThrowIfNull(drawOptions);
+
+        bool isOpen;
+        PushFieldStyle();
+        try
+        {
+            ImGui.SetNextItemWidth(width);
+            isOpen = ImGui.BeginCombo("##" + id, preview, ImGuiComboFlags.HeightLarge);
+        }
+        finally
+        {
+            PopFieldStyle();
+        }
+
+        if (!isOpen)
+            return;
+
+        try
+        {
+            drawOptions();
+        }
+        finally
+        {
+            ImGui.EndCombo();
         }
     }
 
@@ -507,10 +536,29 @@ public sealed class Widgets : IDisposable
     /// <param name="id">Identifiant stable de la case.</param>
     /// <param name="label">Libellé affiché.</param>
     /// <param name="value">État coché, mis à jour par référence.</param>
+    /// <param name="maxWidth">Largeur maximale, au-delà de laquelle le libellé est coupé avec une infobulle.</param>
+    /// <param name="enabled">Indique si la case accepte les clics.</param>
+    /// <param name="disabledReason">Raison affichée en infobulle lorsque la case est désactivée.</param>
     /// <returns>Vrai si la case a été cliquée.</returns>
-    public bool Checkbox(string id, string label, ref bool value)
+    public bool Checkbox(
+        string id,
+        string label,
+        ref bool value,
+        float maxWidth = float.MaxValue,
+        bool enabled = true,
+        string? disabledReason = null)
     {
-        var clicked = Choice(id, label, value, radio: false);
+        var labelWidth = Math.Max(0f, maxWidth - Scale(20f) - ImGui.GetStyle().ItemSpacing.X);
+        var visible = TextTruncator.Truncate(label, labelWidth, text => ImGui.CalcTextSize(text).X);
+        var clicked = Choice(id, visible, value, radio: false, enabled);
+        if (ImGui.IsItemHovered())
+        {
+            if (!enabled && !string.IsNullOrEmpty(disabledReason))
+                Tooltip(disabledReason);
+            else if (visible != label)
+                Tooltip(label);
+        }
+
         if (clicked)
             value = !value;
         return clicked;
@@ -801,6 +849,26 @@ public sealed class Widgets : IDisposable
     /// <summary>Libère le handle de la police des dés.</summary>
     public void Dispose() => _diceFont.Dispose();
 
+    private static Vector2 CenteredFramePadding(float height)
+        => new(
+            ImGui.GetStyle().FramePadding.X,
+            Math.Max(0f, WidgetMetrics.CenteredOffset(
+                new Vector2(0f, height),
+                new Vector2(0f, ImGui.GetTextLineHeight())).Y));
+
+    private static void PushFieldStyle()
+    {
+        ImGui.PushStyleColor(ImGuiCol.Border, UiColors.FieldBorder);
+        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, CenteredFramePadding(Scale(32f)));
+        ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1f);
+    }
+
+    private static void PopFieldStyle()
+    {
+        ImGui.PopStyleVar(2);
+        ImGui.PopStyleColor();
+    }
+
     private void CenteredText(string text, Vector4 color, float height)
     {
         var offset = WidgetMetrics.CenteredOffset(new Vector2(0f, height), new Vector2(0f, ImGui.CalcTextSize(text).Y));
@@ -808,7 +876,7 @@ public sealed class Widgets : IDisposable
         ColoredText(text, color);
     }
 
-    private static bool Choice(string id, string label, bool active, bool radio)
+    private static bool Choice(string id, string label, bool active, bool radio, bool enabled = true)
     {
         ImGui.PushID(id);
         try
@@ -819,16 +887,17 @@ public sealed class Widgets : IDisposable
             var height = Math.Max(boxSize, textSize.Y);
             var width = WidgetLayout.ChoiceWidth(boxSize, textSize.X, style.ItemSpacing.X);
             var position = ImGui.GetCursorScreenPos();
-            var clicked = ImGui.InvisibleButton("##choice", new Vector2(width, height));
-            var hovered = ImGui.IsItemHovered();
+            var clicked = ImGui.InvisibleButton("##choice", new Vector2(width, height)) && enabled;
+            var hovered = enabled && ImGui.IsItemHovered();
             var boxPosition = position + WidgetMetrics.CenteredOffset(
                 new Vector2(boxSize, height),
                 new Vector2(boxSize, boxSize));
             var boxVector = new Vector2(boxSize);
             var drawList = ImGui.GetWindowDrawList();
-            var borderColor = ImGui.GetColorU32(hovered || active ? UiColors.Accent : UiColors.LabelText);
+            var borderColor = ImGui.GetColorU32(
+                !enabled ? UiColors.FieldBorder : hovered || active ? UiColors.Accent : UiColors.LabelText);
             var backgroundColor = ImGui.GetColorU32(UiColors.FieldBackground);
-            var accentColor = ImGui.GetColorU32(UiColors.Accent);
+            var accentColor = ImGui.GetColorU32(enabled ? UiColors.Accent : UiColors.MutedText);
 
             if (radio)
             {
@@ -857,7 +926,7 @@ public sealed class Widgets : IDisposable
                 new Vector2(0f, textSize.Y));
             drawList.AddText(
                 position + new Vector2(boxSize + style.ItemSpacing.X, verticalOffset.Y),
-                ImGui.GetColorU32(active ? UiColors.Text : UiColors.LabelText),
+                ImGui.GetColorU32(!enabled ? UiColors.MutedText : active ? UiColors.Text : UiColors.LabelText),
                 label);
             return clicked;
         }

@@ -257,6 +257,20 @@ public sealed class DiceCardModelTests
         card.RerollDisabledReason.Should().Be(reason);
     }
 
+    /// <summary>Vérifie le résumé du jet dans chaque état.</summary>
+    [Fact]
+    public void Summarize_ResumeChaqueEtat()
+    {
+        var withResult = Idle with { Result = Result([7, 8, 1]) };
+
+        DiceCardModel.Summarize(Idle).Should().BeNull();
+        DiceCardModel.Summarize(withResult).Should().Be(new DiceCardText("2 réussites", TextTone.Success));
+        DiceCardModel.Summarize(withResult with { State = EngineState.WaitingDice })
+            .Should().Be(new DiceCardText("En attente…", TextTone.Warning));
+        DiceCardModel.Summarize(withResult with { HasNoResponse = true })
+            .Should().Be(new DiceCardText("Pas de réponse", TextTone.Warning));
+    }
+
     private static RollResult Result(
         int[] dice,
         int palier = 5,

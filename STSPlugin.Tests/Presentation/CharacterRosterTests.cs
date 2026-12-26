@@ -1,8 +1,6 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
 using Sts.Domain;
@@ -202,26 +200,6 @@ public sealed class CharacterRosterTests
         _store.SetAll([active, other]);
         _store.SetActive(active.Id);
         return (active, other);
-    }
-
-    /// <summary>File d'actions que le test exécute lui-même, comme le fil du jeu.</summary>
-    private sealed class QueuedMainThread
-    {
-        private readonly ConcurrentQueue<Action> _actions = new();
-        private readonly SemaphoreSlim _available = new(0);
-
-        public void Run(Action action)
-        {
-            _actions.Enqueue(action);
-            _available.Release();
-        }
-
-        public async Task RunNextAsync()
-        {
-            (await _available.WaitAsync(TimeSpan.FromSeconds(5))).Should().BeTrue("une action est attendue");
-            _actions.TryDequeue(out var action).Should().BeTrue();
-            action!();
-        }
     }
 
     private sealed class FakeGetAll : IGetAllCharactersUseCase
