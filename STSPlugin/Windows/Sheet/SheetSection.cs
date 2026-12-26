@@ -35,6 +35,24 @@ internal static class SheetSection
         EndTitle();
     }
 
+    /// <summary>Dessine un libellé et sa valeur sur une ligne.</summary>
+    /// <param name="widgets">Composants graphiques.</param>
+    /// <param name="label">Libellé.</param>
+    /// <param name="value">Valeur, ou null si elle est absente.</param>
+    /// <param name="emptyText">Texte affiché sans valeur.</param>
+    /// <param name="labelWidth">Largeur du libellé, avant mise à l'échelle.</param>
+    internal static void DrawValue(Widgets widgets, string label, string? value, string emptyText, float labelWidth)
+    {
+        var x = ImGui.GetCursorPosX();
+        widgets.ColoredText(label, UiColors.LabelText);
+        ImGui.SameLine();
+        ImGui.SetCursorPosX(x + UiTheme.Scale(labelWidth));
+        widgets.SingleLineText(
+            value ?? emptyText,
+            value is null ? UiColors.MutedText : UiColors.Text,
+            ImGui.GetContentRegionAvail().X);
+    }
+
     /// <summary>Détache un titre de la liste qui le suit, plus que deux éléments entre eux.</summary>
     internal static void EndTitle() => AddGap(TitleGap);
 

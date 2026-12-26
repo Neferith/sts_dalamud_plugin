@@ -99,8 +99,7 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>Use case d'upload de portrait (local ou remote selon le mode).</summary>
     public IUploadCharacterImageUseCase UploadCharacterImage { get; private set; }
 
-    // --- use cases traits / job ---
-    public SetJobUseCase SetJob { get; private set; }
+    // --- use cases traits ---
     public SetOriginTraitUseCase SetOriginTrait { get; private set; }
     public EquipTraitUseCase EquipTrait { get; private set; }
     public UnequipTraitUseCase UnequipTrait { get; private set; }
@@ -113,7 +112,6 @@ public sealed class Plugin : IDalamudPlugin
     // --- use cases compétences ---
     public EquipAbilityUseCase EquipAbility { get; private set; }
     public UnequipAbilityUseCase UnequipAbility { get; private set; }
-    public SetSkillPointsUseCase SetSkillPoints { get; private set; }
 
     // --- use cases certifications ---
     public AddCertificationUseCase AddCertification { get; private set; }
@@ -132,7 +130,6 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ActionsWindow actionsWindow;
     private QuickbarWindow? quickbarWindow;
 
-    private readonly Dictionary<Guid, CharacterWindow> _characterWindows = new();
     private readonly Dictionary<Guid, SheetWindow> _sheetWindows = new();
 
     /// <summary>Service de chargement et cache des portraits de personnages.</summary>
@@ -211,8 +208,7 @@ public sealed class Plugin : IDalamudPlugin
         SetActiveCharacter = factory.MakeSetActiveCharacter();
         UploadCharacterImage = factory.MakeUploadCharacterImage();
 
-        // --- Use cases traits / job ---
-        SetJob = factory.MakeSetJob();
+        // --- Use cases traits ---
         SetOriginTrait = factory.MakeSetOriginTrait();
         EquipTrait = factory.MakeEquipTrait();
         UnequipTrait = factory.MakeUnequipTrait();
@@ -225,7 +221,6 @@ public sealed class Plugin : IDalamudPlugin
         // --- Use cases compétences ---
         EquipAbility = factory.MakeEquipAbility();
         UnequipAbility = factory.MakeUnequipAbility();
-        SetSkillPoints = factory.MakeSetSkillPoints();
 
         // --- Use cases certifications ---
         AddCertification = factory.MakeAddCertification();
@@ -246,7 +241,7 @@ public sealed class Plugin : IDalamudPlugin
         // Les fetchs arrivent sur un fil d'arrière-plan : retour au fil du jeu.
         _factory.CharacterStore.OnActiveChanged += () =>
         {
-            Framework.RunOnTick(() => RefreshEquippedTraits(_factory.CharacterStore.Active));
+            Framework.RunOnTick(() => RefreshEquippedTraits());
         };
 
         _factory.CharacterStore.OnListChanged += () =>
@@ -258,8 +253,6 @@ public sealed class Plugin : IDalamudPlugin
                     CharacterImages.Invalidate(id);
 
                 // Enregistrer une fiche supprimée la recréerait sur le site.
-                foreach (var id in _characterWindows.Keys.Where(id => !currentUrls.ContainsKey(id)).ToList())
-                    CloseCharacterWindow(id);
                 foreach (var id in _sheetWindows.Keys.Where(id => !currentUrls.ContainsKey(id)).ToList())
                     CloseSheet(id);
             });
@@ -307,9 +300,6 @@ public sealed class Plugin : IDalamudPlugin
             PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
             PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
 
-            foreach (var w in _characterWindows.Values)
-                windowSystem.RemoveWindow(w);
-            _characterWindows.Clear();
             _sheetWindows.Clear();
 
             // Libérer toutes les textures de portraits (cachées + en file)
@@ -449,7 +439,6 @@ public sealed class Plugin : IDalamudPlugin
         DeleteCharacter = _factory.MakeDeleteCharacter();
         SetActiveCharacter = _factory.MakeSetActiveCharacter();
         UploadCharacterImage = _factory.MakeUploadCharacterImage();
-        SetJob = _factory.MakeSetJob();
         SetOriginTrait = _factory.MakeSetOriginTrait();
         EquipTrait = _factory.MakeEquipTrait();
         UnequipTrait = _factory.MakeUnequipTrait();
@@ -458,7 +447,6 @@ public sealed class Plugin : IDalamudPlugin
         DeleteCustomAction = _factory.MakeDeleteCustomAction();
         EquipAbility = _factory.MakeEquipAbility();
         UnequipAbility = _factory.MakeUnequipAbility();
-        SetSkillPoints = _factory.MakeSetSkillPoints();
         AddCertification = _factory.MakeAddCertification();
         RemoveCertification = _factory.MakeRemoveCertification();
         AddInventoryItem = _factory.MakeAddInventoryItem();
@@ -501,13 +489,6 @@ public sealed class Plugin : IDalamudPlugin
             case "qb":
                 ToggleQuickbar();
                 break;
-            case "sheet":
-                // Temporaire : la nouvelle fiche se teste à côté de l'ancienne.
-                if (CharacterStore.Active is { } sheetCharacter)
-                    OpenSheet(sheetCharacter.Id);
-                else
-                    PrintInfo("Aucun personnage actif.");
-                break;
             case "config":
                 configWindow.Toggle();
                 break;
@@ -517,21 +498,7 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
-    public void OpenCharacterWindow(Character character)
-    {
-        if (_characterWindows.TryGetValue(character.Id, out var existing))
-        {
-            existing.IsOpen = true;
-            return;
-        }
-
-        var window = new CharacterWindow(this, character);
-        _characterWindows[character.Id] = window;
-        windowSystem.AddWindow(window);
-        window.IsOpen = true;
-    }
-
-    /// <summary>Ouvre la nouvelle fiche d'un personnage, ou la ramène avec son brouillon.</summary>
+    /// <summary>Ouvre la fiche d'un personnage, ou la ramène avec son brouillon.</summary>
     /// <param name="characterId">Identifiant du personnage.</param>
     public void OpenSheet(Guid characterId)
     {
@@ -555,40 +522,10 @@ public sealed class Plugin : IDalamudPlugin
         windowSystem.RemoveWindow(window);
     }
 
-    private void CloseCharacterWindow(Guid id)
-    {
-        if (!_characterWindows.Remove(id, out var window))
-            return;
-
-        window.IsOpen = false;
-        windowSystem.RemoveWindow(window);
-    }
-
-    public void RefreshCharacterWindows(IReadOnlyList<Character> freshCharacters)
-    {
-        foreach (var (id, window) in _characterWindows)
-        {
-            var fresh = freshCharacters.FirstOrDefault(c => c.Id == id);
-            if (fresh is not null)
-                window.UpdateCharacter(fresh);
-        }
-    }
-
-    public void RefreshEquippedTraits(Character? character = null)
+    /// <summary>Met le rang et les traits du personnage actif dans le moteur.</summary>
+    private void RefreshEquippedTraits()
     {
         var active = GetActiveCharacter.Execute();
-        if (character is not null && character.Id != active?.Id)
-        {
-            Log.Debug("[STS] RefreshEquippedTraits — fiche inactive ignorée: {0}", character.Name);
-            return;
-        }
-
-        active = character ?? active;
-
-        Log.Debug("[STS] RefreshEquippedTraits — character param: {0}, resolved: {1}",
-            character?.Name ?? "null",
-            active?.Name ?? "null");
-
         if (active is null)
         {
             Log.Debug("[STS] RefreshEquippedTraits — aucun personnage actif, reset traits");
@@ -634,7 +571,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             var active = GetActiveCharacter.Execute();
             if (active != null)
-                Engine.PalierOverride = EvaluateRequirements(action, active);
+                Engine.PalierOverride = WeaponRules.ForcedPalier(action, active);
         }
 
         if (Configuration.RollSource == RollSource.GameRandom)
@@ -650,22 +587,6 @@ public sealed class Plugin : IDalamudPlugin
             else Engine.Roll();
             OnRollComplete();
         }
-    }
-
-    private int? EvaluateRequirements(RollAction action, Character character)
-    {
-        foreach (var req in action.Requirements)
-        {
-            switch (req)
-            {
-                case ActionRequirementType.Weapon:
-                    var equipped = character.EquippedWeapons.ToList();
-                    if (equipped.Count == 0 || equipped.All(w => character.IsWeaponUnmastered(w)))
-                        return 8;
-                    break;
-            }
-        }
-        return null;
     }
 
     public void StartReroll()

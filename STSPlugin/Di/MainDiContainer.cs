@@ -59,8 +59,7 @@ public class MainDiContainer : IPluginFactory
     private GetActiveCharacterUseCase? _getActiveCharacter;
     private SetActiveCharacterUseCase? _setActiveCharacter;
 
-    // --- Use cases traits / job ---
-    private SetJobUseCase? _setJob;
+    // --- Use cases traits ---
     private SetOriginTraitUseCase? _setOriginTrait;
     private EquipTraitUseCase? _equipTrait;
     private UnequipTraitUseCase? _unequipTrait;
@@ -73,7 +72,6 @@ public class MainDiContainer : IPluginFactory
     // --- Use cases compétences ---
     private EquipAbilityUseCase? _equipAbility;
     private UnequipAbilityUseCase? _unequipAbility;
-    private SetSkillPointsUseCase? _setSkillPoints;
 
     // --- Use cases certifications ---
     private AddCertificationUseCase? _addCertification;
@@ -139,7 +137,6 @@ public class MainDiContainer : IPluginFactory
         _actionRepository = null;
         _abilityRepository = null;
         // Use cases construits avec ces repositories
-        _setJob = null;
         _setOriginTrait = null;
         _equipTrait = null;
         _equipAbility = null;
@@ -232,7 +229,6 @@ public class MainDiContainer : IPluginFactory
         _getActiveCharacter = null;
         _setActiveCharacter = null;
         // Use cases dépendants du character repository
-        _setJob = null;
         _setOriginTrait = null;
         _equipTrait = null;
         _unequipTrait = null;
@@ -240,7 +236,6 @@ public class MainDiContainer : IPluginFactory
         _deleteCustomAction = null;
         _equipAbility = null;
         _unequipAbility = null;
-        _setSkillPoints = null;
         _addCertification = null;
         _removeCertification = null;
         _addInventoryItem = null;
@@ -292,9 +287,6 @@ public class MainDiContainer : IPluginFactory
              _config,  CharacterStore);
     // ── Use cases traits / job ────────────────────────────────────────────────
 
-    public SetJobUseCase MakeSetJob()
-        => _setJob ??= new DefaultSetJobUseCase(MakeCharacterRepository(), MakeJobRepository());
-
     public SetOriginTraitUseCase MakeSetOriginTrait()
         => _setOriginTrait ??= new DefaultSetOriginTraitUseCase(MakeCharacterRepository(), MakeTraitRepository());
 
@@ -322,9 +314,6 @@ public class MainDiContainer : IPluginFactory
 
     public UnequipAbilityUseCase MakeUnequipAbility()
         => _unequipAbility ??= new DefaultUnequipAbilityUseCase(MakeCharacterRepository());
-
-    public SetSkillPointsUseCase MakeSetSkillPoints()
-        => _setSkillPoints ??= new DefaultSetSkillPointsUseCase(MakeCharacterRepository());
 
     // ── Use cases certifications ──────────────────────────────────────────────
 

@@ -42,8 +42,7 @@ public interface IPluginFactory
     SetActiveCharacterUseCase MakeSetActiveCharacter();
     IUploadCharacterImageUseCase MakeUploadCharacterImage();
 
-    // --- Use cases traits / job ---
-    SetJobUseCase MakeSetJob();
+    // --- Use cases traits ---
     SetOriginTraitUseCase MakeSetOriginTrait();
     EquipTraitUseCase MakeEquipTrait();
     UnequipTraitUseCase MakeUnequipTrait();
@@ -56,7 +55,6 @@ public interface IPluginFactory
     // --- Use cases compétences ---
     EquipAbilityUseCase MakeEquipAbility();
     UnequipAbilityUseCase MakeUnequipAbility();
-    SetSkillPointsUseCase MakeSetSkillPoints();
 
     // --- Use cases certifications ---
     AddCertificationUseCase MakeAddCertification();

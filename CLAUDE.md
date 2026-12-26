@@ -224,14 +224,21 @@ Implémente `ICharacterRepository` via appels HTTP à `/api/characters`. Injecte
 
 `SaveAsync()` détecte création vs mise à jour via GET préalable (POST si inexistant, PUT si existant).
 
-`CharacterWindow.UpdateCharacter(fresh)` met à jour les fenêtres ouvertes après un sync. Ignorée si `_editMode` est actif. `_character` n'est pas `readonly` pour permettre cette mise à jour.
+### Interface du plugin (STSPlugin)
+
+- **`Presentation/`** : logique pure et testée, sans type ImGui ni Dalamud. Toute condition ou tout calcul d'une vue va là. Un test ne doit jamais toucher un type Dalamud (`Configuration`, `Plugin.Log`…).
+- **`Windows/`** : vues. Ni `Task.Run`, ni `await`, ni I/O. Toujours lire `plugin.XxxUseCase` au moment du clic, car `Plugin` les réassigne au changement de source ou de règles.
+- **`StsWindow`** : base de toutes les fenêtres. Elle pousse le thème et le retire même après une erreur ; une fenêtre n'écrit que `DrawContent()`. Couleurs dans `UiColors`, composants dans `Widgets`.
+- **`CharacterEditor.TryRun`** : seul chemin pour modifier une fiche. L'opération travaille sur une copie, qui ne remplace la fiche qu'après un enregistrement réussi. En cas d'échec, la fiche affichée ne change pas et `Error` est rempli. Une seule opération à la fois : désactiver les boutons avec `plugin.IsCharacterOperationRunning`.
+- **`SheetWindow`** : fiche d'un personnage, un fichier par onglet dans `Windows/Sheet/`. Elle ne garde que l'identifiant et relit la fiche dans `CharacterStore` à chaque image ; ne jamais y stocker un `Character`. L'Aperçu passe par `CharacterDraft`, qui n'écrit que les champs modifiés ; tout le reste s'enregistre au clic.
+- **Refus d'équipement** : `EquipTraitRules` et `EquipAbilityRules` décident, `EquipReasons` écrit la raison. Ne pas recopier ces conditions dans une vue.
 
 ### Use cases plugin — sync vs async
 
-- `GetActiveCharacterUseCase` et `SetActiveCharacterUseCase` restent **synchrones** (appelés depuis le render thread ImGui). Ils utilisent `.GetAwaiter().GetResult()` sur les méthodes async du repository.
+- `GetActiveCharacterUseCase` et `SetActiveCharacterUseCase` restent **synchrones** (appelés depuis le render thread ImGui). Ils lisent `CharacterStore`, sans appel au repository.
 - Tous les autres use cases character sont **async**.
-- Les mutations dans les fenêtres ImGui utilisent `_ = Task.Run(() => useCase.ExecuteAsync(...))`.
-- Le cache UI (`_characters`, `_activeCharacter`) est mis à jour via `TriggerRefresh()` après chaque mutation.
+- Les modifications passent par `CharacterEditor`, le rechargement, la création et la suppression par `CharacterRoster`.
+- `CharacterStore` prévient `Plugin`, qui met à jour le moteur et les fenêtres sur le fil du jeu.
 
 ### Décorateur Discord
 
@@ -271,10 +278,10 @@ Variables d'environnement Docker : `Data__UsersFilePath=/data/users.json`, etc.
 ## Pièges ImGui connus (STSPlugin)
 
 - **`BeginTabBar` + drag-and-drop = crash.** Remplacer par un toggle `_activeTab` (int) géré manuellement.
-- **`_character` dans `CharacterWindow` n'est pas `readonly`** — nécessaire pour `UpdateCharacter(fresh)`. Ne pas remettre `readonly`.
-- Deux bugs connus à corriger :
-  1. Le bouton Roll contourne `plugin.StartRoll()`.
-  2. Avantage/Désavantage non supporté correctement en mode GameRandom.
+- **Taille des champs de texte** : ImGui compte en octets et coupe sans prévenir un texte trop long. Passer par `Widgets.TextField` / `TextArea`, qui utilisent `TextCapacity`.
+- **Popups modales** : `ModalPopup` ou `ConfirmPopup`, dessinées en fin de fenêtre, hors de tout `PushID`.
+- **Textes des joueurs et des données** : `TextUnformatted` (déjà fait par `Widgets`).
+- Bugs de règles connus : voir `STS_ROADMAP.md`. Trois sont figés dans `KnownRuleIssuesTests`. L'interface affiche ce que le moteur rend, sans rien corriger.
 
 ---
 

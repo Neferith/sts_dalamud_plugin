@@ -95,7 +95,7 @@ internal sealed class DiceTab
         CharacterHeader.Draw(_plugin, active, Widgets.ButtonWidth(openLabel), () =>
         {
             if (Widgets.Button(openLabel))
-                _plugin.OpenCharacterWindow(active);
+                _plugin.OpenSheet(active.Id);
         });
     }
 

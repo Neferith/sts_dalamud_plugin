@@ -132,7 +132,7 @@ internal sealed class CharactersTab
     {
         var right = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X;
         if (Widgets.Button("Ouvrir la fiche"))
-            _plugin.OpenCharacterWindow(character);
+            _plugin.OpenSheet(character.Id);
 
         if (isActive)
         {

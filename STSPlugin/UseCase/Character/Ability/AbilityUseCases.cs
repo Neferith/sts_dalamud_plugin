@@ -1,4 +1,3 @@
-using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Sts.Domain;
@@ -78,26 +77,5 @@ public class DefaultUnequipAbilityUseCase : UnequipAbilityUseCase
     {
         var removed = character.EquippedAbilities.RemoveAll(a => a.AbilityId == abilityId) > 0;
         if (removed) await _characterRepository.SaveAsync(character);
-    }
-}
-
-/// <summary>Cas d'usage : définir les points de compétence accordés par le MJ.</summary>
-public interface SetSkillPointsUseCase
-{
-    Task ExecuteAsync(Character character, int points);
-}
-
-/// <summary>Implémentation par défaut de <see cref="SetSkillPointsUseCase"/>.</summary>
-public class DefaultSetSkillPointsUseCase : SetSkillPointsUseCase
-{
-    private readonly ICharacterRepository _characterRepository;
-
-    public DefaultSetSkillPointsUseCase(ICharacterRepository characterRepository)
-        => _characterRepository = characterRepository;
-
-    public async Task ExecuteAsync(Character character, int points)
-    {
-        character.SkillPoints = Math.Max(0, points);
-        await _characterRepository.SaveAsync(character);
     }
 }

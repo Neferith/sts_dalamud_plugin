@@ -141,17 +141,8 @@ internal sealed class OverviewTab
     }
 
     private void DrawHand(Character character, string label, string? itemId)
-    {
-        var x = ImGui.GetCursorPosX();
-        Widgets.ColoredText(label, UiColors.LabelText);
-        ImGui.SameLine();
-        ImGui.SetCursorPosX(x + UiTheme.Scale(LabelWidth));
-        var item = itemId is null ? null : character.Inventory.FirstOrDefault(i => i.Id == itemId);
-        Widgets.SingleLineText(
-            item?.Name ?? "Vide",
-            item is null ? UiColors.MutedText : UiColors.Text,
-            ImGui.GetContentRegionAvail().X);
-    }
+        => SheetSection.DrawValue(
+            Widgets, label, character.Inventory.Find(item => item.Id == itemId)?.Name, "Vide", LabelWidth);
 
     // ------------------------------------------------------------------ Modification
 

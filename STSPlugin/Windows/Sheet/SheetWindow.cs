@@ -15,6 +15,7 @@ public sealed class SheetWindow : StsWindow
     private const int OverviewIndex = 0;
     private const int TraitsIndex = 1;
     private const int AbilitiesIndex = 2;
+    private const int InventoryIndex = 3;
 
     private static readonly string[] TabLabels = ["Aperçu", "Traits", "Compétences", "Inventaire"];
 
@@ -24,6 +25,7 @@ public sealed class SheetWindow : StsWindow
     private readonly OverviewTab _overview;
     private readonly TraitsTab _traits;
     private readonly AbilitiesTab _abilities;
+    private readonly InventoryTab _inventory;
 
     // Présent pendant la modification. Fermer la fenêtre le garde.
     private CharacterDraft? _draft;
@@ -41,6 +43,7 @@ public sealed class SheetWindow : StsWindow
         _overview = new OverviewTab(plugin);
         _traits = new TraitsTab(plugin);
         _abilities = new AbilitiesTab(plugin);
+        _inventory = new InventoryTab(plugin);
 
         SizeConstraints = new WindowSizeConstraints
         {
@@ -82,6 +85,7 @@ public sealed class SheetWindow : StsWindow
         }
 
         _overview.DrawPopups(character);
+        _inventory.DrawPopups(character);
     }
 
     private void DrawTab(Character character)
@@ -98,11 +102,8 @@ public sealed class SheetWindow : StsWindow
             case AbilitiesIndex:
                 _abilities.Draw(character, isEditing);
                 break;
-            default:
-                _plugin.Widgets.WrappedText(
-                    "Cet onglet arrive bientôt. D'ici là, il se trouve dans l'ancienne fiche.",
-                    UiColors.MutedText,
-                    ImGui.GetContentRegionAvail().X);
+            case InventoryIndex:
+                _inventory.Draw(character, isEditing);
                 break;
         }
     }

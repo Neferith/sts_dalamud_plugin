@@ -3,12 +3,19 @@
 ## 🐛 Bugs connus
 
 ### Plugin Dalamud
-- [ ] Les boutons de roll bypassent `StartRoll()`/`StartReroll()` → toujours en mode Internal RNG
+- [x] Les boutons de roll bypassent `StartRoll()`/`StartReroll()` → toujours en mode Internal RNG
 - [ ] Advantage/Disadvantage non supporté en mode GameRandom (second jeu de dés jamais sourcé depuis le jeu)
-- [ ] Mode remote : `_selectedId` pointe vers un Id local qui n'existe pas côté serveur
-- [ ] `PUT RemoteCharacterRepository` ignore le statut de la réponse
+- [x] Mode remote : `_selectedId` pointe vers un Id local qui n'existe pas côté serveur
+- [x] `PUT RemoteCharacterRepository` ignore le statut de la réponse
 - [ ] Portrait modifié depuis le site ne s'affiche qu'au redémarrage du plugin (cache de session — v2 : bouton refresh ou TTL)
-- [ ] `Plugin.cs`, `OnChatMessage` : le log Debug contient l'expéditeur et le texte de chaque message, tells compris → ne garder que le `logKind` (non urgent)
+- [x] `Plugin.cs`, `OnChatMessage` : le log Debug contient l'expéditeur et le texte de chaque message, tells compris → ne garder que le `logKind` (non urgent)
+
+### Règles du jeu (plugin) — à revoir ensemble
+- [ ] Malus des trois Spécialistes jamais appliqués (contextes comme `attaque_non_distance` absents des actions)
+- [ ] Rerolls contextuels des traits d'origine calculés mais jamais accordés
+- [ ] Reroll en mode interne : perd le palier 8 d'une arme non maîtrisée
+- [ ] Trait Vagabond sans effet : le moteur ignore `BonusPalier`
+- [ ] `data.json` : Briseur des Cieux, Flamme de la Vie et Transe-Primordiale n'ont qu'un niveau 3 mais s'apprennent au niveau 1 (`startLevel` manquant ?)
 
 ### API
 - [ ] `UserRepository.CreateAsync` : `catch { return null; }` avale les exceptions sans log
@@ -65,6 +72,8 @@ Objectif : fiche personnage complète et utilisable en event.
 - [x] `RemoteCharacterRepository` — synchronisation fiches depuis l'API, filtre sur `UserId`
 - [x] Auth du plugin vers l'API (`ILoginUseCase`, `ILogoutUseCase`, `IGetTokenUseCase`, `AuthState`)
 - [x] **Portraits** — affichage (cache mémoire, textures Dalamud), upload (local + remote), suppression avec la fiche
+- [x] **Refonte de l'interface** — thème commun, onglets Dés / Historique / Personnages, raccourcis, réglages et nouvelle fiche (Aperçu, Traits, Compétences, Inventaire)
+- [ ] Champ Histoire : retour à la ligne automatique pendant la saisie
 - [ ] 🖼️ Portrait capture — détection GPOSE via `ICondition` (déféré)
 
 ---
