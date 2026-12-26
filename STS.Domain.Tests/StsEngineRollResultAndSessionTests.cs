@@ -5,8 +5,8 @@ using Xunit;
 
 namespace STS.Domain.Tests;
 
-/// <summary>Tests des ajouts du lot 1 au moteur STS.</summary>
-public class StsEngineLot1Tests
+/// <summary>Tests du résultat de jet et de la session du moteur STS.</summary>
+public class StsEngineRollResultAndSessionTests
 {
     private static StsEngine Engine() => StsEngine.CreateDefault();
 

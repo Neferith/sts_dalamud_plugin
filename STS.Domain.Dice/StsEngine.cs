@@ -14,6 +14,7 @@ public class StsEngine
     private readonly IResolveDiceSetUseCase _resolveDiceSet;
     private readonly IPickDiceSetUseCase _pickDiceSet;
     private readonly ICheckRerollUseCase _checkReroll;
+    private readonly IDiceRoller _diceRoller;
 
     private readonly RollSession _session = new();
     private IReadOnlyList<Trait> _equippedTraits = [];
@@ -21,10 +22,6 @@ public class StsEngine
     private DiceSet? _pendingRejected;
     private RollAction? _pendingAction;
     private bool _isPendingReroll;
-
-    private static readonly Random Rng = new();
-    private static int Roll1() => Rng.Next(1, 11);
-    private static DiceSet Roll3() => new([Roll1(), Roll1(), Roll1()]);
 
     // --- propriétés publiques ---
 
@@ -64,8 +61,8 @@ public class StsEngine
     {
         get
         {
-            var baseRerolls = RerollsTotal;
-            return _checkReroll.Execute(baseRerolls, _session.RerollsUsed).Remaining;
+            return RerollRules.Remaining(
+                _session.Rank, _equippedTraits, _session.RerollsUsed, _checkReroll).Remaining;
         }
     }
 
@@ -80,22 +77,25 @@ public class StsEngine
         IResolveDiceSetUseCase resolveDiceSet,
         IPickDiceSetUseCase pickDiceSet,
         ICheckRerollUseCase checkReroll,
-        IStsLogger? logger = null)
+        IStsLogger? logger = null,
+        IDiceRoller? diceRoller = null)
     {
         _computePalier = computePalier;
         _resolveDiceSet = resolveDiceSet;
         _pickDiceSet = pickDiceSet;
         _checkReroll = checkReroll;
         _logger = logger ?? NullStsLogger.Instance;
+        _diceRoller = diceRoller ?? new RandomDiceRoller();
     }
 
     /// <summary>Factory method pratique avec les implémentations par défaut.</summary>
-    public static StsEngine CreateDefault(IStsLogger? logger = null) => new(
+    public static StsEngine CreateDefault(IStsLogger? logger = null, IDiceRoller? diceRoller = null) => new(
     new DefaultComputePalierUseCase(),
     new DefaultResolveDiceSetUseCase(),
     new DefaultPickDiceSetUseCase(),
     new DefaultCheckRerollUseCase(),
-    logger);
+    logger,
+    diceRoller);
 
     // --- configuration ---
 
@@ -120,25 +120,14 @@ public class StsEngine
     /// <summary>[Mode Internal] Relance les 3 dés si un reroll est disponible.</summary>
     public bool Reroll()
     {
-        var baseRerolls = RerollsTotal;
-        var check = _checkReroll.Execute(baseRerolls, _session.RerollsUsed);
+        var check = RerollRules.Remaining(
+            _session.Rank, _equippedTraits, _session.RerollsUsed, _checkReroll);
         if (!HasRolled || !check.Allowed) return false;
 
         _session.RerollsUsed++;
         var action = _session.LastResult?.Action;
-        var effects = ComputeTraitEffects(action, isReroll: true);
-        var result = ResolveWithSet(Roll3(), _session.LastResult?.Rejected, action, effects);
-
-        var (rerollBonus, rerollNames) = ComputeRerollBonuses(action);
-        if (rerollBonus > 0)
-            result = result with
-            {
-                TraitEffects = result.TraitEffects with
-                {
-                    BonusSuccesses = result.TraitEffects.BonusSuccesses + rerollBonus,
-                    BonusTraitNames = [.. result.TraitEffects.BonusTraitNames, .. rerollNames]
-                }
-            };
+        var result = ResolveWithSet(
+            _diceRoller.Roll(), _session.LastResult?.Rejected, action, isReroll: true);
 
         _session.LastResult = result;
         PushHistory(_session.LastResult);
@@ -156,8 +145,8 @@ public class StsEngine
     /// <summary>[Mode GameRandom] Prépare l'engine pour un reroll.</summary>
     public bool BeginReroll()
     {
-        var baseRerolls = RerollsTotal;
-        var check = _checkReroll.Execute(baseRerolls, _session.RerollsUsed);
+        var check = RerollRules.Remaining(
+            _session.Rank, _equippedTraits, _session.RerollsUsed, _checkReroll);
         if (!HasRolled || !check.Allowed) return false;
 
         _session.RerollsUsed++;
@@ -176,23 +165,8 @@ public class StsEngine
         if (State != EngineState.WaitingDice) return false;
 
         var isReroll = _isPendingReroll;
-        var effects = ComputeTraitEffects(_pendingAction, isReroll: isReroll);
         var diceSet = ParseRandomToDiceSet(randomValue);
-        var result = ResolveWithSet(diceSet, _pendingRejected, _pendingAction, effects);
-
-        if (isReroll)
-        {
-            var (rerollBonus, rerollNames) = ComputeRerollBonuses(_pendingAction);
-            if (rerollBonus > 0)
-                result = result with
-                {
-                    TraitEffects = result.TraitEffects with
-                    {
-                        BonusSuccesses = result.TraitEffects.BonusSuccesses + rerollBonus,
-                        BonusTraitNames = [.. result.TraitEffects.BonusTraitNames, .. rerollNames]
-                    }
-                };
-        }
+        var result = ResolveWithSet(diceSet, _pendingRejected, _pendingAction, isReroll: isReroll);
 
         _session.LastResult = result;
         PushHistory(_session.LastResult);
@@ -227,129 +201,11 @@ public class StsEngine
         PalierOverride = null;
     }
 
-    // --- calcul des effets de traits ---
-
-    private (int Bonus, List<string> Names) ComputeRerollBonuses(RollAction? action)
-    {
-        if (_equippedTraits.Count == 0) return (0, []);
-        var contexts = action?.Contexts ?? [];
-
-        var bonus = 0;
-        var names = new List<string>();
-        foreach (var trait in _equippedTraits.Where(t => t.Effects != null))
-            foreach (var e in trait.Effects!)
-                if (e.Type == TraitEffectType.BonusSuccessOnReroll &&
-                    (e.Context == null || contexts.Contains(e.Context)))
-                {
-                    bonus += e.Value;
-                    names.Add(trait.Name);
-                }
-
-        return (bonus, names);
-    }
-
-    private AppliedTraitEffects ComputeTraitEffects(RollAction? action, bool isReroll = false)
-    {
-        if (_equippedTraits.Count == 0)
-        {
-            _logger.Debug("[STS] ComputeTraitEffects — aucun trait équipé");
-            return AppliedTraitEffects.None;
-        }
-
-        var contexts = action?.Contexts ?? [];
-        _logger.Debug($"[STS] ComputeTraitEffects — {_equippedTraits.Count} traits, action={action?.Name ?? "null"}, contexts=[{string.Join(",", contexts)}], isReroll={isReroll}");
-
-        var bonusRerolls = 0;
-        var bonusSuccess = 0;
-        var malusSuccess = 0;
-        RollMode? forcedMode = null;
-        var bonusTraitNames = new List<string>();
-        var malusTraitNames = new List<string>();
-
-
-        foreach (var trait in _equippedTraits)
-        {
-            if (trait.Effects is null)
-            {
-                _logger.Debug($"[STS] Trait '{trait.Name}' — aucun effet");
-                continue;
-            }
-
-            foreach (var effect in trait.Effects)
-            {
-                var matches = effect.Context == null || contexts.Contains(effect.Context);
-                _logger.Debug($"[STS] Trait '{trait.Name}' — type={effect.Type}, context={effect.Context ?? "null"}, matches={matches}");
-                if (!matches) continue;
-
-                switch (effect.Type)
-                {
-                    case TraitEffectType.BonusRerolls:
-                        bonusRerolls += effect.Value;
-                        _logger.Debug($"[STS] → BonusRerolls +{effect.Value}, total={bonusRerolls}");
-                        break;
-                    case TraitEffectType.ForceRollMode:
-                        forcedMode = effect.ForcedMode;
-                        _logger.Debug($"[STS] → ForceRollMode={forcedMode}");
-                        break;
-                    case TraitEffectType.BonusSuccess:
-                        bonusSuccess += effect.Value;
-                        bonusTraitNames.Add(trait.Name);
-                        _logger.Debug($"[STS] → BonusSuccess +{effect.Value}, total={bonusSuccess}");
-                        break;
-                    case TraitEffectType.MalusSuccess:
-                        malusSuccess += effect.Value;
-                        malusTraitNames.Add(trait.Name);
-                        _logger.Debug($"[STS] → MalusSuccess +{effect.Value}, total={malusSuccess}");
-                        break;
-                    case TraitEffectType.BonusPalier when isReroll:
-                    case TraitEffectType.BonusSuccessOnZero:
-                    case TraitEffectType.BonusSuccessOnReroll:
-                    case TraitEffectType.Manual:
-                        _logger.Debug($"[STS] → {effect.Type} ignoré (géré ailleurs ou non applicable)");
-                        break;
-                }
-            }
-        }
-        _logger.Debug($"[STS] ComputeTraitEffects résultat — bonusSuccess={bonusSuccess}, malusSuccess={malusSuccess}, bonusRerolls={bonusRerolls}, forcedMode={forcedMode}");
-
-
-        return new AppliedTraitEffects
-            (
-                bonusSuccess, 
-                malusSuccess, 
-                bonusRerolls, 
-                forcedMode, 
-                bonusTraitNames, 
-                malusTraitNames
-            );
-    }
-
-    private (int Bonus, List<string> Names) ComputeZeroBonuses(DiceSet dice, RollAction? action)
-    {
-        if (_equippedTraits.Count == 0) return (0, []);
-        var contexts = action?.Contexts ?? [];
-        if (!dice.Values.Any(v => v == 10)) return (0, []);
-
-        var bonus = 0;
-        var names = new List<string>();
-        foreach (var trait in _equippedTraits.Where(t => t.Effects != null))
-            foreach (var e in trait.Effects!)
-                if (e.Type == TraitEffectType.BonusSuccessOnZero &&
-                    (e.Context == null || contexts.Contains(e.Context)))
-                {
-                    bonus += e.Value;
-                    names.Add(trait.Name);
-                }
-
-        return (bonus, names);
-    }
-
     // --- privé ---
 
     private void RollWithAction(RollAction? action)
     {
-        var effects = ComputeTraitEffects(action);
-        _session.LastResult = ResolveNewRoll(null, action, effects);
+        _session.LastResult = ResolveNewRoll(null, action);
         PushHistory(_session.LastResult);
         PalierOverride = null;
     }
@@ -362,13 +218,13 @@ public class StsEngine
         State = EngineState.WaitingDice;
     }
 
-    private RollResult ResolveNewRoll(DiceSet? previousRejected, RollAction? action, AppliedTraitEffects effects)
-        => ResolveWithSet(Roll3(), previousRejected, action, effects);
+    private RollResult ResolveNewRoll(DiceSet? previousRejected, RollAction? action)
+        => ResolveWithSet(_diceRoller.Roll(), previousRejected, action, isReroll: false);
 
-    private RollResult ResolveWithSet(DiceSet set, DiceSet? previousRejected, RollAction? action, AppliedTraitEffects effects)
+    private RollResult ResolveWithSet(DiceSet set, DiceSet? previousRejected, RollAction? action, bool isReroll)
     {
         var palier = EffectivePalier;
-        var effectiveMode = effects.ForcedMode ?? Mode;
+        var effectiveMode = TraitEffectResolver.ForcedMode(_equippedTraits, action) ?? Mode;
 
         DiceSet chosen, rejected;
 
@@ -379,7 +235,7 @@ public class StsEngine
         }
         else
         {
-            var other = previousRejected ?? Roll3();
+            var other = previousRejected ?? _diceRoller.Roll();
             var pickMode = effectiveMode == RollMode.Avantage ? PickMode.Best : PickMode.Worst;
             var picked = _pickDiceSet.Execute(set, other, palier, pickMode);
             chosen = picked.Chosen;
@@ -387,14 +243,7 @@ public class StsEngine
         }
 
         var resolution = _resolveDiceSet.Execute(chosen, palier);
-        var (zeroBonuses, zeroNames) = ComputeZeroBonuses(chosen, action);
-        var finalEffects = zeroBonuses > 0
-            ? effects with
-            {
-                BonusSuccesses = effects.BonusSuccesses + zeroBonuses,
-                BonusTraitNames = [.. effects.BonusTraitNames, .. zeroNames]
-            }
-            : effects;
+        var finalEffects = TraitEffectResolver.Resolve(_equippedTraits, action, chosen, _logger, isReroll);
 
         return new RollResult(
             chosen,

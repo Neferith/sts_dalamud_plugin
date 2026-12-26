@@ -52,6 +52,7 @@ Les règles ont évolué et seront revues à part.
 - Rerolls contextuels des traits d'origine, calculés mais jamais accordés.
 - Second set d'Avantage et de Désavantage tiré par le plugin en mode `/random`.
 - Reroll en mode interne qui perd le palier 8 d'une arme non maîtrisée.
+- Trait Vagabond sans effet : le moteur ignore `BonusPalier`, le palier ne baisse pas au reroll (figé par `Trait_BonusPalier_ComportementActuelIgnore`).
 - Tout changement de `data.json`.
 
 L'interface **affiche ce que le moteur rend**. Elle ne recalcule et ne réécrit aucune règle.

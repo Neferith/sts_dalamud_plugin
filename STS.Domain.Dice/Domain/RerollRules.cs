@@ -17,4 +17,17 @@ public static class RerollRules
             .SelectMany(t => t.Effects!)
             .Where(e => e.Type == TraitEffectType.BonusRerolls && e.Context == null)
             .Sum(e => e.Value);
+
+    /// <summary>Calcule la disponibilité et le nombre de rerolls restants.</summary>
+    /// <param name="rank">Rang courant du personnage.</param>
+    /// <param name="traits">Traits équipés du personnage.</param>
+    /// <param name="rerollsUsed">Nombre de rerolls déjà consommés.</param>
+    /// <param name="checkReroll">Use case de vérification des rerolls.</param>
+    /// <returns>La disponibilité et le nombre de rerolls restants.</returns>
+    public static ICheckRerollUseCase.Result Remaining(
+        Rank rank,
+        IEnumerable<Trait> traits,
+        int rerollsUsed,
+        ICheckRerollUseCase checkReroll)
+        => checkReroll.Execute(Total(rank, traits), rerollsUsed);
 }

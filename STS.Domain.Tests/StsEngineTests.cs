@@ -360,7 +360,7 @@ public class StsEngineTests
                 Effects: [new TraitEffect(TraitEffectType.BonusRerolls, Value: 1, Context: "combat")])
         ]);
 
-        // Context non null → ne compte pas dans PermanentBonusRerolls
+        // Context non null → ignoré par RerollRules.Total
         engine.RerollsLeft.Should().Be(1);
     }
 
