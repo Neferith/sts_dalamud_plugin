@@ -1,6 +1,6 @@
 using System;
 
-namespace Sts.Domain.UseCases;
+namespace Sts.Domain.Dice;
 
 /// <summary>
 /// Cas d'usage : vérifier si un reroll est disponible pour le jet en cours.

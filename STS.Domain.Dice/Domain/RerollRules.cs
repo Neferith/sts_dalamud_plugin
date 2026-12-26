@@ -1,7 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
+using Sts.Domain;
 
-namespace Sts.Domain;
+namespace Sts.Domain.Dice;
 
 /// <summary>Calcule les rerolls disponibles à partir du rang et des traits équipés.</summary>
 public static class RerollRules

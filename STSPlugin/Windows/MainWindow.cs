@@ -1,6 +1,7 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
 using Sts.Domain;
+using Sts.Domain.Dice;
 using Sts.Domain.Character;
 using System;
 using System.Linq;

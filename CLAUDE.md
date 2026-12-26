@@ -16,18 +16,19 @@ STS est un écosystème full-stack autour d'un système de roleplay tabulaire Fi
 
 ```
 STS.sln
-├── STS.Domain/              # Moteur de jeu, DataSource/DataModel, repositories partagés ; namespace : Sts.Domain
+├── STS.Domain/              # Modèles partagés, DataSource/DataModel, repositories partagés ; namespace : Sts.Domain
+├── STS.Domain.Dice/         # Moteur de dés et use cases de dés ; namespace : Sts.Domain.Dice
 ├── STS.Domain.Content/      # Modèles de contenu (règles, QuickLinks, SiteSettings) ; partagé API ↔ Web ↔ Admin
 ├── STS.Domain.Character/    # Modèle Character, ICharacterRepository, use cases character ; namespace : Sts.Domain.Character
 ├── STS.Domain.User/         # Modèle User (roles : Admin/Member), IUserRepository, use cases auth ; namespace : Sts.Domain.User
-├── STS.Domain.Tests/        # Tests xUnit du domain
+├── STS.Domain.Tests/        # Tests xUnit de STS.Domain et STS.Domain.Dice
 ├── STS.Api.Tests/           # Tests xUnit de l'infrastructure API
 ├── STSPlugin.Tests/         # Tests xUnit du plugin (logique pure, sans Dalamud)
 ├── STS.Api/                 # ASP.NET Core Minimal API ; JWT auth ; endpoints CRUD ; déploiement Docker
 ├── STS.Admin/               # Blazor WASM ; interface d'administration (CRUD, filtres, tri, gestion utilisateurs)
 ├── STS.Web/                 # Blazor WASM ; frontend public ; fiches personnages ; auth membre
 ├── STS.Discord/             # BackgroundService Discord.Net ; pattern décorateur sur les use cases
-├── STSPlugin/               # Plugin Dalamud ; référence STS.Domain + STS.Domain.Character
+├── STSPlugin/               # Plugin Dalamud ; référence STS.Domain + STS.Domain.Dice + STS.Domain.Character
 ├── SceneLog.Domain/         # Domaine SceneLog : capture, lecture, nettoyage et exports
 ├── SceneLog/                # Plugin Dalamud SceneLog : conteneur, view models, vues et services
 └── SceneLog.Tests/          # Tests xUnit de SceneLog et de son domaine
@@ -41,7 +42,7 @@ Le projet applique la **Clean Architecture**. Ne jamais la violer.
 
 | Couche | Projets | Ce qu'elle contient |
 |---|---|---|
-| Domain | `STS.Domain`, `STS.Domain.Content`, `STS.Domain.Character`, `STS.Domain.User` | Interfaces, use cases, modèles métier |
+| Domain | `STS.Domain`, `STS.Domain.Dice`, `STS.Domain.Content`, `STS.Domain.Character`, `STS.Domain.User` | Interfaces, use cases, modèles métier |
 | Infrastructure | `STS.Api` | Implémentations concrètes (repositories JSON, HTTP) |
 | Presentation | `STS.Admin`, `STS.Web`, `STSPlugin` | UI uniquement |
 | Cross-cutting | `STS.Discord` | Décorateurs autour des use cases |
@@ -51,12 +52,15 @@ Le projet applique la **Clean Architecture**. Ne jamais la violer.
 ### Dépendances entre projets domain
 
 ```
+STS.Domain.Dice       →  STS.Domain
 STS.Domain.Character  →  STS.Domain + STS.Domain.User   (RankKey, Rank, RollAction… + UserRole, CharacterLimits)
 STS.Domain.User       →  (aucune)          User est autonome
 STS.Api               →  STS.Domain.Character + STS.Domain.User
-STSPlugin             →  STS.Domain + STS.Domain.Character
+STSPlugin             →  STS.Domain + STS.Domain.Dice + STS.Domain.Character
 STS.Web               →  STS.Domain.Character + STS.Domain.User
 ```
+
+`STS.Domain.Dice` dépend de `STS.Domain`, jamais l'inverse. Seuls `STSPlugin` et `STS.Domain.Tests` référencent `STS.Domain.Dice`.
 
 `Character.UserId` est un `Guid?` nu — pas de référence directe à la classe `User` dans le modèle,
 mais `STS.Domain.Character` référence `STS.Domain.User` pour `UserRole` et `CharacterLimits`.
@@ -103,6 +107,7 @@ powershell -ExecutionPolicy Bypass -File tools\Update-SceneLogRepo.ps1
 ## Namespaces
 
 - `STS.Domain` → **`Sts.Domain`**
+- `STS.Domain.Dice`, use cases de dés compris → **`Sts.Domain.Dice`** (namespace unique)
 - `STS.Domain.Content` → **`Sts.Domain.Content`**
 - `STS.Domain.Character` → **`Sts.Domain.Character`**
 - `STS.Domain.User` → **`Sts.Domain.User`**

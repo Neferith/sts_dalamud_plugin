@@ -3,7 +3,6 @@ using Dalamud.Interface.ImGuiFileDialog;
 using Dalamud.Interface.Windowing;
 using Sts.Domain;
 using STSPlugin.CharacterUseCases;
-using Sts.Domain.UseCases;
 using System;
 using System.Collections.Generic;
 using System.IO;

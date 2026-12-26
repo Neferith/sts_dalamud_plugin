@@ -1,6 +1,6 @@
 using System.Linq;
 
-namespace Sts.Domain.UseCases;
+namespace Sts.Domain.Dice;
 
 /// <summary>Résultat de l'évaluation d'un set de dés contre un palier.</summary>
 /// <param name="Hits">Tableau de 3 booléens indiquant si chaque dé est un succès.</param>

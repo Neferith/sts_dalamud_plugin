@@ -1,6 +1,6 @@
 using FluentAssertions;
 using Sts.Domain;
-using Sts.Domain.UseCases;
+using Sts.Domain.Dice;
 using Xunit;
 
 namespace STS.Domain.Tests;

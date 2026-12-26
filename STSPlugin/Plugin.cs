@@ -9,6 +9,7 @@ using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.System.String;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using Sts.Domain;
+using Sts.Domain.Dice;
 using Sts.Domain.Character;
 using Sts.Domain.Repository;
 using STSPlugin.Auth;

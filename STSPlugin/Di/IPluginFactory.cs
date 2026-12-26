@@ -1,4 +1,5 @@
 using Sts.Domain;
+using Sts.Domain.Dice;
 using Sts.Domain.Character;
 using Sts.Domain.Character.DataSources;
 using Sts.Domain.DataSource;

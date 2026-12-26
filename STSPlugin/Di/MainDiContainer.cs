@@ -4,7 +4,7 @@ using Dalamud.Plugin.Services;
 using Sts.Domain;
 using Sts.Domain.Character;
 using Sts.Domain.Character.DataSources;
-using Sts.Domain.UseCases;
+using Sts.Domain.Dice;
 using STSPlugin.CharacterUseCases;
 using Sts.Domain.DataSource;
 using Sts.Domain.Repository;

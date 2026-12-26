@@ -1,6 +1,7 @@
 using System;
+using Sts.Domain;
 
-namespace Sts.Domain.UseCases;
+namespace Sts.Domain.Dice;
 
 /// <summary>
 /// Calcule le palier effectif d'un rang après application du modificateur MJ.

@@ -1,7 +1,7 @@
-using Sts.Domain.UseCases;
+using Sts.Domain;
 using STS.Domain;
 
-namespace Sts.Domain;
+namespace Sts.Domain.Dice;
 
 /// <summary>
 /// Moteur principal du STS. Orchestre les use cases et maintient l'état de la session.

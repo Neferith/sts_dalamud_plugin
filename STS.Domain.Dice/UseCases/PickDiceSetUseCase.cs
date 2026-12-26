@@ -1,6 +1,6 @@
 using System.Linq;
 
-namespace Sts.Domain.UseCases;
+namespace Sts.Domain.Dice;
 
 /// <summary>Détermine si on retient le meilleur ou le pire set.</summary>
 public enum PickMode
