@@ -1,0 +1,44 @@
+using SceneLog.Domain.Cleaning;
+using SceneLog.Domain.Export;
+using SceneLog.Domain.Models;
+
+namespace SceneLog.Domain.Reading;
+
+/// <summary>
+/// Texte d'une ligne de lecture, hors heure et raison composées par la fenêtre.
+/// Le nom en tête est exposé pour être redessiné en couleur.
+/// </summary>
+/// <param name="Text">Texte complet de la ligne, sans l'heure ni la raison.</param>
+/// <param name="NamePrefix">Nom en tête de <see cref="Text"/> à redessiner en couleur, null s'il n'y en a pas (ou s'il n'est pas en tête).</param>
+/// <param name="Reason">Raison du masquage pour une ligne masquée, null sinon.</param>
+public sealed record RowDisplayText(string Text, string? NamePrefix, HiddenReason? Reason);
+
+/// <summary>
+/// Compose le texte des lignes de lecture avec la règle partagée <see cref="LineTextPreparer"/>
+/// et le remplacement des alias. Logique pure, testable sans ImGui.
+/// </summary>
+public static class SceneRowText
+{
+    /// <summary>Compose le texte d'affichage d'une ligne (hors séparateur de lieu, géré par la fenêtre).</summary>
+    public static RowDisplayText Format(Scene scene, SceneDisplayRow row, AliasReplacer replacer)
+    {
+        var isRoll = RollDetector.IsRoll(row.Channel, row.Text);
+        var resolved = LineTextPreparer.Resolve(
+            scene, row.Channel, row.Speaker, row.Text, isRoll, replacer, includeWorld: false);
+
+        var text = resolved.Kind switch
+        {
+            PreparedLineKind.Speech => $"{resolved.DisplayName} : {resolved.Text}",
+            PreparedLineKind.Emote => $"{resolved.DisplayName}{LineTextPreparer.EmoteSeparator(resolved.Text)}{resolved.Text}",
+            PreparedLineKind.Roll => $"{resolved.DisplayName} — {resolved.Text}",
+            _ => resolved.Text, // StandardEmote, Random, Plain : texte seul (préfixe déjà plié)
+        };
+
+        // Le nom n'est redessiné en couleur que s'il est réellement en tête de texte.
+        var namePrefix = resolved.DisplayName;
+        if (namePrefix is not null && !text.StartsWith(namePrefix, StringComparison.Ordinal))
+            namePrefix = null;
+
+        return new RowDisplayText(text, namePrefix, row.IsHidden ? row.Reason : null);
+    }
+}

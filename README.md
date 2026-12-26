@@ -73,6 +73,40 @@ UI (STSPlugin / STS.Admin / STS.Web)
 
 ---
 
+## SceneLog
+
+SceneLog est un second plugin Dalamud dans **le même dépôt** que STSPlugin. Il enregistre les scènes RP depuis le chat, les nettoie et les exporte en Markdown, HTML ou Discord. Son installation utilise la même URL de dépôt personnalisé que STSPlugin ; les deux plugins peuvent être installés ensemble ou séparément.
+
+### Commandes
+
+| Commande | Description |
+|----------|-------------|
+| `/scenelog` | Ouvre ou ferme SceneLog |
+| `/scenelog start [titre]` | Démarre une scène, avec un titre facultatif |
+| `/scenelog pause` | Met la scène en pause |
+| `/scenelog resume` | Reprend la scène |
+| `/scenelog stop` | Arrête la scène |
+| `/scenelog config` | Ouvre les réglages |
+
+Les données sont stockées dans `%AppData%\XIVLauncher\pluginConfigs\SceneLog`.
+
+**Confidentialité :** SceneLog fonctionne **100 % localement**. Rien n'est envoyé sur le réseau et les messages restent sur votre machine. Prévenez les autres joueurs avant d'enregistrer une scène les concernant.
+
+### Publier SceneLog
+
+Les releases sont indépendantes : `v25.5.0` publie STSPlugin, l'API et le site, tandis que `scenelog-1.0.0` publie SceneLog seul. Le workflow SceneLog ne marque jamais sa release comme `latest`, afin de ne pas remplacer la release utilisée par STSPlugin.
+
+1. Changer la version dans `SceneLog/SceneLog.csproj` **et** `SceneLog.Domain/SceneLog.Domain.csproj` (quatre nombres, le quatrième toujours `0`), puis fusionner sur `master`.
+2. Dans GitHub Actions, lancer manuellement le workflow **SceneLog** pour un essai. Il produit un artifact `scenelog.zip`, sans créer de release.
+3. Poser le tag `scenelog-X.Y.Z` et attendre la release. Le workflow vérifie que le manifeste produit porte la version `X.Y.Z.0` et publie `scenelog.zip`.
+4. Depuis la racine du dépôt, lancer :
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File tools\Update-SceneLogRepo.ps1
+   ```
+   puis relire `repo.json` et pousser ce fichier sur `master`. Le script vérifie que le zip est en ligne ; `-SkipOnlineCheck` est réservé aux essais. Pour un essai sur une copie, utiliser `-RepoFile` avec le chemin de cette copie.
+
+---
+
 ## Stack web
 
 ### Architecture

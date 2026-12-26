@@ -1,0 +1,14 @@
+{
+  "Author": "Neferith",
+  "Name": "SceneLog",
+  "Punchline": "Enregistre, nettoie et exporte vos scènes RP.",
+  "Description": "Capture les scènes roleplay depuis le chat, les nettoie (HRP, messages coupés) et les exporte en Markdown, HTML ou Discord. 100 % local, aucun envoi réseau.",
+  "ApplicableVersion": "any",
+  "Tags": [
+    "rp",
+    "roleplay",
+    "log",
+    "utility",
+    "Neferith"
+  ]
+}
