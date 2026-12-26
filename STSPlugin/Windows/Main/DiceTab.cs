@@ -196,7 +196,7 @@ internal sealed class DiceTab
 
     private void DrawMode()
     {
-        DrawRowLabel("Mode");
+        Widgets.RowLabel("Mode", LabelWidth);
         var selected = (int)Engine.Mode;
         if (Widgets.SegmentedChoice("mode", ModeLabels, ref selected))
             Engine.Mode = (RollMode)selected;
@@ -204,7 +204,7 @@ internal sealed class DiceTab
 
     private void DrawModifier()
     {
-        DrawRowLabel("Modif MJ");
+        Widgets.RowLabel("Modif MJ", LabelWidth);
         var modifier = Engine.Modifier;
         if (Widgets.Counter("modifier", ref modifier, -3, 3, RollDisplay.Signed))
             Engine.Modifier = modifier;
@@ -213,14 +213,6 @@ internal sealed class DiceTab
         Widgets.RowText(
             RollDisplay.ModifierHint(modifier, Engine.CurrentRank.Palier, Engine.BasePalier),
             UiColors.MutedText);
-    }
-
-    private void DrawRowLabel(string label)
-    {
-        var x = ImGui.GetCursorPosX();
-        Widgets.RowText(label, UiColors.LabelText);
-        ImGui.SameLine();
-        ImGui.SetCursorPosX(x + UiTheme.Scale(LabelWidth));
     }
 
     private void DrawActions(Character active)

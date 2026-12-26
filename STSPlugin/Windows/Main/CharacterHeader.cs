@@ -41,7 +41,7 @@ internal static class CharacterHeader
         widgets.SingleLineText(character.Name, UiColors.Text, textWidth);
         ImGui.SetCursorPos(new Vector2(textX, textY + lineHeight + gap));
         widgets.SingleLineText(
-            CharacterSummary.RankAndJob(Rank.Get(character.RankKey).Label, jobName),
+            CharacterSummary.WithJob(Rank.Get(character.RankKey).Label, jobName),
             UiColors.LabelText,
             textWidth);
 

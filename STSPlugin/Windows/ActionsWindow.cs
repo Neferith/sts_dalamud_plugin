@@ -137,11 +137,11 @@ public class ActionsWindow : StsWindow, IDisposable
     {
         Widgets.ColoredText("Nouvelle action personnalisée", UiColors.LabelText);
 
-        DrawRowLabel("Nom");
+        Widgets.RowLabel("Nom", LabelWidth);
         Widgets.TextField("name", ref _newName, "Nom de l'action", ImGui.GetContentRegionAvail().X, NameMaxLength);
 
         var options = GetContextOptions();
-        DrawRowLabel("Compte pour");
+        Widgets.RowLabel("Compte pour", LabelWidth);
         Widgets.Dropdown(
             "contexts",
             RollContexts.Summary(options, _newContexts),
@@ -194,14 +194,6 @@ public class ActionsWindow : StsWindow, IDisposable
             ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - Widgets.ButtonWidth(DoneLabel));
         if (Widgets.Button(DoneLabel, ButtonKind.Primary))
             IsOpen = false;
-    }
-
-    private void DrawRowLabel(string label)
-    {
-        var x = ImGui.GetCursorPosX();
-        Widgets.RowText(label, UiColors.LabelText);
-        ImGui.SameLine();
-        ImGui.SetCursorPosX(x + UiTheme.Scale(LabelWidth));
     }
 
     private void Create(Character active)

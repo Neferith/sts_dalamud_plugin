@@ -21,6 +21,7 @@ using STSPlugin.Repository;
 using STSPlugin.Services;
 using STSPlugin.UseCases.Auth;
 using STSPlugin.Windows;
+using STSPlugin.Windows.Sheet;
 using STSPlugin.Windows.Ui;
 using System;
 using System.Collections.Generic;
@@ -132,6 +133,7 @@ public sealed class Plugin : IDalamudPlugin
     private QuickbarWindow? quickbarWindow;
 
     private readonly Dictionary<Guid, CharacterWindow> _characterWindows = new();
+    private readonly Dictionary<Guid, SheetWindow> _sheetWindows = new();
 
     /// <summary>Service de chargement et cache des portraits de personnages.</summary>
     public CharacterImageService CharacterImages { get; private set; }
@@ -258,6 +260,8 @@ public sealed class Plugin : IDalamudPlugin
                 // Enregistrer une fiche supprimée la recréerait sur le site.
                 foreach (var id in _characterWindows.Keys.Where(id => !currentUrls.ContainsKey(id)).ToList())
                     CloseCharacterWindow(id);
+                foreach (var id in _sheetWindows.Keys.Where(id => !currentUrls.ContainsKey(id)).ToList())
+                    CloseSheet(id);
             });
         };
 
@@ -306,6 +310,7 @@ public sealed class Plugin : IDalamudPlugin
             foreach (var w in _characterWindows.Values)
                 windowSystem.RemoveWindow(w);
             _characterWindows.Clear();
+            _sheetWindows.Clear();
 
             // Libérer toutes les textures de portraits (cachées + en file)
             CharacterImages.Dispose();
@@ -496,6 +501,13 @@ public sealed class Plugin : IDalamudPlugin
             case "qb":
                 ToggleQuickbar();
                 break;
+            case "sheet":
+                // Temporaire : la nouvelle fiche se teste à côté de l'ancienne.
+                if (CharacterStore.Active is { } sheetCharacter)
+                    OpenSheet(sheetCharacter.Id);
+                else
+                    PrintInfo("Aucun personnage actif.");
+                break;
             case "config":
                 configWindow.Toggle();
                 break;
@@ -517,6 +529,30 @@ public sealed class Plugin : IDalamudPlugin
         _characterWindows[character.Id] = window;
         windowSystem.AddWindow(window);
         window.IsOpen = true;
+    }
+
+    /// <summary>Ouvre la nouvelle fiche d'un personnage, ou la ramène avec son brouillon.</summary>
+    /// <param name="characterId">Identifiant du personnage.</param>
+    public void OpenSheet(Guid characterId)
+    {
+        if (!_sheetWindows.TryGetValue(characterId, out var window))
+        {
+            window = new SheetWindow(this, characterId);
+            _sheetWindows[characterId] = window;
+            windowSystem.AddWindow(window);
+        }
+
+        window.IsOpen = true;
+        window.BringToFront();
+    }
+
+    private void CloseSheet(Guid id)
+    {
+        if (!_sheetWindows.Remove(id, out var window))
+            return;
+
+        window.IsOpen = false;
+        windowSystem.RemoveWindow(window);
     }
 
     private void CloseCharacterWindow(Guid id)
@@ -573,17 +609,7 @@ public sealed class Plugin : IDalamudPlugin
             _rollTimeout.Reset();
         }
 
-        var traits = active.EquippedTraitIds
-            .Select(id => TraitRepository.GetById(id))
-            .Where(t => t != null)
-            .Cast<Trait>()
-            .ToList();
-
-        if (active.OriginTraitId is { } originId
-            && TraitRepository.GetById(originId) is { } originTrait)
-        {
-            traits.Add(originTrait);
-        }
+        var traits = CharacterTraits.Resolve(active, TraitRepository);
 
         Log.Debug("[STS] RefreshEquippedTraits — {0} trait(s) résolus: [{1}]",
             traits.Count,

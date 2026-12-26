@@ -1,6 +1,3 @@
-using System.Numerics;
-using Dalamud.Bindings.ImGui;
-
 namespace STSPlugin.Windows.Ui;
 
 /// <summary>Contenu d'une demande de confirmation.</summary>
@@ -22,105 +19,44 @@ internal sealed record ConfirmPopupContent(
     bool IsBusy = false,
     string? Error = null);
 
-/// <summary>Fenêtre modale de confirmation, ouverte et fermée depuis n'importe quel niveau d'identifiants.</summary>
+/// <summary>Demande de confirmation dans une fenêtre modale.</summary>
 internal sealed class ConfirmPopup
 {
-    private const string CancelLabel = "Annuler";
-    private const float ContentWidth = 408f;
-
-    private readonly string _name;
-    private bool _openRequested;
-    private bool _closeRequested;
-    private bool _isOpen;
+    private readonly ModalPopup _modal;
 
     /// <summary>Crée la fenêtre.</summary>
     /// <param name="title">Titre affiché.</param>
     /// <param name="id">Identifiant ImGui stable.</param>
     internal ConfirmPopup(string title, string id)
     {
-        _name = $"{title}###{id}";
+        _modal = new ModalPopup(title, id);
     }
 
-    /// <summary>Demande l'ouverture au prochain dessin.</summary>
-    internal void Open() => _openRequested = true;
+    /// <inheritdoc cref="ModalPopup.Open"/>
+    internal void Open() => _modal.Open();
 
-    /// <summary>Demande la fermeture au prochain dessin.</summary>
-    internal void Close() => _closeRequested = true;
+    /// <inheritdoc cref="ModalPopup.Close"/>
+    internal void Close() => _modal.Close();
 
     /// <summary>Dessine la fenêtre. À appeler en fin de fenêtre, hors de tout identifiant ImGui.</summary>
     /// <param name="widgets">Composants graphiques.</param>
     /// <param name="content">Contenu de la demande.</param>
     /// <returns>Vrai si l'action vient d'être confirmée.</returns>
     internal bool Draw(Widgets widgets, ConfirmPopupContent content)
-    {
-        if (_openRequested)
+        => _modal.Draw(content.IsBusy, () =>
         {
-            _openRequested = false;
-            _closeRequested = false;
-            _isOpen = true;
-            ImGui.OpenPopup(_name);
-        }
+            var width = UiTheme.Scale(ModalPopup.ContentWidth);
+            widgets.WrappedText(content.Question, UiColors.Text, width);
+            widgets.WrappedText(content.Detail, UiColors.LabelText, width);
+            if (content.Error is { } error)
+                widgets.WrappedText(error, UiColors.Error, width);
 
-        if (!_isOpen)
-            return false;
-
-        ImGui.SetNextWindowPos(
-            ImGui.GetWindowPos() + ImGui.GetWindowSize() / 2f,
-            ImGuiCond.Appearing,
-            new Vector2(0.5f, 0.5f));
-
-        // Sans croix pendant l'action : sinon un échec ne serait affiché nulle part.
-        var visible = content.IsBusy
-            ? ImGui.BeginPopupModal(_name, ImGuiWindowFlags.AlwaysAutoResize)
-            : ImGui.BeginPopupModal(_name, ref _isOpen, ImGuiWindowFlags.AlwaysAutoResize);
-        if (!visible)
-            return false;
-
-        try
-        {
-            if (_closeRequested)
-            {
-                CloseNow();
-                return false;
-            }
-
-            return DrawContent(widgets, content);
-        }
-        finally
-        {
-            ImGui.EndPopup();
-        }
-    }
-
-    private bool DrawContent(Widgets widgets, ConfirmPopupContent content)
-    {
-        var width = UiTheme.Scale(ContentWidth);
-        var x = ImGui.GetCursorPosX();
-
-        widgets.WrappedText(content.Question, UiColors.Text, width);
-        widgets.WrappedText(content.Detail, UiColors.LabelText, width);
-        if (content.Error is { } error)
-            widgets.WrappedText(error, UiColors.Error, width);
-        ImGui.Spacing();
-
-        var buttonsWidth = Widgets.ButtonWidth(CancelLabel)
-            + ImGui.GetStyle().ItemSpacing.X
-            + Widgets.ButtonWidth(content.ConfirmLabel);
-        ImGui.SetCursorPosX(x + width - buttonsWidth);
-        if (widgets.Button(CancelLabel, enabled: !content.IsBusy))
-            CloseNow();
-        ImGui.SameLine();
-        return widgets.Button(
-            content.ConfirmLabel,
-            content.ConfirmKind,
-            enabled: content.CanConfirm && !content.IsBusy,
-            disabledReason: content.DisabledReason);
-    }
-
-    private void CloseNow()
-    {
-        _closeRequested = false;
-        _isOpen = false;
-        ImGui.CloseCurrentPopup();
-    }
+            return _modal.DrawButtons(
+                widgets,
+                content.ConfirmLabel,
+                content.ConfirmKind,
+                content.IsBusy,
+                content.CanConfirm,
+                content.DisabledReason);
+        });
 }

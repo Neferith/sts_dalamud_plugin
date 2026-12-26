@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
@@ -104,13 +105,13 @@ public class ConfigWindow : StsWindow, IDisposable
     private void DrawSignIn()
     {
         // Enregistré en quittant le champ, pas à chaque touche.
-        DrawRowLabel("Nom", AccountLabelWidth);
+        Widgets.RowLabel("Nom", AccountLabelWidth);
         Widgets.TextField(
             "username", ref _username, string.Empty, ImGui.GetContentRegionAvail().X, AccountMaxLength);
         if (ImGui.IsItemDeactivatedAfterEdit())
             _plugin.SaveAccount(_username, _password);
 
-        DrawRowLabel("Mot de passe", AccountLabelWidth);
+        Widgets.RowLabel("Mot de passe", AccountLabelWidth);
         Widgets.TextField(
             "password", ref _password, string.Empty, ImGui.GetContentRegionAvail().X, AccountMaxLength, isPassword: true);
         if (ImGui.IsItemDeactivatedAfterEdit())
@@ -170,8 +171,19 @@ public class ConfigWindow : StsWindow, IDisposable
             return;
 
         var channel = ChatChannels.Find(Configuration.ChatChannel);
-        DrawRowLabel("Canal", LabelWidth);
-        Widgets.Dropdown("channel", channel.Label, UiTheme.Scale(220f), () => DrawChannels(channel));
+        Widgets.RowLabel("Canal", LabelWidth);
+        var command = channel.Command;
+        if (Widgets.Select(
+                "channel",
+                channel.Label,
+                UiTheme.Scale(220f),
+                ChatChannels.All.Select(option => (option.Command, option.Label)),
+                ref command))
+        {
+            Configuration.ChatChannel = command;
+            Configuration.Save();
+        }
+
         ImGui.SameLine();
         Widgets.RowText(channel.Hint, UiColors.MutedText);
 
@@ -179,18 +191,6 @@ public class ConfigWindow : StsWindow, IDisposable
         Widgets.Note(
             "preview",
             RollMessage.Preview(engine.CurrentRank.Label, engine.Modifier, engine.LastResult));
-    }
-
-    private void DrawChannels(ChatChannel selected)
-    {
-        foreach (var channel in ChatChannels.All)
-        {
-            if (!ImGui.Selectable(channel.Label, channel == selected))
-                continue;
-
-            Configuration.ChatChannel = channel.Command;
-            Configuration.Save();
-        }
     }
 
     // ------------------------------------------------------------------ Source
@@ -228,7 +228,7 @@ public class ConfigWindow : StsWindow, IDisposable
 
     private void DrawAddress(bool isBusy)
     {
-        DrawRowLabel("Adresse", LabelWidth);
+        Widgets.RowLabel("Adresse", LabelWidth);
         ImGui.BeginDisabled(isBusy);
         try
         {
@@ -270,14 +270,6 @@ public class ConfigWindow : StsWindow, IDisposable
     }
 
     // ------------------------------------------------------------------ Mise en page
-
-    private void DrawRowLabel(string label, float width)
-    {
-        var x = ImGui.GetCursorPosX();
-        Widgets.RowText(label, UiColors.LabelText);
-        ImGui.SameLine();
-        ImGui.SetCursorPosX(x + UiTheme.Scale(width));
-    }
 
     private static float RightX(string buttonLabel)
         => ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - Widgets.ButtonWidth(buttonLabel);

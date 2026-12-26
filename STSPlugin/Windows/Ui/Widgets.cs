@@ -278,6 +278,14 @@ public sealed class Widgets : IDisposable
     /// <param name="rowHeight">Hauteur de la ligne avant mise à l'échelle, celle d'un bouton par défaut.</param>
     public void RowText(string text, Vector4 color, float maxWidth = float.MaxValue, float rowHeight = 32f)
     {
+        AlignRow(rowHeight);
+        SingleLineText(text, color, maxWidth);
+    }
+
+    /// <summary>Centre les prochains textes sur la hauteur de leur ligne.</summary>
+    /// <param name="rowHeight">Hauteur de la ligne avant mise à l'échelle, celle d'un bouton par défaut.</param>
+    public void AlignRow(float rowHeight = 32f)
+    {
         ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, CenteredFramePadding(Scale(rowHeight)));
         try
         {
@@ -287,8 +295,17 @@ public sealed class Widgets : IDisposable
         {
             ImGui.PopStyleVar();
         }
+    }
 
-        SingleLineText(text, color, maxWidth);
+    /// <summary>Écrit le libellé d'une ligne, puis place le curseur pour son champ.</summary>
+    /// <param name="label">Libellé.</param>
+    /// <param name="width">Largeur réservée au libellé, avant mise à l'échelle.</param>
+    public void RowLabel(string label, float width)
+    {
+        var x = ImGui.GetCursorPosX();
+        RowText(label, UiColors.LabelText);
+        ImGui.SameLine();
+        ImGui.SetCursorPosX(x + Scale(width));
     }
 
     /// <summary>Dessine un point d'état, puis place le curseur pour son libellé.</summary>
@@ -359,7 +376,7 @@ public sealed class Widgets : IDisposable
     /// <param name="value">Texte saisi, mis à jour par référence.</param>
     /// <param name="hint">Aide affichée dans le champ vide.</param>
     /// <param name="width">Largeur du champ.</param>
-    /// <param name="maxLength">Nombre maximal de caractères.</param>
+    /// <param name="maxLength">Taille maximale de la saisie, en octets : un accent en prend deux.</param>
     /// <param name="isPassword">Indique si la saisie est masquée.</param>
     /// <returns>Vrai si le texte a changé.</returns>
     public bool TextField(
@@ -374,13 +391,76 @@ public sealed class Widgets : IDisposable
         try
         {
             ImGui.SetNextItemWidth(width);
-            return ImGui.InputTextWithHint("##" + id, hint, ref value, maxLength,
+            return ImGui.InputTextWithHint("##" + id, hint, ref value, TextCapacity.For(value, maxLength),
                 isPassword ? ImGuiInputTextFlags.Password : ImGuiInputTextFlags.None);
         }
         finally
         {
             PopFieldStyle();
         }
+    }
+
+    /// <summary>Dessine un champ de texte bordé sur plusieurs lignes.</summary>
+    /// <param name="id">Identifiant stable du champ.</param>
+    /// <param name="value">Texte saisi, mis à jour par référence.</param>
+    /// <param name="size">Taille du champ, déjà mise à l'échelle.</param>
+    /// <param name="maxLength">Taille maximale de la saisie, en octets : un accent en prend deux.</param>
+    /// <returns>Vrai si le texte a changé.</returns>
+    public bool TextArea(string id, ref string value, Vector2 size, int maxLength)
+    {
+        PushFieldStyle();
+        try
+        {
+            return ImGui.InputTextMultiline("##" + id, ref value, TextCapacity.For(value, maxLength), size);
+        }
+        finally
+        {
+            PopFieldStyle();
+        }
+    }
+
+    /// <summary>Dessine une liste déroulante à choix unique.</summary>
+    /// <typeparam name="T">Type des valeurs.</typeparam>
+    /// <param name="id">Identifiant stable de la liste.</param>
+    /// <param name="preview">Choix affiché quand la liste est fermée.</param>
+    /// <param name="width">Largeur du champ.</param>
+    /// <param name="options">Valeurs et libellés, lus seulement quand la liste est ouverte.</param>
+    /// <param name="selected">Valeur choisie, mise à jour par référence.</param>
+    /// <returns>Vrai si un choix a été cliqué.</returns>
+    public bool Select<T>(
+        string id,
+        string preview,
+        float width,
+        IEnumerable<(T Value, string Label)> options,
+        ref T selected)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        var current = selected;
+        var clicked = false;
+        Dropdown(id, preview, width, () =>
+        {
+            var index = 0;
+            foreach (var (value, label) in options)
+            {
+                ImGui.PushID(index++);
+                try
+                {
+                    if (!ImGui.Selectable(label, EqualityComparer<T>.Default.Equals(value, current)))
+                        continue;
+
+                    current = value;
+                    clicked = true;
+                }
+                finally
+                {
+                    ImGui.PopID();
+                }
+            }
+        });
+
+        selected = current;
+        return clicked;
     }
 
     /// <summary>Dessine une liste déroulante qui reste ouverte pendant les choix.</summary>
@@ -853,6 +933,14 @@ public sealed class Widgets : IDisposable
     /// <summary>Dessine une icône Star en couleur attention suivie du texte « Certifié ».</summary>
     public void Certified()
     {
+        Star();
+        ImGui.SameLine();
+        ImGui.TextUnformatted("Certifié");
+    }
+
+    /// <summary>Dessine une icône Star en couleur attention.</summary>
+    public void Star()
+    {
         using (_uiBuilder.IconFontHandle.Push())
         {
             var colors = 0;
@@ -867,9 +955,6 @@ public sealed class Widgets : IDisposable
                     ImGui.PopStyleColor(colors);
             }
         }
-
-        ImGui.SameLine();
-        ImGui.TextUnformatted("Certifié");
     }
 
     /// <summary>Libère le handle de la police des dés.</summary>
