@@ -49,7 +49,13 @@ public class StsEngine
     /// </summary>
     public int? PalierOverride { get; set; } = null;
 
-    public int EffectivePalier => PalierOverride ?? _computePalier.Execute(_session.Rank, _session.Modifier);
+    /// <summary>Palier calculé depuis le rang et le modificateur, sans palier forcé.</summary>
+    public int BasePalier => _computePalier.Execute(_session.Rank, _session.Modifier);
+
+    public int EffectivePalier => PalierOverride ?? BasePalier;
+
+    /// <summary>Nombre total de rerolls du rang et des traits permanents.</summary>
+    public int RerollsTotal => RerollRules.Total(_session.Rank, _equippedTraits);
 
     public bool HasRolled => _session.HasRolled;
     public RollResult? LastResult => _session.LastResult;
@@ -58,7 +64,7 @@ public class StsEngine
     {
         get
         {
-            var baseRerolls = _session.Rank.Rerolls + PermanentBonusRerolls();
+            var baseRerolls = RerollsTotal;
             return _checkReroll.Execute(baseRerolls, _session.RerollsUsed).Remaining;
         }
     }
@@ -114,7 +120,7 @@ public class StsEngine
     /// <summary>[Mode Internal] Relance les 3 dés si un reroll est disponible.</summary>
     public bool Reroll()
     {
-        var baseRerolls = _session.Rank.Rerolls + PermanentBonusRerolls();
+        var baseRerolls = RerollsTotal;
         var check = _checkReroll.Execute(baseRerolls, _session.RerollsUsed);
         if (!HasRolled || !check.Allowed) return false;
 
@@ -150,7 +156,7 @@ public class StsEngine
     /// <summary>[Mode GameRandom] Prépare l'engine pour un reroll.</summary>
     public bool BeginReroll()
     {
-        var baseRerolls = _session.Rank.Rerolls + PermanentBonusRerolls();
+        var baseRerolls = RerollsTotal;
         var check = _checkReroll.Execute(baseRerolls, _session.RerollsUsed);
         if (!HasRolled || !check.Allowed) return false;
 
@@ -195,6 +201,20 @@ public class StsEngine
         _pendingAction = null;
         _isPendingReroll = false;
         return true;
+    }
+
+    /// <summary>Annule le jet ou le reroll en attente et rend le reroll consommé, le cas échéant.</summary>
+    public void CancelPendingRoll()
+    {
+        if (State != EngineState.WaitingDice) return;
+        if (_isPendingReroll)
+            _session.RerollsUsed--;
+        else
+            PalierOverride = null;
+        State = EngineState.Idle;
+        _pendingRejected = null;
+        _pendingAction = null;
+        _isPendingReroll = false;
     }
 
     public void ResetEvent()
@@ -324,13 +344,6 @@ public class StsEngine
         return (bonus, names);
     }
 
-    private int PermanentBonusRerolls()
-        => _equippedTraits
-            .Where(t => t.Effects != null)
-            .SelectMany(t => t.Effects!)
-            .Where(e => e.Type == TraitEffectType.BonusRerolls && e.Context == null)
-            .Sum(e => e.Value);
-
     // --- privé ---
 
     private void RollWithAction(RollAction? action)
@@ -389,7 +402,8 @@ public class StsEngine
             resolution.Successes,
             palier,
             finalEffects,
-            action
+            action,
+            effectiveMode
         );
     }
 

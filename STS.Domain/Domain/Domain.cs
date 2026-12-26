@@ -107,7 +107,9 @@ public record RollResult(
     /// <summary>Effets de traits appliqués. None si jet sans action.</summary>
     AppliedTraitEffects TraitEffects,
     /// <summary>Action ayant déclenché ce jet. Null si jet manuel.</summary>
-    RollAction? Action = null
+    RollAction? Action = null,
+    /// <summary>Mode réellement appliqué au jet.</summary>
+    RollMode Mode = RollMode.Normal
 )
 {
     /// <summary>Succès totaux = dés + bonus traits - malus traits.</summary>
