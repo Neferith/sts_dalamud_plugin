@@ -7,9 +7,11 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 
+using STSPlugin.Windows.Ui;
+
 namespace STSPlugin.Windows;
 
-public class ConfigWindow : Window, IDisposable
+public class ConfigWindow : StsWindow, IDisposable
 {
     private readonly Plugin plugin;
 
@@ -54,7 +56,7 @@ public class ConfigWindow : Window, IDisposable
 
     public void Dispose() { }
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         // ================================================================
         // SOURCE DES DONNÉES

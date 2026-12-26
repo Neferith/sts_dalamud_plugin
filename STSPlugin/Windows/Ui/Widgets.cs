@@ -1,0 +1,621 @@
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
+using Dalamud.Interface.ManagedFontAtlas;
+using Dalamud.Interface.Utility;
+using STSPlugin.Presentation;
+using STSPlugin.Services;
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Numerics;
+
+namespace STSPlugin.Windows.Ui;
+
+/// <summary>Définit le style d'un bouton dessiné par <see cref="Widgets"/>.</summary>
+public enum ButtonKind
+{
+    /// <summary>Bouton normal du thème.</summary>
+    Normal,
+
+    /// <summary>Bouton principal ou choix actif.</summary>
+    Primary,
+
+    /// <summary>Bouton discret au fond transparent.</summary>
+    Ghost,
+
+    /// <summary>Bouton destructeur.</summary>
+    Destructive,
+}
+
+/// <summary>Fournit les composants graphiques STS et possède la police des dés.</summary>
+public sealed class Widgets : IDisposable
+{
+    private readonly IUiBuilder _uiBuilder;
+    private readonly IFontHandle _diceFont;
+
+    /// <summary>Crée les composants et la police dédiée des chiffres, une seule fois.</summary>
+    /// <param name="uiBuilder">Service Dalamud qui possède l'atlas de polices.</param>
+    public Widgets(IUiBuilder uiBuilder)
+    {
+        ArgumentNullException.ThrowIfNull(uiBuilder);
+        _uiBuilder = uiBuilder;
+        _diceFont = uiBuilder.FontAtlas.NewDelegateFontHandle(
+            e => e.OnPreBuild(tk => tk.AddDalamudDefaultFont(-1.75f)));
+    }
+
+    /// <summary>Dessine un bouton et supprime tout clic lorsqu'il est désactivé.</summary>
+    /// <param name="label">Libellé et identifiant ImGui du bouton.</param>
+    /// <param name="kind">Style du bouton.</param>
+    /// <param name="size">Taille ImGui, ou zéro pour une largeur automatique et 32 px de haut.</param>
+    /// <param name="enabled">Indique si le bouton accepte les clics.</param>
+    /// <param name="disabledReason">Raison affichée en infobulle lorsque le bouton est désactivé.</param>
+    /// <returns>Vrai uniquement si le bouton activé a été cliqué.</returns>
+    public bool Button(
+        string label,
+        ButtonKind kind = ButtonKind.Normal,
+        Vector2 size = default,
+        bool enabled = true,
+        string? disabledReason = null)
+    {
+        var colors = 0;
+        bool clicked;
+        try
+        {
+            if (!enabled)
+            {
+                ImGui.PushStyleColor(ImGuiCol.Button, UiColors.DisabledButton); colors++;
+                ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiColors.DisabledButton); colors++;
+                ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiColors.DisabledButton); colors++;
+                ImGui.PushStyleColor(ImGuiCol.Text, UiColors.MutedText); colors++;
+            }
+            else
+            {
+                switch (kind)
+                {
+                    case ButtonKind.Primary:
+                        ImGui.PushStyleColor(ImGuiCol.Button, UiColors.PrimaryButton); colors++;
+                        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiColors.PrimaryButtonHovered); colors++;
+                        ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiColors.PrimaryButtonActive); colors++;
+                        ImGui.PushStyleColor(ImGuiCol.Text, UiColors.White); colors++;
+                        break;
+                    case ButtonKind.Ghost:
+                        ImGui.PushStyleColor(ImGuiCol.Button, Vector4.Zero); colors++;
+                        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiColors.ButtonHovered); colors++;
+                        ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiColors.ButtonActive); colors++;
+                        ImGui.PushStyleColor(ImGuiCol.Text, UiColors.LabelText); colors++;
+                        break;
+                    case ButtonKind.Destructive:
+                        ImGui.PushStyleColor(ImGuiCol.Button, UiColors.DestructiveButton); colors++;
+                        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiColors.DestructiveButtonHovered); colors++;
+                        ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiColors.DestructiveButtonActive); colors++;
+                        ImGui.PushStyleColor(ImGuiCol.Text, UiColors.White); colors++;
+                        break;
+                }
+            }
+
+            var actualSize = size == Vector2.Zero ? new Vector2(0f, Scale(32f)) : size;
+            clicked = ImGui.Button(label, actualSize);
+        }
+        finally
+        {
+            if (colors > 0)
+                ImGui.PopStyleColor(colors);
+        }
+
+        if (!enabled && !string.IsNullOrEmpty(disabledReason) && ImGui.IsItemHovered())
+            Tooltip(disabledReason);
+
+        return enabled && clicked;
+    }
+
+    /// <summary>Dessine un onglet transparent avec un trait accent sous l'onglet actif.</summary>
+    /// <param name="id">Identifiant stable de l'onglet.</param>
+    /// <param name="label">Libellé affiché.</param>
+    /// <param name="active">Indique si l'onglet est actif.</param>
+    /// <returns>Vrai si l'onglet a été cliqué.</returns>
+    public bool Tab(string id, string label, bool active)
+    {
+        ImGui.PushID(id);
+        try
+        {
+            var size = new Vector2(ImGui.CalcTextSize(label).X + Scale(28f), Scale(36f));
+            var colors = 0;
+            bool clicked;
+            try
+            {
+                ImGui.PushStyleColor(ImGuiCol.Button, Vector4.Zero); colors++;
+                ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiColors.ButtonHovered); colors++;
+                ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiColors.ButtonActive); colors++;
+                ImGui.PushStyleColor(ImGuiCol.Text, active ? UiColors.White : UiColors.LabelText); colors++;
+                clicked = ImGui.Button(label, size);
+            }
+            finally
+            {
+                if (colors > 0)
+                    ImGui.PopStyleColor(colors);
+            }
+
+            if (active)
+            {
+                var min = ImGui.GetItemRectMin();
+                var max = ImGui.GetItemRectMax();
+                ImGui.GetWindowDrawList().AddRectFilled(
+                    new Vector2(min.X, max.Y - Scale(3f)),
+                    max,
+                    ImGui.GetColorU32(UiColors.Accent));
+            }
+
+            return clicked;
+        }
+        finally
+        {
+            ImGui.PopID();
+        }
+    }
+
+    /// <summary>Dessine des choix de même largeur et sélectionne celui qui est cliqué.</summary>
+    /// <param name="id">Identifiant stable du groupe.</param>
+    /// <param name="labels">Libellés des choix.</param>
+    /// <param name="selected">Index sélectionné, mis à jour par référence.</param>
+    /// <returns>Vrai si la sélection a changé.</returns>
+    public bool SegmentedChoice(string id, IReadOnlyList<string> labels, ref int selected)
+    {
+        ArgumentNullException.ThrowIfNull(labels);
+        if (labels.Count == 0)
+            return false;
+        if (selected < 0 || selected >= labels.Count)
+            throw new ArgumentOutOfRangeException(nameof(selected));
+
+        ImGui.PushID(id);
+        try
+        {
+            var previous = selected;
+            var spacing = ImGui.GetStyle().ItemSpacing.X;
+            var width = WidgetLayout.SegmentedButtonWidth(
+                ImGui.GetContentRegionAvail().X,
+                labels.Count,
+                spacing);
+
+            for (var i = 0; i < labels.Count; i++)
+            {
+                if (i > 0)
+                    ImGui.SameLine();
+                if (Button(
+                        labels[i] + "##" + i.ToString(CultureInfo.InvariantCulture),
+                        i == selected ? ButtonKind.Primary : ButtonKind.Normal,
+                        new Vector2(width, Scale(32f))))
+                    selected = i;
+            }
+
+            return previous != selected;
+        }
+        finally
+        {
+            ImGui.PopID();
+        }
+    }
+
+    /// <summary>Dessine un compteur borné avec une valeur centrée de largeur fixe.</summary>
+    /// <param name="id">Identifiant stable du compteur.</param>
+    /// <param name="value">Valeur actuelle, mise à jour par référence.</param>
+    /// <param name="minimum">Limite minimale.</param>
+    /// <param name="maximum">Limite maximale.</param>
+    /// <returns>Vrai si la valeur a changé.</returns>
+    public bool Counter(string id, ref int value, int minimum, int maximum)
+    {
+        if (minimum > maximum)
+            throw new ArgumentException("Le minimum ne peut pas dépasser le maximum.", nameof(maximum));
+
+        ImGui.PushID(id);
+        try
+        {
+            var changed = false;
+            var buttonSize = new Vector2(Scale(32f));
+            if (Button("−", size: buttonSize, enabled: CounterRules.CanDecrement(value, minimum)))
+            {
+                value = CounterRules.Clamp(value - 1, minimum, maximum);
+                changed = true;
+            }
+
+            ImGui.SameLine();
+            var valuePosition = ImGui.GetCursorScreenPos();
+            var valueSize = new Vector2(Scale(40f), Scale(32f));
+            ImGui.Dummy(valueSize);
+            var valueText = value.ToString(CultureInfo.InvariantCulture);
+            var valueTextSize = ImGui.CalcTextSize(valueText);
+            ImGui.GetWindowDrawList().AddText(
+                valuePosition + WidgetMetrics.CenteredOffset(valueSize, valueTextSize),
+                ImGui.GetColorU32(UiColors.Text),
+                valueText);
+
+            ImGui.SameLine();
+            if (Button("+", size: buttonSize, enabled: CounterRules.CanIncrement(value, maximum)))
+            {
+                value = CounterRules.Clamp(value + 1, minimum, maximum);
+                changed = true;
+            }
+
+            return changed;
+        }
+        finally
+        {
+            ImGui.PopID();
+        }
+    }
+
+    /// <summary>Dessine une case à cocher de 20 px avec une coche accent.</summary>
+    /// <param name="id">Identifiant stable de la case.</param>
+    /// <param name="label">Libellé affiché.</param>
+    /// <param name="value">État coché, mis à jour par référence.</param>
+    /// <returns>Vrai si la case a été cliquée.</returns>
+    public bool Checkbox(string id, string label, ref bool value)
+    {
+        var clicked = Choice(id, label, value, radio: false);
+        if (clicked)
+            value = !value;
+        return clicked;
+    }
+
+    /// <summary>Dessine un bouton radio de 20 px avec un point accent lorsqu'il est actif.</summary>
+    /// <param name="id">Identifiant stable du radio.</param>
+    /// <param name="label">Libellé affiché.</param>
+    /// <param name="active">Indique si le radio est sélectionné.</param>
+    /// <returns>Vrai si le radio a été cliqué.</returns>
+    public bool Radio(string id, string label, bool active)
+        => Choice(id, label, active, radio: true);
+
+    /// <summary>Dessine un dé carré de 56 px avec son chiffre centré dans la police dédiée.</summary>
+    /// <param name="text">Chiffre déjà formaté selon les règles du jet.</param>
+    /// <param name="succeeded">Indique si le dé est réussi.</param>
+    public void Die(string text, bool succeeded)
+    {
+        var size = new Vector2(Scale(56f));
+        var position = ImGui.GetCursorScreenPos();
+        var drawList = ImGui.GetWindowDrawList();
+        drawList.AddRectFilled(
+            position,
+            position + size,
+            ImGui.GetColorU32(succeeded ? UiColors.DieSuccessBackground : UiColors.CardBackground),
+            Rounding);
+        drawList.AddRect(
+            position,
+            position + size,
+            ImGui.GetColorU32(succeeded ? UiColors.Success : UiColors.FieldBorder),
+            Rounding);
+        ImGui.Dummy(size);
+
+        using (_diceFont.Push())
+        {
+            var textSize = ImGui.CalcTextSize(text);
+            drawList.AddText(
+                position + WidgetMetrics.CenteredOffset(size, textSize),
+                ImGui.GetColorU32(succeeded ? UiColors.White : UiColors.MutedText),
+                text);
+        }
+    }
+
+    /// <summary>Dessine un segment de 14 × 8 par niveau, plein ou vide avec bord accent.</summary>
+    /// <param name="id">Identifiant stable de la jauge.</param>
+    /// <param name="level">Niveau actuel.</param>
+    /// <param name="maxLevel">Nombre maximal de niveaux.</param>
+    public void LevelGauge(string id, int level, int maxLevel)
+    {
+        ImGui.PushID(id);
+        try
+        {
+            var segments = LevelGaugeModel.GetSegments(level, maxLevel);
+            var segmentSize = Scale(new Vector2(14f, 8f));
+            var spacing = Scale(4f);
+            for (var i = 0; i < segments.Count; i++)
+            {
+                if (i > 0)
+                    ImGui.SameLine(0f, spacing);
+
+                var position = ImGui.GetCursorScreenPos();
+                ImGui.Dummy(segmentSize);
+                var drawList = ImGui.GetWindowDrawList();
+                if (segments[i])
+                    drawList.AddRectFilled(position, position + segmentSize, ImGui.GetColorU32(UiColors.Accent));
+                drawList.AddRect(position, position + segmentSize, ImGui.GetColorU32(UiColors.Accent));
+
+                if (ImGui.IsItemHovered())
+                    Tooltip(LevelGaugeModel.GetTooltip(level, maxLevel));
+            }
+        }
+        finally
+        {
+            ImGui.PopID();
+        }
+    }
+
+    /// <summary>Dessine une ligne avec nom, étiquettes, description et actions à droite.</summary>
+    /// <param name="id">Identifiant stable de la ligne.</param>
+    /// <param name="name">Nom complet, conservé pour l'infobulle si le texte est tronqué.</param>
+    /// <param name="description">Description affichée avec retour à la ligne.</param>
+    /// <param name="tags">Étiquettes affichées après le nom.</param>
+    /// <param name="actions">Actions alignées à droite, dont la largeur est réservée avant le nom.</param>
+    public void ItemRow(
+        string id,
+        string name,
+        string description,
+        IReadOnlyList<ItemRowTag> tags,
+        IReadOnlyList<ItemRowAction> actions)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(description);
+        ArgumentNullException.ThrowIfNull(tags);
+        ArgumentNullException.ThrowIfNull(actions);
+
+        ImGui.PushID(id);
+        try
+        {
+            var style = ImGui.GetStyle();
+            var availableWidth = ImGui.GetContentRegionAvail().X;
+            Func<string, float> measure = text => ImGui.CalcTextSize(text).X;
+            var tagLabels = new List<string>(tags.Count);
+            foreach (var tag in tags)
+                tagLabels.Add(tag.Text);
+            var actionLabels = new List<string>(actions.Count);
+            foreach (var action in actions)
+                actionLabels.Add(action.Label);
+
+            var tagsWidth = WidgetLayout.MeasureLabelsWidth(tagLabels, measure, 0f, style.ItemSpacing.X);
+            var buttonsWidth = WidgetLayout.MeasureLabelsWidth(
+                actionLabels,
+                measure,
+                2f * style.FramePadding.X,
+                style.ItemSpacing.X);
+            var reservedWidth = tagsWidth + buttonsWidth;
+            if (tags.Count > 0)
+                reservedWidth += style.ItemSpacing.X;
+            if (actions.Count > 0)
+                reservedWidth += style.ItemSpacing.X;
+
+            var nameWidth = WidgetLayout.ItemTextWidth(availableWidth, reservedWidth, 0f);
+            var truncatedName = TextTruncator.Truncate(name, nameWidth, measure);
+            var rowPosition = ImGui.GetCursorScreenPos();
+            var cursorX = ImGui.GetCursorPosX();
+
+            ImGui.BeginGroup();
+            try
+            {
+                ImGui.TextUnformatted(truncatedName);
+                if (truncatedName != name && ImGui.IsItemHovered())
+                    Tooltip(name);
+
+                foreach (var tag in tags)
+                {
+                    ImGui.SameLine();
+                    var colors = 0;
+                    try
+                    {
+                        ImGui.PushStyleColor(ImGuiCol.Text, tag.Color); colors++;
+                        ImGui.TextUnformatted(tag.Text);
+                    }
+                    finally
+                    {
+                        if (colors > 0)
+                            ImGui.PopStyleColor(colors);
+                    }
+                }
+            }
+            finally
+            {
+                ImGui.EndGroup();
+            }
+
+            var nameBottom = ImGui.GetItemRectMax().Y;
+            var rowBottom = nameBottom;
+            if (actions.Count > 0)
+            {
+                ImGui.SameLine();
+                ImGui.SetCursorPosX(cursorX + availableWidth - buttonsWidth);
+                for (var i = 0; i < actions.Count; i++)
+                {
+                    if (i > 0)
+                        ImGui.SameLine();
+
+                    var action = actions[i];
+                    ImGui.PushID(action.Id);
+                    try
+                    {
+                        if (Button(
+                                action.Label,
+                                action.Kind,
+                                enabled: action.Enabled,
+                                disabledReason: action.DisabledReason))
+                            action.Callback();
+                    }
+                    finally
+                    {
+                        ImGui.PopID();
+                    }
+                }
+
+                rowBottom = Math.Max(rowBottom, ImGui.GetItemRectMax().Y);
+            }
+
+            var descriptionWidth = WidgetLayout.ItemTextWidth(
+                availableWidth,
+                buttonsWidth,
+                actions.Count > 0 ? style.ItemSpacing.X : 0f);
+            if (!string.IsNullOrWhiteSpace(description) && descriptionWidth > 0f)
+            {
+                ImGui.SetCursorScreenPos(new Vector2(
+                    rowPosition.X,
+                    nameBottom + Scale(2f)));
+                ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + descriptionWidth);
+                try
+                {
+                    ImGui.TextUnformatted(description);
+                }
+                finally
+                {
+                    ImGui.PopTextWrapPos();
+                }
+
+                // La ligne suivante commence sous le plus bas des deux : description ou boutons.
+                if (ImGui.GetItemRectMax().Y < rowBottom)
+                    ImGui.SetCursorScreenPos(new Vector2(rowPosition.X, rowBottom + style.ItemSpacing.Y));
+            }
+        }
+        finally
+        {
+            ImGui.PopID();
+        }
+    }
+
+    /// <summary>Dessine un portrait à ratio préservé ou une icône User centrée sur fond bouton.</summary>
+    /// <param name="id">Identifiant stable du portrait.</param>
+    /// <param name="portrait">Texture prête à afficher, ou null pour le placeholder.</param>
+    /// <param name="boxSize">Côté de la boîte carrée avant mise à l'échelle.</param>
+    public void Portrait(string id, PortraitInfo? portrait, float boxSize)
+    {
+        if (boxSize <= 0f)
+            throw new ArgumentOutOfRangeException(nameof(boxSize));
+
+        ImGui.PushID(id);
+        try
+        {
+            var size = new Vector2(Scale(boxSize));
+            var position = ImGui.GetCursorScreenPos();
+            var drawList = ImGui.GetWindowDrawList();
+            drawList.AddRectFilled(position, position + size, ImGui.GetColorU32(UiColors.Button), Rounding);
+
+            if (portrait is null)
+            {
+                var icon = FontAwesomeIcon.User.ToIconString();
+                using (_uiBuilder.IconFontHandle.Push())
+                {
+                    var iconSize = ImGui.CalcTextSize(icon);
+                    drawList.AddText(
+                        position + WidgetMetrics.CenteredOffset(size, iconSize),
+                        ImGui.GetColorU32(UiColors.MutedText),
+                        icon);
+                }
+
+                ImGui.Dummy(size);
+            }
+            else
+            {
+                var fitted = WidgetLayout.FitPortrait(
+                    portrait.Width,
+                    portrait.Height,
+                    boxSize,
+                    boxSize);
+                var imageSize = Scale(fitted);
+                ImGui.SetCursorScreenPos(position + WidgetMetrics.CenteredOffset(size, imageSize));
+                ImGui.Image(portrait.Handle, imageSize);
+                ImGui.SetCursorScreenPos(position);
+                ImGui.Dummy(size);
+            }
+        }
+        finally
+        {
+            ImGui.PopID();
+        }
+    }
+
+    /// <summary>Dessine une icône Star en couleur attention suivie du texte « Certifié ».</summary>
+    public void Certified()
+    {
+        using (_uiBuilder.IconFontHandle.Push())
+        {
+            var colors = 0;
+            try
+            {
+                ImGui.PushStyleColor(ImGuiCol.Text, UiColors.Warning); colors++;
+                ImGui.TextUnformatted(FontAwesomeIcon.Star.ToIconString());
+            }
+            finally
+            {
+                if (colors > 0)
+                    ImGui.PopStyleColor(colors);
+            }
+        }
+
+        ImGui.SameLine();
+        ImGui.TextUnformatted("Certifié");
+    }
+
+    /// <summary>Libère le handle de la police des dés.</summary>
+    public void Dispose() => _diceFont.Dispose();
+
+    private static bool Choice(string id, string label, bool active, bool radio)
+    {
+        ImGui.PushID(id);
+        try
+        {
+            var boxSize = Scale(20f);
+            var style = ImGui.GetStyle();
+            var textSize = ImGui.CalcTextSize(label);
+            var height = Math.Max(boxSize, textSize.Y);
+            var width = WidgetLayout.ChoiceWidth(boxSize, textSize.X, style.ItemSpacing.X);
+            var position = ImGui.GetCursorScreenPos();
+            var clicked = ImGui.InvisibleButton("##choice", new Vector2(width, height));
+            var hovered = ImGui.IsItemHovered();
+            var boxPosition = position + WidgetMetrics.CenteredOffset(
+                new Vector2(boxSize, height),
+                new Vector2(boxSize, boxSize));
+            var boxVector = new Vector2(boxSize);
+            var drawList = ImGui.GetWindowDrawList();
+            var borderColor = ImGui.GetColorU32(hovered || active ? UiColors.Accent : UiColors.LabelText);
+            var backgroundColor = ImGui.GetColorU32(UiColors.FieldBackground);
+            var accentColor = ImGui.GetColorU32(UiColors.Accent);
+
+            if (radio)
+            {
+                var center = boxPosition + WidgetMetrics.CenteredOffset(boxVector, Vector2.Zero);
+                drawList.AddCircleFilled(center, boxSize / 2f, backgroundColor);
+                drawList.AddCircle(center, boxSize / 2f, borderColor);
+                if (active)
+                    drawList.AddCircleFilled(center, boxSize / 4f, accentColor);
+            }
+            else
+            {
+                drawList.AddRectFilled(boxPosition, boxPosition + boxVector, backgroundColor, Rounding);
+                drawList.AddRect(boxPosition, boxPosition + boxVector, borderColor, Rounding);
+                if (active)
+                {
+                    var first = boxPosition + Scale(new Vector2(4f, 10f));
+                    var second = boxPosition + Scale(new Vector2(9f, 15f));
+                    var third = boxPosition + Scale(new Vector2(16f, 5f));
+                    drawList.AddLine(first, second, accentColor, Scale(2f));
+                    drawList.AddLine(second, third, accentColor, Scale(2f));
+                }
+            }
+
+            var verticalOffset = WidgetMetrics.CenteredOffset(
+                new Vector2(0f, height),
+                new Vector2(0f, textSize.Y));
+            drawList.AddText(
+                position + new Vector2(boxSize + style.ItemSpacing.X, verticalOffset.Y),
+                ImGui.GetColorU32(active ? UiColors.Text : UiColors.LabelText),
+                label);
+            return clicked;
+        }
+        finally
+        {
+            ImGui.PopID();
+        }
+    }
+
+    private static float Rounding => Scale(4f);
+
+    private static float Scale(float value) => WidgetMetrics.Scale(value, ImGuiHelpers.GlobalScale);
+
+    private static Vector2 Scale(Vector2 value) => WidgetMetrics.Scale(value, ImGuiHelpers.GlobalScale);
+
+    private static void Tooltip(string text)
+    {
+        ImGui.BeginTooltip();
+        try
+        {
+            ImGui.TextUnformatted(text);
+        }
+        finally
+        {
+            ImGui.EndTooltip();
+        }
+    }
+}

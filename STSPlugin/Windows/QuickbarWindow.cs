@@ -7,12 +7,14 @@ using System.Numerics;
 using System.Threading.Tasks;
 using Sts.Domain.Character;
 
+using STSPlugin.Windows.Ui;
+
 namespace STSPlugin.Windows;
 
 /// <summary>
 /// Barre de raccourcis flottante. Affiche les actions sélectionnées du personnage actif.
 /// </summary>
-public class QuickbarWindow : Window, IDisposable
+public class QuickbarWindow : StsWindow, IDisposable
 {
     private readonly Plugin _plugin;
 
@@ -41,7 +43,7 @@ public class QuickbarWindow : Window, IDisposable
 
     public void Dispose() { }
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         Flags = _editMode
             ? ImGuiWindowFlags.None

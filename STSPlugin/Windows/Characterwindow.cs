@@ -11,10 +11,12 @@ using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 using Sts.Domain.Character;
+using STSPlugin.Presentation;
+using STSPlugin.Windows.Ui;
 
 namespace STSPlugin.Windows;
 
-public class CharacterWindow : Window, IDisposable
+public class CharacterWindow : StsWindow, IDisposable
 {
     private readonly Plugin _plugin;
     private Character _character;  
@@ -72,7 +74,7 @@ public class CharacterWindow : Window, IDisposable
         _uploadSuccess = null;
     }
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         _fileDialogManager.Draw();
 
@@ -141,9 +143,8 @@ public class CharacterWindow : Window, IDisposable
         if (portrait is not null)
         {
             // Faire tenir l'image dans un carré 96×96 en préservant le ratio
-            const float box = 96f;
-            var scale = Math.Min(1f, Math.Min(box / portrait.Width, box / portrait.Height));
-            ImGui.Image(portrait.Handle, new Vector2(portrait.Width * scale, portrait.Height * scale));
+            var size = WidgetLayout.FitPortrait(portrait.Width, portrait.Height, 96f, 96f);
+            ImGui.Image(portrait.Handle, size);
         }
         else
         {

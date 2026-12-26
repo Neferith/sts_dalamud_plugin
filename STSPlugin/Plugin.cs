@@ -20,6 +20,7 @@ using STSPlugin.Repository;
 using STSPlugin.Services;
 using STSPlugin.UseCases.Auth;
 using STSPlugin.Windows;
+using STSPlugin.Windows.Ui;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -110,6 +111,9 @@ public sealed class Plugin : IDalamudPlugin
 
     /// <summary>Service de chargement et cache des portraits de personnages.</summary>
     public CharacterImageService CharacterImages { get; private set; }
+
+    /// <summary>Composants graphiques prêts pour les lots suivants, pas encore utilisés par les fenêtres.</summary>
+    public Widgets Widgets { get; }
 
     private readonly RollTimeout _rollTimeout = new(TimeProvider.System);
     private readonly SessionResetGuard _sessionResetGuard = new();
@@ -289,24 +293,33 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.Draw += DrawUi;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
         PluginInterface.UiBuilder.OpenConfigUi += ToggleConfigUi;
+
+        Widgets = new Widgets(PluginInterface.UiBuilder);
     }
 
     public void Dispose()
     {
-        ChatGui.ChatMessage -= OnChatMessage;
-        PluginInterface.UiBuilder.Draw -= DrawUi;
-        PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
-        PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
+        try
+        {
+            ChatGui.ChatMessage -= OnChatMessage;
+            PluginInterface.UiBuilder.Draw -= DrawUi;
+            PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
+            PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
 
-        foreach (var w in _characterWindows.Values)
-            windowSystem.RemoveWindow(w);
-        _characterWindows.Clear();
+            foreach (var w in _characterWindows.Values)
+                windowSystem.RemoveWindow(w);
+            _characterWindows.Clear();
 
-        // Libérer toutes les textures de portraits (cachées + en file)
-        CharacterImages.Dispose();
+            // Libérer toutes les textures de portraits (cachées + en file)
+            CharacterImages.Dispose();
 
-        CommandManager.RemoveHandler(CmdMain);
-        windowSystem.RemoveAllWindows();
+            CommandManager.RemoveHandler(CmdMain);
+            windowSystem.RemoveAllWindows();
+        }
+        finally
+        {
+            Widgets.Dispose();
+        }
     }
 
     public void ReloadDataSources()

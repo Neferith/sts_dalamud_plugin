@@ -7,10 +7,12 @@ using System;
 using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
+using STSPlugin.Presentation;
+using STSPlugin.Windows.Ui;
 
 namespace STSPlugin.Windows;
 
-public class MainWindow : Window, IDisposable
+public class MainWindow : StsWindow, IDisposable
 {
     private readonly Plugin plugin;
     private StsEngine Engine => plugin.Engine;
@@ -46,7 +48,7 @@ public class MainWindow : Window, IDisposable
 
     public void Dispose() { }
 
-    public override void Draw()
+    protected override void DrawContent()
     {
         if (!ImGui.BeginTabBar("##sts_main_tabs")) return;
 
@@ -162,7 +164,7 @@ public class MainWindow : Window, IDisposable
     {
         ImGui.TextColored(ColMuted, "Modif MJ :");
         ImGui.SameLine();
-        if (ImGui.Button("−##mod_m")) Engine.Modifier = Math.Max(-3, Engine.Modifier - 1);
+        if (ImGui.Button("−##mod_m")) Engine.Modifier = CounterRules.Clamp(Engine.Modifier - 1, -3, 3);
         ImGui.SameLine();
 
         var mod = Engine.Modifier;
@@ -170,7 +172,7 @@ public class MainWindow : Window, IDisposable
         var modCol = mod > 0 ? ColSuccess : mod < 0 ? ColDanger : ImGui.GetStyle().Colors[(int)ImGuiCol.Text];
         ImGui.TextColored(modCol, modStr);
         ImGui.SameLine();
-        if (ImGui.Button("+##mod_p")) Engine.Modifier = Math.Min(3, Engine.Modifier + 1);
+        if (ImGui.Button("+##mod_p")) Engine.Modifier = CounterRules.Clamp(Engine.Modifier + 1, -3, 3);
 
         if (mod != 0)
         {
