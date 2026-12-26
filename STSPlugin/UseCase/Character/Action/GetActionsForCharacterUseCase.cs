@@ -3,6 +3,7 @@ using System.Linq;
 using Sts.Domain;
 using Sts.Domain.Repository;
 using Sts.Domain.Character;
+using STSPlugin.Presentation;
 
 namespace STSPlugin.CharacterUseCases;
 
@@ -40,10 +41,11 @@ public class DefaultGetActionsForCharacterUseCase : GetActionsForCharacterUseCas
     {
         var all = GetAll(character);
 
-        if (character.QuickbarActionIds.Count == 0)
-            return all;
+        var visible = QuickbarSelection.Visible(
+            character.QuickbarActionIds,
+            [.. all.Select(a => a.Id)]);
 
-        return [.. all.Where(a => character.QuickbarActionIds.Contains(a.Id))];
+        return [.. all.Where(a => visible.Contains(a.Id))];
     }
 
     /// <inheritdoc/>

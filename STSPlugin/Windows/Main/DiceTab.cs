@@ -1,0 +1,271 @@
+using System;
+using System.Linq;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Sts.Domain;
+using Sts.Domain.Character;
+using Sts.Domain.Dice;
+using STSPlugin.Presentation;
+using STSPlugin.Windows.Ui;
+
+namespace STSPlugin.Windows.Main;
+
+/// <summary>Onglet Dés : personnage actif, résultat, réglages du jet et actions.</summary>
+internal sealed class DiceTab
+{
+    private const string WaitingReason = "En attente du /random.";
+    private const float CardHeight = 222f;
+    private const float DieSize = 56f;
+    private const float LabelWidth = 76f;
+    private const int ActionColumns = 2;
+
+    // Même ordre que RollMode.
+    private static readonly string[] ModeLabels = ["Normal", "Avantage", "Désavantage"];
+
+    private readonly Plugin _plugin;
+    private readonly Action _showCharacters;
+    private readonly ConfirmPopup _newEventPopup = new("Nouvel event", "sts_new_event");
+
+    /// <summary>Crée l'onglet.</summary>
+    /// <param name="plugin">Plugin qui porte le moteur et les use cases.</param>
+    /// <param name="showCharacters">Passage à l'onglet Personnages.</param>
+    internal DiceTab(Plugin plugin, Action showCharacters)
+    {
+        _plugin = plugin;
+        _showCharacters = showCharacters;
+    }
+
+    private StsEngine Engine => _plugin.Engine;
+
+    private Widgets Widgets => _plugin.Widgets;
+
+    private bool IsWaiting => Engine.State == EngineState.WaitingDice;
+
+    /// <summary>Dessine l'onglet.</summary>
+    internal void Draw()
+    {
+        if (_plugin.GetActiveCharacter.Execute() is not { } active)
+        {
+            DrawNoCharacter();
+            return;
+        }
+
+        DrawCharacter(active);
+        DrawCard();
+        DrawMode();
+        DrawModifier();
+        DrawFreeRoll();
+        ImGui.Separator();
+        DrawActions(active);
+        ImGui.Spacing();
+        DrawFooter();
+    }
+
+    /// <summary>Dessine la confirmation. À appeler en fin de fenêtre, hors de tout identifiant ImGui.</summary>
+    internal void DrawPopups()
+    {
+        var confirmed = _newEventPopup.Draw(Widgets, new ConfirmPopupContent(
+            "Commencer un nouvel event ?",
+            $"Vos rerolls repassent à {Engine.RerollsTotal} et le jet affiché s'efface. L'historique reste.",
+            "Commencer",
+            ButtonKind.Primary,
+            CanConfirm: !IsWaiting,
+            DisabledReason: WaitingReason));
+        if (!confirmed)
+            return;
+
+        _plugin.ResetEvent();
+        _newEventPopup.Close();
+    }
+
+    private void DrawNoCharacter()
+    {
+        ImGui.TextUnformatted("Aucun personnage actif");
+        Widgets.WrappedText(
+            "Le palier, les rerolls et les traits viennent de votre fiche. Choisissez qui vous jouez.",
+            UiColors.LabelText,
+            ImGui.GetContentRegionAvail().X);
+        if (Widgets.Button("Choisir un personnage", ButtonKind.Primary))
+            _showCharacters();
+    }
+
+    private void DrawCharacter(Character active)
+    {
+        const string openLabel = "Ouvrir la fiche";
+        CharacterHeader.Draw(_plugin, active, Widgets.ButtonWidth(openLabel), () =>
+        {
+            if (Widgets.Button(openLabel))
+                _plugin.OpenSheet(active.Id);
+        });
+    }
+
+    private void DrawCard()
+    {
+        var card = DiceCardModel.Create(_plugin.DiceCardInput);
+
+        Widgets.Card("dice_card", UiTheme.Scale(CardHeight), () => DrawCardContent(card));
+    }
+
+    private void DrawCardContent(DiceCardModel card)
+    {
+        var start = ImGui.GetCursorPos();
+        var width = ImGui.GetContentRegionAvail().X;
+        var spacing = ImGui.GetStyle().ItemSpacing;
+
+        DrawCardTitle(card, start, width);
+
+        var diceTop = ImGui.GetCursorPosY();
+        for (var i = 0; i < card.Dice.Count; i++)
+        {
+            if (i > 0)
+                ImGui.SameLine();
+            Widgets.Die(card.Dice[i].Text, card.Dice[i].Succeeded);
+        }
+
+        ImGui.SameLine(0f, UiTheme.Scale(20f));
+        DrawBesideDice(card, diceTop, start.X + width - ImGui.GetCursorPosX());
+
+        ImGui.SetCursorPos(new Vector2(start.X, diceTop + UiTheme.Scale(DieSize) + spacing.Y));
+        DrawCardDetails(card, width);
+
+        ImGui.SetCursorPos(new Vector2(start.X, ImGui.GetWindowHeight() - UiTheme.Scale(12f + 32f)));
+        if (Widgets.Button(
+                card.RerollLabel + "###reroll",
+                ButtonKind.Primary,
+                new Vector2(width, UiTheme.Scale(32f)),
+                card.CanReroll,
+                card.RerollDisabledReason))
+            _plugin.StartReroll();
+    }
+
+    private void DrawCardTitle(DiceCardModel card, Vector2 start, float width)
+    {
+        const string label = "Palier";
+        var palier = $"{card.Palier}+";
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        var palierWidth = ImGui.CalcTextSize(label).X + spacing + ImGui.CalcTextSize(palier).X;
+
+        Widgets.SingleLineText(card.Title.Text, UiColors.For(card.Title.Tone), width - palierWidth - spacing);
+        ImGui.SameLine();
+        ImGui.SetCursorPosX(start.X + width - palierWidth);
+        Widgets.ColoredText(label, UiColors.LabelText);
+        ImGui.SameLine();
+        ImGui.TextUnformatted(palier);
+    }
+
+    private void DrawBesideDice(DiceCardModel card, float top, float width)
+    {
+        if (card.Successes is { } successes)
+        {
+            Widgets.LargeText(successes.Text, UiColors.For(successes.Tone), width, UiTheme.Scale(DieSize));
+            return;
+        }
+
+        var x = ImGui.GetCursorPosX();
+        var gap = UiTheme.Scale(2f);
+        var heights = card.Messages.Select(message => ImGui.CalcTextSize(message.Text, false, width).Y).ToList();
+        var total = heights.Sum() + gap * Math.Max(0, heights.Count - 1);
+        var y = top + Math.Max(0f, (UiTheme.Scale(DieSize) - total) / 2f);
+        for (var i = 0; i < card.Messages.Count; i++)
+        {
+            ImGui.SetCursorPos(new Vector2(x, y));
+            Widgets.WrappedText(card.Messages[i].Text, UiColors.For(card.Messages[i].Tone), width);
+            y += heights[i] + gap;
+        }
+    }
+
+    private void DrawCardDetails(DiceCardModel card, float width)
+    {
+        ImGui.PushStyleVar(
+            ImGuiStyleVar.ItemSpacing,
+            new Vector2(ImGui.GetStyle().ItemSpacing.X, UiTheme.Scale(2f)));
+        try
+        {
+            if (card.TraitLine is { } traitLine)
+                Widgets.SingleLineText(traitLine, UiColors.Text, width);
+            if (card.TraitNames is { } traitNames)
+                Widgets.SingleLineText(traitNames, UiColors.LabelText, width);
+            if (card.RejectedLine is { } rejectedLine)
+                Widgets.SingleLineText(rejectedLine, UiColors.MutedText, width);
+        }
+        finally
+        {
+            ImGui.PopStyleVar();
+        }
+    }
+
+    private void DrawMode()
+    {
+        Widgets.RowLabel("Mode", LabelWidth);
+        var selected = (int)Engine.Mode;
+        if (Widgets.SegmentedChoice("mode", ModeLabels, ref selected))
+            Engine.Mode = (RollMode)selected;
+    }
+
+    private void DrawModifier()
+    {
+        Widgets.RowLabel("Modif MJ", LabelWidth);
+        var modifier = Engine.Modifier;
+        if (Widgets.Counter("modifier", ref modifier, -3, 3, RollDisplay.Signed))
+            Engine.Modifier = modifier;
+
+        ImGui.SameLine();
+        Widgets.RowText(
+            RollDisplay.ModifierHint(modifier, Engine.CurrentRank.Palier, Engine.BasePalier),
+            UiColors.MutedText);
+    }
+
+    private void DrawActions(Character active)
+    {
+        const string chooseLabel = "Choisir…";
+        var right = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X;
+        Widgets.RowText("Mes actions", UiColors.LabelText);
+        ImGui.SameLine();
+        ImGui.SetCursorPosX(right - Widgets.ButtonWidth(chooseLabel));
+        if (Widgets.Button(chooseLabel, ButtonKind.Ghost))
+            _plugin.OpenActionPicker();
+
+        var actions = _plugin.GetActionsForCharacter.Execute(active);
+        if (actions.Count == 0)
+        {
+            Widgets.ColoredText("Aucune action disponible.", UiColors.MutedText);
+            return;
+        }
+
+        // Lu une seule fois : le clic change l'état pendant le dessin de la liste.
+        var waiting = IsWaiting;
+        var width = WidgetLayout.SegmentedButtonWidth(
+            ImGui.GetContentRegionAvail().X,
+            ActionColumns,
+            ImGui.GetStyle().ItemSpacing.X);
+        for (var i = 0; i < actions.Count; i++)
+        {
+            if (i % ActionColumns != 0)
+                ImGui.SameLine();
+            if (Widgets.ListButton("action_" + actions[i].Id, actions[i].Name, width, !waiting, WaitingReason))
+                _plugin.StartRoll(actions[i]);
+        }
+    }
+
+    private void DrawFreeRoll()
+    {
+        if (Widgets.Button(
+                "Jet libre, sans action",
+                ButtonKind.Primary,
+                new Vector2(ImGui.GetContentRegionAvail().X, UiTheme.Scale(36f)),
+                !IsWaiting,
+                WaitingReason))
+            _plugin.StartRoll(null);
+    }
+
+    private void DrawFooter()
+    {
+        const string newEventLabel = "Nouvel event…";
+        var right = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X;
+        Widgets.RowText($"Rerolls : {Engine.RerollsLeft} sur {Engine.RerollsTotal}", UiColors.MutedText);
+        ImGui.SameLine();
+        ImGui.SetCursorPosX(right - Widgets.ButtonWidth(newEventLabel));
+        if (Widgets.Button(newEventLabel, enabled: !IsWaiting, disabledReason: WaitingReason))
+            _newEventPopup.Open();
+    }
+}

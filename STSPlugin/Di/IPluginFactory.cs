@@ -1,4 +1,5 @@
 using Sts.Domain;
+using Sts.Domain.Dice;
 using Sts.Domain.Character;
 using Sts.Domain.Character.DataSources;
 using Sts.Domain.DataSource;
@@ -41,8 +42,7 @@ public interface IPluginFactory
     SetActiveCharacterUseCase MakeSetActiveCharacter();
     IUploadCharacterImageUseCase MakeUploadCharacterImage();
 
-    // --- Use cases traits / job ---
-    SetJobUseCase MakeSetJob();
+    // --- Use cases traits ---
     SetOriginTraitUseCase MakeSetOriginTrait();
     EquipTraitUseCase MakeEquipTrait();
     UnequipTraitUseCase MakeUnequipTrait();
@@ -55,7 +55,6 @@ public interface IPluginFactory
     // --- Use cases compétences ---
     EquipAbilityUseCase MakeEquipAbility();
     UnequipAbilityUseCase MakeUnequipAbility();
-    SetSkillPointsUseCase MakeSetSkillPoints();
 
     // --- Use cases certifications ---
     AddCertificationUseCase MakeAddCertification();

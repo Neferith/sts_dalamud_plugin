@@ -54,29 +54,9 @@ public class DefaultEquipTraitUseCase : EquipTraitUseCase
     public async Task<EquipTraitResult> ExecuteAsync(Character character, string traitId)
     {
         var trait = _traitRepository.GetById(traitId);
-        if (trait is null)
-            return EquipTraitResult.TraitNotFound;
-
-        if (character.HasTrait(traitId))
-            return EquipTraitResult.AlreadyEquipped;
-
-        if (character.FreeTraitSlots <= 0)
-            return EquipTraitResult.NoSlotAvailable;
-
-        if (trait.RequiredJobIds != null && trait.RequiredJobIds.Count > 0)
-        {
-            if (character.JobId == null || !trait.RequiredJobIds.Contains(character.JobId))
-                return EquipTraitResult.JobMismatch;
-        }
-
-        if (trait.ExclusiveGroup != null)
-        {
-            var conflict = character.EquippedTraitIds
-                .Select(id => _traitRepository.GetById(id))
-                .Any(t => t?.ExclusiveGroup == trait.ExclusiveGroup);
-
-            if (conflict) return EquipTraitResult.ExclusivityConflict;
-        }
+        var result = EquipTraitRules.Check(character, trait, _traitRepository);
+        if (result != EquipTraitResult.Success)
+            return result;
 
         character.EquippedTraitIds.Add(traitId);
         await _characterRepository.SaveAsync(character);
