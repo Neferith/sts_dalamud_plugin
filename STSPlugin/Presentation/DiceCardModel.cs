@@ -1,0 +1,203 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Sts.Domain;
+using Sts.Domain.Dice;
+
+namespace STSPlugin.Presentation;
+
+/// <summary>État du moteur et de l'attente, lu par la zone de résultat.</summary>
+/// <param name="State">État du moteur.</param>
+/// <param name="Result">Dernier résultat, ou null.</param>
+/// <param name="RequestedAction">Nom de la dernière action lancée, ou null pour un jet libre.</param>
+/// <param name="HasNoResponse">Indique que le dernier /random est resté sans réponse.</param>
+/// <param name="IsRerollBlocked">Indique que le jet initial sans réponse interdit le reroll.</param>
+/// <param name="EffectivePalier">Palier du prochain jet, donné par le moteur.</param>
+/// <param name="RerollsLeft">Rerolls restants.</param>
+/// <param name="RerollsTotal">Rerolls de l'event.</param>
+public sealed record DiceCardInput(
+    EngineState State,
+    RollResult? Result,
+    string? RequestedAction,
+    bool HasNoResponse,
+    bool IsRerollBlocked,
+    int EffectivePalier,
+    int RerollsLeft,
+    int RerollsTotal);
+
+/// <summary>Texte accompagné de son rôle de couleur.</summary>
+/// <param name="Text">Texte affiché.</param>
+/// <param name="Tone">Rôle du texte.</param>
+public sealed record DiceCardText(string Text, TextTone Tone);
+
+/// <summary>Dé affiché dans la zone de résultat.</summary>
+/// <param name="Text">Chiffre, « – » au repos ou « ? » pendant l'attente.</param>
+/// <param name="Succeeded">Indique si le dé atteint le palier.</param>
+public sealed record DiceCardDie(string Text, bool Succeeded);
+
+/// <summary>Contenu de la zone de résultat. Affiche ce que le moteur rend, sans recalculer de règle.</summary>
+/// <param name="Title">Action ou état affiché en haut à gauche.</param>
+/// <param name="Palier">Palier affiché en haut à droite.</param>
+/// <param name="Dice">Les trois dés.</param>
+/// <param name="Messages">Textes à droite des dés, sans résultat.</param>
+/// <param name="Successes">Nombre de réussites en grand, ou null sans résultat.</param>
+/// <param name="TraitLine">Part des dés et des traits, ou null si aucun trait n'a joué.</param>
+/// <param name="TraitNames">Noms des traits qui ont joué, ou null.</param>
+/// <param name="RejectedLine">Description du set écarté, ou null.</param>
+/// <param name="RerollLabel">Libellé du bouton de reroll.</param>
+/// <param name="CanReroll">Indique si le reroll est possible.</param>
+/// <param name="RerollDisabledReason">Raison du reroll impossible, ou null si elle est évidente.</param>
+public sealed record DiceCardModel(
+    DiceCardText Title,
+    int Palier,
+    IReadOnlyList<DiceCardDie> Dice,
+    IReadOnlyList<DiceCardText> Messages,
+    DiceCardText? Successes,
+    string? TraitLine,
+    string? TraitNames,
+    string? RejectedLine,
+    string RerollLabel,
+    bool CanReroll,
+    string? RerollDisabledReason)
+{
+    /// <summary>Résume le jet en quelques mots, pour la barre de raccourcis.</summary>
+    /// <param name="input">État du moteur et de l'attente.</param>
+    /// <returns>Le résumé, ou null si rien n'a été lancé.</returns>
+    public static DiceCardText? Summarize(DiceCardInput input)
+    {
+        if (input.State == EngineState.WaitingDice)
+            return new DiceCardText("En attente…", TextTone.Warning);
+
+        return input.HasNoResponse
+            ? new DiceCardText("Pas de réponse", TextTone.Warning)
+            : CreateContent(input).Successes;
+    }
+
+    /// <summary>Construit le contenu de la zone selon l'état du jet.</summary>
+    /// <param name="input">État du moteur et de l'attente.</param>
+    /// <returns>Le contenu à dessiner.</returns>
+    public static DiceCardModel Create(DiceCardInput input)
+    {
+        var obstacle = RerollObstacle(input);
+        return CreateContent(input) with
+        {
+            RerollLabel = FormattableString.Invariant(
+                $"Reroll des 3 dés ({input.RerollsLeft} sur {input.RerollsTotal})"),
+            CanReroll = input.Result is not null && obstacle is null,
+            RerollDisabledReason = obstacle,
+        };
+    }
+
+    private static DiceCardModel CreateContent(DiceCardInput input)
+    {
+        if (input.State == EngineState.WaitingDice)
+            return WithoutResult(
+                input,
+                RequestedTitle(input),
+                "?",
+                new DiceCardText("En attente du /random", TextTone.Warning),
+                new DiceCardText("Sans réponse après 5 s, vous pourrez relancer.", TextTone.Muted));
+
+        if (input.HasNoResponse)
+            return WithoutResult(
+                input,
+                RequestedTitle(input),
+                "?",
+                new DiceCardText("Pas de réponse au /random.", TextTone.Warning),
+                new DiceCardText(
+                    input.IsRerollBlocked ? "Relancez l'action." : "Votre reroll n'est pas perdu.",
+                    TextTone.Muted));
+
+        if (input.Result is { } result)
+            return WithResult(result);
+
+        return WithoutResult(
+            input,
+            new DiceCardText("Prêt à lancer", TextTone.Label),
+            "–",
+            new DiceCardText("Choisissez une action ou un jet libre.", TextTone.Muted));
+    }
+
+    private static DiceCardText RequestedTitle(DiceCardInput input)
+        => new(RollDisplay.ActionName(input.RequestedAction), TextTone.Normal);
+
+    private static DiceCardModel WithoutResult(
+        DiceCardInput input,
+        DiceCardText title,
+        string dieText,
+        params DiceCardText[] messages)
+        => new(
+            title,
+            input.EffectivePalier,
+            Enumerable.Repeat(new DiceCardDie(dieText, false), 3).ToList(),
+            messages,
+            Successes: null,
+            TraitLine: null,
+            TraitNames: null,
+            RejectedLine: null,
+            RerollLabel: string.Empty,
+            CanReroll: false,
+            RerollDisabledReason: null);
+
+    private static DiceCardModel WithResult(RollResult result)
+        => new(
+            new DiceCardText(RollDisplay.ActionName(result.Action?.Name), TextTone.Normal),
+            result.Palier,
+            result.Chosen.Values
+                .Select(value => new DiceCardDie(DiceSet.Display(value), IsSuccess(value, result)))
+                .ToList(),
+            [],
+            new DiceCardText(
+                RollDisplay.SuccessLabel(result.Successes),
+                RollDisplay.SuccessTone(result.Successes)),
+            DescribeTraits(result),
+            JoinTraitNames(result.TraitEffects),
+            DescribeRejected(result),
+            RerollLabel: string.Empty,
+            CanReroll: false,
+            RerollDisabledReason: null);
+
+    private static string? RerollObstacle(DiceCardInput input)
+    {
+        if (input.State == EngineState.WaitingDice)
+            return "En attente du /random.";
+        if (input.IsRerollBlocked)
+            return "Relancez d'abord l'action.";
+        return input.RerollsLeft <= 0 ? "Plus de rerolls pour cet event." : null;
+    }
+
+    private static bool IsSuccess(int value, RollResult result) => value >= result.Palier;
+
+    private static string? DescribeTraits(RollResult result)
+    {
+        var bonus = result.TraitEffects.BonusSuccesses;
+        var malus = result.TraitEffects.MalusSuccesses;
+        var parts = new List<string>();
+        if (bonus > 0)
+            parts.Add(RollDisplay.Signed(bonus));
+        if (malus > 0)
+            parts.Add(RollDisplay.Signed(-malus));
+
+        return parts.Count == 0
+            ? null
+            : $"{result.RawSuccesses} aux dés, {string.Join(" et ", parts)} par les traits";
+    }
+
+    private static string? JoinTraitNames(AppliedTraitEffects effects)
+    {
+        var names = effects.BonusTraitNames.Concat(effects.MalusTraitNames).Distinct().ToList();
+        return names.Count == 0 ? null : string.Join(", ", names);
+    }
+
+    private static string? DescribeRejected(RollResult result)
+    {
+        if (result.Rejected is not { } rejected)
+            return null;
+
+        var mode = result.Mode == RollMode.Avantage ? "Avantage" : "Désavantage";
+        var origin = result.TraitEffects.ForcedMode is null ? string.Empty : " imposé par un trait";
+        var successes = rejected.Values.Count(value => IsSuccess(value, result));
+        var count = successes == 0 ? "aucune réussite" : RollDisplay.SuccessLabel(successes);
+        return $"{mode}{origin}, set écarté : {rejected.ToDisplayString()} ({count})";
+    }
+}

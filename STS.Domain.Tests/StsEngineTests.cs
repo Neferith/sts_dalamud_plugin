@@ -1,6 +1,6 @@
 using FluentAssertions;
 using Sts.Domain;
-using Sts.Domain.UseCases;
+using Sts.Domain.Dice;
 using Xunit;
 
 namespace STS.Domain.Tests;
@@ -360,7 +360,7 @@ public class StsEngineTests
                 Effects: [new TraitEffect(TraitEffectType.BonusRerolls, Value: 1, Context: "combat")])
         ]);
 
-        // Context non null → ne compte pas dans PermanentBonusRerolls
+        // Context non null → ignoré par RerollRules.Total
         engine.RerollsLeft.Should().Be(1);
     }
 

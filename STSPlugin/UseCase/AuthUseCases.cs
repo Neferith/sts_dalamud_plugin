@@ -1,4 +1,5 @@
 using STSPlugin.Auth;
+using STSPlugin.Repository;
 using System;
 using System.Collections.Generic;
 using System.Net.Http;
@@ -55,7 +56,7 @@ public class LoginUseCase : ILoginUseCase
 
             if (!response.IsSuccessStatusCode)
             {
-                _state.LastError = "Identifiants incorrects.";
+                _state.LastError = ApiErrors.GetLoginMessage(response.StatusCode);
                 _state.Notify();
                 return _state.LastError;
             }
@@ -65,7 +66,7 @@ public class LoginUseCase : ILoginUseCase
 
             if (result?.Token is null)
             {
-                _state.LastError = "Réponse inattendue du serveur.";
+                _state.LastError = ApiErrors.UnreadableResponse;
                 _state.Notify();
                 return _state.LastError;
             }
@@ -79,7 +80,7 @@ public class LoginUseCase : ILoginUseCase
         }
         catch (Exception ex)
         {
-            _state.LastError = $"Erreur réseau : {ex.Message}";
+            _state.LastError = ApiErrors.GetFailureMessage(ex);
             _state.Notify();
             return _state.LastError;
         }

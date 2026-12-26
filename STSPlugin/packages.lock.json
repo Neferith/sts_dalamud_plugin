@@ -20,8 +20,14 @@
       "sts.domain.character": {
         "type": "Project",
         "dependencies": {
-          "STS.Domain": "[25.3.0, )",
-          "STS.Domain.User": "[25.3.0, )"
+          "STS.Domain": "[25.4.1, )",
+          "STS.Domain.User": "[25.4.1, )"
+        }
+      },
+      "sts.domain.dice": {
+        "type": "Project",
+        "dependencies": {
+          "STS.Domain": "[25.4.1, )"
         }
       },
       "sts.domain.user": {

@@ -1,30 +1,27 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
 using Sts.Domain;
-using System;
-using System.Linq;
-using System.Numerics;
-using System.Threading.Tasks;
 using Sts.Domain.Character;
+using Sts.Domain.Dice;
+using STSPlugin.Presentation;
+using STSPlugin.Windows.Ui;
 
 namespace STSPlugin.Windows;
 
-/// <summary>
-/// Barre de raccourcis flottante. Affiche les actions sélectionnées du personnage actif.
-/// </summary>
-public class QuickbarWindow : Window, IDisposable
+/// <summary>Barre de raccourcis flottante : actions choisies du personnage actif et dernier résultat.</summary>
+public class QuickbarWindow : StsWindow, IDisposable
 {
+    private const string RerollLabel = "Reroll";
+    private const string WaitingReason = "En attente du /random.";
+
     private readonly Plugin _plugin;
 
-    private bool _editMode = false;
-    private string _newActionName = string.Empty;
-    private string _newActionCtxs = string.Empty;
-
-    private static readonly Vector4 ColMuted = new(0.60f, 0.60f, 0.58f, 1f);
-    private static readonly Vector4 ColInfo = new(0.09f, 0.37f, 0.65f, 1f);
-    private static readonly Vector4 ColDanger = new(0.64f, 0.17f, 0.17f, 1f);
-    private static readonly Vector4 ColSuccess = new(0.06f, 0.43f, 0.34f, 1f);
-
+    /// <summary>Crée la barre.</summary>
+    /// <param name="plugin">Plugin qui porte le moteur et les use cases.</param>
     public QuickbarWindow(Plugin plugin)
         : base("STS — Raccourcis##sts_quickbar")
     {
@@ -32,234 +29,99 @@ public class QuickbarWindow : Window, IDisposable
 
         SizeConstraints = new WindowSizeConstraints
         {
-            MinimumSize = new Vector2(160, 60),
-            MaximumSize = new Vector2(800, 600),
+            MinimumSize = new Vector2(260, 118),
+            MaximumSize = new Vector2(1000, 800),
         };
-        Size = new Vector2(320, 120);
+        Size = new Vector2(480, 200);
         SizeCondition = ImGuiCond.FirstUseEver;
+
+        TitleBarButtons.Add(new TitleBarButton
+        {
+            Icon = FontAwesomeIcon.Cog,
+            IconOffset = new Vector2(2f, 1f),
+            ShowTooltip = () => ImGui.SetTooltip("Choisir les actions"),
+            Click = _ => plugin.OpenActionPicker(),
+        });
     }
 
+    private Widgets Widgets => _plugin.Widgets;
+
+    /// <inheritdoc/>
     public void Dispose() { }
 
-    public override void Draw()
+    /// <inheritdoc/>
+    protected override void DrawContent()
     {
-        Flags = _editMode
-            ? ImGuiWindowFlags.None
-            : ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse;
-
-        var active = _plugin.GetActiveCharacter.Execute();
-
-        if (active is null)
+        if (_plugin.GetActiveCharacter.Execute() is not { } active)
         {
-            ImGui.TextColored(ColMuted, "Aucun personnage actif.");
+            Widgets.ColoredText("Aucun personnage actif.", UiColors.MutedText);
             return;
         }
 
-        if (_editMode)
-            DrawEditMode(active);
-        else
-            DrawNormalMode(active);
+        DrawActions(_plugin.GetActionsForCharacter.Execute(active));
+        DrawFooter(active);
     }
 
-    // ------------------------------------------------------------------ Mode normal
-
-    private void DrawNormalMode(Character active)
+    private void DrawActions(IReadOnlyList<RollAction> actions)
     {
-        var actions = _plugin.GetActionsForCharacter.Execute(active);
-
         if (actions.Count == 0)
         {
-            ImGui.TextColored(ColMuted, "Aucune action. Cliquez sur ✎ pour en configurer.");
+            Widgets.ColoredText("Aucune action disponible.", UiColors.MutedText);
+            return;
         }
-        else
+
+        // Lu une seule fois : le clic change l'état pendant le dessin de la liste.
+        var waiting = _plugin.Engine.State == EngineState.WaitingDice;
+        var available = ImGui.GetContentRegionAvail().X;
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        var used = 0f;
+        for (var i = 0; i < actions.Count; i++)
         {
-            foreach (var action in actions)
+            var width = Math.Min(Widgets.ButtonWidth(actions[i].Name), available);
+            if (i > 0 && WidgetLayout.FitsOnLine(used, width, spacing, available))
             {
-                ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.09f, 0.37f, 0.65f, 0.20f));
-                ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.09f, 0.37f, 0.65f, 0.40f));
-                ImGui.PushStyleColor(ImGuiCol.Text, ColInfo);
-
-                if (ImGui.Button(action.Name + "##qb_" + action.Id))
-                    _plugin.StartRoll(action);
-
-                ImGui.PopStyleColor(3);
-
-                if (ImGui.IsItemHovered() && action.Contexts.Count > 0)
-                    ImGui.SetTooltip("Contextes : " + string.Join(", ", action.Contexts));
-
                 ImGui.SameLine();
+                used += spacing + width;
             }
-            ImGui.NewLine();
+            else
+            {
+                used = width;
+            }
+
+            if (Widgets.ListButton("action_" + actions[i].Id, actions[i].Name, width, !waiting, WaitingReason))
+                _plugin.StartRoll(actions[i]);
         }
-
-        ImGui.Spacing();
-        ImGui.Separator();
-
-        ImGui.PushStyleColor(ImGuiCol.Text, ColMuted);
-        ImGui.Text(active.Name);
-        ImGui.PopStyleColor();
-        ImGui.SameLine();
-
-        ImGui.SetCursorPosX(ImGui.GetContentRegionAvail().X - 20);
-        if (ImGui.Button("✎##qb_edit"))
-            _editMode = true;
     }
 
-    // ------------------------------------------------------------------ Mode édition
-
-    private void DrawEditMode(Character active)
+    private void DrawFooter(Character active)
     {
-        var allActions = _plugin.GetActionsForCharacter.GetAll(active);
+        // Collé en bas de la fenêtre s'il reste de la place, sinon à la suite des actions.
+        var free = ImGui.GetContentRegionAvail().Y - UiTheme.Scale(32f);
+        if (free > 0f)
+            ImGui.SetCursorPosY(ImGui.GetCursorPosY() + free);
 
-        ImGui.TextColored(ColMuted, "ACTIONS VISIBLES DANS LA BARRE");
-        ImGui.TextColored(ColMuted, "(décochez pour masquer, cochez pour afficher)");
-        ImGui.Spacing();
+        var input = _plugin.DiceCardInput;
+        var card = DiceCardModel.Create(input);
+        var status = DiceCardModel.Summarize(input);
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        var x = ImGui.GetCursorPosX();
+        var buttonX = x + ImGui.GetContentRegionAvail().X - Widgets.ButtonWidth(RerollLabel);
+        var statusX = status is null ? buttonX : buttonX - spacing - ImGui.CalcTextSize(status.Text).X;
 
-        foreach (var action in allActions)
+        Widgets.RowText(
+            $"{active.Name}, rerolls {input.RerollsLeft} sur {input.RerollsTotal}",
+            UiColors.LabelText,
+            statusX - spacing - x);
+        if (status is not null)
         {
-            var isSelected = active.QuickbarActionIds.Count == 0
-                || active.QuickbarActionIds.Contains(action.Id);
-
-            if (ImGui.Checkbox("##sel_" + action.Id, ref isSelected))
-            {
-                if (isSelected)
-                {
-                    if (active.QuickbarActionIds.Count == 0)
-                        active.QuickbarActionIds.AddRange(allActions.Select(a => a.Id));
-
-                    if (!active.QuickbarActionIds.Contains(action.Id))
-                        active.QuickbarActionIds.Add(action.Id);
-                }
-                else
-                {
-                    if (active.QuickbarActionIds.Count == 0)
-                        active.QuickbarActionIds.AddRange(allActions.Select(a => a.Id));
-
-                    active.QuickbarActionIds.Remove(action.Id);
-                }
-
-                if (active.QuickbarActionIds.Count == allActions.Count)
-                    active.QuickbarActionIds.Clear();
-
-                _ = Task.Run(() => _plugin.UpdateCharacter.ExecuteAsync(active));
-            }
-
             ImGui.SameLine();
-
-            // Nom — grisé si prédéfini
-            if (action.IsPredefined)
-                ImGui.TextColored(ColMuted, action.Name);
-            else
-                ImGui.Text(action.Name);
-
-            // Bouton supprimer pour les customs
-            if (!action.IsPredefined)
-            {
-                ImGui.SameLine();
-                ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.64f, 0.17f, 0.17f, 0.20f));
-                ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.64f, 0.17f, 0.17f, 0.40f));
-                ImGui.PushStyleColor(ImGuiCol.Text, ColDanger);
-                if (ImGui.Button($"✕##del_{action.Id}"))
-                {
-                    active.QuickbarActionIds.Remove(action.Id);
-                    _ = Task.Run(() => _plugin.DeleteCustomAction.ExecuteAsync(active, action.Id));
-                }
-                ImGui.PopStyleColor(3);
-            }
-
-            if (ImGui.IsItemHovered() && action.Contexts.Count > 0)
-                ImGui.SetTooltip("Contextes : " + string.Join(", ", action.Contexts));
+            ImGui.SetCursorPosX(statusX);
+            Widgets.RowText(status.Text, UiColors.For(status.Tone));
         }
 
-        ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Spacing();
-
-        // Formulaire création action custom
-        ImGui.TextColored(ColMuted, "Nouvelle action personnalisée :");
-        ImGui.Spacing();
-
-        ImGui.SetNextItemWidth(130);
-        ImGui.InputText("Nom##qb_name", ref _newActionName, 64);
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(180);
-        ImGui.InputText("Contextes##qb_ctx", ref _newActionCtxs, 256);
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Contextes séparés par des virgules.\nEx : attaque, attaque_magique");
-
-        ImGui.Spacing();
-
-        if (ImGui.CollapsingHeader("Contextes disponibles##qb_ctx_list"))
-        {
-            ImGui.Spacing();
-            ImGui.PushStyleColor(ImGuiCol.Text, ColMuted);
-            ImGui.TextWrapped("Cliquez sur + pour ajouter au champ ci-dessus.");
-            ImGui.PopStyleColor();
-            ImGui.Spacing();
-
-            var allContexts = _plugin.ActionRepository.GetAll()
-                .SelectMany(a => a.Contexts)
-                .Concat(
-                    _plugin.TraitRepository.GetAll()
-                        .Where(t => t.Effects != null)
-                        .SelectMany(t => t.Effects!)
-                        .Where(e => e.Context != null)
-                        .Select(e => e.Context!))
-                .Distinct()
-                .OrderBy(c => c)
-                .ToList();
-
-            foreach (var ctx in allContexts)
-            {
-                if (ImGui.SmallButton("+##addctx_" + ctx))
-                {
-                    _newActionCtxs = string.IsNullOrWhiteSpace(_newActionCtxs)
-                        ? ctx
-                        : _newActionCtxs.TrimEnd() + ", " + ctx;
-                }
-                ImGui.SameLine();
-                ImGui.TextColored(ColMuted, ctx);
-            }
-            ImGui.Spacing();
-        }
-
-        ImGui.Spacing();
-
-        var canCreate = !string.IsNullOrWhiteSpace(_newActionName);
-
-        if (!canCreate)
-        {
-            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.3f, 0.3f, 0.3f, 0.3f));
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.3f, 0.3f, 0.3f, 0.3f));
-        }
-
-        if (ImGui.Button("+ Créer##qb_create") && canCreate)
-        {
-            var contexts = _newActionCtxs
-                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .ToList();
-            var actionName = _newActionName;
-            _newActionName = string.Empty;
-            _newActionCtxs = string.Empty;
-
-            _ = Task.Run(async () =>
-            {
-                var created = await _plugin.CreateCustomAction.ExecuteAsync(active, actionName, contexts);
-                if (active.QuickbarActionIds.Count > 0)
-                    active.QuickbarActionIds.Add(created.Id);
-            });
-        }
-
-        if (!canCreate) ImGui.PopStyleColor(2);
-
-        ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Spacing();
-
-        ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.3f, 0.3f, 0.3f, 0.20f));
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.3f, 0.3f, 0.3f, 0.35f));
-        if (ImGui.Button("✓ Fermer##qb_close"))
-            _editMode = false;
-        ImGui.PopStyleColor(2);
+        ImGui.SetCursorPosX(buttonX);
+        if (Widgets.Button(RerollLabel, enabled: card.CanReroll, disabledReason: card.RerollDisabledReason))
+            _plugin.StartReroll();
     }
 }

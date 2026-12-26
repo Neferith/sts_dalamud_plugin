@@ -16,18 +16,19 @@ STS est un écosystème full-stack autour d'un système de roleplay tabulaire Fi
 
 ```
 STS.sln
-├── STS.Domain/              # Moteur de jeu, DataSource/DataModel, repositories partagés ; namespace : Sts.Domain
+├── STS.Domain/              # Modèles partagés, DataSource/DataModel, repositories partagés ; namespace : Sts.Domain
+├── STS.Domain.Dice/         # Moteur de dés et use cases de dés ; namespace : Sts.Domain.Dice
 ├── STS.Domain.Content/      # Modèles de contenu (règles, QuickLinks, SiteSettings) ; partagé API ↔ Web ↔ Admin
 ├── STS.Domain.Character/    # Modèle Character, ICharacterRepository, use cases character ; namespace : Sts.Domain.Character
 ├── STS.Domain.User/         # Modèle User (roles : Admin/Member), IUserRepository, use cases auth ; namespace : Sts.Domain.User
-├── STS.Domain.Tests/        # Tests xUnit du domain
+├── STS.Domain.Tests/        # Tests xUnit de STS.Domain et STS.Domain.Dice
 ├── STS.Api.Tests/           # Tests xUnit de l'infrastructure API
 ├── STSPlugin.Tests/         # Tests xUnit du plugin (logique pure, sans Dalamud)
 ├── STS.Api/                 # ASP.NET Core Minimal API ; JWT auth ; endpoints CRUD ; déploiement Docker
 ├── STS.Admin/               # Blazor WASM ; interface d'administration (CRUD, filtres, tri, gestion utilisateurs)
 ├── STS.Web/                 # Blazor WASM ; frontend public ; fiches personnages ; auth membre
 ├── STS.Discord/             # BackgroundService Discord.Net ; pattern décorateur sur les use cases
-├── STSPlugin/               # Plugin Dalamud ; référence STS.Domain + STS.Domain.Character
+├── STSPlugin/               # Plugin Dalamud ; référence STS.Domain + STS.Domain.Dice + STS.Domain.Character
 ├── SceneLog.Domain/         # Domaine SceneLog : capture, lecture, nettoyage et exports
 ├── SceneLog/                # Plugin Dalamud SceneLog : conteneur, view models, vues et services
 └── SceneLog.Tests/          # Tests xUnit de SceneLog et de son domaine
@@ -41,7 +42,7 @@ Le projet applique la **Clean Architecture**. Ne jamais la violer.
 
 | Couche | Projets | Ce qu'elle contient |
 |---|---|---|
-| Domain | `STS.Domain`, `STS.Domain.Content`, `STS.Domain.Character`, `STS.Domain.User` | Interfaces, use cases, modèles métier |
+| Domain | `STS.Domain`, `STS.Domain.Dice`, `STS.Domain.Content`, `STS.Domain.Character`, `STS.Domain.User` | Interfaces, use cases, modèles métier |
 | Infrastructure | `STS.Api` | Implémentations concrètes (repositories JSON, HTTP) |
 | Presentation | `STS.Admin`, `STS.Web`, `STSPlugin` | UI uniquement |
 | Cross-cutting | `STS.Discord` | Décorateurs autour des use cases |
@@ -51,12 +52,15 @@ Le projet applique la **Clean Architecture**. Ne jamais la violer.
 ### Dépendances entre projets domain
 
 ```
+STS.Domain.Dice       →  STS.Domain
 STS.Domain.Character  →  STS.Domain + STS.Domain.User   (RankKey, Rank, RollAction… + UserRole, CharacterLimits)
 STS.Domain.User       →  (aucune)          User est autonome
 STS.Api               →  STS.Domain.Character + STS.Domain.User
-STSPlugin             →  STS.Domain + STS.Domain.Character
+STSPlugin             →  STS.Domain + STS.Domain.Dice + STS.Domain.Character
 STS.Web               →  STS.Domain.Character + STS.Domain.User
 ```
+
+`STS.Domain.Dice` dépend de `STS.Domain`, jamais l'inverse. Seuls `STSPlugin` et `STS.Domain.Tests` référencent `STS.Domain.Dice`.
 
 `Character.UserId` est un `Guid?` nu — pas de référence directe à la classe `User` dans le modèle,
 mais `STS.Domain.Character` référence `STS.Domain.User` pour `UserRole` et `CharacterLimits`.
@@ -103,6 +107,7 @@ powershell -ExecutionPolicy Bypass -File tools\Update-SceneLogRepo.ps1
 ## Namespaces
 
 - `STS.Domain` → **`Sts.Domain`**
+- `STS.Domain.Dice`, use cases de dés compris → **`Sts.Domain.Dice`** (namespace unique)
 - `STS.Domain.Content` → **`Sts.Domain.Content`**
 - `STS.Domain.Character` → **`Sts.Domain.Character`**
 - `STS.Domain.User` → **`Sts.Domain.User`**
@@ -219,14 +224,21 @@ Implémente `ICharacterRepository` via appels HTTP à `/api/characters`. Injecte
 
 `SaveAsync()` détecte création vs mise à jour via GET préalable (POST si inexistant, PUT si existant).
 
-`CharacterWindow.UpdateCharacter(fresh)` met à jour les fenêtres ouvertes après un sync. Ignorée si `_editMode` est actif. `_character` n'est pas `readonly` pour permettre cette mise à jour.
+### Interface du plugin (STSPlugin)
+
+- **`Presentation/`** : logique pure et testée, sans type ImGui ni Dalamud. Toute condition ou tout calcul d'une vue va là. Un test ne doit jamais toucher un type Dalamud (`Configuration`, `Plugin.Log`…).
+- **`Windows/`** : vues. Ni `Task.Run`, ni `await`, ni I/O. Toujours lire `plugin.XxxUseCase` au moment du clic, car `Plugin` les réassigne au changement de source ou de règles.
+- **`StsWindow`** : base de toutes les fenêtres. Elle pousse le thème et le retire même après une erreur ; une fenêtre n'écrit que `DrawContent()`. Couleurs dans `UiColors`, composants dans `Widgets`.
+- **`CharacterEditor.TryRun`** : seul chemin pour modifier une fiche. L'opération travaille sur une copie, qui ne remplace la fiche qu'après un enregistrement réussi. En cas d'échec, la fiche affichée ne change pas et `Error` est rempli. Une seule opération à la fois : désactiver les boutons avec `plugin.IsCharacterOperationRunning`.
+- **`SheetWindow`** : fiche d'un personnage, un fichier par onglet dans `Windows/Sheet/`. Elle ne garde que l'identifiant et relit la fiche dans `CharacterStore` à chaque image ; ne jamais y stocker un `Character`. L'Aperçu passe par `CharacterDraft`, qui n'écrit que les champs modifiés ; tout le reste s'enregistre au clic.
+- **Refus d'équipement** : `EquipTraitRules` et `EquipAbilityRules` décident, `EquipReasons` écrit la raison. Ne pas recopier ces conditions dans une vue.
 
 ### Use cases plugin — sync vs async
 
-- `GetActiveCharacterUseCase` et `SetActiveCharacterUseCase` restent **synchrones** (appelés depuis le render thread ImGui). Ils utilisent `.GetAwaiter().GetResult()` sur les méthodes async du repository.
+- `GetActiveCharacterUseCase` et `SetActiveCharacterUseCase` restent **synchrones** (appelés depuis le render thread ImGui). Ils lisent `CharacterStore`, sans appel au repository.
 - Tous les autres use cases character sont **async**.
-- Les mutations dans les fenêtres ImGui utilisent `_ = Task.Run(() => useCase.ExecuteAsync(...))`.
-- Le cache UI (`_characters`, `_activeCharacter`) est mis à jour via `TriggerRefresh()` après chaque mutation.
+- Les modifications passent par `CharacterEditor`, le rechargement, la création et la suppression par `CharacterRoster`.
+- `CharacterStore` prévient `Plugin`, qui met à jour le moteur et les fenêtres sur le fil du jeu.
 
 ### Décorateur Discord
 
@@ -266,10 +278,10 @@ Variables d'environnement Docker : `Data__UsersFilePath=/data/users.json`, etc.
 ## Pièges ImGui connus (STSPlugin)
 
 - **`BeginTabBar` + drag-and-drop = crash.** Remplacer par un toggle `_activeTab` (int) géré manuellement.
-- **`_character` dans `CharacterWindow` n'est pas `readonly`** — nécessaire pour `UpdateCharacter(fresh)`. Ne pas remettre `readonly`.
-- Deux bugs connus à corriger :
-  1. Le bouton Roll contourne `plugin.StartRoll()`.
-  2. Avantage/Désavantage non supporté correctement en mode GameRandom.
+- **Taille des champs de texte** : ImGui compte en octets et coupe sans prévenir un texte trop long. Passer par `Widgets.TextField` / `TextArea`, qui utilisent `TextCapacity`.
+- **Popups modales** : `ModalPopup` ou `ConfirmPopup`, dessinées en fin de fenêtre, hors de tout `PushID`.
+- **Textes des joueurs et des données** : `TextUnformatted` (déjà fait par `Widgets`).
+- Bugs de règles connus : voir `STS_ROADMAP.md`. Trois sont figés dans `KnownRuleIssuesTests`. L'interface affiche ce que le moteur rend, sans rien corriger.
 
 ---
 

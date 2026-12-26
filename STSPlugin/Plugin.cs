@@ -9,20 +9,24 @@ using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.System.String;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using Sts.Domain;
+using Sts.Domain.DataSource;
+using Sts.Domain.Dice;
 using Sts.Domain.Character;
 using Sts.Domain.Repository;
 using STSPlugin.Auth;
 using STSPlugin.CharacterUseCases;
 using STSPlugin.ConfigDomain;
+using STSPlugin.Presentation;
 using STSPlugin.Repository;
 using STSPlugin.Services;
 using STSPlugin.UseCases.Auth;
 using STSPlugin.Windows;
+using STSPlugin.Windows.Sheet;
+using STSPlugin.Windows.Ui;
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace STSPlugin;
@@ -30,8 +34,6 @@ namespace STSPlugin;
 public sealed class Plugin : IDalamudPlugin
 {
     private const string CmdMain = "/sts";
-
-    private static readonly Regex RandomRegex = new(@"(\d+)[^\d]*$", RegexOptions.Compiled);
 
     [PluginService] public static IFramework Framework { get; private set; }
 
@@ -47,6 +49,31 @@ public sealed class Plugin : IDalamudPlugin
     public StsEngine Engine { get; init; }
 
     public CharacterStore CharacterStore { get; init; }
+
+    /// <summary>Modification des fiches sur copie.</summary>
+    public CharacterEditor CharacterEditor { get; }
+
+    /// <summary>Rechargement, création et suppression des fiches.</summary>
+    public CharacterRoster CharacterRoster { get; }
+
+    /// <summary>Indique qu'une fiche est en cours d'écriture ou que la liste se recharge.</summary>
+    public bool IsCharacterOperationRunning
+        => CharacterRoster.IsBusy || CharacterEditor.IsBusy || QuickbarDraft.HasPending;
+
+    /// <summary>Actions cochées en attente d'enregistrement.</summary>
+    public QuickbarSelectionDraft QuickbarDraft { get; }
+
+    /// <summary>Connexion au site.</summary>
+    public BackgroundOperation SignInOperation { get; } = new(action => Framework.RunOnTick(action));
+
+    /// <summary>Rechargement des règles.</summary>
+    public BackgroundOperation RulesOperation { get; } = new(action => Framework.RunOnTick(action));
+
+    /// <summary>Provenance des règles du site, ou null si elles viennent seulement de ce PC.</summary>
+    public DataOrigin? RulesOrigin => _factory.RulesOrigin;
+
+    /// <summary>Indique que les fiches viennent du site, et non de ce PC.</summary>
+    public bool UsesSiteCharacters => _factory.UsesSiteCharacters;
 
     private readonly MainDiContainer _factory;
     public ICharacterRepository CharacterRepository { get; init; }
@@ -72,8 +99,7 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>Use case d'upload de portrait (local ou remote selon le mode).</summary>
     public IUploadCharacterImageUseCase UploadCharacterImage { get; private set; }
 
-    // --- use cases traits / job ---
-    public SetJobUseCase SetJob { get; private set; }
+    // --- use cases traits ---
     public SetOriginTraitUseCase SetOriginTrait { get; private set; }
     public EquipTraitUseCase EquipTrait { get; private set; }
     public UnequipTraitUseCase UnequipTrait { get; private set; }
@@ -86,7 +112,6 @@ public sealed class Plugin : IDalamudPlugin
     // --- use cases compétences ---
     public EquipAbilityUseCase EquipAbility { get; private set; }
     public UnequipAbilityUseCase UnequipAbility { get; private set; }
-    public SetSkillPointsUseCase SetSkillPoints { get; private set; }
 
     // --- use cases certifications ---
     public AddCertificationUseCase AddCertification { get; private set; }
@@ -102,17 +127,54 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WindowSystem windowSystem = new("STSPlugin");
     private readonly MainWindow mainWindow;
     private readonly ConfigWindow configWindow;
+    private readonly ActionsWindow actionsWindow;
     private QuickbarWindow? quickbarWindow;
 
-    private readonly Dictionary<Guid, CharacterWindow> _characterWindows = new();
+    private readonly Dictionary<Guid, SheetWindow> _sheetWindows = new();
 
     /// <summary>Service de chargement et cache des portraits de personnages.</summary>
     public CharacterImageService CharacterImages { get; private set; }
+
+    /// <summary>Composants graphiques partagés par les fenêtres.</summary>
+    public Widgets Widgets { get; }
+
+    private readonly RollTimeout _rollTimeout = new(TimeProvider.System);
+    private readonly SessionResetGuard _sessionResetGuard = new();
+    private readonly CharacterImageUrlTracker _imageUrlTracker = new();
+
+    /// <summary>Indique que le /random attendu est resté sans réponse.</summary>
+    public bool HasNoResponse => _rollTimeout.HasNoResponse;
+
+    /// <summary>Indique qu'un jet initial expiré interdit le reroll.</summary>
+    public bool IsRerollBlocked => _rollTimeout.IsRerollBlocked;
+
+    /// <summary>Nom de l'action du dernier jet demandé, ou null pour un jet libre.</summary>
+    public string? RequestedActionName { get; private set; }
+
+    /// <summary>État du jet, lu par la zone de résultat et la barre de raccourcis.</summary>
+    internal DiceCardInput DiceCardInput => new(
+        Engine.State,
+        Engine.LastResult,
+        RequestedActionName,
+        HasNoResponse,
+        IsRerollBlocked,
+        Engine.EffectivePalier,
+        Engine.RerollsLeft,
+        Engine.RerollsTotal);
 
     public Plugin()
     {
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         CharacterStore = new CharacterStore();
+        CharacterEditor = new CharacterEditor(CharacterStore, action => Framework.RunOnTick(action));
+        QuickbarDraft = new QuickbarSelectionDraft(CharacterEditor, () => UpdateCharacter!);
+        CharacterRoster = new CharacterRoster(
+            CharacterStore,
+            action => Framework.RunOnTick(action),
+            () => GetAllCharacters!,
+            () => CreateCharacter!,
+            () => DeleteCharacter!,
+            () => SetActiveCharacter!);
 
         // --- Container ---
         IPluginFactory factory = new MainDiContainer(CharacterStore, Configuration, PluginInterface, Log);
@@ -146,8 +208,7 @@ public sealed class Plugin : IDalamudPlugin
         SetActiveCharacter = factory.MakeSetActiveCharacter();
         UploadCharacterImage = factory.MakeUploadCharacterImage();
 
-        // --- Use cases traits / job ---
-        SetJob = factory.MakeSetJob();
+        // --- Use cases traits ---
         SetOriginTrait = factory.MakeSetOriginTrait();
         EquipTrait = factory.MakeEquipTrait();
         UnequipTrait = factory.MakeUnequipTrait();
@@ -160,7 +221,6 @@ public sealed class Plugin : IDalamudPlugin
         // --- Use cases compétences ---
         EquipAbility = factory.MakeEquipAbility();
         UnequipAbility = factory.MakeUnequipAbility();
-        SetSkillPoints = factory.MakeSetSkillPoints();
 
         // --- Use cases certifications ---
         AddCertification = factory.MakeAddCertification();
@@ -178,84 +238,43 @@ public sealed class Plugin : IDalamudPlugin
             Engine.ChangeRank(rankKey);
 
         // --- Abonnements store ---
-        // OnActiveChanged : synchronise engine + UI quand le personnage actif change
+        // Les fetchs arrivent sur un fil d'arrière-plan : retour au fil du jeu.
         _factory.CharacterStore.OnActiveChanged += () =>
         {
-            RefreshEquippedTraits(_factory.CharacterStore.Active);
-           // mainWindow?.TriggerRefresh();
-          //  quickbarWindow?.TriggerRefresh();
+            Framework.RunOnTick(() => RefreshEquippedTraits());
         };
 
-
-
-        // --- Auth : abonnement changement d'état + login automatique ---
-        AuthState.OnAuthChanged += () =>
+        _factory.CharacterStore.OnListChanged += () =>
         {
-            Log.Debug("[STS] AuthState changé");
-            _factory.ReloadCharacterRepository();
-
-            // Réassigner tous les use cases depuis le nouveau repository
-            GetAllCharacters = _factory.MakeGetAllCharacters();
-            GetActiveCharacter = _factory.MakeGetActiveCharacter();
-            CreateCharacter = _factory.MakeCreateCharacter();
-            UpdateCharacter = _factory.MakeUpdateCharacter();
-            DeleteCharacter = _factory.MakeDeleteCharacter();
-            SetActiveCharacter = _factory.MakeSetActiveCharacter();
-            UploadCharacterImage = _factory.MakeUploadCharacterImage();
-            SetJob = _factory.MakeSetJob();
-            SetOriginTrait = _factory.MakeSetOriginTrait();
-            EquipTrait = _factory.MakeEquipTrait();
-            UnequipTrait = _factory.MakeUnequipTrait();
-            GetActionsForCharacter = _factory.MakeGetActionsForCharacter();
-            CreateCustomAction = _factory.MakeCreateCustomAction();
-            DeleteCustomAction = _factory.MakeDeleteCustomAction();
-            EquipAbility = _factory.MakeEquipAbility();
-            UnequipAbility = _factory.MakeUnequipAbility();
-            SetSkillPoints = _factory.MakeSetSkillPoints();
-            AddCertification = _factory.MakeAddCertification();
-            RemoveCertification = _factory.MakeRemoveCertification();
-            AddInventoryItem = _factory.MakeAddInventoryItem();
-            RemoveInventoryItem = _factory.MakeRemoveInventoryItem();
-            SetItemSlot = _factory.MakeSetItemSlot();
-            ReorderInventory = _factory.MakeReorderInventory();
-            SetItemIcon = _factory.MakeSetItemIcon();
-
-            // Mettre à jour le stockage d'images (bascule local/remote)
-            CharacterImages.SetStorage(_factory.MakeCharacterImageStorage());
-
-            // Fetch → decorator peuple le store → OnActiveChanged + OnListChanged → UI
-            var currentActiveId = Configuration.ActiveCharacterId;
-            _ = Task.Run(async () =>
+            Framework.RunOnTick(() =>
             {
-                try
-                {
-                    var all = await GetAllCharacters.ExecuteAsync();
-                    // Si le personnage actif a disparu du nouveau set, on le réinitialise
-                    if (currentActiveId.HasValue && !all.Any(c => c.Id == currentActiveId.Value))
-                        SetActiveCharacter.Execute(null);
-                }
-                catch (Exception ex)
-                {
-                    Log.Warning("[STS] OnAuthChanged — rechargement échoué : {0}", ex.Message);
-                }
+                var currentUrls = _factory.CharacterStore.All.ToDictionary(c => c.Id, c => c.ImageUrl);
+                foreach (var id in _imageUrlTracker.Update(currentUrls))
+                    CharacterImages.Invalidate(id);
+
+                // Enregistrer une fiche supprimée la recréerait sur le site.
+                foreach (var id in _sheetWindows.Keys.Where(id => !currentUrls.ContainsKey(id)).ToList())
+                    CloseSheet(id);
             });
         };
 
+        // --- Auth : abonnement changement d'état + login automatique ---
+        // La connexion se termine en arrière-plan : retour au fil du jeu.
+        AuthState.OnAuthChanged += () => Framework.RunOnTick(ReloadCharacters);
+
         // --- Auto-login ---
-        if (!string.IsNullOrWhiteSpace(Configuration.PlayerUsername) &&
-            !string.IsNullOrWhiteSpace(Configuration.PlayerPassword))
-        {
-            _ = Task.Run(() => Login.ExecuteAsync(
-                Configuration.PlayerUsername,
-                Configuration.PlayerPassword));
-        }
+        if (Configuration.DataSourceMode == DataSourceMode.Remote)
+            SignInWithSavedAccount();
 
         // --- Windows ---
+        Widgets = new Widgets(PluginInterface.UiBuilder);
         mainWindow = new MainWindow(this);
         configWindow = new ConfigWindow(this);
+        actionsWindow = new ActionsWindow(this);
 
         windowSystem.AddWindow(mainWindow);
         windowSystem.AddWindow(configWindow);
+        windowSystem.AddWindow(actionsWindow);
 
         // --- Fetch initial — peuple le store → OnActiveChanged → RefreshEquippedTraits ---
         _ = Task.Run(() => GetAllCharacters.ExecuteAsync());
@@ -266,7 +285,6 @@ public sealed class Plugin : IDalamudPlugin
         });
 
         ChatGui.ChatMessage += OnChatMessage;
-        ChatGui.ChatMessageUnhandled += OnChatMessageUnhandled;
 
         PluginInterface.UiBuilder.Draw += DrawUi;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
@@ -275,47 +293,167 @@ public sealed class Plugin : IDalamudPlugin
 
     public void Dispose()
     {
-        PluginInterface.UiBuilder.Draw -= DrawUi;
-        PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
-        PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
+        try
+        {
+            ChatGui.ChatMessage -= OnChatMessage;
+            PluginInterface.UiBuilder.Draw -= DrawUi;
+            PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
+            PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
 
-        foreach (var w in _characterWindows.Values)
-            windowSystem.RemoveWindow(w);
-        _characterWindows.Clear();
+            _sheetWindows.Clear();
 
-        // Libérer toutes les textures de portraits (cachées + en file)
-        CharacterImages.Dispose();
+            // Libérer toutes les textures de portraits (cachées + en file)
+            CharacterImages.Dispose();
 
-        CommandManager.RemoveHandler(CmdMain);
-        windowSystem.RemoveAllWindows();
+            CommandManager.RemoveHandler(CmdMain);
+            windowSystem.RemoveAllWindows();
+        }
+        finally
+        {
+            Widgets.Dispose();
+        }
     }
 
-    public void ReloadDataSources()
+    // ------------------------------------------------------------------ Réglages
+
+    /// <summary>Recharge les règles en arrière-plan, puis les met en service.</summary>
+    public void ReloadRules()
     {
-        Task.Run(() =>
+        RulesOperation.TryRun(() =>
         {
-            try
+            var dataSource = _factory.CreateDataSource();
+            dataSource.Load();
+
+            return Task.FromResult<Action>(() =>
             {
-                _factory.ReloadDataSources();
-
-                var dataSource = _factory.MakeDataSource();
-                dataSource.Load();
-
+                _factory.UseDataSource(dataSource);
                 TraitRepository = _factory.MakeTraitRepository();
                 JobRepository = _factory.MakeJobRepository();
                 ActionRepository = _factory.MakeActionRepository();
                 AbilityRepository = _factory.MakeAbilityRepository();
-
+                AssignCharacterUseCases();
                 RefreshEquippedTraits();
 
-                Log.Information("[STS] Données rechargées — mode : {0}, url : {1}",
+                Log.Information("[STS] Règles rechargées — mode : {0}, url : {1}",
                     Configuration.DataSourceMode, Configuration.ApiBaseUrl);
+            });
+        });
+    }
+
+    /// <summary>Change la source des fiches et des règles, puis recharge les deux.</summary>
+    /// <param name="mode">Source choisie.</param>
+    public void ChangeDataSourceMode(DataSourceMode mode)
+    {
+        if (Configuration.DataSourceMode == mode) return;
+
+        Configuration.DataSourceMode = mode;
+        Configuration.Save();
+        ReloadRules();
+
+        // Une connexion lancée ici recharge elle-même les fiches quand elle se termine.
+        var isSigningIn = mode == DataSourceMode.Remote
+            && !AuthState.IsAuthenticated
+            && SignInWithSavedAccount();
+        if (!isSigningIn)
+            ReloadCharacters();
+    }
+
+    /// <summary>Change l'adresse du site. Le compte est déconnecté : son mot de passe ne part pas vers une autre adresse sans clic.</summary>
+    /// <param name="address">Nouvelle adresse.</param>
+    public void ChangeSiteAddress(string address)
+    {
+        if (Configuration.ApiBaseUrl == address) return;
+
+        Configuration.ApiBaseUrl = address;
+        Configuration.Save();
+        Logout.Execute();
+        ReloadRules();
+    }
+
+    /// <summary>Enregistre le compte du site.</summary>
+    /// <param name="username">Nom d'utilisateur.</param>
+    /// <param name="password">Mot de passe.</param>
+    public void SaveAccount(string username, string password)
+    {
+        Configuration.PlayerUsername = username;
+        Configuration.PlayerPassword = password;
+        Configuration.Save();
+    }
+
+    /// <summary>Se connecte au site avec le compte enregistré. L'échec est donné par <see cref="AuthState"/>.</summary>
+    /// <returns>Vrai si une connexion est lancée.</returns>
+    public bool SignInWithSavedAccount()
+    {
+        var username = Configuration.PlayerUsername;
+        var password = Configuration.PlayerPassword;
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
+            return false;
+
+        var login = Login;
+        return SignInOperation.TryRun(async () =>
+        {
+            await login.ExecuteAsync(username, password);
+            return () => { };
+        });
+    }
+
+    /// <summary>Reprend les fiches de la source en cours, après une connexion ou un changement de source.</summary>
+    private void ReloadCharacters()
+    {
+        _factory.ReloadCharacterRepository();
+        AssignCharacterUseCases();
+        CharacterImages.SetStorage(_factory.MakeCharacterImageStorage());
+
+        // Connexion ratée : les fiches de ce PC remplacent celles du site, sans rien dire du personnage actif.
+        var isFallback = Configuration.DataSourceMode == DataSourceMode.Remote && AuthState.LastError is not null;
+        var activeId = Configuration.ActiveCharacterId;
+        var getAll = GetAllCharacters;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                // Le use case remplit aussi le store, qui prévient les fenêtres.
+                var all = await getAll.ExecuteAsync();
+                var loadedIds = all.Select(c => c.Id).ToList();
+                _ = Framework.RunOnTick(() =>
+                {
+                    if (Configuration.ActiveCharacterId == activeId
+                        && ActiveCharacterRules.ShouldForget(activeId, loadedIds, isFallback))
+                        SetActiveCharacter.Execute(null);
+                });
             }
             catch (Exception ex)
             {
-                Log.Error("[STS] Erreur au rechargement des données : {0}", ex.Message);
+                Log.Warning("[STS] Rechargement des fiches échoué : {0}", ex.Message);
             }
         });
+    }
+
+    /// <summary>Relit tous les use cases des fiches, reconstruits quand la source ou les règles changent.</summary>
+    private void AssignCharacterUseCases()
+    {
+        GetAllCharacters = _factory.MakeGetAllCharacters();
+        GetActiveCharacter = _factory.MakeGetActiveCharacter();
+        CreateCharacter = _factory.MakeCreateCharacter();
+        UpdateCharacter = _factory.MakeUpdateCharacter();
+        DeleteCharacter = _factory.MakeDeleteCharacter();
+        SetActiveCharacter = _factory.MakeSetActiveCharacter();
+        UploadCharacterImage = _factory.MakeUploadCharacterImage();
+        SetOriginTrait = _factory.MakeSetOriginTrait();
+        EquipTrait = _factory.MakeEquipTrait();
+        UnequipTrait = _factory.MakeUnequipTrait();
+        GetActionsForCharacter = _factory.MakeGetActionsForCharacter();
+        CreateCustomAction = _factory.MakeCreateCustomAction();
+        DeleteCustomAction = _factory.MakeDeleteCustomAction();
+        EquipAbility = _factory.MakeEquipAbility();
+        UnequipAbility = _factory.MakeUnequipAbility();
+        AddCertification = _factory.MakeAddCertification();
+        RemoveCertification = _factory.MakeRemoveCertification();
+        AddInventoryItem = _factory.MakeAddInventoryItem();
+        RemoveInventoryItem = _factory.MakeRemoveInventoryItem();
+        SetItemSlot = _factory.MakeSetItemSlot();
+        ReorderInventory = _factory.MakeReorderInventory();
+        SetItemIcon = _factory.MakeSetItemIcon();
     }
 
     private void OnCommand(string command, string args)
@@ -324,6 +462,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             case "roll":
             case "r":
+                mainWindow.IsOpen = true;
                 StartRoll(action: null);
                 break;
             case string s when s.StartsWith("roll ") || s.StartsWith("r "):
@@ -335,7 +474,11 @@ public sealed class Plugin : IDalamudPlugin
                         : null;
 
                     if (action is null) PrintInfo($"Action inconnue : {actionId}");
-                    else StartRoll(action);
+                    else
+                    {
+                        mainWindow.IsOpen = true;
+                        StartRoll(action);
+                    }
                     break;
                 }
             case "reroll":
@@ -355,38 +498,34 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
-    public void OpenCharacterWindow(Character character)
+    /// <summary>Ouvre la fiche d'un personnage, ou la ramène avec son brouillon.</summary>
+    /// <param name="characterId">Identifiant du personnage.</param>
+    public void OpenSheet(Guid characterId)
     {
-        if (_characterWindows.TryGetValue(character.Id, out var existing))
+        if (!_sheetWindows.TryGetValue(characterId, out var window))
         {
-            existing.IsOpen = true;
-            return;
+            window = new SheetWindow(this, characterId);
+            _sheetWindows[characterId] = window;
+            windowSystem.AddWindow(window);
         }
 
-        var window = new CharacterWindow(this, character);
-        _characterWindows[character.Id] = window;
-        windowSystem.AddWindow(window);
         window.IsOpen = true;
+        window.BringToFront();
     }
 
-    public void RefreshCharacterWindows(IReadOnlyList<Character> freshCharacters)
+    private void CloseSheet(Guid id)
     {
-        foreach (var (id, window) in _characterWindows)
-        {
-            var fresh = freshCharacters.FirstOrDefault(c => c.Id == id);
-            if (fresh is not null)
-                window.UpdateCharacter(fresh);
-        }
+        if (!_sheetWindows.Remove(id, out var window))
+            return;
+
+        window.IsOpen = false;
+        windowSystem.RemoveWindow(window);
     }
 
-    public void RefreshEquippedTraits(Character? character = null)
+    /// <summary>Met le rang et les traits du personnage actif dans le moteur.</summary>
+    private void RefreshEquippedTraits()
     {
-        var active = character ?? GetActiveCharacter.Execute();
-
-        Log.Debug("[STS] RefreshEquippedTraits — character param: {0}, resolved: {1}",
-            character?.Name ?? "null",
-            active?.Name ?? "null");
-
+        var active = GetActiveCharacter.Execute();
         if (active is null)
         {
             Log.Debug("[STS] RefreshEquippedTraits — aucun personnage actif, reset traits");
@@ -399,19 +538,15 @@ public sealed class Plugin : IDalamudPlugin
             active.EquippedTraitIds.Count,
             active.OriginTraitId ?? "null");
 
-        Engine.ChangeRank(active.RankKey);
-
-        var traits = active.EquippedTraitIds
-            .Select(id => TraitRepository.GetById(id))
-            .Where(t => t != null)
-            .Cast<Trait>()
-            .ToList();
-
-        if (active.OriginTraitId is { } originId
-            && TraitRepository.GetById(originId) is { } originTrait)
+        if (_sessionResetGuard.ShouldReset(active.Id, active.RankKey, Engine.CurrentRank))
         {
-            traits.Add(originTrait);
+            Engine.ChangeRank(active.RankKey);
+            // Sinon le palier forcé du dernier jet resterait affiché pour le nouveau personnage.
+            Engine.PalierOverride = null;
+            _rollTimeout.Reset();
         }
+
+        var traits = CharacterTraits.Resolve(active, TraitRepository);
 
         Log.Debug("[STS] RefreshEquippedTraits — {0} trait(s) résolus: [{1}]",
             traits.Count,
@@ -428,20 +563,22 @@ public sealed class Plugin : IDalamudPlugin
 
     public void StartRoll(RollAction? action)
     {
-        mainWindow.IsOpen = true;
+        if (Engine.State == EngineState.WaitingDice) return;
 
+        RequestedActionName = action?.Name;
         Engine.PalierOverride = null;
         if (action != null)
         {
             var active = GetActiveCharacter.Execute();
             if (active != null)
-                Engine.PalierOverride = EvaluateRequirements(action, active);
+                Engine.PalierOverride = WeaponRules.ForcedPalier(action, active);
         }
 
         if (Configuration.RollSource == RollSource.GameRandom)
         {
             if (action != null) Engine.BeginRoll(action);
             else Engine.BeginRoll();
+            _rollTimeout.Start(RollTimeoutKind.Roll);
             SendRaw("/random");
         }
         else
@@ -452,30 +589,19 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
-    private int? EvaluateRequirements(RollAction action, Character character)
-    {
-        foreach (var req in action.Requirements)
-        {
-            switch (req)
-            {
-                case ActionRequirementType.Weapon:
-                    var equipped = character.EquippedWeapons.ToList();
-                    if (equipped.Count == 0 || equipped.All(w => character.IsWeaponUnmastered(w)))
-                        return 8;
-                    break;
-            }
-        }
-        return null;
-    }
-
     public void StartReroll()
     {
+        if (Engine.State == EngineState.WaitingDice) return;
+        if (_rollTimeout.IsRerollBlocked) { PrintInfo("Relancez d'abord l'action."); return; }
         if (!Engine.HasRolled) { PrintInfo("Aucun jet en cours."); return; }
         if (Engine.RerollsLeft <= 0) { PrintInfo("Plus de rerolls disponibles."); return; }
+
+        RequestedActionName = Engine.LastResult?.Action?.Name;
 
         if (Configuration.RollSource == RollSource.GameRandom)
         {
             Engine.BeginReroll();
+            _rollTimeout.Start(RollTimeoutKind.Reroll);
             SendRaw("/random");
         }
         else
@@ -485,12 +611,17 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
+    /// <summary>Commence un nouvel event et réinitialise le délai de /random.</summary>
+    public void ResetEvent()
+    {
+        Engine.ResetEvent();
+        _rollTimeout.Reset();
+    }
+
     // ------------------------------------------------------------------ Interception /random
 
     private void OnChatMessage(IHandleableChatMessage message)
     {
-        Log.Debug($"[STS] ChatMessage — logKind: {(int)message.LogKind}, sender: '{message.Sender.TextValue}', message: '{message.Message.TextValue}'");
-
         if (Configuration.RollSource != RollSource.GameRandom)
         {
             Log.Debug($"[STS] Skip — RollSource={Configuration.RollSource}");
@@ -501,28 +632,13 @@ public sealed class Plugin : IDalamudPlugin
             Log.Debug($"[STS] Skip — EngineState={Engine.State}");
             return;
         }
-        if ((int)message.LogKind != 74)
-        {
-            Log.Debug($"[STS] Skip — LogKind={message.LogKind} != 74");
-            return;
-        }
 
-        var text = message.Message.TextValue;
-        var match = RandomRegex.Match(text);
-        Log.Debug($"[STS] Regex sur '{text}' — match: {match.Success}");
-
-        if (!match.Success) return;
-        if (!int.TryParse(match.Groups[1].Value, out var value))
-        {
-            Log.Debug($"[STS] Parse échoué sur '{match.Groups[1].Value}'");
+        if (!RandomRollReader.TryRead(
+                message.LogKind == XivChatType.RandomNumber,
+                message.SourceKind == XivChatRelationKind.LocalPlayer,
+                message.Message.TextValue,
+                out var value))
             return;
-        }
-        Log.Debug($"[STS] Valeur parsée: {value}");
-        if (value < 0 || value > 999)
-        {
-            Log.Debug($"[STS] Skip — valeur hors range: {value}");
-            return;
-        }
 
         Log.Debug($"[STS] /random reçu : {value:D3}");
 
@@ -530,18 +646,16 @@ public sealed class Plugin : IDalamudPlugin
             Plugin.Framework.RunOnTick(OnRollComplete);
     }
 
-    private void OnChatMessageUnhandled(IChatMessage message)
-    {
-        Log.Debug($"[STS] Unhandled reçu — logKind: {(int)message.LogKind}");
-    }
-
     // ------------------------------------------------------------------ Résultat
 
     private void OnRollComplete()
     {
+        _rollTimeout.Complete();
         PrintStyledLocal();
-        if (Configuration.EchoToChat)
-            SendToChannel(Configuration.ChatChannel, BuildPlainMessage());
+        if (Configuration.EchoToChat && Engine.LastResult is { } result)
+            SendToChannel(
+                Configuration.ChatChannel,
+                RollMessage.Build(Engine.CurrentRank.Label, Engine.Modifier, result));
     }
 
     // ------------------------------------------------------------------ Affichage
@@ -618,40 +732,6 @@ public sealed class Plugin : IDalamudPlugin
         });
     }
 
-    private string BuildPlainMessage()
-    {
-        if (Engine.LastResult is not { } result) return string.Empty;
-
-        var rank = Engine.CurrentRank;
-        var dice = $"({result.Chosen.ToDisplayString()})";
-        var actionPart = result.Action != null ? $" [{result.Action.Name}]" : "";
-        var res = result.Successes == 0 ? "Échec total"
-                       : result.Successes == 1 ? "1 succès"
-                       : $"{result.Successes} succès";
-        var mod = Engine.Modifier != 0
-                       ? $" modif {(Engine.Modifier > 0 ? "+" : "")}{Engine.Modifier}"
-                       : "";
-
-        string traitPart = "";
-        if (result.TraitEffects.BonusSuccesses > 0 || result.TraitEffects.MalusSuccesses > 0)
-        {
-            var parts = new List<string>();
-            if (result.TraitEffects.BonusSuccesses > 0)
-            {
-                var names = string.Join(", ", result.TraitEffects.BonusTraitNames);
-                parts.Add($"+{result.TraitEffects.BonusSuccesses} ({names})");
-            }
-            if (result.TraitEffects.MalusSuccesses > 0)
-            {
-                var names = string.Join(", ", result.TraitEffects.MalusTraitNames);
-                parts.Add($"-{result.TraitEffects.MalusSuccesses} ({names})");
-            }
-            traitPart = $" · {string.Join(" ", parts)}";
-        }
-
-        return $"[STS] {rank.Label}{actionPart}{mod} · {dice} · palier {result.Palier}+{traitPart} → {res}";
-    }
-
     private void PrintInfo(string msg)
     {
         ChatGui.Print(new XivChatEntry
@@ -664,14 +744,20 @@ public sealed class Plugin : IDalamudPlugin
 
     // ------------------------------------------------------------------ Quickbar
 
-    public void ToggleQuickbar()
+    public void ToggleQuickbar() => GetQuickbar().Toggle();
+
+    /// <summary>Ouvre le choix des actions affichées.</summary>
+    public void OpenActionPicker() => actionsWindow.IsOpen = true;
+
+    private QuickbarWindow GetQuickbar()
     {
         if (quickbarWindow is null)
         {
             quickbarWindow = new QuickbarWindow(this);
             windowSystem.AddWindow(quickbarWindow);
         }
-        quickbarWindow.Toggle();
+
+        return quickbarWindow;
     }
 
     // ------------------------------------------------------------------ Chat natif
@@ -705,6 +791,11 @@ public sealed class Plugin : IDalamudPlugin
 
     private void DrawUi()
     {
+        if (Engine.State == EngineState.WaitingDice && _rollTimeout.TryExpire())
+            Engine.CancelPendingRoll();
+
+        QuickbarDraft.Update();
+
         // Traiter la file de textures à libérer (fil UI uniquement)
         CharacterImages.ProcessDisposeQueue();
         windowSystem.Draw();
