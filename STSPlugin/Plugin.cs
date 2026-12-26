@@ -47,6 +47,9 @@ public sealed class Plugin : IDalamudPlugin
 
     public CharacterStore CharacterStore { get; init; }
 
+    /// <summary>Éditeur sur copie, pas encore utilisé par les fenêtres.</summary>
+    public CharacterEditor CharacterEditor { get; }
+
     private readonly MainDiContainer _factory;
     public ICharacterRepository CharacterRepository { get; init; }
     public TraitRepository TraitRepository { get; private set; }
@@ -109,6 +112,8 @@ public sealed class Plugin : IDalamudPlugin
     public CharacterImageService CharacterImages { get; private set; }
 
     private readonly RollTimeout _rollTimeout = new(TimeProvider.System);
+    private readonly SessionResetGuard _sessionResetGuard = new();
+    private readonly CharacterImageUrlTracker _imageUrlTracker = new();
 
     /// <summary>Indique que le /random attendu est resté sans réponse.</summary>
     public bool HasNoResponse => _rollTimeout.HasNoResponse;
@@ -120,6 +125,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         CharacterStore = new CharacterStore();
+        CharacterEditor = new CharacterEditor(CharacterStore, action => Framework.RunOnTick(action));
 
         // --- Container ---
         IPluginFactory factory = new MainDiContainer(CharacterStore, Configuration, PluginInterface, Log);
@@ -185,15 +191,21 @@ public sealed class Plugin : IDalamudPlugin
             Engine.ChangeRank(rankKey);
 
         // --- Abonnements store ---
-        // OnActiveChanged : synchronise engine + UI quand le personnage actif change
+        // Les fetchs arrivent sur un fil d'arrière-plan : retour au fil du jeu.
         _factory.CharacterStore.OnActiveChanged += () =>
         {
-            RefreshEquippedTraits(_factory.CharacterStore.Active);
-           // mainWindow?.TriggerRefresh();
-          //  quickbarWindow?.TriggerRefresh();
+            Framework.RunOnTick(() => RefreshEquippedTraits(_factory.CharacterStore.Active));
         };
 
-
+        _factory.CharacterStore.OnListChanged += () =>
+        {
+            Framework.RunOnTick(() =>
+            {
+                var currentUrls = _factory.CharacterStore.All.ToDictionary(c => c.Id, c => c.ImageUrl);
+                foreach (var id in _imageUrlTracker.Update(currentUrls))
+                    CharacterImages.Invalidate(id);
+            });
+        };
 
         // --- Auth : abonnement changement d'état + login automatique ---
         AuthState.OnAuthChanged += () =>
@@ -388,7 +400,14 @@ public sealed class Plugin : IDalamudPlugin
 
     public void RefreshEquippedTraits(Character? character = null)
     {
-        var active = character ?? GetActiveCharacter.Execute();
+        var active = GetActiveCharacter.Execute();
+        if (character is not null && character.Id != active?.Id)
+        {
+            Log.Debug("[STS] RefreshEquippedTraits — fiche inactive ignorée: {0}", character.Name);
+            return;
+        }
+
+        active = character ?? active;
 
         Log.Debug("[STS] RefreshEquippedTraits — character param: {0}, resolved: {1}",
             character?.Name ?? "null",
@@ -406,7 +425,11 @@ public sealed class Plugin : IDalamudPlugin
             active.EquippedTraitIds.Count,
             active.OriginTraitId ?? "null");
 
-        Engine.ChangeRank(active.RankKey);
+        if (_sessionResetGuard.ShouldReset(active.Id, active.RankKey, Engine.CurrentRank))
+        {
+            Engine.ChangeRank(active.RankKey);
+            _rollTimeout.Reset();
+        }
 
         var traits = active.EquippedTraitIds
             .Select(id => TraitRepository.GetById(id))

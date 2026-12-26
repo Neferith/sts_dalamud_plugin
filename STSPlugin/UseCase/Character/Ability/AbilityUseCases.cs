@@ -45,47 +45,9 @@ public class DefaultEquipAbilityUseCase : EquipAbilityUseCase
     public async Task<EquipAbilityResult> ExecuteAsync(Character character, string abilityId, int targetLevel)
     {
         var ability = _abilityRepository.GetById(abilityId);
-        if (ability is null) return EquipAbilityResult.AbilityNotFound;
-
-        if (ability.Category != AbilityCategory.Weapon &&
-            ability.RequiredJobIds != null && ability.RequiredJobIds.Count > 0)
-        {
-            if (character.JobId == null || !ability.RequiredJobIds.Contains(character.JobId))
-                return EquipAbilityResult.AbilityNotFound;
-        }
-
-        var rank         = Rank.Get(character.RankKey);
-        var currentLevel = character.GetAbilityLevel(abilityId);
-        var freePoints   = character.GetFreePointsForAbility(abilityId);
-
-        if (currentLevel >= ability.MaxLevel)
-            return EquipAbilityResult.AlreadyMaxLevel;
-
-        if (targetLevel > ability.StartLevel && currentLevel < targetLevel - 1)
-            return EquipAbilityResult.PreviousLevelRequired;
-
-        var paidLevel = Math.Max(0, targetLevel - freePoints);
-
-        if (paidLevel > 0 && !rank.AllowsAbilityLevel(targetLevel))
-            return EquipAbilityResult.RankTooLow;
-
-        if (targetLevel == 2 && rank.MaxAbilityLv2 != -1)
-        {
-            if (character.CountAbilitiesAtLevel(2) >= rank.MaxAbilityLv2)
-                return EquipAbilityResult.LevelCapReached;
-        }
-        if (targetLevel == 3 && rank.MaxAbilityLv3 != -1)
-        {
-            if (character.CountAbilitiesAtLevel(3) >= rank.MaxAbilityLv3)
-                return EquipAbilityResult.LevelCapReached;
-        }
-
-        var currentPaid    = Math.Max(0, currentLevel - freePoints);
-        var targetPaid     = Math.Max(0, targetLevel  - freePoints);
-        var additionalCost = targetPaid - currentPaid;
-
-        if (additionalCost > character.RemainingSkillPoints)
-            return EquipAbilityResult.NotEnoughPoints;
+        var result = EquipAbilityRules.Check(character, ability, targetLevel);
+        if (result != EquipAbilityResult.Success)
+            return result;
 
         var equipped = character.EquippedAbilities.FirstOrDefault(a => a.AbilityId == abilityId);
         if (equipped is null)

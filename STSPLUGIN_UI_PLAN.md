@@ -138,6 +138,8 @@ Attention : `BeginReroll` consomme le reroll **avant** la réponse. Sans `Cancel
 - Vérifier le statut du `PUT` et du `DELETE`, et lever `InvalidOperationException` avec un message lisible.
 - Partager l'extraction du motif dans une classe interne `ApiErrors` (déplacer `ExtractErrorMessage` de `RemoteCharacterImageStorage`). Formats reçus : `{"error":"…"}`, chaîne JSON seule (le 409 de création), corps vide.
 - Corps vide : 401 « Connexion expirée. Reconnectez-vous dans les réglages. », 403 « Vous n'avez pas le droit de modifier cette fiche. », 404 « Fiche introuvable sur le site. », sinon « Erreur du site (code N). »
+- Motif reçu : l'afficher **seul**, sans préfixe « Erreur API ». Corps qui n'est ni un objet avec une chaîne `error`, ni une chaîne JSON : ne jamais l'afficher, traiter comme un corps vide. Nginx renvoie une page HTML quand l'API est arrêtée.
+- Site injoignable (`HttpRequestException`) ou délai dépassé (`TaskCanceledException`) : « Site injoignable. Réessayez dans un moment. »
 - `HttpClient` statique partagé et jeton posé sur chaque `HttpRequestMessage`, comme `RemoteCharacterImageStorage`. Constructeur interne acceptant un `HttpClient` pour les tests, avec `InternalsVisibleTo` si besoin. `SaveAsync` et `DeleteAsync` sans jeton : erreur claire, pas d'appel.
 - `Plugin.Log` est nul dans les tests : ne pas l'utiliser dans `SaveAsync` ni `DeleteAsync`.
 
@@ -162,7 +164,7 @@ public sealed class CharacterEditor(CharacterStore store, Action<Action> runOnMa
 1. Lire la fiche dans le store, la copier avec `CharacterCopier` (aller-retour JSON).
 2. Exécuter `operation(copie)` en arrière-plan.
 3. Succès : `store.Replace(copie)` sur le fil du jeu. Refus ou exception : la fiche affichée ne change pas, `Error` est rempli.
-4. `IsBusy` repasse à faux sur le fil du jeu, dans tous les cas. `TryRun` rend faux si une opération est en cours ou si la fiche est absente.
+4. `IsBusy` repasse à faux sur le fil du jeu, dans tous les cas. Une opération acceptée efface l'erreur précédente. `TryRun` rend faux si une opération est en cours ou si la fiche est absente.
 
 Passer `action => Framework.RunOnTick(action)` pour `runOnMainThread`. **Vérifier la surcharge exacte de `RunOnTick`.**
 
@@ -172,7 +174,7 @@ Passer `action => Framework.RunOnTick(action)` pour `runOnMainThread`. **Vérifi
 - Fiche absente du store : la fenêtre se ferme et son brouillon est abandonné.
 - `StoreUpdatingGetAllCharactersUseCase` s'exécute en arrière-plan : les abonnés de `CharacterStore` dans `Plugin` renvoient leur travail sur le fil du jeu.
 - Quand l'`ImageUrl` d'une fiche change entre deux listes, appeler `CharacterImages.Invalidate(id)`.
-- **Piège, rerolls rendus :** `OnActiveChanged` → `RefreshEquippedTraits` → `Engine.ChangeRank`, qui **remet la session à zéro**. Une synchronisation rend donc les rerolls et efface le jet ; avec `Replace`, équiper un objet ferait pareil. N'appeler `ChangeRank` que si l'identifiant du personnage actif **ou** son rang a changé depuis le dernier appel. `SetEquippedTraits` reste appelé à chaque fois. Quand la session est remise à zéro, appeler aussi `_rollTimeout.Reset()` : sinon « Pas de réponse au /random. » reste affiché pour le nouveau personnage.
+- **Piège, rerolls rendus :** `OnActiveChanged` → `RefreshEquippedTraits` → `Engine.ChangeRank`, qui **remet la session à zéro**. Une synchronisation rend donc les rerolls et efface le jet ; avec `Replace`, équiper un objet ferait pareil. N'appeler `ChangeRank` que si l'identifiant du personnage actif **ou** son rang a changé depuis le dernier appel, **ou** si le rang du moteur diffère de celui de la fiche. `SetEquippedTraits` reste appelé à chaque fois. Quand la session est remise à zéro, appeler aussi `_rollTimeout.Reset()` : sinon « Pas de réponse au /random. » reste affiché pour le nouveau personnage.
 - Suppression de la fiche active : appeler `SetActiveCharacter.Execute(null)` après une suppression réussie.
 
 ### 3.6 Règles d'équipement consultables
@@ -285,7 +287,7 @@ Tableau de `Engine.History` : Action (« Jet libre » si null), Dés, Palier, R�
 
 #### A5 · Personnages
 
-- **État :** « Connecté : {nom} » avec un point succès, ou « Fiches de ce PC ». Bouton « Synchroniser », ou « Recharger » en local ; désactivé pendant l'opération ; échec affiché dessous.
+- **État :** « Connecté : {nom} » avec un point succès, ou « Fiches de ce PC ». Bouton « Synchroniser », ou « Recharger » en local ; désactivé pendant l'opération et tant que `CharacterEditor.IsBusy` ; échec affiché dessous.
 - **Une carte par fiche :** portrait 48, nom, « {Rang}, {Job} ». À droite : « Actif » avec un point succès, ou bouton principal « Jouer ». Dessous : « Ouvrir la fiche », « Ne plus jouer » (actif seulement), « Supprimer… » en erreur, qui ouvre C4.
 - **Nouveau personnage :** champ et « Créer », désactivé si vide. Le nom n'est effacé **qu'après un succès**. L'erreur du site s'affiche telle quelle, limite de fiches comprise.
 - `_selectedId` et le double-clic disparaissent.
@@ -368,6 +370,7 @@ Histoire (« Pas encore d'histoire. » si vide), trait d'origine, certifications
 - **Annoncer le résultat :** case, canal, aperçu du message. L'aperçu vient de `RollMessage`, qui sert aussi à l'envoi : dernier jet s'il existe, sinon exemple fixe. Texte envoyé **identique** à aujourd'hui, car SceneLog le reconnaît.
 - **Source des fiches et des règles :** « Site de la guilde », « Ce PC seulement », adresse (site seulement), « Recharger les règles ».
 - **Correction :** `MakeDataSource` ignore aujourd'hui `DataSourceMode` et interroge toujours le site. En « Ce PC seulement », utiliser `LocalJsonDataSource` seul. Changer de source recharge aussitôt les règles **et** les fiches : extraire dans une méthode le contenu du gestionnaire `OnAuthChanged` et l'appeler.
+- **Correction :** une connexion ratée au démarrage fait basculer sur les fiches locales, n'y trouve pas le personnage actif et l'oublie **définitivement**. Ne pas effacer `ActiveCharacterId` après une connexion ratée : seulement si la liste demandée a été chargée et ne contient plus la fiche.
 - **État des règles :** `CachedDataSource` retombe en silence sur le cache ou le fichier embarqué. Exposer l'origine (`Remote`, `DiskCache`, `Bundled`) et afficher « Règles du site », « Site injoignable : dernière copie » ou « Site injoignable : règles livrées avec le plugin ».
 
 #### C4, C5, C8 · Popups modales
@@ -455,7 +458,7 @@ En jeu : un autre joueur lance `/random` pendant l'attente ; `/random` en groupe
 
 § 3.3 à 3.6. Créer `CharacterEditor`, sans encore brancher les anciennes fenêtres.
 
-Pour tester la remise à zéro sans Dalamud, extraire la décision du § 3.5 dans `Presentation/SessionResetGuard.cs` : `bool ShouldReset(Guid characterId, RankKey rank)`, qui retient le dernier personnage et le dernier rang.
+Pour tester la remise à zéro sans Dalamud, extraire la décision du § 3.5 dans `Presentation/SessionResetGuard.cs` : `bool ShouldReset(Guid characterId, RankKey rank, Rank engineRank)`, qui retient le dernier personnage et le dernier rang.
 
 Tests : `SessionResetGuard` : premier appel, même personnage et même rang, rang changé, autre personnage de même rang ; chaque statut et format d'erreur avec un faux `HttpMessageHandler` ; succès, refus, exception et appel concurrent de `CharacterEditor`, fiche d'origine intacte ; copie complète de tous les champs ; règles d'équipement, une par résultat.
 En jeu : une synchronisation ne rend plus les rerolls ; changer de personnage les remet à zéro.

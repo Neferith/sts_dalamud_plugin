@@ -419,6 +419,8 @@ public class MainWindow : Window, IDisposable
                 _ = Task.Run(async () =>
                 {
                     await plugin.DeleteCharacter.ExecuteAsync(selectedId);
+                    if (plugin.Configuration.ActiveCharacterId == selectedId)
+                        plugin.SetActiveCharacter.Execute(null);
                     await plugin.GetAllCharacters.ExecuteAsync(); // resync store
                 });
                 _selectedId = null;
