@@ -62,7 +62,7 @@ internal sealed class OverviewTab
         DrawFields(character, draft);
         if (draft.IsModified)
             DrawSaveBar(character, draft);
-        ImGui.Separator();
+        SheetSection.DrawSeparator();
         DrawCertificationsEditor(character);
     }
 
@@ -80,30 +80,30 @@ internal sealed class OverviewTab
     {
         var width = ImGui.GetContentRegionAvail().X;
 
-        Widgets.ColoredText("Histoire", UiColors.LabelText);
+        SheetSection.DrawTitle(Widgets, "Histoire");
         if (string.IsNullOrWhiteSpace(character.Histoire))
             Widgets.ColoredText("Pas encore d'histoire.", UiColors.MutedText);
         else
             Widgets.WrappedText(character.Histoire, UiColors.Text, width);
-        ImGui.Separator();
+        SheetSection.DrawSeparator();
 
-        Widgets.ColoredText("Trait d'origine", UiColors.LabelText);
-        DrawOriginTrait(character, width);
-        ImGui.Separator();
+        SheetSection.DrawTitle(Widgets, "Trait d'origine");
+        DrawOriginTrait(character);
+        SheetSection.DrawSeparator();
 
-        Widgets.ColoredText("Certifications", UiColors.LabelText);
+        SheetSection.DrawTitle(Widgets, "Certifications");
         if (character.Certifications.Count == 0)
             Widgets.ColoredText("Aucune certification.", UiColors.MutedText);
         foreach (var certification in character.Certifications)
             DrawCertification(certification);
-        ImGui.Separator();
+        SheetSection.DrawSeparator();
 
-        Widgets.ColoredText("En main", UiColors.LabelText);
+        SheetSection.DrawTitle(Widgets, "En main");
         DrawHand(character, "Main principale", character.MainHandItemId);
         DrawHand(character, "Main secondaire", character.OffHandItemId);
     }
 
-    private void DrawOriginTrait(Character character, float width)
+    private void DrawOriginTrait(Character character)
     {
         if (character.OriginTraitId is not { } traitId)
         {
@@ -112,15 +112,10 @@ internal sealed class OverviewTab
         }
 
         var trait = _plugin.TraitRepository.GetById(traitId);
-        Widgets.ColoredText(trait?.Name ?? traitId, UiColors.Text);
-        if (character.HasCertificationForOriginTrait(traitId))
+        Widgets.ItemRow("origin", new ItemRowContent(trait?.Name ?? traitId, trait?.Description.Trim() ?? string.Empty)
         {
-            ImGui.SameLine();
-            Widgets.Certified();
-        }
-
-        if (!string.IsNullOrWhiteSpace(trait?.Description))
-            Widgets.WrappedText(trait.Description, UiColors.LabelText, width);
+            Tags = character.HasCertificationForOriginTrait(traitId) ? [ItemRowTag.Certified] : [],
+        });
     }
 
     private void DrawCertification(Certification certification)
@@ -328,6 +323,7 @@ internal sealed class OverviewTab
         ImGui.SetCursorPosX(addX);
         if (Widgets.Button(AddLabel, enabled: !IsBusy, disabledReason: BusyReason))
             _certificationPopup.Open();
+        SheetSection.EndTitle();
 
         var removeX = right - Widgets.ButtonWidth(RemoveLabel);
         foreach (var certification in character.Certifications)

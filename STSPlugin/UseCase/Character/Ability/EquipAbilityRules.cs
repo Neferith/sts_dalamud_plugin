@@ -51,13 +51,22 @@ public static class EquipAbilityRules
                 return EquipAbilityResult.LevelCapReached;
         }
 
-        var currentPaid    = Math.Max(0, currentLevel - freePoints);
-        var targetPaid     = Math.Max(0, targetLevel  - freePoints);
-        var additionalCost = targetPaid - currentPaid;
-
-        if (additionalCost > character.RemainingSkillPoints)
+        if (Cost(character, ability, targetLevel) > character.RemainingSkillPoints)
             return EquipAbilityResult.NotEnoughPoints;
 
         return EquipAbilityResult.Success;
+    }
+
+    /// <summary>Calcule les points à dépenser pour atteindre un niveau, points offerts déduits.</summary>
+    /// <param name="character">Personnage candidat.</param>
+    /// <param name="ability">Compétence.</param>
+    /// <param name="targetLevel">Niveau demandé.</param>
+    /// <returns>Le coût depuis le niveau actuel.</returns>
+    public static int Cost(Character character, Ability ability, int targetLevel)
+    {
+        var freePoints = character.GetFreePointsForAbility(ability.Id);
+        var currentPaid = Math.Max(0, character.GetAbilityLevel(ability.Id) - freePoints);
+        var targetPaid = Math.Max(0, targetLevel - freePoints);
+        return targetPaid - currentPaid;
     }
 }

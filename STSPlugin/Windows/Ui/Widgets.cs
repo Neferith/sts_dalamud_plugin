@@ -34,6 +34,9 @@ public enum ButtonKind
 public sealed class Widgets : IDisposable
 {
     private const float DotSize = 10f;
+    private const float GaugeSegmentWidth = 14f;
+    private const float GaugeSpacing = 4f;
+    private const float TooltipWidth = 400f;
 
     private readonly IUiBuilder _uiBuilder;
     private readonly IFontHandle _diceFont;
@@ -426,13 +429,15 @@ public sealed class Widgets : IDisposable
     /// <param name="width">Largeur du champ.</param>
     /// <param name="options">Valeurs et libellés, lus seulement quand la liste est ouverte.</param>
     /// <param name="selected">Valeur choisie, mise à jour par référence.</param>
+    /// <param name="getTooltip">Infobulle d'un choix, ou null si les libellés suffisent.</param>
     /// <returns>Vrai si un choix a été cliqué.</returns>
     public bool Select<T>(
         string id,
         string preview,
         float width,
         IEnumerable<(T Value, string Label)> options,
-        ref T selected)
+        ref T selected,
+        Func<T, string?>? getTooltip = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -446,11 +451,14 @@ public sealed class Widgets : IDisposable
                 ImGui.PushID(index++);
                 try
                 {
-                    if (!ImGui.Selectable(label, EqualityComparer<T>.Default.Equals(value, current)))
-                        continue;
+                    if (ImGui.Selectable(label, EqualityComparer<T>.Default.Equals(value, current)))
+                    {
+                        current = value;
+                        clicked = true;
+                    }
 
-                    current = value;
-                    clicked = true;
+                    if (ImGui.IsItemHovered() && getTooltip?.Invoke(value) is { Length: > 0 } tooltip)
+                        Tooltip(tooltip);
                 }
                 finally
                 {
@@ -718,15 +726,17 @@ public sealed class Widgets : IDisposable
         try
         {
             var segments = LevelGaugeModel.GetSegments(level, maxLevel);
-            var segmentSize = Scale(new Vector2(14f, 8f));
-            var spacing = Scale(4f);
+            var segmentSize = Scale(new Vector2(GaugeSegmentWidth, 8f));
+            var spacing = Scale(GaugeSpacing);
+            // Centrée sur la ligne de texte qu'elle accompagne.
+            var cellSize = new Vector2(segmentSize.X, Math.Max(segmentSize.Y, ImGui.GetTextLineHeight()));
             for (var i = 0; i < segments.Count; i++)
             {
                 if (i > 0)
                     ImGui.SameLine(0f, spacing);
 
-                var position = ImGui.GetCursorScreenPos();
-                ImGui.Dummy(segmentSize);
+                var position = ImGui.GetCursorScreenPos() + WidgetMetrics.CenteredOffset(cellSize, segmentSize);
+                ImGui.Dummy(cellSize);
                 var drawList = ImGui.GetWindowDrawList();
                 if (segments[i])
                     drawList.AddRectFilled(position, position + segmentSize, ImGui.GetColorU32(UiColors.Accent));
@@ -742,140 +752,129 @@ public sealed class Widgets : IDisposable
         }
     }
 
-    /// <summary>Dessine une ligne avec nom, étiquettes, description et actions à droite.</summary>
+    /// <summary>Dessine une ligne avec nom, jauge, étiquettes, description et actions à droite.</summary>
     /// <param name="id">Identifiant stable de la ligne.</param>
-    /// <param name="name">Nom complet, conservé pour l'infobulle si le texte est tronqué.</param>
-    /// <param name="description">Description affichée avec retour à la ligne.</param>
-    /// <param name="tags">Étiquettes affichées après le nom.</param>
-    /// <param name="actions">Actions alignées à droite, dont la largeur est réservée avant le nom.</param>
-    public void ItemRow(
-        string id,
-        string name,
-        string description,
-        IReadOnlyList<ItemRowTag> tags,
-        IReadOnlyList<ItemRowAction> actions)
+    /// <param name="content">Contenu de la ligne.</param>
+    /// <param name="separated">Indique si un trait discret sépare la ligne de la précédente.</param>
+    public void ItemRow(string id, ItemRowContent content, bool separated = false)
     {
-        ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(description);
-        ArgumentNullException.ThrowIfNull(tags);
-        ArgumentNullException.ThrowIfNull(actions);
+        ArgumentNullException.ThrowIfNull(content);
 
+        if (separated)
+            ItemSeparator();
         ImGui.PushID(id);
         try
         {
             var style = ImGui.GetStyle();
+            var position = ImGui.GetCursorPos();
             var availableWidth = ImGui.GetContentRegionAvail().X;
-            Func<string, float> measure = text => ImGui.CalcTextSize(text).X;
-            var tagLabels = new List<string>(tags.Count);
-            foreach (var tag in tags)
-                tagLabels.Add(tag.Text);
-            var actionLabels = new List<string>(actions.Count);
-            foreach (var action in actions)
-                actionLabels.Add(action.Label);
+            var actionsWidth = 0f;
+            foreach (var action in content.Actions)
+                actionsWidth += ButtonWidth(action.Label) + style.ItemSpacing.X;
+            var textWidth = WidgetLayout.ItemTextWidth(availableWidth, actionsWidth, 0f);
 
-            var tagsWidth = WidgetLayout.MeasureLabelsWidth(tagLabels, measure, 0f, style.ItemSpacing.X);
-            var buttonsWidth = WidgetLayout.MeasureLabelsWidth(
-                actionLabels,
-                measure,
-                2f * style.FramePadding.X,
-                style.ItemSpacing.X);
-            var reservedWidth = tagsWidth + buttonsWidth;
-            if (tags.Count > 0)
-                reservedWidth += style.ItemSpacing.X;
-            if (actions.Count > 0)
-                reservedWidth += style.ItemSpacing.X;
-
-            var nameWidth = WidgetLayout.ItemTextWidth(availableWidth, reservedWidth, 0f);
-            var truncatedName = TextTruncator.Truncate(name, nameWidth, measure);
-            var rowPosition = ImGui.GetCursorScreenPos();
-            var cursorX = ImGui.GetCursorPosX();
-
-            ImGui.BeginGroup();
-            try
+            DrawItemTitle(content, textWidth);
+            // Description collée à son nom : l'écart normal sépare deux éléments.
+            ImGui.SetCursorPosY(ImGui.GetCursorPosY() - style.ItemSpacing.Y + Scale(2f));
+            if (content.Refusal is { } refusal)
             {
-                ImGui.TextUnformatted(truncatedName);
-                if (truncatedName != name && ImGui.IsItemHovered())
-                    Tooltip(name);
-
-                foreach (var tag in tags)
-                {
-                    ImGui.SameLine();
-                    var colors = 0;
-                    try
-                    {
-                        ImGui.PushStyleColor(ImGuiCol.Text, tag.Color); colors++;
-                        ImGui.TextUnformatted(tag.Text);
-                    }
-                    finally
-                    {
-                        if (colors > 0)
-                            ImGui.PopStyleColor(colors);
-                    }
-                }
+                WrappedText(refusal, UiColors.MutedText, textWidth);
+                if (content.Description.Length > 0 && ImGui.IsItemHovered())
+                    Tooltip(content.Description);
             }
-            finally
+            else if (content.Description.Length > 0)
             {
-                ImGui.EndGroup();
+                WrappedText(content.Description, UiColors.LabelText, textWidth);
             }
 
-            var nameBottom = ImGui.GetItemRectMax().Y;
-            var rowBottom = nameBottom;
-            if (actions.Count > 0)
-            {
-                ImGui.SameLine();
-                ImGui.SetCursorPosX(cursorX + availableWidth - buttonsWidth);
-                for (var i = 0; i < actions.Count; i++)
-                {
-                    if (i > 0)
-                        ImGui.SameLine();
+            if (content.Actions.Count == 0)
+                return;
 
-                    var action = actions[i];
-                    ImGui.PushID(action.Id);
-                    try
-                    {
-                        if (Button(
-                                action.Label,
-                                action.Kind,
-                                enabled: action.Enabled,
-                                disabledReason: action.DisabledReason))
-                            action.Callback();
-                    }
-                    finally
-                    {
-                        ImGui.PopID();
-                    }
-                }
+            var bottom = ImGui.GetCursorPosY();
+            ImGui.SetCursorPos(new Vector2(position.X + availableWidth - actionsWidth + style.ItemSpacing.X, position.Y));
+            DrawItemActions(content.Actions);
 
-                rowBottom = Math.Max(rowBottom, ImGui.GetItemRectMax().Y);
-            }
-
-            var descriptionWidth = WidgetLayout.ItemTextWidth(
-                availableWidth,
-                buttonsWidth,
-                actions.Count > 0 ? style.ItemSpacing.X : 0f);
-            if (!string.IsNullOrWhiteSpace(description) && descriptionWidth > 0f)
-            {
-                ImGui.SetCursorScreenPos(new Vector2(
-                    rowPosition.X,
-                    nameBottom + Scale(2f)));
-                ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + descriptionWidth);
-                try
-                {
-                    ImGui.TextUnformatted(description);
-                }
-                finally
-                {
-                    ImGui.PopTextWrapPos();
-                }
-
-                // La ligne suivante commence sous le plus bas des deux : description ou boutons.
-                if (ImGui.GetItemRectMax().Y < rowBottom)
-                    ImGui.SetCursorScreenPos(new Vector2(rowPosition.X, rowBottom + style.ItemSpacing.Y));
-            }
+            // La ligne suivante commence sous le plus bas des deux : texte ou boutons.
+            if (ImGui.GetCursorPosY() < bottom)
+                ImGui.SetCursorPosY(bottom);
         }
         finally
         {
             ImGui.PopID();
+        }
+    }
+
+    private static void ItemSeparator()
+    {
+        var start = ImGui.GetCursorScreenPos();
+        ImGui.GetWindowDrawList().AddLine(
+            start,
+            start + new Vector2(ImGui.GetContentRegionAvail().X, 0f),
+            ImGui.GetColorU32(UiColors.ItemSeparator));
+        ImGui.Dummy(new Vector2(0f, 1f));
+    }
+
+    private void DrawItemTitle(ItemRowContent content, float textWidth)
+    {
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        SingleLineText(content.Name, content.Refusal is null ? UiColors.Text : UiColors.MutedText, textWidth);
+        var usedWidth = ImGui.GetItemRectSize().X;
+
+        void PlaceNext(float width)
+        {
+            if (WidgetLayout.FitsOnLine(usedWidth, width, spacing, textWidth))
+            {
+                ImGui.SameLine();
+                usedWidth += spacing + width;
+            }
+            else
+            {
+                usedWidth = width;
+            }
+        }
+
+        if (content.Gauge is var (level, maxLevel))
+        {
+            PlaceNext(GaugeWidth(maxLevel));
+            LevelGauge("gauge", level, maxLevel);
+        }
+
+        foreach (var tag in content.Tags)
+        {
+            var textSize = ImGui.CalcTextSize(tag.Text).X;
+            PlaceNext(tag.HasStar ? StarWidth() + spacing + textSize : textSize);
+            if (tag.HasStar)
+            {
+                Star();
+                ImGui.SameLine();
+            }
+
+            ColoredText(tag.Text, tag.Color);
+        }
+    }
+
+    private void DrawItemActions(IReadOnlyList<ItemRowAction> actions)
+    {
+        for (var i = 0; i < actions.Count; i++)
+        {
+            if (i > 0)
+                ImGui.SameLine();
+
+            var action = actions[i];
+            ImGui.PushID(action.Id);
+            try
+            {
+                if (Button(
+                        action.Label,
+                        action.Kind,
+                        enabled: action.Enabled,
+                        disabledReason: action.DisabledReason))
+                    action.Callback();
+            }
+            finally
+            {
+                ImGui.PopID();
+            }
         }
     }
 
@@ -930,14 +929,6 @@ public sealed class Widgets : IDisposable
         }
     }
 
-    /// <summary>Dessine une icône Star en couleur attention suivie du texte « Certifié ».</summary>
-    public void Certified()
-    {
-        Star();
-        ImGui.SameLine();
-        ImGui.TextUnformatted("Certifié");
-    }
-
     /// <summary>Dessine une icône Star en couleur attention.</summary>
     public void Star()
     {
@@ -956,6 +947,15 @@ public sealed class Widgets : IDisposable
             }
         }
     }
+
+    private float StarWidth()
+    {
+        using (_uiBuilder.IconFontHandle.Push())
+            return ImGui.CalcTextSize(FontAwesomeIcon.Star.ToIconString()).X;
+    }
+
+    private static float GaugeWidth(int maxLevel)
+        => Scale(maxLevel * GaugeSegmentWidth + Math.Max(0, maxLevel - 1) * GaugeSpacing);
 
     /// <summary>Libère le handle de la police des dés.</summary>
     public void Dispose() => _diceFont.Dispose();
@@ -1058,7 +1058,9 @@ public sealed class Widgets : IDisposable
         ImGui.BeginTooltip();
         try
         {
+            ImGui.PushTextWrapPos(Scale(TooltipWidth));
             ImGui.TextUnformatted(text);
+            ImGui.PopTextWrapPos();
         }
         finally
         {

@@ -13,6 +13,8 @@ namespace STSPlugin.Windows.Sheet;
 public sealed class SheetWindow : StsWindow
 {
     private const int OverviewIndex = 0;
+    private const int TraitsIndex = 1;
+    private const int AbilitiesIndex = 2;
 
     private static readonly string[] TabLabels = ["Aperçu", "Traits", "Compétences", "Inventaire"];
 
@@ -20,6 +22,8 @@ public sealed class SheetWindow : StsWindow
     private readonly Guid _characterId;
     private readonly SheetHeader _header;
     private readonly OverviewTab _overview;
+    private readonly TraitsTab _traits;
+    private readonly AbilitiesTab _abilities;
 
     // Présent pendant la modification. Fermer la fenêtre le garde.
     private CharacterDraft? _draft;
@@ -35,6 +39,8 @@ public sealed class SheetWindow : StsWindow
         _characterId = characterId;
         _header = new SheetHeader(plugin);
         _overview = new OverviewTab(plugin);
+        _traits = new TraitsTab(plugin);
+        _abilities = new AbilitiesTab(plugin);
 
         SizeConstraints = new WindowSizeConstraints
         {
@@ -64,7 +70,8 @@ public sealed class SheetWindow : StsWindow
         _plugin.Widgets.TabBar("sheet_tabs", TabLabels, ref _activeTab);
         ImGui.Spacing();
 
-        ImGui.BeginChild("content");
+        // Un défilement par onglet.
+        ImGui.BeginChild($"content_{_activeTab}");
         try
         {
             DrawTab(character);
@@ -79,15 +86,24 @@ public sealed class SheetWindow : StsWindow
 
     private void DrawTab(Character character)
     {
-        if (_activeTab != OverviewIndex)
+        var isEditing = _draft is not null;
+        switch (_activeTab)
         {
-            _plugin.Widgets.WrappedText(
-                "Cet onglet arrive bientôt. D'ici là, il se trouve dans l'ancienne fiche.",
-                UiColors.MutedText,
-                ImGui.GetContentRegionAvail().X);
-            return;
+            case OverviewIndex:
+                _overview.Draw(character, _draft);
+                break;
+            case TraitsIndex:
+                _traits.Draw(character, isEditing);
+                break;
+            case AbilitiesIndex:
+                _abilities.Draw(character, isEditing);
+                break;
+            default:
+                _plugin.Widgets.WrappedText(
+                    "Cet onglet arrive bientôt. D'ici là, il se trouve dans l'ancienne fiche.",
+                    UiColors.MutedText,
+                    ImGui.GetContentRegionAvail().X);
+                break;
         }
-
-        _overview.Draw(character, _draft);
     }
 }

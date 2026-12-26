@@ -51,6 +51,9 @@ public static class UiColors
     /// <summary>Couleur des bordures et séparateurs (#33465A).</summary>
     public static readonly Vector4 Border = FromRgb(0x33465A);
 
+    /// <summary>Couleur des traits discrets entre les éléments d'une liste (#243244).</summary>
+    public static readonly Vector4 ItemSeparator = FromRgb(0x243244);
+
     /// <summary>Couleur des bords de champ et des dés ratés (#415870).</summary>
     public static readonly Vector4 FieldBorder = FromRgb(0x415870);
 

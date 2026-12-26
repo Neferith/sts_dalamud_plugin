@@ -19,6 +19,8 @@ internal static class SheetFakes
         new Trait("pistolero", "Pistolero", " +1 réussite. ", TraitCategory.Job) { RequiredJobIds = ["machiniste"] },
         new Trait("rempart", "Rempart", "", TraitCategory.Job) { RequiredJobIds = ["tank", "guerrier"] });
 
+    public static TraitRepository TraitsWith(params Trait[] traits) => new FakeTraits(traits);
+
     public static AbilityRepository Abilities { get; } = new FakeAbilities(
         new Ability("arme_a_feu", "Arme à feu", AbilityCategory.Weapon,
             [new AbilityLevel(1, "Tire."), new AbilityLevel(2, "Tire bien."), new AbilityLevel(3, "Tire très bien.")]),
