@@ -1,0 +1,66 @@
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility;
+using SceneLog.Resources;
+using SceneLog.ViewModels;
+using System.Numerics;
+
+namespace SceneLog.Windows;
+
+/// <summary>Bandeau de la scène active, dessiné sur les trois onglets.</summary>
+internal sealed class BannerView
+{
+    private readonly MainViewModel _vm;
+
+    /// <summary>Initialise la vue avec son view model.</summary>
+    public BannerView(MainViewModel vm) => _vm = vm;
+
+    /// <summary>Dessine le bandeau si une scène est active.</summary>
+    public bool Draw()
+    {
+        if (!_vm.HasBanner)
+            return false;
+
+        var isPaused = _vm.IsPaused;
+        var busy = _vm.IsBusy;
+        var s = ImGuiHelpers.GlobalScale;
+        var style = ImGui.GetStyle();
+        var pauseLabel = isPaused ? Strings.ResumeButton : Strings.PauseButton;
+        var buttonsWidth = UiTheme.MeasureButtonsWidth(
+            Strings.ReadButton, Strings.ExportButton, pauseLabel, Strings.StopButton);
+
+        ImGui.PushStyleColor(ImGuiCol.ChildBg, UiColors.BannerBackground);
+        if (UiTheme.BeginBox("##banner", ImGui.GetFrameHeight() + 16f * s, border: false))
+        {
+            var dotWidth = 8f * s + style.ItemSpacing.X;
+            var text = DisplayText.FitText(
+                _vm.BannerText,
+                ImGui.GetContentRegionAvail().X - buttonsWidth - dotWidth - 2f * style.ItemSpacing.X,
+                t => ImGui.CalcTextSize(t).X);
+
+            var dotColor = isPaused ? UiColors.PausedDot : UiColors.RecordingDot;
+            UiTheme.DrawDot(dotColor, s);
+            ImGui.SameLine();
+            ImGui.AlignTextToFramePadding();
+            ImGui.TextUnformatted(text);
+
+            UiTheme.AlignRight(buttonsWidth);
+            if (ImGui.Button(Strings.ReadButton))
+                _vm.OpenReader();
+            ImGui.SameLine();
+            if (ImGui.Button(Strings.ExportButton))
+                _vm.OpenExport();
+            ImGui.SameLine();
+            if (isPaused)
+                UiTheme.DisabledButton(Strings.ResumeButton, busy, _vm.Resume);
+            else
+                UiTheme.DisabledButton(Strings.PauseButton, busy, _vm.Pause);
+            ImGui.SameLine();
+            UiTheme.PushMainButton();
+            UiTheme.DisabledButton(Strings.StopButton, busy, _vm.Stop);
+            UiTheme.PopMainButton();
+        }
+        UiTheme.EndBox();
+        ImGui.PopStyleColor();
+        return true;
+    }
+}
