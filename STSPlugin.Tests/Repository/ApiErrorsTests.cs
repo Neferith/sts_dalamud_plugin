@@ -1,6 +1,10 @@
 using FluentAssertions;
 using STSPlugin.Repository;
+using System;
 using System.Net;
+using System.Net.Http;
+using System.Text.Json;
+using System.Threading.Tasks;
 using Xunit;
 
 namespace STSPlugin.Tests.Repository;
@@ -102,5 +106,32 @@ public sealed class ApiErrorsTests
             HttpStatusCode.BadRequest, "{\"error\":42}");
 
         message.Should().Be("Erreur du site (code 400).");
+    }
+
+    /// <summary>Vérifie les messages d'une connexion refusée.</summary>
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, "Nom ou mot de passe incorrect.")]
+    [InlineData(HttpStatusCode.TooManyRequests, "Trop de tentatives. Réessayez dans une minute.")]
+    [InlineData(HttpStatusCode.BadGateway, "Erreur du site (code 502).")]
+    [InlineData(HttpStatusCode.NotFound, "Erreur du site (code 404).")]
+    public void GetLoginMessage_SelonLeStatut(HttpStatusCode status, string expected)
+        => ApiErrors.GetLoginMessage(status).Should().Be(expected);
+
+    /// <summary>Vérifie qu'un appel raté ne montre jamais le détail technique.</summary>
+    [Fact]
+    public void GetFailureMessage_SelonLException()
+    {
+        ApiErrors.GetFailureMessage(new HttpRequestException("détail"))
+            .Should().Be("Site injoignable. Réessayez dans un moment.");
+        ApiErrors.GetFailureMessage(new TaskCanceledException("détail"))
+            .Should().Be("Site injoignable. Réessayez dans un moment.");
+        ApiErrors.GetFailureMessage(new JsonException("détail"))
+            .Should().Be("Réponse du site illisible. Réessayez dans un moment.");
+        ApiErrors.GetFailureMessage(new UriFormatException("détail"))
+            .Should().Be("Adresse du site invalide.");
+        ApiErrors.GetFailureMessage(new InvalidOperationException("détail"))
+            .Should().Be("Adresse du site invalide.");
+        ApiErrors.GetFailureMessage(new Exception("détail"))
+            .Should().Be("Connexion impossible.");
     }
 }

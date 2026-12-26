@@ -19,9 +19,6 @@ namespace STSPlugin.Repository;
 /// </summary>
 public class RemoteCharacterRepository : ICharacterRepository
 {
-    private const string UnreadableResponseMessage = "Réponse du site illisible. Réessayez dans un moment.";
-    private const string SiteUnavailableMessage = "Site injoignable. Réessayez dans un moment.";
-
     private static readonly HttpClient SharedHttpClient = new() { Timeout = TimeSpan.FromSeconds(15) };
     private static readonly JsonSerializerOptions JsonOptions = JsonSerializerOptions.Web;
 
@@ -157,7 +154,7 @@ public class RemoteCharacterRepository : ICharacterRepository
         }
         catch (JsonException ex)
         {
-            throw new InvalidOperationException(UnreadableResponseMessage, ex);
+            throw new InvalidOperationException(ApiErrors.UnreadableResponse, ex);
         }
     }
 
@@ -195,11 +192,11 @@ public class RemoteCharacterRepository : ICharacterRepository
         }
         catch (HttpRequestException ex)
         {
-            throw new InvalidOperationException(SiteUnavailableMessage, ex);
+            throw new InvalidOperationException(ApiErrors.SiteUnavailable, ex);
         }
         catch (TaskCanceledException ex)
         {
-            throw new InvalidOperationException(SiteUnavailableMessage, ex);
+            throw new InvalidOperationException(ApiErrors.SiteUnavailable, ex);
         }
     }
 }

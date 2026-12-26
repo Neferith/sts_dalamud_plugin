@@ -12,7 +12,7 @@ namespace STSPlugin.Presentation;
 public sealed class CharacterRoster
 {
     private readonly CharacterStore _store;
-    private readonly Action<Action> _runOnMainThread;
+    private readonly BackgroundOperation _operation;
     private readonly Func<IGetAllCharactersUseCase> _getAll;
     private readonly Func<ICreateCharacterUseCase> _create;
     private readonly Func<IDeleteCharacterUseCase> _delete;
@@ -34,7 +34,7 @@ public sealed class CharacterRoster
         Func<SetActiveCharacterUseCase> setActive)
     {
         _store = store;
-        _runOnMainThread = runOnMainThread;
+        _operation = new BackgroundOperation(runOnMainThread);
         _getAll = getAll;
         _create = create;
         _delete = delete;
@@ -42,7 +42,7 @@ public sealed class CharacterRoster
     }
 
     /// <summary>Indique qu'une opération est en cours. Lu et modifié sur le fil principal seulement.</summary>
-    public bool IsBusy { get; private set; }
+    public bool IsBusy => _operation.IsBusy;
 
     /// <summary>Échec du dernier rechargement, ou null.</summary>
     public string? ReloadError { get; private set; }
@@ -62,7 +62,7 @@ public sealed class CharacterRoster
 
         ReloadError = null;
         var getAll = _getAll();
-        Start(async () =>
+        _operation.TryRun(async () =>
         {
             var error = await CatchErrorAsync(getAll.ExecuteAsync);
             return () => ReloadError = error;
@@ -82,7 +82,7 @@ public sealed class CharacterRoster
         CreateError = null;
         var create = _create();
         var getAll = _getAll();
-        Start(async () =>
+        _operation.TryRun(async () =>
         {
             var createError = await CatchErrorAsync(async () =>
             {
@@ -117,7 +117,7 @@ public sealed class CharacterRoster
 
         DeleteError = null;
         var delete = _delete();
-        Start(async () =>
+        _operation.TryRun(async () =>
         {
             var error = await CatchErrorAsync(() => delete.ExecuteAsync(id));
             if (error is not null)
@@ -136,26 +136,6 @@ public sealed class CharacterRoster
 
     /// <summary>Efface l'échec de suppression.</summary>
     public void ClearDeleteError() => DeleteError = null;
-
-    private void Start(Func<Task<Action>> work)
-    {
-        IsBusy = true;
-        _ = Task.Run(async () =>
-        {
-            var complete = await work();
-            _runOnMainThread(() =>
-            {
-                try
-                {
-                    complete();
-                }
-                finally
-                {
-                    IsBusy = false;
-                }
-            });
-        });
-    }
 
     private static async Task<string?> CatchErrorAsync(Func<Task> operation)
     {

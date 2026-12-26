@@ -312,11 +312,12 @@ public sealed class Widgets : IDisposable
     /// <param name="id">Identifiant stable de la carte.</param>
     /// <param name="height">Hauteur de la carte, déjà mise à l'échelle.</param>
     /// <param name="drawContent">Dessin du contenu.</param>
-    public void Card(string id, float height, Action drawContent)
+    /// <param name="background">Fond de la carte, ou null pour celui du thème.</param>
+    public void Card(string id, float height, Action drawContent, Vector4? background = null)
     {
         ArgumentNullException.ThrowIfNull(drawContent);
 
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, UiColors.CardBackground);
+        ImGui.PushStyleColor(ImGuiCol.ChildBg, background ?? UiColors.CardBackground);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Scale(new Vector2(12f, 12f)));
         try
         {
@@ -343,20 +344,38 @@ public sealed class Widgets : IDisposable
         }
     }
 
+    /// <summary>Dessine un texte discret dans un cadre à sa hauteur.</summary>
+    /// <param name="id">Identifiant stable du cadre.</param>
+    /// <param name="text">Texte affiché, avec retour à la ligne.</param>
+    public void Note(string id, string text)
+    {
+        var width = ImGui.GetContentRegionAvail().X - Scale(24f);
+        var height = ImGui.CalcTextSize(text, false, width).Y + Scale(24f);
+        Card(id, height, () => WrappedText(text, UiColors.MutedText, width), UiColors.FieldBackground);
+    }
+
     /// <summary>Dessine un champ de texte bordé, de la hauteur d'un bouton.</summary>
     /// <param name="id">Identifiant stable du champ.</param>
     /// <param name="value">Texte saisi, mis à jour par référence.</param>
     /// <param name="hint">Aide affichée dans le champ vide.</param>
     /// <param name="width">Largeur du champ.</param>
     /// <param name="maxLength">Nombre maximal de caractères.</param>
+    /// <param name="isPassword">Indique si la saisie est masquée.</param>
     /// <returns>Vrai si le texte a changé.</returns>
-    public bool TextField(string id, ref string value, string hint, float width, int maxLength)
+    public bool TextField(
+        string id,
+        ref string value,
+        string hint,
+        float width,
+        int maxLength,
+        bool isPassword = false)
     {
         PushFieldStyle();
         try
         {
             ImGui.SetNextItemWidth(width);
-            return ImGui.InputTextWithHint("##" + id, hint, ref value, maxLength);
+            return ImGui.InputTextWithHint("##" + id, hint, ref value, maxLength,
+                isPassword ? ImGuiInputTextFlags.Password : ImGuiInputTextFlags.None);
         }
         finally
         {
@@ -568,9 +587,16 @@ public sealed class Widgets : IDisposable
     /// <param name="id">Identifiant stable du radio.</param>
     /// <param name="label">Libellé affiché.</param>
     /// <param name="active">Indique si le radio est sélectionné.</param>
+    /// <param name="enabled">Indique si le radio accepte les clics.</param>
+    /// <param name="disabledReason">Raison affichée en infobulle lorsque le radio est désactivé.</param>
     /// <returns>Vrai si le radio a été cliqué.</returns>
-    public bool Radio(string id, string label, bool active)
-        => Choice(id, label, active, radio: true);
+    public bool Radio(string id, string label, bool active, bool enabled = true, string? disabledReason = null)
+    {
+        var clicked = Choice(id, label, active, radio: true, enabled);
+        if (!enabled && !string.IsNullOrEmpty(disabledReason) && ImGui.IsItemHovered())
+            Tooltip(disabledReason);
+        return clicked;
+    }
 
     /// <summary>Dessine un dé carré de 56 px avec son chiffre centré dans la police dédiée.</summary>
     /// <param name="text">Chiffre déjà formaté selon les règles du jet.</param>

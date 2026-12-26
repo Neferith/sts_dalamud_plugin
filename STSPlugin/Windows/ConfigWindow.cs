@@ -1,302 +1,284 @@
+using System;
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
 using STSPlugin.ConfigDomain;
-using STSPlugin.UseCases.Auth;
-using System;
-using System.Numerics;
-using System.Text;
-using System.Threading.Tasks;
-
+using STSPlugin.Presentation;
 using STSPlugin.Windows.Ui;
 
 namespace STSPlugin.Windows;
 
+/// <summary>Réglages : compte, dés, annonce dans le chat et source des fiches et des règles.</summary>
 public class ConfigWindow : StsWindow, IDisposable
 {
-    private readonly Plugin plugin;
+    private const string BusyReason = "Opération en cours.";
+    private const string SignInLabel = "Se connecter";
+    private const string SignOutLabel = "Se déconnecter";
+    private const float AccountLabelWidth = 130f;
+    private const float LabelWidth = 90f;
+    private const float ChoiceHeight = 20f;
+    private const int AccountMaxLength = 127;
+    private const int AddressMaxLength = 255;
 
-    // Buffers ImGui
-    private readonly byte[] _urlBuffer = new byte[256];
-    private readonly byte[] _usernameBuffer = new byte[128];
-    private readonly byte[] _passwordBuffer = new byte[128];
+    private readonly Plugin _plugin;
+    private string _username;
+    private string _password;
+    private string _address;
 
-    private static readonly Vector4 ColMuted = new(0.6f, 0.6f, 0.58f, 1f);
-    private static readonly Vector4 ColSuccess = new(0.06f, 0.43f, 0.34f, 1f);
-    private static readonly Vector4 ColDanger = new(0.64f, 0.17f, 0.17f, 1f);
-    private static readonly Vector4 ColInfo = new(0.09f, 0.37f, 0.65f, 1f);
-
-    private static readonly (string Label, string Command)[] Channels =
-    [
-        ("Canal en cours",              ""),
-        ("Dire",                    "say"),
-        ("Équipe",                  "party"),
-        ("Alliance",                "alliance"),
-        ("Lien de linkshell 1",     "ls1"),
-        ("Lien de linkshell 2",     "ls2"),
-        ("Lien de linkshell 3",     "ls3"),
-        ("Lien de linkshell 4",     "ls4"),
-        ("Lien de linkshell 5",     "ls5"),
-        ("Lien de linkshell 6",     "ls6"),
-        ("Lien de linkshell 7",     "ls7"),
-        ("Lien de linkshell 8",     "ls8"),
-        ("Linkshell inter-monde 1", "cwls1"),
-        ("Linkshell inter-monde 2", "cwls2"),
-        ("Linkshell inter-monde 3", "cwls3"),
-        ("Linkshell inter-monde 4", "cwls4"),
-    ];
-
+    /// <summary>Crée la fenêtre.</summary>
+    /// <param name="plugin">Plugin qui porte la configuration et ses opérations.</param>
     public ConfigWindow(Plugin plugin)
-        : base("STS — Configuration##sts_config",
-               ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoScrollbar)
+        : base("STS — Réglages##sts_config")
     {
-        this.plugin = plugin;
-        Size = new Vector2(440, 520);
-        SyncBuffersFromConfig();
+        _plugin = plugin;
+        _username = plugin.Configuration.PlayerUsername;
+        _password = plugin.Configuration.PlayerPassword;
+        _address = plugin.Configuration.ApiBaseUrl;
+
+        SizeConstraints = new WindowSizeConstraints
+        {
+            MinimumSize = new Vector2(400, 300),
+            MaximumSize = new Vector2(800, 1200),
+        };
+        Size = new Vector2(480, 680);
+        SizeCondition = ImGuiCond.FirstUseEver;
     }
 
+    private Widgets Widgets => _plugin.Widgets;
+
+    private Configuration Configuration => _plugin.Configuration;
+
+    private bool UsesSite => Configuration.DataSourceMode == DataSourceMode.Remote;
+
+    /// <inheritdoc/>
     public void Dispose() { }
 
+    /// <inheritdoc/>
     protected override void DrawContent()
     {
-        // ================================================================
-        // SOURCE DES DONNÉES
-        // ================================================================
-        ImGui.TextColored(ColMuted, "SOURCE DES DONNÉES");
+        DrawAccount();
         ImGui.Separator();
-        ImGui.Spacing();
-
-        var isRemote = plugin.Configuration.DataSourceMode == DataSourceMode.Remote;
-        var isLocal = plugin.Configuration.DataSourceMode == DataSourceMode.Local;
-
-        if (ImGui.RadioButton("Distant (API)", isRemote))
-        {
-            plugin.Configuration.DataSourceMode = DataSourceMode.Remote;
-            plugin.Configuration.Save();
-        }
-        ImGui.SameLine();
-        if (ImGui.RadioButton("Local (data.json embarqué)", isLocal))
-        {
-            plugin.Configuration.DataSourceMode = DataSourceMode.Local;
-            plugin.Configuration.Save();
-        }
-
-        ImGui.Spacing();
-
-        if (isLocal) ImGui.BeginDisabled();
-
-        ImGui.TextUnformatted("URL de base :");
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(240);
-        if (ImGui.InputText("##apiBaseUrl", _urlBuffer, ImGuiInputTextFlags.None))
-        {
-            plugin.Configuration.ApiBaseUrl = ReadBuffer(_urlBuffer);
-            plugin.Configuration.Save();
-        }
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip($"Données : {plugin.Configuration.DataUrl}");
-
-        ImGui.Spacing();
-
-        var refreshLabel = isLocal ? "Rafraîchir##refresh" : "Rafraîchir depuis l'API##refresh";
-        if (ImGui.Button(refreshLabel))
-            plugin.ReloadDataSources();
-
-        if (isLocal) ImGui.EndDisabled();
-
-        ImGui.Spacing();
-        ImGui.Spacing();
-
-        // ================================================================
-        // COMPTE JOUEUR
-        // ================================================================
-        ImGui.TextColored(ColMuted, "COMPTE JOUEUR");
+        DrawRollSource();
         ImGui.Separator();
-        ImGui.Spacing();
+        DrawAnnouncement();
+        ImGui.Separator();
+        DrawDataSource();
+    }
 
-        var authState = plugin.AuthState;
-        var isConnected = authState.IsAuthenticated;
+    // ------------------------------------------------------------------ Compte
 
-        // Statut
-        if (isConnected)
+    private void DrawAccount()
+    {
+        Widgets.ColoredText("Compte", UiColors.LabelText);
+        if (!UsesSite)
         {
-            ImGui.PushStyleColor(ImGuiCol.Text, ColSuccess);
-            ImGui.Text("●");
-            ImGui.PopStyleColor();
-            ImGui.SameLine();
-            ImGui.Text($"Connecté en tant que {authState.Username}");
+            Widgets.WrappedText(
+                "Le compte ne sert qu'avec le site de la guilde.",
+                UiColors.MutedText,
+                ImGui.GetContentRegionAvail().X);
+            return;
         }
+
+        if (_plugin.UsesSiteCharacters)
+            DrawSignedIn();
         else
+            DrawSignIn();
+    }
+
+    private void DrawSignedIn()
+    {
+        var buttonX = RightX(SignOutLabel);
+        Widgets.RowText(
+            CharacterListTexts.Source(fromSite: true, _plugin.AuthState.Username),
+            UiColors.Text,
+            buttonX - ImGui.GetStyle().ItemSpacing.X - ImGui.GetCursorPosX());
+        ImGui.SameLine();
+        ImGui.SetCursorPosX(buttonX);
+        if (Widgets.Button(
+                SignOutLabel,
+                enabled: !_plugin.IsCharacterOperationRunning,
+                disabledReason: BusyReason))
+            _plugin.Logout.Execute();
+    }
+
+    private void DrawSignIn()
+    {
+        // Enregistré en quittant le champ, pas à chaque touche.
+        DrawRowLabel("Nom", AccountLabelWidth);
+        Widgets.TextField(
+            "username", ref _username, string.Empty, ImGui.GetContentRegionAvail().X, AccountMaxLength);
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            _plugin.SaveAccount(_username, _password);
+
+        DrawRowLabel("Mot de passe", AccountLabelWidth);
+        Widgets.TextField(
+            "password", ref _password, string.Empty, ImGui.GetContentRegionAvail().X, AccountMaxLength, isPassword: true);
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            _plugin.SaveAccount(_username, _password);
+
+        var isSigningIn = _plugin.SignInOperation.IsBusy;
+        if (!isSigningIn && _plugin.AuthState.LastError is { } error)
+            Widgets.WrappedText(error, UiColors.Error, ImGui.GetContentRegionAvail().X);
+
+        ImGui.SetCursorPosX(RightX(SignInLabel));
+        var isFilled = !string.IsNullOrWhiteSpace(_username) && !string.IsNullOrWhiteSpace(_password);
+        if (!Widgets.Button(
+                SignInLabel,
+                ButtonKind.Primary,
+                enabled: isFilled && !isSigningIn,
+                disabledReason: isSigningIn ? "Connexion en cours." : "Donnez votre nom et votre mot de passe."))
+            return;
+
+        _plugin.SaveAccount(_username, _password);
+        _plugin.SignInWithSavedAccount();
+    }
+
+    // ------------------------------------------------------------------ Dés
+
+    private void DrawRollSource()
+    {
+        Widgets.ColoredText("Lancer les dés avec", UiColors.LabelText);
+        DrawRollSourceChoice(RollSource.GameRandom, "/random du jeu", "visible par tous");
+        DrawRollSourceChoice(RollSource.Internal, "Le plugin", "rapide, non vérifiable");
+    }
+
+    private void DrawRollSourceChoice(RollSource source, string label, string hint)
+    {
+        if (Widgets.Radio("roll_" + source, label, Configuration.RollSource == source))
         {
-            ImGui.PushStyleColor(ImGuiCol.Text, ColDanger);
-            ImGui.Text("●");
-            ImGui.PopStyleColor();
-            ImGui.SameLine();
-            ImGui.TextColored(ColMuted, "Non connecté");
+            Configuration.RollSource = source;
+            Configuration.Save();
         }
 
-        ImGui.Spacing();
+        ImGui.SameLine();
+        Widgets.RowText(hint, UiColors.MutedText, rowHeight: ChoiceHeight);
+    }
 
-        ImGui.TextUnformatted("Nom d'utilisateur :");
-        ImGui.SetNextItemWidth(200);
-        if (ImGui.InputText("##playerUsername", _usernameBuffer, ImGuiInputTextFlags.None))
+    // ------------------------------------------------------------------ Chat
+
+    private void DrawAnnouncement()
+    {
+        Widgets.ColoredText("Annoncer le résultat", UiColors.LabelText);
+        var announces = Configuration.EchoToChat;
+        if (Widgets.Checkbox("announce", "Écrire le résultat dans le chat", ref announces))
         {
-            plugin.Configuration.PlayerUsername = ReadBuffer(_usernameBuffer);
-            plugin.Configuration.Save();
+            Configuration.EchoToChat = announces;
+            Configuration.Save();
         }
 
-        ImGui.TextUnformatted("Mot de passe :");
-        ImGui.SetNextItemWidth(200);
-        if (ImGui.InputText("##playerPassword", _passwordBuffer, ImGuiInputTextFlags.Password))
+        if (!announces)
+            return;
+
+        var channel = ChatChannels.Find(Configuration.ChatChannel);
+        DrawRowLabel("Canal", LabelWidth);
+        Widgets.Dropdown("channel", channel.Label, UiTheme.Scale(220f), () => DrawChannels(channel));
+        ImGui.SameLine();
+        Widgets.RowText(channel.Hint, UiColors.MutedText);
+
+        var engine = _plugin.Engine;
+        Widgets.Note(
+            "preview",
+            RollMessage.Preview(engine.CurrentRank.Label, engine.Modifier, engine.LastResult));
+    }
+
+    private void DrawChannels(ChatChannel selected)
+    {
+        foreach (var channel in ChatChannels.All)
         {
-            plugin.Configuration.PlayerPassword = ReadBuffer(_passwordBuffer);
-            plugin.Configuration.Save();
+            if (!ImGui.Selectable(channel.Label, channel == selected))
+                continue;
+
+            Configuration.ChatChannel = channel.Command;
+            Configuration.Save();
+        }
+    }
+
+    // ------------------------------------------------------------------ Source
+
+    private void DrawDataSource()
+    {
+        Widgets.ColoredText("Source des fiches et des règles", UiColors.LabelText);
+
+        // Changer de source pendant un enregistrement enverrait la fiche au mauvais endroit.
+        var isBusy = _plugin.RulesOperation.IsBusy
+            || _plugin.SignInOperation.IsBusy
+            || _plugin.IsCharacterOperationRunning;
+        DrawDataSourceChoice(DataSourceMode.Remote, "Site de la guilde", isBusy);
+        DrawDataSourceChoice(DataSourceMode.Local, "Ce PC seulement", isBusy);
+
+        if (UsesSite)
+            DrawAddress(isBusy);
+
+        if (Widgets.Button("Recharger les règles", enabled: !isBusy, disabledReason: BusyReason))
+            _plugin.ReloadRules();
+        ImGui.SameLine();
+        DrawRulesStatus();
+    }
+
+    private void DrawDataSourceChoice(DataSourceMode mode, string label, bool isBusy)
+    {
+        if (Widgets.Radio(
+                "source_" + mode,
+                label,
+                Configuration.DataSourceMode == mode,
+                enabled: !isBusy,
+                disabledReason: BusyReason))
+            _plugin.ChangeDataSourceMode(mode);
+    }
+
+    private void DrawAddress(bool isBusy)
+    {
+        DrawRowLabel("Adresse", LabelWidth);
+        ImGui.BeginDisabled(isBusy);
+        try
+        {
+            Widgets.TextField(
+                "address", ref _address, "https://…", ImGui.GetContentRegionAvail().X, AddressMaxLength);
+        }
+        finally
+        {
+            ImGui.EndDisabled();
         }
 
-        ImGui.Spacing();
+        if (!ImGui.IsItemDeactivatedAfterEdit())
+            return;
 
-        if (authState.LastError is { } error)
-        {
-            ImGui.TextColored(ColDanger, error);
-            ImGui.Spacing();
-        }
-
-        var canConnect = !string.IsNullOrWhiteSpace(plugin.Configuration.PlayerUsername)
-                      && !string.IsNullOrWhiteSpace(plugin.Configuration.PlayerPassword)
-                      && plugin.Configuration.DataSourceMode == DataSourceMode.Remote;
-
-        if (isConnected)
-        {
-            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.3f, 0.3f, 0.3f, 0.25f));
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.3f, 0.3f, 0.3f, 0.40f));
-            if (ImGui.Button("Se déconnecter##logout"))
-                plugin.Logout.Execute();
-            ImGui.PopStyleColor(2);
-        }
+        _address = _address.Trim();
+        if (_address.Length == 0)
+            _address = Configuration.ApiBaseUrl;
         else
-        {
-            if (!canConnect)
-            {
-                ImGui.BeginDisabled();
-                ImGui.TextDisabled(plugin.Configuration.DataSourceMode == DataSourceMode.Local
-                    ? "(mode local — connexion désactivée)"
-                    : "(remplir les champs ci-dessus)");
-                ImGui.Spacing();
-            }
-
-            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.09f, 0.37f, 0.65f, 0.25f));
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.09f, 0.37f, 0.65f, 0.40f));
-            ImGui.PushStyleColor(ImGuiCol.Text, ColInfo);
-            if (ImGui.Button("Se connecter##login") && canConnect)
-            {
-                var username = plugin.Configuration.PlayerUsername;
-                var password = plugin.Configuration.PlayerPassword;
-                _ = Task.Run(() => plugin.Login.ExecuteAsync(username, password));
-            }
-            ImGui.PopStyleColor(3);
-
-            if (!canConnect) ImGui.EndDisabled();
-        }
-
-        ImGui.Spacing();
-        ImGui.Spacing();
-
-        // ================================================================
-        // SOURCE DES DÉS
-        // ================================================================
-        ImGui.TextColored(ColMuted, "SOURCE DES DÉS");
-        ImGui.Separator();
-        ImGui.Spacing();
-
-        var isInternal = plugin.Configuration.RollSource == RollSource.Internal;
-        var isGameRandom = plugin.Configuration.RollSource == RollSource.GameRandom;
-
-        if (ImGui.RadioButton("Interne (RNG du plugin)", isInternal))
-        {
-            plugin.Configuration.RollSource = RollSource.Internal;
-            plugin.Configuration.Save();
-        }
-        ImGui.SameLine();
-        ImGui.TextDisabled("(rapide, non vérifiable)");
-
-        if (ImGui.RadioButton("/random du jeu (0–999)", isGameRandom))
-        {
-            plugin.Configuration.RollSource = RollSource.GameRandom;
-            plugin.Configuration.Save();
-        }
-        ImGui.SameLine();
-        ImGui.TextDisabled("(visible par tous, infalsifiable)");
-
-        ImGui.Spacing();
-        ImGui.Spacing();
-
-        // ================================================================
-        // CHAT
-        // ================================================================
-        ImGui.TextColored(ColMuted, "CHAT");
-        ImGui.Separator();
-        ImGui.Spacing();
-
-        var echo = plugin.Configuration.EchoToChat;
-        if (ImGui.Checkbox("Poster le résultat dans le chat (/sts roll)", ref echo))
-        {
-            plugin.Configuration.EchoToChat = echo;
-            plugin.Configuration.Save();
-        }
-
-        if (!echo) ImGui.BeginDisabled();
-
-        ImGui.TextUnformatted("Canal :");
-        ImGui.SameLine();
-
-        var currentCmd = plugin.Configuration.ChatChannel;
-        var currentIdx = Array.FindIndex(Channels, c => c.Command == currentCmd);
-        if (currentIdx < 0) currentIdx = 0;
-
-        ImGui.SetNextItemWidth(200);
-        if (ImGui.BeginCombo("##channel", Channels[currentIdx].Label))
-        {
-            for (var i = 0; i < Channels.Length; i++)
-            {
-                var selected = i == currentIdx;
-                if (ImGui.Selectable(Channels[i].Label + "##ch" + i, selected))
-                {
-                    plugin.Configuration.ChatChannel = Channels[i].Command;
-                    plugin.Configuration.Save();
-                }
-                if (selected) ImGui.SetItemDefaultFocus();
-            }
-            ImGui.EndCombo();
-        }
-        ImGui.SameLine();
-        ImGui.TextDisabled($"(/{Channels[currentIdx].Command})");
-
-        if (!echo) ImGui.EndDisabled();
-
-        ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Spacing();
-        ImGui.TextDisabled("Le résultat est toujours visible dans la fenêtre STS.");
+            _plugin.ChangeSiteAddress(_address);
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────────
-
-    private void SyncBuffersFromConfig()
+    private void DrawRulesStatus()
     {
-        WriteBuffer(_urlBuffer, plugin.Configuration.ApiBaseUrl);
-        WriteBuffer(_usernameBuffer, plugin.Configuration.PlayerUsername);
-        WriteBuffer(_passwordBuffer, plugin.Configuration.PlayerPassword);
+        var width = ImGui.GetContentRegionAvail().X;
+        if (_plugin.RulesOperation.IsBusy)
+        {
+            Widgets.RowText("Chargement…", UiColors.MutedText, width);
+            return;
+        }
+
+        if (_plugin.RulesOperation.Error is { } error)
+        {
+            Widgets.RowText(error, UiColors.Error, width);
+            return;
+        }
+
+        var (text, tone) = RulesStatus.Describe(UsesSite, _plugin.RulesOrigin);
+        Widgets.RowText(text, UiColors.For(tone), width);
     }
 
-    private static void WriteBuffer(byte[] buffer, string value)
+    // ------------------------------------------------------------------ Mise en page
+
+    private void DrawRowLabel(string label, float width)
     {
-        Array.Clear(buffer, 0, buffer.Length);
-        var bytes = Encoding.UTF8.GetBytes(value);
-        Buffer.BlockCopy(bytes, 0, buffer, 0, Math.Min(bytes.Length, buffer.Length - 1));
+        var x = ImGui.GetCursorPosX();
+        Widgets.RowText(label, UiColors.LabelText);
+        ImGui.SameLine();
+        ImGui.SetCursorPosX(x + UiTheme.Scale(width));
     }
 
-    private static string ReadBuffer(byte[] buffer)
-    {
-        var len = Array.IndexOf(buffer, (byte)0);
-        return Encoding.UTF8.GetString(buffer, 0, len < 0 ? buffer.Length : len);
-    }
+    private static float RightX(string buttonLabel)
+        => ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - Widgets.ButtonWidth(buttonLabel);
 }

@@ -107,28 +107,43 @@ public class MainDiContainer : IPluginFactory
     // ── DataSource ────────────────────────────────────────────────────────────
 
     public IDataSource MakeDataSource()
-    {
-        if (_dataSource != null) return _dataSource;
+        => _dataSource ??= CreateDataSource();
 
-        var remote = new RemoteJsonDataSource(_config.DataUrl);
-        var local = new LocalJsonDataSource(Path.Combine(_assemblyDir, "data.json"));
-        var cachePath = Path.Combine(_configDir, "data_cache.json");
-
-        _dataSource = new CachedDataSource(remote, local, cachePath, new DalamudStsLogger(_log));
-        return _dataSource;
-    }
+    /// <summary>Provenance des règles du site, ou null si elles viennent seulement de ce PC.</summary>
+    public DataOrigin? RulesOrigin => (_dataSource as CachedDataSource)?.Origin;
 
     /// <summary>
-    /// Invalide la datasource et les repositories qui en dépendent.
-    /// Les singletons seront recréés au prochain accès avec la config courante.
+    /// Crée une source de règles selon la configuration, sans remplacer celle en service.
+    /// En « Ce PC seulement », le site n'est jamais interrogé.
     /// </summary>
-    public void ReloadDataSources()
+    public IDataSource CreateDataSource()
     {
-        _dataSource = null;
+        var local = new LocalJsonDataSource(Path.Combine(_assemblyDir, "data.json"));
+        if (_config.DataSourceMode == ConfigDomain.DataSourceMode.Local)
+            return local;
+
+        return new CachedDataSource(
+            new RemoteJsonDataSource(_config.DataUrl),
+            local,
+            Path.Combine(_configDir, "data_cache.json"),
+            new DalamudStsLogger(_log));
+    }
+
+    /// <summary>Met une source de règles en service, et oublie tout ce qui gardait les anciennes règles.</summary>
+    /// <param name="dataSource">Source déjà chargée.</param>
+    public void UseDataSource(IDataSource dataSource)
+    {
+        _dataSource = dataSource;
         _traitRepository = null;
         _jobRepository = null;
         _actionRepository = null;
         _abilityRepository = null;
+        // Use cases construits avec ces repositories
+        _setJob = null;
+        _setOriginTrait = null;
+        _equipTrait = null;
+        _equipAbility = null;
+        _getActionsForCharacter = null;
     }
 
     // ── Repository personnages ────────────────────────────────────────────────
