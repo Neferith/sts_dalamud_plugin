@@ -13,7 +13,6 @@ namespace STSPlugin.Windows.Main;
 /// <summary>Onglet Dés : personnage actif, résultat, réglages du jet et actions.</summary>
 internal sealed class DiceTab
 {
-    private const string NewEventPopup = "Nouvel event###sts_new_event";
     private const string WaitingReason = "En attente du /random.";
     private const float CardHeight = 222f;
     private const float DieSize = 56f;
@@ -25,8 +24,7 @@ internal sealed class DiceTab
 
     private readonly Plugin _plugin;
     private readonly Action _showCharacters;
-    private bool _newEventRequested;
-    private bool _newEventOpen;
+    private readonly ConfirmPopup _newEventPopup = new("Nouvel event", "sts_new_event");
 
     /// <summary>Crée l'onglet.</summary>
     /// <param name="plugin">Plugin qui porte le moteur et les use cases.</param>
@@ -66,31 +64,18 @@ internal sealed class DiceTab
     /// <summary>Dessine la confirmation. À appeler en fin de fenêtre, hors de tout identifiant ImGui.</summary>
     internal void DrawPopups()
     {
-        if (_newEventRequested)
-        {
-            _newEventRequested = false;
-            _newEventOpen = true;
-            ImGui.OpenPopup(NewEventPopup);
-        }
-
-        if (!_newEventOpen)
+        var confirmed = _newEventPopup.Draw(Widgets, new ConfirmPopupContent(
+            "Commencer un nouvel event ?",
+            $"Vos rerolls repassent à {Engine.RerollsTotal} et le jet affiché s'efface. L'historique reste.",
+            "Commencer",
+            ButtonKind.Primary,
+            CanConfirm: !IsWaiting,
+            DisabledReason: WaitingReason));
+        if (!confirmed)
             return;
 
-        ImGui.SetNextWindowPos(
-            ImGui.GetWindowPos() + ImGui.GetWindowSize() / 2f,
-            ImGuiCond.Appearing,
-            new Vector2(0.5f, 0.5f));
-        if (!ImGui.BeginPopupModal(NewEventPopup, ref _newEventOpen, ImGuiWindowFlags.AlwaysAutoResize))
-            return;
-
-        try
-        {
-            DrawNewEventConfirmation();
-        }
-        finally
-        {
-            ImGui.EndPopup();
-        }
+        _plugin.ResetEvent();
+        _newEventPopup.Close();
     }
 
     private void DrawNoCharacter()
@@ -107,35 +92,11 @@ internal sealed class DiceTab
     private void DrawCharacter(Character active)
     {
         const string openLabel = "Ouvrir la fiche";
-        var style = ImGui.GetStyle();
-        var start = ImGui.GetCursorPos();
-        var right = start.X + ImGui.GetContentRegionAvail().X;
-        var height = UiTheme.Scale(48f);
-        var buttonX = right - Widgets.ButtonWidth(openLabel);
-
-        Widgets.Portrait("active_portrait", _plugin.CharacterImages.GetPortrait(active), 48f);
-        ImGui.SameLine(0f, UiTheme.Scale(12f));
-
-        var textX = ImGui.GetCursorPosX();
-        var textWidth = buttonX - style.ItemSpacing.X - textX;
-        var lineHeight = ImGui.GetTextLineHeight();
-        var gap = UiTheme.Scale(2f);
-        var textY = start.Y + (height - 2f * lineHeight - gap) / 2f;
-        var jobName = active.JobId is { } jobId ? _plugin.JobRepository.GetById(jobId)?.Name : null;
-
-        ImGui.SetCursorPos(new Vector2(textX, textY));
-        Widgets.SingleLineText(active.Name, UiColors.Text, textWidth);
-        ImGui.SetCursorPos(new Vector2(textX, textY + lineHeight + gap));
-        Widgets.SingleLineText(
-            CharacterSummary.RankAndJob(Rank.Get(active.RankKey).Label, jobName),
-            UiColors.LabelText,
-            textWidth);
-
-        ImGui.SetCursorPos(new Vector2(buttonX, start.Y + (height - UiTheme.Scale(32f)) / 2f));
-        if (Widgets.Button(openLabel))
-            _plugin.OpenCharacterWindow(active);
-
-        ImGui.SetCursorPos(new Vector2(start.X, start.Y + height + style.ItemSpacing.Y));
+        CharacterHeader.Draw(_plugin, active, Widgets.ButtonWidth(openLabel), () =>
+        {
+            if (Widgets.Button(openLabel))
+                _plugin.OpenCharacterWindow(active);
+        });
     }
 
     private void DrawCard()
@@ -150,31 +111,7 @@ internal sealed class DiceTab
             Engine.RerollsLeft,
             Engine.RerollsTotal));
 
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, UiColors.CardBackground);
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, UiTheme.Scale(new Vector2(12f, 12f)));
-        try
-        {
-            ImGui.BeginChild(
-                "##dice_card",
-                new Vector2(0f, UiTheme.Scale(CardHeight)),
-                false,
-                ImGuiWindowFlags.AlwaysUseWindowPadding
-                    | ImGuiWindowFlags.NoScrollbar
-                    | ImGuiWindowFlags.NoScrollWithMouse);
-            try
-            {
-                DrawCardContent(card);
-            }
-            finally
-            {
-                ImGui.EndChild();
-            }
-        }
-        finally
-        {
-            ImGui.PopStyleVar();
-            ImGui.PopStyleColor();
-        }
+        Widgets.Card("dice_card", UiTheme.Scale(CardHeight), () => DrawCardContent(card));
     }
 
     private void DrawCardContent(DiceCardModel card)
@@ -345,40 +282,6 @@ internal sealed class DiceTab
         ImGui.SameLine();
         ImGui.SetCursorPosX(right - Widgets.ButtonWidth(newEventLabel));
         if (Widgets.Button(newEventLabel, enabled: !IsWaiting, disabledReason: WaitingReason))
-            _newEventRequested = true;
-    }
-
-    private void DrawNewEventConfirmation()
-    {
-        const string cancelLabel = "Annuler";
-        const string startLabel = "Commencer";
-        var width = UiTheme.Scale(408f);
-        var x = ImGui.GetCursorPosX();
-
-        ImGui.TextUnformatted("Commencer un nouvel event ?");
-        Widgets.WrappedText(
-            $"Vos rerolls repassent à {Engine.RerollsTotal} et le jet affiché s'efface. L'historique reste.",
-            UiColors.LabelText,
-            width);
-        ImGui.Spacing();
-
-        var buttonsWidth = Widgets.ButtonWidth(cancelLabel)
-            + ImGui.GetStyle().ItemSpacing.X
-            + Widgets.ButtonWidth(startLabel);
-        ImGui.SetCursorPosX(x + width - buttonsWidth);
-        if (Widgets.Button(cancelLabel))
-            CloseNewEvent();
-        ImGui.SameLine();
-        if (Widgets.Button(startLabel, ButtonKind.Primary, enabled: !IsWaiting, disabledReason: WaitingReason))
-        {
-            _plugin.ResetEvent();
-            CloseNewEvent();
-        }
-    }
-
-    private void CloseNewEvent()
-    {
-        _newEventOpen = false;
-        ImGui.CloseCurrentPopup();
+            _newEventPopup.Open();
     }
 }

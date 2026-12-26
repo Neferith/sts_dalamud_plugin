@@ -25,11 +25,16 @@ public enum ButtonKind
 
     /// <summary>Bouton destructeur.</summary>
     Destructive,
+
+    /// <summary>Bouton discret, au texte en couleur d'erreur, qui mène à une confirmation.</summary>
+    GhostDestructive,
 }
 
 /// <summary>Fournit les composants graphiques STS et possède la police des dés.</summary>
 public sealed class Widgets : IDisposable
 {
+    private const float DotSize = 10f;
+
     private readonly IUiBuilder _uiBuilder;
     private readonly IFontHandle _diceFont;
 
@@ -79,10 +84,13 @@ public sealed class Widgets : IDisposable
                         ImGui.PushStyleColor(ImGuiCol.Text, UiColors.White); colors++;
                         break;
                     case ButtonKind.Ghost:
+                    case ButtonKind.GhostDestructive:
                         ImGui.PushStyleColor(ImGuiCol.Button, Vector4.Zero); colors++;
                         ImGui.PushStyleColor(ImGuiCol.ButtonHovered, UiColors.ButtonHovered); colors++;
                         ImGui.PushStyleColor(ImGuiCol.ButtonActive, UiColors.ButtonActive); colors++;
-                        ImGui.PushStyleColor(ImGuiCol.Text, UiColors.LabelText); colors++;
+                        ImGui.PushStyleColor(
+                            ImGuiCol.Text,
+                            kind == ButtonKind.Ghost ? UiColors.LabelText : UiColors.Error); colors++;
                         break;
                     case ButtonKind.Destructive:
                         ImGui.PushStyleColor(ImGuiCol.Button, UiColors.DestructiveButton); colors++;
@@ -261,7 +269,8 @@ public sealed class Widgets : IDisposable
     /// <summary>Écrit un texte centré sur la hauteur des boutons de sa ligne.</summary>
     /// <param name="text">Texte affiché.</param>
     /// <param name="color">Couleur du texte.</param>
-    public void RowText(string text, Vector4 color)
+    /// <param name="maxWidth">Largeur maximale, au-delà de laquelle le texte est coupé avec une infobulle.</param>
+    public void RowText(string text, Vector4 color, float maxWidth = float.MaxValue)
     {
         var padding = WidgetMetrics.CenteredOffset(
             new Vector2(0f, Scale(32f)),
@@ -276,7 +285,88 @@ public sealed class Widgets : IDisposable
             ImGui.PopStyleVar();
         }
 
-        ColoredText(text, color);
+        SingleLineText(text, color, maxWidth);
+    }
+
+    /// <summary>Dessine un point d'état, puis place le curseur pour son libellé.</summary>
+    /// <param name="color">Couleur du point.</param>
+    public void StatusDot(Vector4 color)
+    {
+        var size = Scale(new Vector2(DotSize, 32f));
+        var center = ImGui.GetCursorScreenPos() + size / 2f;
+        ImGui.Dummy(size);
+        ImGui.GetWindowDrawList().AddCircleFilled(center, size.X / 2f, ImGui.GetColorU32(color));
+        ImGui.SameLine();
+    }
+
+    /// <summary>Calcule la largeur d'un point d'état et de son libellé.</summary>
+    /// <param name="label">Libellé de l'état.</param>
+    /// <returns>La largeur totale.</returns>
+    public static float StatusWidth(string label)
+        => WidgetLayout.ChoiceWidth(Scale(DotSize), ImGui.CalcTextSize(label).X, ImGui.GetStyle().ItemSpacing.X);
+
+    /// <summary>Dessine une carte sans défilement, avec ses marges.</summary>
+    /// <param name="id">Identifiant stable de la carte.</param>
+    /// <param name="height">Hauteur de la carte, déjà mise à l'échelle.</param>
+    /// <param name="drawContent">Dessin du contenu.</param>
+    public void Card(string id, float height, Action drawContent)
+    {
+        ArgumentNullException.ThrowIfNull(drawContent);
+
+        ImGui.PushStyleColor(ImGuiCol.ChildBg, UiColors.CardBackground);
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Scale(new Vector2(12f, 12f)));
+        try
+        {
+            ImGui.BeginChild(
+                id,
+                new Vector2(0f, height),
+                false,
+                ImGuiWindowFlags.AlwaysUseWindowPadding
+                    | ImGuiWindowFlags.NoScrollbar
+                    | ImGuiWindowFlags.NoScrollWithMouse);
+            try
+            {
+                drawContent();
+            }
+            finally
+            {
+                ImGui.EndChild();
+            }
+        }
+        finally
+        {
+            ImGui.PopStyleVar();
+            ImGui.PopStyleColor();
+        }
+    }
+
+    /// <summary>Dessine un champ de texte bordé, de la hauteur d'un bouton.</summary>
+    /// <param name="id">Identifiant stable du champ.</param>
+    /// <param name="value">Texte saisi, mis à jour par référence.</param>
+    /// <param name="hint">Aide affichée dans le champ vide.</param>
+    /// <param name="width">Largeur du champ.</param>
+    /// <param name="maxLength">Nombre maximal de caractères.</param>
+    /// <returns>Vrai si le texte a changé.</returns>
+    public bool TextField(string id, ref string value, string hint, float width, int maxLength)
+    {
+        var padding = new Vector2(
+            ImGui.GetStyle().FramePadding.X,
+            WidgetMetrics.CenteredOffset(
+                new Vector2(0f, Scale(32f)),
+                new Vector2(0f, ImGui.GetTextLineHeight())).Y);
+        ImGui.PushStyleColor(ImGuiCol.Border, UiColors.FieldBorder);
+        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, padding);
+        ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1f);
+        try
+        {
+            ImGui.SetNextItemWidth(width);
+            return ImGui.InputTextWithHint("##" + id, hint, ref value, maxLength);
+        }
+        finally
+        {
+            ImGui.PopStyleVar(2);
+            ImGui.PopStyleColor();
+        }
     }
 
     /// <summary>Écrit un texte coloré avec retour à la ligne.</summary>

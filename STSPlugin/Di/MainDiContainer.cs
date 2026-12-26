@@ -159,6 +159,9 @@ public class MainDiContainer : IPluginFactory
         return _characterRepository;
     }
 
+    /// <summary>Indique que les fiches viennent du site, et non de ce PC.</summary>
+    public bool UsesSiteCharacters => MakeCharacterRepository() is RemoteCharacterRepository;
+
     // ── Stockage images portraits ─────────────────────────────────────────────
 
     private ICharacterImageStorage? _characterImageStorage;

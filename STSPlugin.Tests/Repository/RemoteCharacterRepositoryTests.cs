@@ -250,6 +250,35 @@ public sealed class RemoteCharacterRepositoryTests
             .WithMessage("Site injoignable. Réessayez dans un moment.");
     }
 
+    /// <summary>Vérifie qu'une liste refusée produit une erreur lisible.</summary>
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, "", "Connexion expirée. Reconnectez-vous dans les réglages.")]
+    [InlineData(HttpStatusCode.BadGateway, "<html>502</html>", "Erreur du site (code 502).")]
+    public async Task GetAllAsync_Refus_MessageLisible(HttpStatusCode status, string body, string expected)
+    {
+        var handler = new FakeHttpMessageHandler();
+        handler.Enqueue(status, body);
+        var repository = CreateRepository(handler, "jwt");
+
+        var act = () => repository.GetAllAsync();
+
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage(expected);
+    }
+
+    /// <summary>Vérifie qu'une réponse illisible n'affiche pas d'erreur technique.</summary>
+    [Fact]
+    public async Task GetAllAsync_ReponseIllisible_MessageLisible()
+    {
+        var handler = new FakeHttpMessageHandler();
+        handler.Enqueue(HttpStatusCode.OK, "<html>maintenance</html>");
+        var repository = CreateRepository(handler, "jwt");
+
+        var act = () => repository.GetAllAsync();
+
+        await act.Should().ThrowAsync<InvalidOperationException>()
+            .WithMessage("Réponse du site illisible. Réessayez dans un moment.");
+    }
+
     private static RemoteCharacterRepository CreateRepository(
         FakeHttpMessageHandler handler, string? token) => new(
         "https://api.test", new FakeGetTokenUseCase(token), new AuthState(), new HttpClient(handler));

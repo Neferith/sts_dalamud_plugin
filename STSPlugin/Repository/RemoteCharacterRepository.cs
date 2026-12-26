@@ -19,6 +19,7 @@ namespace STSPlugin.Repository;
 /// </summary>
 public class RemoteCharacterRepository : ICharacterRepository
 {
+    private const string UnreadableResponseMessage = "Réponse du site illisible. Réessayez dans un moment.";
     private const string SiteUnavailableMessage = "Site injoignable. Réessayez dans un moment.";
 
     private static readonly HttpClient SharedHttpClient = new() { Timeout = TimeSpan.FromSeconds(15) };
@@ -55,25 +56,21 @@ public class RemoteCharacterRepository : ICharacterRepository
     public async Task<IReadOnlyList<Character>> GetAllAsync()
     {
         var url = $"{_baseUrl}/api/characters";
-        Plugin.Log.Debug("[STS] RemoteCharacterRepository.GetAllAsync — GET {0}", url);
         var token = await _getToken.ExecuteAsync();
         using var response = await SendAsync(HttpMethod.Get, url, token);
-        response.EnsureSuccessStatusCode();
-        var result = await response.Content.ReadFromJsonAsync<List<Character>>(JsonOptions);
-
-        var all = result ?? [];
-
-        // Filtrer sur le UserId du joueur connecté — le plugin n'affiche que ses propres fiches
-        if (_authState.UserId.HasValue)
+        if (!response.IsSuccessStatusCode)
         {
-            var filtered = all.Where(c => c.UserId == _authState.UserId.Value).ToList();
-            Plugin.Log.Debug("[STS] RemoteCharacterRepository.GetAllAsync — {0}/{1} fiche(s) après filtre UserId",
-                filtered.Count, all.Count);
-            return filtered;
+            var errorBody = await response.Content.ReadAsStringAsync();
+            throw new InvalidOperationException(
+                ApiErrors.GetMessage(response.StatusCode, errorBody));
         }
 
-        Plugin.Log.Debug("[STS] RemoteCharacterRepository.GetAllAsync — {0} fiche(s) (pas de filtre UserId)", all.Count);
-        return all;
+        var all = await ReadListAsync(response);
+
+        // Filtrer sur le UserId du joueur connecté — le plugin n'affiche que ses propres fiches
+        return _authState.UserId is { } userId
+            ? all.Where(c => c.UserId == userId).ToList()
+            : all;
     }
 
     /// <inheritdoc/>
@@ -149,6 +146,18 @@ public class RemoteCharacterRepository : ICharacterRepository
             var errorBody = await response.Content.ReadAsStringAsync();
             throw new InvalidOperationException(
                 ApiErrors.GetMessage(response.StatusCode, errorBody));
+        }
+    }
+
+    private static async Task<List<Character>> ReadListAsync(HttpResponseMessage response)
+    {
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<List<Character>>(JsonOptions) ?? [];
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidOperationException(UnreadableResponseMessage, ex);
         }
     }
 

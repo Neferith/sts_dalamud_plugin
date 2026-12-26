@@ -11,3 +11,6 @@ bin/
 
 STS.Api/images/
 STS.Api/data/uploads/
+
+# Aperçus déposés par l'application Claude
+Claude outputs/

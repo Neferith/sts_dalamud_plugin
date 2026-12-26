@@ -51,6 +51,15 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>Éditeur sur copie, pas encore utilisé par les fenêtres.</summary>
     public CharacterEditor CharacterEditor { get; }
 
+    /// <summary>Rechargement, création et suppression des fiches.</summary>
+    public CharacterRoster CharacterRoster { get; }
+
+    /// <summary>Indique qu'une fiche est en cours d'écriture ou que la liste se recharge.</summary>
+    public bool IsCharacterOperationRunning => CharacterRoster.IsBusy || CharacterEditor.IsBusy;
+
+    /// <summary>Indique que les fiches viennent du site, et non de ce PC.</summary>
+    public bool UsesSiteCharacters => _factory.UsesSiteCharacters;
+
     private readonly MainDiContainer _factory;
     public ICharacterRepository CharacterRepository { get; init; }
     public TraitRepository TraitRepository { get; private set; }
@@ -133,6 +142,13 @@ public sealed class Plugin : IDalamudPlugin
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         CharacterStore = new CharacterStore();
         CharacterEditor = new CharacterEditor(CharacterStore, action => Framework.RunOnTick(action));
+        CharacterRoster = new CharacterRoster(
+            CharacterStore,
+            action => Framework.RunOnTick(action),
+            () => GetAllCharacters!,
+            () => CreateCharacter!,
+            () => DeleteCharacter!,
+            () => SetActiveCharacter!);
 
         // --- Container ---
         IPluginFactory factory = new MainDiContainer(CharacterStore, Configuration, PluginInterface, Log);
@@ -211,6 +227,10 @@ public sealed class Plugin : IDalamudPlugin
                 var currentUrls = _factory.CharacterStore.All.ToDictionary(c => c.Id, c => c.ImageUrl);
                 foreach (var id in _imageUrlTracker.Update(currentUrls))
                     CharacterImages.Invalidate(id);
+
+                // Enregistrer une fiche supprimée la recréerait sur le site.
+                foreach (var id in _characterWindows.Keys.Where(id => !currentUrls.ContainsKey(id)).ToList())
+                    CloseCharacterWindow(id);
             });
         };
 
@@ -401,6 +421,15 @@ public sealed class Plugin : IDalamudPlugin
         _characterWindows[character.Id] = window;
         windowSystem.AddWindow(window);
         window.IsOpen = true;
+    }
+
+    private void CloseCharacterWindow(Guid id)
+    {
+        if (!_characterWindows.Remove(id, out var window))
+            return;
+
+        window.IsOpen = false;
+        windowSystem.RemoveWindow(window);
     }
 
     public void RefreshCharacterWindows(IReadOnlyList<Character> freshCharacters)
