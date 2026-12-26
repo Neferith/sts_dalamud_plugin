@@ -43,6 +43,13 @@ public class QuickbarWindow : StsWindow, IDisposable
 
     public void Dispose() { }
 
+    /// <summary>Ouvre la barre sur le choix des actions.</summary>
+    public void OpenActionPicker()
+    {
+        _editMode = true;
+        IsOpen = true;
+    }
+
     protected override void DrawContent()
     {
         Flags = _editMode

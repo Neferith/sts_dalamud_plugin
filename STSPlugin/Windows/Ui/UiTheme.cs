@@ -110,7 +110,9 @@ internal static class UiTheme
         }
     }
 
-    private static float Scale(float value) => WidgetMetrics.Scale(value, ImGuiHelpers.GlobalScale);
+    /// <summary>Met une mesure à l'échelle de Dalamud.</summary>
+    internal static float Scale(float value) => WidgetMetrics.Scale(value, ImGuiHelpers.GlobalScale);
 
-    private static Vector2 Scale(Vector2 value) => WidgetMetrics.Scale(value, ImGuiHelpers.GlobalScale);
+    /// <summary>Met des dimensions à l'échelle de Dalamud.</summary>
+    internal static Vector2 Scale(Vector2 value) => WidgetMetrics.Scale(value, ImGuiHelpers.GlobalScale);
 }

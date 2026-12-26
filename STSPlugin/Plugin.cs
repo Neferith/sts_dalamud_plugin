@@ -112,7 +112,7 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>Service de chargement et cache des portraits de personnages.</summary>
     public CharacterImageService CharacterImages { get; private set; }
 
-    /// <summary>Composants graphiques prêts pour les lots suivants, pas encore utilisés par les fenêtres.</summary>
+    /// <summary>Composants graphiques partagés par les fenêtres.</summary>
     public Widgets Widgets { get; }
 
     private readonly RollTimeout _rollTimeout = new(TimeProvider.System);
@@ -124,6 +124,9 @@ public sealed class Plugin : IDalamudPlugin
 
     /// <summary>Indique qu'un jet initial expiré interdit le reroll.</summary>
     public bool IsRerollBlocked => _rollTimeout.IsRerollBlocked;
+
+    /// <summary>Nom de l'action du dernier jet demandé, ou null pour un jet libre.</summary>
+    public string? RequestedActionName { get; private set; }
 
     public Plugin()
     {
@@ -274,6 +277,7 @@ public sealed class Plugin : IDalamudPlugin
         }
 
         // --- Windows ---
+        Widgets = new Widgets(PluginInterface.UiBuilder);
         mainWindow = new MainWindow(this);
         configWindow = new ConfigWindow(this);
 
@@ -293,8 +297,6 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.Draw += DrawUi;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
         PluginInterface.UiBuilder.OpenConfigUi += ToggleConfigUi;
-
-        Widgets = new Widgets(PluginInterface.UiBuilder);
     }
 
     public void Dispose()
@@ -441,6 +443,8 @@ public sealed class Plugin : IDalamudPlugin
         if (_sessionResetGuard.ShouldReset(active.Id, active.RankKey, Engine.CurrentRank))
         {
             Engine.ChangeRank(active.RankKey);
+            // Sinon le palier forcé du dernier jet resterait affiché pour le nouveau personnage.
+            Engine.PalierOverride = null;
             _rollTimeout.Reset();
         }
 
@@ -475,6 +479,7 @@ public sealed class Plugin : IDalamudPlugin
 
         mainWindow.IsOpen = true;
 
+        RequestedActionName = action?.Name;
         Engine.PalierOverride = null;
         if (action != null)
         {
@@ -520,6 +525,8 @@ public sealed class Plugin : IDalamudPlugin
         if (_rollTimeout.IsRerollBlocked) { PrintInfo("Relancez d'abord l'action."); return; }
         if (!Engine.HasRolled) { PrintInfo("Aucun jet en cours."); return; }
         if (Engine.RerollsLeft <= 0) { PrintInfo("Plus de rerolls disponibles."); return; }
+
+        RequestedActionName = Engine.LastResult?.Action?.Name;
 
         if (Configuration.RollSource == RollSource.GameRandom)
         {
@@ -699,14 +706,20 @@ public sealed class Plugin : IDalamudPlugin
 
     // ------------------------------------------------------------------ Quickbar
 
-    public void ToggleQuickbar()
+    public void ToggleQuickbar() => GetQuickbar().Toggle();
+
+    /// <summary>Ouvre le choix des actions affichées.</summary>
+    public void OpenActionPicker() => GetQuickbar().OpenActionPicker();
+
+    private QuickbarWindow GetQuickbar()
     {
         if (quickbarWindow is null)
         {
             quickbarWindow = new QuickbarWindow(this);
             windowSystem.AddWindow(quickbarWindow);
         }
-        quickbarWindow.Toggle();
+
+        return quickbarWindow;
     }
 
     // ------------------------------------------------------------------ Chat natif

@@ -1,0 +1,275 @@
+using System;
+using System.Linq;
+using FluentAssertions;
+using Sts.Domain;
+using Sts.Domain.Dice;
+using STSPlugin.Presentation;
+using Xunit;
+
+namespace STSPlugin.Tests.Presentation;
+
+/// <summary>Tests du contenu de la zone de résultat.</summary>
+public sealed class DiceCardModelTests
+{
+    private static readonly DiceCardInput Idle = new(
+        EngineState.Idle,
+        Result: null,
+        RequestedAction: null,
+        HasNoResponse: false,
+        IsRerollBlocked: false,
+        EffectivePalier: 5,
+        RerollsLeft: 3,
+        RerollsTotal: 3);
+
+    /// <summary>Vérifie l'invitation à lancer, sans résultat.</summary>
+    [Fact]
+    public void Create_AuRepos_InviteALancer()
+    {
+        var card = DiceCardModel.Create(Idle);
+
+        card.Title.Should().Be(new DiceCardText("Prêt à lancer", TextTone.Label));
+        card.Palier.Should().Be(5);
+        card.Dice.Should().Equal(Enumerable.Repeat(new DiceCardDie("–", false), 3));
+        card.Messages.Should().Equal(
+            new DiceCardText("Choisissez une action ou un jet libre.", TextTone.Muted));
+        card.Successes.Should().BeNull();
+        card.TraitLine.Should().BeNull();
+        card.TraitNames.Should().BeNull();
+        card.RejectedLine.Should().BeNull();
+    }
+
+    /// <summary>Vérifie l'attente du /random, avec et sans action.</summary>
+    [Theory]
+    [InlineData("Attaque à distance", "Attaque à distance")]
+    [InlineData(null, "Jet libre")]
+    public void Create_EnAttente_AfficheLActionEtLeDelai(string? action, string title)
+    {
+        var card = DiceCardModel.Create(Idle with { State = EngineState.WaitingDice, RequestedAction = action });
+
+        card.Title.Should().Be(new DiceCardText(title, TextTone.Normal));
+        card.Dice.Should().Equal(Enumerable.Repeat(new DiceCardDie("?", false), 3));
+        card.Messages.Should().Equal(
+            new DiceCardText("En attente du /random", TextTone.Warning),
+            new DiceCardText("Sans réponse après 5 s, vous pourrez relancer.", TextTone.Muted));
+        card.Successes.Should().BeNull();
+    }
+
+    /// <summary>Vérifie qu'une nouvelle attente cache le résultat précédent et garde le palier du moteur.</summary>
+    [Fact]
+    public void Create_EnAttenteApresUnResultat_CacheLeResultat()
+    {
+        var card = DiceCardModel.Create(Idle with
+        {
+            State = EngineState.WaitingDice,
+            Result = Result([7, 3, 1], palier: 6),
+            EffectivePalier = 8,
+        });
+
+        card.Dice.Should().OnlyContain(die => die.Text == "?");
+        card.Palier.Should().Be(8);
+        card.Successes.Should().BeNull();
+    }
+
+    /// <summary>Vérifie le message d'un jet initial sans réponse.</summary>
+    [Fact]
+    public void Create_JetSansReponse_DemandeDeRelancerLAction()
+    {
+        var card = DiceCardModel.Create(Idle with
+        {
+            RequestedAction = "Défense",
+            Result = Result([7, 3, 1], palier: 6),
+            HasNoResponse = true,
+            IsRerollBlocked = true,
+        });
+
+        card.Title.Text.Should().Be("Défense");
+        card.Palier.Should().Be(5);
+        card.Dice.Should().OnlyContain(die => die.Text == "?");
+        card.Messages.Should().Equal(
+            new DiceCardText("Pas de réponse au /random.", TextTone.Warning),
+            new DiceCardText("Relancez l'action.", TextTone.Muted));
+    }
+
+    /// <summary>Vérifie qu'un reroll sans réponse annonce que le reroll est rendu.</summary>
+    [Fact]
+    public void Create_RerollSansReponse_AnnonceLeRerollRendu()
+    {
+        var card = DiceCardModel.Create(Idle with
+        {
+            RequestedAction = "Défense",
+            Result = Result([7, 3, 1], palier: 6),
+            HasNoResponse = true,
+        });
+
+        card.Messages.Should().Equal(
+            new DiceCardText("Pas de réponse au /random.", TextTone.Warning),
+            new DiceCardText("Votre reroll n'est pas perdu.", TextTone.Muted));
+    }
+
+    /// <summary>Vérifie le titre, le palier du jet, les dés réussis et le 10 affiché 0.</summary>
+    [Fact]
+    public void Create_Resultat_AfficheLesDesDuJet()
+    {
+        var card = DiceCardModel.Create(Idle with
+        {
+            Result = Result([7, 5, 10], palier: 6, action: "Défense"),
+            EffectivePalier = 5,
+        });
+
+        card.Title.Should().Be(new DiceCardText("Défense", TextTone.Normal));
+        card.Palier.Should().Be(6);
+        card.Dice.Should().Equal(
+            new DiceCardDie("7", true), new DiceCardDie("5", false), new DiceCardDie("0", true));
+        card.Messages.Should().BeEmpty();
+    }
+
+    /// <summary>Vérifie qu'un dé égal au palier est réussi et qu'un jet sans action est nommé.</summary>
+    [Fact]
+    public void Create_JetLibre_CompteLeDeEgalAuPalier()
+    {
+        var card = DiceCardModel.Create(Idle with { Result = Result([5, 4, 1], palier: 5) });
+
+        card.Title.Text.Should().Be("Jet libre");
+        card.Dice.Select(die => die.Succeeded).Should().Equal(true, false, false);
+    }
+
+    /// <summary>Vérifie le nombre de réussites et sa couleur.</summary>
+    [Theory]
+    [InlineData(new[] { 1, 2, 3 }, "Aucune réussite", TextTone.Error)]
+    [InlineData(new[] { 1, 2, 7 }, "1 réussite", TextTone.Normal)]
+    [InlineData(new[] { 1, 8, 7 }, "2 réussites", TextTone.Success)]
+    public void Create_Resultat_AfficheLeNombreDeReussites(int[] dice, string text, TextTone tone)
+        => DiceCardModel.Create(Idle with { Result = Result(dice) })
+            .Successes.Should().Be(new DiceCardText(text, tone));
+
+    /// <summary>Vérifie qu'aucune ligne n'est ajoutée si aucun trait n'a joué.</summary>
+    [Fact]
+    public void Create_SansTrait_NAjouteAucuneLigne()
+    {
+        var card = DiceCardModel.Create(Idle with { Result = Result([7, 8, 1]) });
+
+        card.TraitLine.Should().BeNull();
+        card.TraitNames.Should().BeNull();
+        card.RejectedLine.Should().BeNull();
+    }
+
+    /// <summary>Vérifie la part des traits, en bonus, en malus et cumulés.</summary>
+    [Theory]
+    [InlineData(2, 0, "2 aux dés, +2 par les traits")]
+    [InlineData(0, 1, "2 aux dés, −1 par les traits")]
+    [InlineData(2, 1, "2 aux dés, +2 et −1 par les traits")]
+    public void Create_AvecTraits_DetailleLeCompte(int bonus, int malus, string expected)
+    {
+        var effects = AppliedTraitEffects.None with { BonusSuccesses = bonus, MalusSuccesses = malus };
+
+        DiceCardModel.Create(Idle with { Result = Result([7, 8, 1], effects: effects) })
+            .TraitLine.Should().Be(expected);
+    }
+
+    /// <summary>Vérifie les noms des traits, sans répéter celui qui a joué deux fois.</summary>
+    [Fact]
+    public void Create_AvecTraits_ListeLeursNomsSansDoublon()
+    {
+        var effects = AppliedTraitEffects.None with
+        {
+            BonusSuccesses = 2,
+            MalusSuccesses = 1,
+            BonusTraitNames = ["Pistolero", "Coup critique"],
+            MalusTraitNames = ["Polyviolence", "Pistolero"],
+        };
+
+        DiceCardModel.Create(Idle with { Result = Result([7, 8, 1], effects: effects) })
+            .TraitNames.Should().Be("Pistolero, Coup critique, Polyviolence");
+    }
+
+    /// <summary>Vérifie la description du set écarté, choisi par le joueur ou imposé par un trait.</summary>
+    [Theory]
+    [InlineData(RollMode.Avantage, false, new[] { 2, 4, 6 }, "Avantage, set écarté : 2 · 4 · 6 (1 réussite)")]
+    [InlineData(RollMode.Desavantage, false, new[] { 10, 9, 6 }, "Désavantage, set écarté : 0 · 9 · 6 (3 réussites)")]
+    [InlineData(RollMode.Avantage, true, new[] { 2, 4, 1 }, "Avantage imposé par un trait, set écarté : 2 · 4 · 1 (aucune réussite)")]
+    [InlineData(RollMode.Desavantage, true, new[] { 2, 4, 5 }, "Désavantage imposé par un trait, set écarté : 2 · 4 · 5 (1 réussite)")]
+    public void Create_SetEcarte_EstDecrit(RollMode mode, bool forced, int[] rejected, string expected)
+    {
+        var effects = AppliedTraitEffects.None with { ForcedMode = forced ? mode : null };
+
+        DiceCardModel.Create(Idle with { Result = Result([7, 8, 1], effects: effects, rejected: rejected, mode: mode) })
+            .RejectedLine.Should().Be(expected);
+    }
+
+    /// <summary>Vérifie que changer de mode après un jet ne change pas le résultat affiché.</summary>
+    [Fact]
+    public void Create_ModeChangeApresLeJet_GardeLeModeDuJet()
+    {
+        var engine = StsEngine.CreateDefault();
+        engine.Mode = RollMode.Avantage;
+        engine.Roll();
+        var before = DiceCardModel.Create(Idle with { Result = engine.LastResult });
+
+        engine.Mode = RollMode.Desavantage;
+        var after = DiceCardModel.Create(Idle with { Result = engine.LastResult });
+
+        after.RejectedLine.Should().StartWith("Avantage, set écarté").And.Be(before.RejectedLine);
+    }
+
+    /// <summary>Vérifie le libellé du reroll dans tous les états.</summary>
+    [Theory]
+    [InlineData(EngineState.Idle)]
+    [InlineData(EngineState.WaitingDice)]
+    public void Create_Reroll_AfficheLeResteEtLeTotal(EngineState state)
+        => DiceCardModel.Create(Idle with { State = state, RerollsLeft = 2 })
+            .RerollLabel.Should().Be("Reroll des 3 dés (2 sur 3)");
+
+    /// <summary>Vérifie que le reroll est possible avec un résultat et un reroll restant.</summary>
+    [Fact]
+    public void Create_ResultatEtRerollRestant_PermetLeReroll()
+    {
+        var card = DiceCardModel.Create(Idle with { Result = Result([7, 8, 1]), RerollsLeft = 1 });
+
+        card.CanReroll.Should().BeTrue();
+        card.RerollDisabledReason.Should().BeNull();
+    }
+
+    /// <summary>Vérifie qu'un reroll sans réponse peut être relancé.</summary>
+    [Fact]
+    public void Create_RerollSansReponse_PermetDeRelancerLeReroll()
+        => DiceCardModel.Create(Idle with { Result = Result([7, 8, 1]), HasNoResponse = true })
+            .CanReroll.Should().BeTrue();
+
+    /// <summary>Vérifie les cas où le reroll est impossible et leur raison.</summary>
+    [Theory]
+    [InlineData(EngineState.Idle, false, false, 3, null)]
+    [InlineData(EngineState.Idle, true, false, 0, "Plus de rerolls pour cet event.")]
+    [InlineData(EngineState.WaitingDice, true, false, 3, "En attente du /random.")]
+    [InlineData(EngineState.Idle, true, true, 3, "Relancez d'abord l'action.")]
+    public void Create_RerollImpossible_DonneLaRaison(
+        EngineState state, bool hasResult, bool blocked, int left, string? reason)
+    {
+        var card = DiceCardModel.Create(Idle with
+        {
+            State = state,
+            Result = hasResult ? Result([7, 8, 1]) : null,
+            HasNoResponse = blocked,
+            IsRerollBlocked = blocked,
+            RerollsLeft = left,
+        });
+
+        card.CanReroll.Should().BeFalse();
+        card.RerollDisabledReason.Should().Be(reason);
+    }
+
+    private static RollResult Result(
+        int[] dice,
+        int palier = 5,
+        AppliedTraitEffects? effects = null,
+        int[]? rejected = null,
+        RollMode mode = RollMode.Normal,
+        string? action = null)
+        => new(
+            new DiceSet(dice),
+            rejected is null ? null : new DiceSet(rejected),
+            dice.Count(value => value >= palier),
+            palier,
+            effects ?? AppliedTraitEffects.None,
+            action is null ? null : new RollAction { Id = "action", Name = action },
+            mode);
+}

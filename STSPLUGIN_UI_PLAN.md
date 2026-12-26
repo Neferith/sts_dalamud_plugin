@@ -275,8 +275,8 @@ Les boutons grisés doivent donner la même raison que le use case. Extraire les
    - En bas : « Reroll des 3 dés (2 sur 3) », avec `RerollsLeft` et `RerollsTotal`. Principal s'il y a un résultat et un reroll restant, sinon désactivé.
 3. **Mode :** Normal, Avantage, Désavantage.
 4. **Modif MJ :** compteur de −3 à +3. À droite : « de −3 à +3 » si 0, sinon « Palier {rang} → {BasePalier}+ ».
-5. **Mes actions :** « Choisir… » ouvre C2. Boutons sur deux colonnes, liste de `GetActionsForCharacter.Execute`, nom trop long coupé avec infobulle. Un clic lance le jet.
-6. « Jet libre, sans action », bouton principal.
+5. « Jet libre, sans action », bouton principal.
+6. **Mes actions :** « Choisir… » ouvre C2. Boutons sur deux colonnes, liste de `GetActionsForCharacter.Execute`, nom trop long coupé avec infobulle. Un clic lance le jet.
 7. **Pied :** « Rerolls : 3 sur 3 » et « Nouvel event… », qui ouvre C5.
 
 Pendant l'attente, actions, jet libre, reroll et nouvel event sont désactivés.

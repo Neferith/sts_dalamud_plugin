@@ -81,5 +81,18 @@ public static class UiColors
     /// <summary>Couleur blanche pour les textes sur fond accentué.</summary>
     public static readonly Vector4 White = FromRgb(0xFFFFFF);
 
+    /// <summary>Traduit le rôle d'un texte en couleur.</summary>
+    /// <param name="tone">Rôle du texte.</param>
+    /// <returns>La couleur du thème.</returns>
+    public static Vector4 For(TextTone tone) => tone switch
+    {
+        TextTone.Label => LabelText,
+        TextTone.Muted => MutedText,
+        TextTone.Success => Success,
+        TextTone.Warning => Warning,
+        TextTone.Error => Error,
+        _ => Text,
+    };
+
     private static Vector4 FromRgb(uint rgb) => HexColorConverter.FromRgb(rgb);
 }

@@ -153,6 +153,168 @@ public sealed class Widgets : IDisposable
         }
     }
 
+    /// <summary>Dessine une rangée d'onglets soulignée sur toute la largeur.</summary>
+    /// <param name="id">Identifiant stable de la rangée.</param>
+    /// <param name="labels">Libellés des onglets.</param>
+    /// <param name="selected">Index de l'onglet actif, mis à jour par référence.</param>
+    /// <returns>Vrai si l'onglet actif a changé.</returns>
+    public bool TabBar(string id, IReadOnlyList<string> labels, ref int selected)
+    {
+        ArgumentNullException.ThrowIfNull(labels);
+
+        var previous = selected;
+        var start = ImGui.GetCursorScreenPos();
+        var width = ImGui.GetContentRegionAvail().X;
+        ImGui.PushID(id);
+        try
+        {
+            for (var i = 0; i < labels.Count; i++)
+            {
+                if (i > 0)
+                    ImGui.SameLine(0f, 0f);
+                if (Tab(i.ToString(CultureInfo.InvariantCulture), labels[i], i == previous))
+                    selected = i;
+            }
+        }
+        finally
+        {
+            ImGui.PopID();
+        }
+
+        var bottom = start.Y + Scale(36f);
+        ImGui.GetWindowDrawList().AddLine(
+            new Vector2(start.X, bottom),
+            new Vector2(start.X + width, bottom),
+            ImGui.GetColorU32(UiColors.Border));
+        return previous != selected;
+    }
+
+    /// <summary>Calcule la largeur d'un bouton selon son libellé.</summary>
+    /// <param name="label">Libellé du bouton.</param>
+    /// <returns>La largeur du libellé et de ses marges.</returns>
+    public static float ButtonWidth(string label)
+        => ImGui.CalcTextSize(label).X + 2f * ImGui.GetStyle().FramePadding.X;
+
+    /// <summary>Dessine un bouton au texte aligné à gauche, coupé avec infobulle s'il est trop long.</summary>
+    /// <param name="id">Identifiant stable du bouton.</param>
+    /// <param name="label">Libellé complet.</param>
+    /// <param name="width">Largeur du bouton.</param>
+    /// <param name="enabled">Indique si le bouton accepte les clics.</param>
+    /// <param name="disabledReason">Raison affichée en infobulle lorsque le bouton est désactivé.</param>
+    /// <returns>Vrai uniquement si le bouton activé a été cliqué.</returns>
+    public bool ListButton(string id, string label, float width, bool enabled, string? disabledReason = null)
+    {
+        ArgumentNullException.ThrowIfNull(label);
+
+        ImGui.PushID(id);
+        ImGui.PushStyleVar(ImGuiStyleVar.ButtonTextAlign, new Vector2(0f, 0.5f));
+        try
+        {
+            var textWidth = Math.Max(0f, width - 2f * ImGui.GetStyle().FramePadding.X);
+            var visible = TextTruncator.Truncate(label, textWidth, text => ImGui.CalcTextSize(text).X);
+            var clicked = Button(
+                visible + "##button",
+                size: new Vector2(width, Scale(32f)),
+                enabled: enabled,
+                disabledReason: disabledReason);
+            if (enabled && visible != label && ImGui.IsItemHovered())
+                Tooltip(label);
+            return clicked;
+        }
+        finally
+        {
+            ImGui.PopStyleVar();
+            ImGui.PopID();
+        }
+    }
+
+    /// <summary>Écrit un texte sur une ligne, coupé avec le texte complet en infobulle.</summary>
+    /// <param name="text">Texte complet.</param>
+    /// <param name="color">Couleur du texte.</param>
+    /// <param name="maxWidth">Largeur maximale.</param>
+    public void SingleLineText(string text, Vector4 color, float maxWidth)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        var visible = TextTruncator.Truncate(text, Math.Max(0f, maxWidth), value => ImGui.CalcTextSize(value).X);
+        ColoredText(visible, color);
+        if (visible != text && ImGui.IsItemHovered())
+            Tooltip(text);
+    }
+
+    /// <summary>Écrit un texte coloré sans interpréter son contenu.</summary>
+    /// <param name="text">Texte affiché.</param>
+    /// <param name="color">Couleur du texte.</param>
+    public void ColoredText(string text, Vector4 color)
+    {
+        ImGui.PushStyleColor(ImGuiCol.Text, color);
+        try
+        {
+            ImGui.TextUnformatted(text);
+        }
+        finally
+        {
+            ImGui.PopStyleColor();
+        }
+    }
+
+    /// <summary>Écrit un texte centré sur la hauteur des boutons de sa ligne.</summary>
+    /// <param name="text">Texte affiché.</param>
+    /// <param name="color">Couleur du texte.</param>
+    public void RowText(string text, Vector4 color)
+    {
+        var padding = WidgetMetrics.CenteredOffset(
+            new Vector2(0f, Scale(32f)),
+            new Vector2(0f, ImGui.GetTextLineHeight()));
+        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, padding);
+        try
+        {
+            ImGui.AlignTextToFramePadding();
+        }
+        finally
+        {
+            ImGui.PopStyleVar();
+        }
+
+        ColoredText(text, color);
+    }
+
+    /// <summary>Écrit un texte coloré avec retour à la ligne.</summary>
+    /// <param name="text">Texte affiché.</param>
+    /// <param name="color">Couleur du texte.</param>
+    /// <param name="width">Largeur avant retour à la ligne.</param>
+    public void WrappedText(string text, Vector4 color, float width)
+    {
+        ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + width);
+        try
+        {
+            ColoredText(text, color);
+        }
+        finally
+        {
+            ImGui.PopTextWrapPos();
+        }
+    }
+
+    /// <summary>Écrit un texte dans la grande police, centré en hauteur, ou en taille normale s'il ne tient pas.</summary>
+    /// <param name="text">Texte affiché.</param>
+    /// <param name="color">Couleur du texte.</param>
+    /// <param name="maxWidth">Largeur disponible.</param>
+    /// <param name="height">Hauteur dans laquelle centrer le texte.</param>
+    public void LargeText(string text, Vector4 color, float maxWidth, float height)
+    {
+        using (_diceFont.Push())
+        {
+            if (ImGui.CalcTextSize(text).X <= maxWidth)
+            {
+                CenteredText(text, color, height);
+                return;
+            }
+        }
+
+        CenteredText(text, color, height);
+    }
+
     /// <summary>Dessine des choix de même largeur et sélectionne celui qui est cliqué.</summary>
     /// <param name="id">Identifiant stable du groupe.</param>
     /// <param name="labels">Libellés des choix.</param>
@@ -200,8 +362,16 @@ public sealed class Widgets : IDisposable
     /// <param name="value">Valeur actuelle, mise à jour par référence.</param>
     /// <param name="minimum">Limite minimale.</param>
     /// <param name="maximum">Limite maximale.</param>
+    /// <param name="format">Écriture de la valeur, ou null pour le nombre seul.</param>
+    /// <param name="valueWidth">Largeur réservée à la valeur, avant mise à l'échelle.</param>
     /// <returns>Vrai si la valeur a changé.</returns>
-    public bool Counter(string id, ref int value, int minimum, int maximum)
+    public bool Counter(
+        string id,
+        ref int value,
+        int minimum,
+        int maximum,
+        Func<int, string>? format = null,
+        float valueWidth = 40f)
     {
         if (minimum > maximum)
             throw new ArgumentException("Le minimum ne peut pas dépasser le maximum.", nameof(maximum));
@@ -219,9 +389,9 @@ public sealed class Widgets : IDisposable
 
             ImGui.SameLine();
             var valuePosition = ImGui.GetCursorScreenPos();
-            var valueSize = new Vector2(Scale(40f), Scale(32f));
+            var valueSize = new Vector2(Scale(valueWidth), Scale(32f));
             ImGui.Dummy(valueSize);
-            var valueText = value.ToString(CultureInfo.InvariantCulture);
+            var valueText = format?.Invoke(value) ?? value.ToString(CultureInfo.InvariantCulture);
             var valueTextSize = ImGui.CalcTextSize(valueText);
             ImGui.GetWindowDrawList().AddText(
                 valuePosition + WidgetMetrics.CenteredOffset(valueSize, valueTextSize),
@@ -540,6 +710,13 @@ public sealed class Widgets : IDisposable
 
     /// <summary>Libère le handle de la police des dés.</summary>
     public void Dispose() => _diceFont.Dispose();
+
+    private void CenteredText(string text, Vector4 color, float height)
+    {
+        var offset = WidgetMetrics.CenteredOffset(new Vector2(0f, height), new Vector2(0f, ImGui.CalcTextSize(text).Y));
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + offset.Y);
+        ColoredText(text, color);
+    }
 
     private static bool Choice(string id, string label, bool active, bool radio)
     {
