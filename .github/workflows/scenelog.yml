@@ -1,0 +1,96 @@
+name: SceneLog
+
+on:
+  push:
+    tags:
+      - 'scenelog-*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.x'
+
+      - name: Download Dalamud
+        run: |
+          Invoke-WebRequest -Uri "https://goatcorp.github.io/dalamud-distrib/latest.zip" -OutFile dalamud.zip
+          Expand-Archive -Path dalamud.zip -DestinationPath "$env:AppData\XIVLauncher\addon\Hooks\dev" -Force
+
+      - name: Test SceneLog
+        run: dotnet test SceneLog.Tests/SceneLog.Tests.csproj -c Release
+
+      - name: Build SceneLog
+        run: dotnet build SceneLog/SceneLog.csproj -c Release -p:Platform=x64
+
+      - name: Verify Dalamud package
+        shell: powershell
+        run: |
+          $package = "SceneLog/bin/x64/Release/SceneLog/latest.zip"
+          if (-not (Test-Path $package)) {
+              throw "Package not found: $package"
+          }
+
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($package)
+          try {
+              $names = @($archive.Entries | ForEach-Object { $_.FullName })
+              $required = @("SceneLog.dll", "SceneLog.Domain.dll", "SceneLog.json")
+              $missing = @($required | Where-Object { $names -notcontains $_ })
+              if ($missing.Count -gt 0) {
+                  throw "Package must contain at root: $($required -join ', '). Missing: $($missing -join ', ')."
+              }
+          }
+          finally {
+              $archive.Dispose()
+          }
+
+      - name: Validate tag and assembly version
+        if: ${{ github.event_name == 'push' }}
+        id: version
+        shell: powershell
+        env:
+          SCENELOG_TAG: ${{ github.ref_name }}
+        run: |
+          $match = [regex]::Match($env:SCENELOG_TAG, '^scenelog-(\d+)\.(\d+)\.(\d+)$')
+          if (-not $match.Success) {
+              throw "Invalid tag '$env:SCENELOG_TAG'. Expected scenelog-X.Y.Z; received '$env:SCENELOG_TAG'."
+          }
+
+          $shortVersion = "$($match.Groups[1].Value).$($match.Groups[2].Value).$($match.Groups[3].Value)"
+          $expectedAssembly = "$shortVersion.0"
+          $manifestPath = "SceneLog/bin/x64/Release/SceneLog/SceneLog.json"
+          $manifest = Get-Content -Raw -Encoding UTF8 $manifestPath | ConvertFrom-Json
+          $actualAssembly = [string]$manifest.AssemblyVersion
+          if ($actualAssembly -cne $expectedAssembly) {
+              throw "Version mismatch: tag requires '$expectedAssembly', produced SceneLog.json has '$actualAssembly'."
+          }
+
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "version=$shortVersion`n", [System.Text.UTF8Encoding]::new($false))
+
+      - name: Copy package
+        shell: powershell
+        run: Copy-Item -Path "SceneLog/bin/x64/Release/SceneLog/latest.zip" -Destination "scenelog.zip" -Force
+
+      - name: Publish SceneLog release
+        if: ${{ github.event_name == 'push' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          files: scenelog.zip
+          name: SceneLog ${{ steps.version.outputs.version }}
+          # STSPlugin installs from releases/latest: SceneLog must not become latest.
+          make_latest: false
+
+      - name: Upload manual test artifact
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: scenelog
+          path: scenelog.zip

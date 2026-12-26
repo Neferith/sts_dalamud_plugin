@@ -1320,17 +1320,15 @@ RAPPORT : fichiers, lignes de MainWindow.cs et Plugin.cs avant et après, ce
 que Plugin expose encore, défauts repérés, total des tests. Ne pas commencer
 R6.
 
-### Lot 9 — Publication
+### Lot 9 — Publication séparée de SceneLog
 
-Fichiers hors `SceneLog*/` autorisés : `repo.json`, `.github/workflows/build.yml`, `README.md`, `CLAUDE.md`, `STS_ROADMAP.md`.
-
-- `repo.json` : ajouter SceneLog en **seconde** position. La cible de STSPlugin met à jour l'entrée `[0]`. Liens vers `releases/latest/download/scenelog.zip`. Version de SceneLog tenue à la main.
-- `build.yml` : publier `latest.zip` **et** `scenelog.zip` à chaque release. Les liens `releases/latest` ne visent que la dernière release : un zip absent casserait l'installation de l'autre plugin.
-- `scenelog.zip` : utiliser le paquet produit par DalamudPackager, et vérifier qu'il contient `SceneLog.dll`, `SceneLog.Domain.dll` et `SceneLog.json` à la racine.
-- `deploy.yml` : ne pas y toucher. Il se déclenche sur `v*`. Une release de SceneLog seul se tague donc `scenelog-1.0.0`, ce qui ne redéploie pas le VPS.
-- README : installation, commandes, emplacement des données, confidentialité.
-
-`chore(scenelog): publish plugin and document it`
+- Les versions de `SceneLog/SceneLog.csproj` et `SceneLog.Domain/SceneLog.Domain.csproj` sont identiques, sous la forme `X.Y.Z.0`. `v25.5.0` publie STSPlugin, l'API et le site ; `scenelog-1.0.0` publie SceneLog seul.
+- `.github/workflows/build.yml` est limité aux tags `v*`. `deploy.yml` n'est pas modifié.
+- `.github/workflows/scenelog.yml` se déclenche sur `scenelog-*` et `workflow_dispatch`, sous Windows avec les mêmes actions et l'étape Dalamud que `build.yml`. Il teste SceneLog en Release, construit en `x64`, vérifie dans `SceneLog/bin/x64/Release/SceneLog/latest.zip` la présence à la racine de `SceneLog.dll`, `SceneLog.Domain.dll` et `SceneLog.json`, puis copie le paquet en `scenelog.zip`.
+- Sur un tag, le workflow exige exactement `scenelog-X.Y.Z` et une `AssemblyVersion` `X.Y.Z.0` dans le manifeste produit, avec un message donnant les deux valeurs en cas d'écart. La release utilise `softprops/action-gh-release@v2`, `files: scenelog.zip`, `name: SceneLog X.Y.Z` et **`make_latest: false`**, commenté pour préserver le `releases/latest` de STSPlugin. Sans tag, `actions/upload-artifact@v4` publie l'artifact d'essai sans release.
+- `tools/Update-SceneLogRepo.ps1`, compatible Windows PowerShell 5.1, est lancé manuellement après la release. Il lit la version et `Name`, `Author`, `Description`, `Tags`, `Punchline` dans `SceneLog/SceneLog.json`, construit le lien `releases/download/scenelog-X.Y.Z/scenelog.zip` et vérifie sa présence en ligne avant toute écriture (`-SkipOnlineCheck` pour les essais). `-RepoFile` vaut `repo.json` par défaut.
+- Dans `repo.json`, l'entrée est recherchée par `InternalName = SceneLog`, créée ou mise à jour **après STSPlugin**, sans changer les valeurs de STSPlugin. Elle reprend les champs de STSPlugin, ajoute `Tags` et `Punchline`, exclut `IconUrl` et utilise le lien versionné pour `DownloadLinkInstall` et `DownloadLinkUpdate`. Écriture UTF-8 sans BOM, accents préservés. Les essais se font sur une copie dans `SceneLog.Tests/bin` : création, mise à jour, second lancement sans changement et refus hors ligne ; la commande `UpdateRepoJson` est également vérifiée sur copie pour conserver SceneLog. **Le vrai `repo.json` n'est pas modifié pendant ce lot.**
+- README documente l'installation dans le même dépôt, les commandes `/scenelog`, `%AppData%\XIVLauncher\pluginConfigs\SceneLog`, la confidentialité 100 % locale et les quatre étapes de publication. CLAUDE documente les deux familles de tags et le rôle du script. Les tests sensibles à la langue ou à l'heure locale sont vérifiés et corrigés dans les tests si nécessaire, jamais en changeant le plugin pour la CI.
 
 ---
 
