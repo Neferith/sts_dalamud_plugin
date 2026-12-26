@@ -172,7 +172,7 @@ Passer `action => Framework.RunOnTick(action)` pour `runOnMainThread`. **Vérifi
 - Fiche absente du store : la fenêtre se ferme et son brouillon est abandonné.
 - `StoreUpdatingGetAllCharactersUseCase` s'exécute en arrière-plan : les abonnés de `CharacterStore` dans `Plugin` renvoient leur travail sur le fil du jeu.
 - Quand l'`ImageUrl` d'une fiche change entre deux listes, appeler `CharacterImages.Invalidate(id)`.
-- **Piège, rerolls rendus :** `OnActiveChanged` → `RefreshEquippedTraits` → `Engine.ChangeRank`, qui **remet la session à zéro**. Une synchronisation rend donc les rerolls et efface le jet ; avec `Replace`, équiper un objet ferait pareil. N'appeler `ChangeRank` que si l'identifiant du personnage actif **ou** son rang a changé depuis le dernier appel. `SetEquippedTraits` reste appelé à chaque fois.
+- **Piège, rerolls rendus :** `OnActiveChanged` → `RefreshEquippedTraits` → `Engine.ChangeRank`, qui **remet la session à zéro**. Une synchronisation rend donc les rerolls et efface le jet ; avec `Replace`, équiper un objet ferait pareil. N'appeler `ChangeRank` que si l'identifiant du personnage actif **ou** son rang a changé depuis le dernier appel. `SetEquippedTraits` reste appelé à chaque fois. Quand la session est remise à zéro, appeler aussi `_rollTimeout.Reset()` : sinon « Pas de réponse au /random. » reste affiché pour le nouveau personnage.
 - Suppression de la fiche active : appeler `SetActiveCharacter.Execute(null)` après une suppression réussie.
 
 ### 3.6 Règles d'équipement consultables

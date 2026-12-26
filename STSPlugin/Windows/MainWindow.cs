@@ -89,6 +89,7 @@ public class MainWindow : Window, IDisposable
         DrawModifierRow();
         ImGui.Spacing();
         DrawRollButton();
+        DrawRollTimeoutStatus();
         ImGui.Spacing();
         if (Engine.HasRolled)
         {
@@ -186,6 +187,15 @@ public class MainWindow : Window, IDisposable
             plugin.StartRoll(null);
     }
 
+    private void DrawRollTimeoutStatus()
+    {
+        if (!plugin.HasNoResponse) return;
+
+        ImGui.TextColored(ColWarn, "Pas de réponse au /random.");
+        if (plugin.IsRerollBlocked)
+            ImGui.TextColored(ColWarn, "Relancez d'abord l'action.");
+    }
+
     private void DrawDice()
     {
         if (Engine.LastResult is not { } result) return;
@@ -226,11 +236,15 @@ public class MainWindow : Window, IDisposable
         var left = Engine.RerollsLeft;
         var avail = ImGui.GetContentRegionAvail().X;
 
-        if (left <= 0)
+        if (left <= 0 || plugin.IsRerollBlocked || Engine.State == EngineState.WaitingDice)
         {
             ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.3f, 0.3f, 0.3f, 0.3f));
             ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.3f, 0.3f, 0.3f, 0.3f));
-            ImGui.Button("↺ Reroll (0 restant)##reroll", new Vector2(avail, 0));
+            var s = left == 1 ? "restant" : "restants";
+            var label = left <= 0
+                ? "↺ Reroll (0 restant)##reroll"
+                : $"↺ Reroll — relancer les 3 dés  ({left} {s})##reroll";
+            ImGui.Button(label, new Vector2(avail, 0));
             ImGui.PopStyleColor(2);
         }
         else
@@ -264,7 +278,7 @@ public class MainWindow : Window, IDisposable
         ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.52f, 0.31f, 0.04f, 0.35f));
         ImGui.PushStyleColor(ImGuiCol.Text, ColWarn);
         if (ImGui.Button("Nouvel event — réinitialiser les rerolls##reset", new Vector2(avail, 0)))
-            Engine.ResetEvent();
+            plugin.ResetEvent();
         ImGui.PopStyleColor(3);
     }
 

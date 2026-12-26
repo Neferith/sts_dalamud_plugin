@@ -15,6 +15,7 @@ using Sts.Domain.Repository;
 using STSPlugin.Auth;
 using STSPlugin.CharacterUseCases;
 using STSPlugin.ConfigDomain;
+using STSPlugin.Presentation;
 using STSPlugin.Repository;
 using STSPlugin.Services;
 using STSPlugin.UseCases.Auth;
@@ -23,7 +24,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace STSPlugin;
@@ -31,8 +31,6 @@ namespace STSPlugin;
 public sealed class Plugin : IDalamudPlugin
 {
     private const string CmdMain = "/sts";
-
-    private static readonly Regex RandomRegex = new(@"(\d+)[^\d]*$", RegexOptions.Compiled);
 
     [PluginService] public static IFramework Framework { get; private set; }
 
@@ -109,6 +107,14 @@ public sealed class Plugin : IDalamudPlugin
 
     /// <summary>Service de chargement et cache des portraits de personnages.</summary>
     public CharacterImageService CharacterImages { get; private set; }
+
+    private readonly RollTimeout _rollTimeout = new(TimeProvider.System);
+
+    /// <summary>Indique que le /random attendu est resté sans réponse.</summary>
+    public bool HasNoResponse => _rollTimeout.HasNoResponse;
+
+    /// <summary>Indique qu'un jet initial expiré interdit le reroll.</summary>
+    public bool IsRerollBlocked => _rollTimeout.IsRerollBlocked;
 
     public Plugin()
     {
@@ -267,7 +273,6 @@ public sealed class Plugin : IDalamudPlugin
         });
 
         ChatGui.ChatMessage += OnChatMessage;
-        ChatGui.ChatMessageUnhandled += OnChatMessageUnhandled;
 
         PluginInterface.UiBuilder.Draw += DrawUi;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
@@ -276,6 +281,7 @@ public sealed class Plugin : IDalamudPlugin
 
     public void Dispose()
     {
+        ChatGui.ChatMessage -= OnChatMessage;
         PluginInterface.UiBuilder.Draw -= DrawUi;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
         PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
@@ -429,6 +435,8 @@ public sealed class Plugin : IDalamudPlugin
 
     public void StartRoll(RollAction? action)
     {
+        if (Engine.State == EngineState.WaitingDice) return;
+
         mainWindow.IsOpen = true;
 
         Engine.PalierOverride = null;
@@ -443,6 +451,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             if (action != null) Engine.BeginRoll(action);
             else Engine.BeginRoll();
+            _rollTimeout.Start(RollTimeoutKind.Roll);
             SendRaw("/random");
         }
         else
@@ -471,12 +480,15 @@ public sealed class Plugin : IDalamudPlugin
 
     public void StartReroll()
     {
+        if (Engine.State == EngineState.WaitingDice) return;
+        if (_rollTimeout.IsRerollBlocked) { PrintInfo("Relancez d'abord l'action."); return; }
         if (!Engine.HasRolled) { PrintInfo("Aucun jet en cours."); return; }
         if (Engine.RerollsLeft <= 0) { PrintInfo("Plus de rerolls disponibles."); return; }
 
         if (Configuration.RollSource == RollSource.GameRandom)
         {
             Engine.BeginReroll();
+            _rollTimeout.Start(RollTimeoutKind.Reroll);
             SendRaw("/random");
         }
         else
@@ -486,12 +498,17 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
+    /// <summary>Commence un nouvel event et réinitialise le délai de /random.</summary>
+    public void ResetEvent()
+    {
+        Engine.ResetEvent();
+        _rollTimeout.Reset();
+    }
+
     // ------------------------------------------------------------------ Interception /random
 
     private void OnChatMessage(IHandleableChatMessage message)
     {
-        Log.Debug($"[STS] ChatMessage — logKind: {(int)message.LogKind}, sender: '{message.Sender.TextValue}', message: '{message.Message.TextValue}'");
-
         if (Configuration.RollSource != RollSource.GameRandom)
         {
             Log.Debug($"[STS] Skip — RollSource={Configuration.RollSource}");
@@ -502,28 +519,13 @@ public sealed class Plugin : IDalamudPlugin
             Log.Debug($"[STS] Skip — EngineState={Engine.State}");
             return;
         }
-        if ((int)message.LogKind != 74)
-        {
-            Log.Debug($"[STS] Skip — LogKind={message.LogKind} != 74");
-            return;
-        }
 
-        var text = message.Message.TextValue;
-        var match = RandomRegex.Match(text);
-        Log.Debug($"[STS] Regex sur '{text}' — match: {match.Success}");
-
-        if (!match.Success) return;
-        if (!int.TryParse(match.Groups[1].Value, out var value))
-        {
-            Log.Debug($"[STS] Parse échoué sur '{match.Groups[1].Value}'");
+        if (!RandomRollReader.TryRead(
+                message.LogKind == XivChatType.RandomNumber,
+                message.SourceKind == XivChatRelationKind.LocalPlayer,
+                message.Message.TextValue,
+                out var value))
             return;
-        }
-        Log.Debug($"[STS] Valeur parsée: {value}");
-        if (value < 0 || value > 999)
-        {
-            Log.Debug($"[STS] Skip — valeur hors range: {value}");
-            return;
-        }
 
         Log.Debug($"[STS] /random reçu : {value:D3}");
 
@@ -531,15 +533,11 @@ public sealed class Plugin : IDalamudPlugin
             Plugin.Framework.RunOnTick(OnRollComplete);
     }
 
-    private void OnChatMessageUnhandled(IChatMessage message)
-    {
-        Log.Debug($"[STS] Unhandled reçu — logKind: {(int)message.LogKind}");
-    }
-
     // ------------------------------------------------------------------ Résultat
 
     private void OnRollComplete()
     {
+        _rollTimeout.Complete();
         PrintStyledLocal();
         if (Configuration.EchoToChat)
             SendToChannel(Configuration.ChatChannel, BuildPlainMessage());
@@ -706,6 +704,9 @@ public sealed class Plugin : IDalamudPlugin
 
     private void DrawUi()
     {
+        if (Engine.State == EngineState.WaitingDice && _rollTimeout.TryExpire())
+            Engine.CancelPendingRoll();
+
         // Traiter la file de textures à libérer (fil UI uniquement)
         CharacterImages.ProcessDisposeQueue();
         windowSystem.Draw();
