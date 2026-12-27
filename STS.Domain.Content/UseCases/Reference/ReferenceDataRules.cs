@@ -99,8 +99,15 @@ public static class ReferenceDataRules
             foreach (var condition in new[] { effect.When, effect.Unless })
                 if (condition is not null && catalog.FindProblem(condition) is { } problem)
                     yield return problem;
+            if (effect.Unless is not null && ExcludesEverything(effect.When, effect.Unless))
+                yield return "l'exception « sauf » écarte tous les jets visés";
         }
     }
+
+    /// <summary>Vrai si tout ce que demande l'exception est déjà demandé par la condition : l'effet ne servirait jamais.</summary>
+    private static bool ExcludesEverything(ActionDetailsData? when, ActionDetailsData unless)
+        => (unless.Type is null || unless.Type == when?.Type)
+        && (unless.Values ?? []).All(value => when?.Values?.GetValueOrDefault(value.Key) == value.Value);
 
     private static IEnumerable<string> CheckJob(JobData item, HashSet<string> weaponIds)
     {

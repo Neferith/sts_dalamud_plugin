@@ -1,0 +1,148 @@
+@page "/action-types"
+@implements IDisposable
+@inject ActionTypesViewModel ViewModel
+@inject AuthService Auth
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>Types d'action — STS Admin</PageTitle>
+
+<div class="p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="mb-0">Types d'action</h2>
+            <small class="text-muted">Les traits pointent sur un type, avec des valeurs si besoin.</small>
+        </div>
+        <button class="btn btn-primary" @onclick="ViewModel.OpenCreate">+ Nouveau type</button>
+    </div>
+
+    <Alert Message="@ViewModel.Message" IsError="@ViewModel.IsError" OnDismiss="ViewModel.DismissMessage" />
+
+    @if (ViewModel.IsLoading)
+    {
+        <div class="text-center py-5"><div class="spinner-border text-secondary"></div></div>
+    }
+    else if (ViewModel.Items.Count == 0)
+    {
+        <div class="text-center text-muted py-5">Aucun type d'action.</div>
+    }
+    else
+    {
+        <div class="card">
+            <table class="table table-hover mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Nom</th>
+                        <th>Caractéristiques</th>
+                        <th>Prérequis</th>
+                        <th style="width:100px"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in ViewModel.Items)
+                    {
+                        <tr @key="item.Id">
+                            <td>
+                                <div class="fw-medium">@item.Name</div>
+                                <small class="text-muted font-monospace">@item.Id</small>
+                            </td>
+                            <td>
+                                @foreach (var used in item.Characteristics)
+                                {
+                                    <span class="badge bg-light text-dark border me-1">@ViewModel.Describe(item, used)</span>
+                                }
+                                @if (item.Characteristics.Count == 0)
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                            <td>
+                                @if (item.Requirements.Count > 0)
+                                {
+                                    <span class="badge bg-warning text-dark">Arme</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <button class="btn btn-sm btn-outline-secondary me-1" @onclick="() => ViewModel.OpenEdit(item)" title="Modifier">✏</button>
+                                <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(item)" title="Supprimer">✕</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@if (ViewModel.Form is { } form)
+{
+    <FormModal Title="@(ViewModel.IsNew ? "Nouveau type d'action" : "Modifier le type d'action")"
+               Error="@ViewModel.FormError" OnDismissError="ViewModel.DismissFormError"
+               IsSaving="@ViewModel.IsSaving" OnSave="ViewModel.SaveAsync" OnClose="ViewModel.Close">
+        <div class="mb-3">
+            <label class="form-label">Nom</label>
+            <input class="form-control" @bind="form.Name" placeholder="ex : Attaque" />
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Identifiant <small class="text-muted">(définitif, tiré du nom si vide)</small></label>
+            <input class="form-control font-monospace" @bind="form.Id" disabled="@(!ViewModel.IsNew)" />
+        </div>
+        <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="type-weapon" @bind="ViewModel.RequiresWeapon" />
+            <label class="form-check-label" for="type-weapon">
+                Arme requise <small class="text-muted">— sans arme maîtrisée, le palier passe à 8</small>
+            </label>
+        </div>
+        <label class="form-label fw-medium">Caractéristiques</label>
+        @foreach (var characteristic in ViewModel.Characteristics)
+        {
+            var used = ViewModel.FindUsed(characteristic.Id);
+            <div class="row g-2 align-items-center mb-2" @key="characteristic.Id">
+                <div class="col-5">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="type-@characteristic.Id" checked="@(used is not null)"
+                               @onchange="e => ViewModel.Toggle(characteristic.Id, e.Value is true)" />
+                        <label class="form-check-label" for="type-@characteristic.Id">@characteristic.Name</label>
+                    </div>
+                </div>
+                <div class="col-7">
+                    @if (used is not null)
+                    {
+                        <select class="form-select form-select-sm" value="@(used.DefaultValue ?? "")"
+                                @onchange="e => ViewModel.SetDefault(characteristic.Id, e.Value?.ToString())">
+                            <option value="">À demander au joueur</option>
+                            @foreach (var value in characteristic.Values)
+                            {
+                                <option value="@value.Id">@value.Name par défaut</option>
+                            }
+                        </select>
+                    }
+                </div>
+            </div>
+        }
+    </FormModal>
+}
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated) { Nav.NavigateTo("/login"); return; }
+        ViewModel.OnStateChanged = StateHasChanged;
+        ViewModel.Close();
+        ViewModel.DismissMessage();
+        await ViewModel.LoadAsync();
+    }
+
+    private async Task DeleteAsync(ActionTypeData item)
+    {
+        if (await JS.InvokeAsync<bool>("confirm", $"Supprimer le type « {item.Name} » ?"))
+            await ViewModel.DeleteAsync(item);
+    }
+
+    /// <inheritdoc/>
+    public void Dispose() => ViewModel.OnStateChanged = null;
+}

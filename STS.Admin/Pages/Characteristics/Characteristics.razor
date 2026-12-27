@@ -1,0 +1,117 @@
+@page "/characteristics"
+@implements IDisposable
+@inject CharacteristicsViewModel ViewModel
+@inject AuthService Auth
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+<PageTitle>Caractéristiques — STS Admin</PageTitle>
+
+<div class="p-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 class="mb-0">Caractéristiques</h2>
+            <small class="text-muted">Ce qui précise un jet : la distance, les dégâts… Les types d'action choisissent celles qu'ils utilisent.</small>
+        </div>
+        <button class="btn btn-primary" @onclick="ViewModel.OpenCreate">+ Nouvelle caractéristique</button>
+    </div>
+
+    <Alert Message="@ViewModel.Message" IsError="@ViewModel.IsError" OnDismiss="ViewModel.DismissMessage" />
+
+    @if (ViewModel.IsLoading)
+    {
+        <div class="text-center py-5"><div class="spinner-border text-secondary"></div></div>
+    }
+    else if (ViewModel.Items.Count == 0)
+    {
+        <div class="text-center text-muted py-5">Aucune caractéristique.</div>
+    }
+    else
+    {
+        <div class="card">
+            <table class="table table-hover mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Nom</th>
+                        <th>Valeurs</th>
+                        <th style="width:100px"></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in ViewModel.Items)
+                    {
+                        <tr @key="item.Id">
+                            <td>
+                                <div class="fw-medium">@item.Name</div>
+                                <small class="text-muted font-monospace">@item.Id</small>
+                            </td>
+                            <td>
+                                @foreach (var value in item.Values)
+                                {
+                                    <span class="badge bg-light text-dark border me-1">@value.Name</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <button class="btn btn-sm btn-outline-secondary me-1" @onclick="() => ViewModel.OpenEdit(item)" title="Modifier">✏</button>
+                                <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(item)" title="Supprimer">✕</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@if (ViewModel.Form is { } form)
+{
+    <FormModal Title="@(ViewModel.IsNew ? "Nouvelle caractéristique" : "Modifier la caractéristique")"
+               Error="@ViewModel.FormError" OnDismissError="ViewModel.DismissFormError"
+               IsSaving="@ViewModel.IsSaving" OnSave="ViewModel.SaveAsync" OnClose="ViewModel.Close">
+        <div class="mb-3">
+            <label class="form-label">Nom</label>
+            <input class="form-control" @bind="form.Name" placeholder="ex : Distance" />
+        </div>
+        <div class="mb-3">
+            <label class="form-label">Identifiant <small class="text-muted">(définitif, tiré du nom si vide)</small></label>
+            <input class="form-control font-monospace" @bind="form.Id" disabled="@(!ViewModel.IsNew)" />
+        </div>
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <label class="form-label mb-0 fw-medium">Valeurs <small class="text-muted">(dans l'ordre montré aux joueurs)</small></label>
+            <button class="btn btn-sm btn-outline-primary" @onclick="ViewModel.AddValue">+ Ajouter</button>
+        </div>
+        @for (var i = 0; i < form.Values.Count; i++)
+        {
+            var index = i;
+            var value = form.Values[index];
+            <div class="input-group input-group-sm mb-2" @key="value">
+                <button class="btn btn-outline-secondary" disabled="@(index == 0)" title="Monter"
+                        @onclick="() => ViewModel.MoveValueUp(index)">↑</button>
+                <input class="form-control" @bind="value.Name" placeholder="ex : Contact" />
+                <span class="input-group-text font-monospace text-muted">@(value.Id.Length > 0 ? value.Id : "nouveau")</span>
+                <button class="btn btn-outline-danger" title="Retirer" @onclick="() => ViewModel.RemoveValue(index)">✕</button>
+            </div>
+        }
+        <p class="text-muted small mb-0">Renommer une valeur ne casse rien. Retirer une valeur utilisée est refusé.</p>
+    </FormModal>
+}
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsAuthenticated) { Nav.NavigateTo("/login"); return; }
+        ViewModel.OnStateChanged = StateHasChanged;
+        ViewModel.Close();
+        ViewModel.DismissMessage();
+        await ViewModel.LoadAsync();
+    }
+
+    private async Task DeleteAsync(CharacteristicData item)
+    {
+        if (await JS.InvokeAsync<bool>("confirm", $"Supprimer la caractéristique « {item.Name} » ?"))
+            await ViewModel.DeleteAsync(item);
+    }
+
+    /// <inheritdoc/>
+    public void Dispose() => ViewModel.OnStateChanged = null;
+}

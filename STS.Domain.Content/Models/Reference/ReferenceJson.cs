@@ -36,4 +36,11 @@ public static class ReferenceJson
     /// <exception cref="JsonException">JSON invalide, champ inconnu, ou liste absente.</exception>
     public static T Parse<T>(string json) where T : class
         => JsonSerializer.Deserialize<T>(json, Options) ?? throw new JsonException("Contenu vide.");
+
+    /// <summary>Copie un élément, champs et listes compris.</summary>
+    /// <typeparam name="T">Sorte d'élément.</typeparam>
+    /// <param name="item">Élément à copier.</param>
+    /// <returns>Une copie indépendante.</returns>
+    public static T Copy<T>(T item) where T : class, IHasId
+        => Parse<T>(JsonSerializer.Serialize(item, Options));
 }

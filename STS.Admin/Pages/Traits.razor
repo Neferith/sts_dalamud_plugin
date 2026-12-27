@@ -1,4 +1,5 @@
 @page "/traits"
+@using Sts.Domain
 @inject ApiClient Api
 @inject AuthService Auth
 @inject NavigationManager Nav
@@ -57,7 +58,7 @@
         }
     </div>
 
-    <Alert Message="_message" IsError="_isError" OnDismiss="() => _message = null" />
+    <Alert Message="@_message" IsError="_isError" OnDismiss="() => _message = null" />
 
     @if (_loading)
     {
@@ -104,7 +105,18 @@
                                 }
                                 else { <span class="text-muted">—</span> }
                             </td>
-                            <td><span class="badge bg-info text-dark">@trait.Effects.Count effet(s)</span></td>
+                            <td>
+                                @foreach (var effect in trait.Effects)
+                                {
+                                    <div class="small">
+                                        @effect.Type@(effect.Value != 0 ? $" {effect.Value}" : "")
+                                        @if (effect.Type != nameof(TraitEffectType.Manual))
+                                        {
+                                            <span class="text-muted ms-1">— @_definitions.DescribeTarget(effect)</span>
+                                        }
+                                    </div>
+                                }
+                            </td>
                             <td>
                                 @if (trait.UsageLimit is { Length: > 0 } limit && limit != "None")
                                 {
@@ -234,17 +246,52 @@
                                             </select>
                                         </div>
                                     }
-                                    <div class="col">
-                                        <label class="form-label small mb-1">Contexte <small class="text-muted">(optionnel)</small></label>
-                                        <input class="form-control form-control-sm" @bind="effect.Context" placeholder="ex: Attaque" />
-                                    </div>
-                                    <div class="col-auto">
-                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => RemoveEffect(idx)" title="Retirer">✕</button>
+                                    <div class="col-auto ms-auto">
+                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => RemoveEffect(idx)" title="Retirer l'effet">✕</button>
                                     </div>
                                 </div>
+                                @if (effect.Type != nameof(TraitEffectType.Manual))
+                                {
+                                    <div class="mt-3">
+                                        <div class="d-flex justify-content-between align-items-center mb-1">
+                                            <span class="small fw-medium">@TargetTitle(effect)</span>
+                                            @if (effect.When is null)
+                                            {
+                                                <button class="btn btn-sm btn-outline-primary" @onclick="() => ChooseTarget(effect)">Choisir les jets</button>
+                                            }
+                                            else
+                                            {
+                                                <button class="btn btn-sm btn-link text-secondary p-0" @onclick="() => effect.When = null">Tous les jets</button>
+                                            }
+                                        </div>
+                                        @if (effect.When is not null)
+                                        {
+                                            <RollCriteriaFields Definitions="@_definitions" Criteria="@effect.When" AllowsAnyType="true"
+                                                                NoTypeLabel="N'importe quelle action" NoValueLabel="Toutes" />
+                                        }
+                                    </div>
+                                    <div class="mt-2">
+                                        @if (effect.Unless is null)
+                                        {
+                                            <button class="btn btn-sm btn-link p-0" @onclick="() => AddException(effect)">+ Sauf…</button>
+                                        }
+                                        else
+                                        {
+                                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                                <span class="small fw-medium">Sauf</span>
+                                                <button class="btn btn-sm btn-link text-secondary p-0" @onclick="() => effect.Unless = null">Retirer l'exception</button>
+                                            </div>
+                                            <RollCriteriaFields Definitions="@_definitions" Criteria="@effect.Unless" AllowsAnyType="true"
+                                                                NoTypeLabel="N'importe quelle action" NoValueLabel="Toutes" />
+                                        }
+                                    </div>
+                                }
                             </div>
                         }
                     </div>
+                </div>
+                <div class="px-3 pt-2">
+                    <Alert Message="@_formError" IsError="true" OnDismiss="() => _formError = null" />
                 </div>
                 <div class="modal-footer">
                     <button class="btn btn-secondary" @onclick="CloseModal">Annuler</button>
@@ -258,17 +305,19 @@
 }
 
 @code {
-    private List<TraitDto> _traits  = [];
-    private List<JobDto>   _allJobs = [];
+    private List<TraitData> _traits  = [];
+    private List<JobData>   _allJobs = [];
     private HashSet<string> _selectedJobIds = [];
+    private RollDefinitions _definitions = RollDefinitions.Empty;
 
     private bool _loading = true;
     private bool _showModal;
     private bool _editMode;
     private bool _saving;
     private string? _message;
+    private string? _formError;
     private bool _isError;
-    private TraitDto _form = new();
+    private TraitData _form = new();
 
     // ─── Filtres & tri ────────────────────────────────────────────────────────
     private string _search         = "";
@@ -278,7 +327,7 @@
     private string _sortBy         = "category";
     private bool   _sortAsc        = true;
 
-    private List<TraitDto> Filtered
+    private List<TraitData> Filtered
     {
         get
         {
@@ -326,12 +375,19 @@
     protected override async Task OnInitializedAsync()
     {
         if (!Auth.IsAuthenticated) { Nav.NavigateTo("/login"); return; }
-        await Task.WhenAll(LoadTraits(), LoadJobs());
+        await Task.WhenAll(LoadTraits(), LoadJobs(), LoadDefinitions());
         _loading = false;
     }
 
-    private async Task LoadTraits() => _traits  = await Api.GetAsync<List<TraitDto>>("/api/traits") ?? [];
-    private async Task LoadJobs()   => _allJobs = await Api.GetAsync<List<JobDto>>("/api/jobs") ?? [];
+    private async Task LoadTraits() => _traits  = await Api.GetAsync<List<TraitData>>("/api/traits") ?? [];
+    private async Task LoadJobs()   => _allJobs = await Api.GetAsync<List<JobData>>("/api/jobs") ?? [];
+
+    private async Task LoadDefinitions()
+        => _definitions = new(
+            await Api.GetAsync<List<ActionTypeData>>("/api/action-types") ?? [],
+            await Api.GetAsync<List<CharacteristicData>>("/api/characteristics") ?? []);
+
+    private static string UrlOf(TraitData trait) => $"/api/traits/{Uri.EscapeDataString(trait.Id)}";
 
     private string JobName(string id) => _allJobs.FirstOrDefault(j => j.Id == id)?.Name ?? id;
 
@@ -342,42 +398,62 @@
     }
 
     // ─── Modal ────────────────────────────────────────────────────────────────
-    private void OpenCreate() { _form = new TraitDto(); _selectedJobIds = []; _editMode = false; _showModal = true; }
-    private void OpenEdit(TraitDto trait) { _form = trait.Clone(); _selectedJobIds = [.. (_form.RequiredJobIds ?? [])]; _editMode = true; _showModal = true; }
-    private void CloseModal() => _showModal = false;
-    private void AddEffect() => _form.Effects.Add(new TraitEffectDto());
+    private void OpenCreate() { _form = new TraitData { Category = StsConstants.TraitCategories[0] }; _selectedJobIds = []; _editMode = false; _showModal = true; }
+    private void OpenEdit(TraitData trait) { _form = ReferenceJson.Copy(trait); _selectedJobIds = [.. (_form.RequiredJobIds ?? [])]; _editMode = true; _showModal = true; }
+    private void CloseModal() { _showModal = false; _formError = null; }
+    private void AddEffect() => _form.Effects.Add(new TraitEffectData { Type = nameof(TraitEffectType.BonusSuccess), Value = 1 });
+
+    /// <summary>Remplace « tous les jets » ou l'ancien contexte par une condition.</summary>
+    private static void ChooseTarget(TraitEffectData effect) { effect.When = new(); effect.Context = null; }
+
+    /// <summary>L'exception part du type visé : il ne reste qu'à choisir une valeur.</summary>
+    private static void AddException(TraitEffectData effect)
+    {
+        effect.Unless = new() { Type = effect.When?.Type };
+        effect.Context = null;
+    }
+
+    private string TargetTitle(TraitEffectData effect)
+    {
+        if (effect.When is not null) return "Touche";
+        return effect.Unless is null ? $"Touche : {_definitions.DescribeTarget(effect)}" : "Touche : tous les jets";
+    }
+
     private void RemoveEffect(int i) => _form.Effects.RemoveAt(i);
 
     private async Task Save()
     {
-        if (string.IsNullOrWhiteSpace(_form.Id))          { ShowError("L'identifiant est requis."); return; }
-        if (string.IsNullOrWhiteSpace(_form.Name))        { ShowError("Le nom est requis."); return; }
-        if (string.IsNullOrWhiteSpace(_form.Category))    { ShowError("La catégorie est requise."); return; }
-        if (string.IsNullOrWhiteSpace(_form.Description)) { ShowError("La description est requise."); return; }
+        if (string.IsNullOrWhiteSpace(_form.Id))          { ShowFormError("L'identifiant est requis."); return; }
+        if (string.IsNullOrWhiteSpace(_form.Name))        { ShowFormError("Le nom est requis."); return; }
+        if (string.IsNullOrWhiteSpace(_form.Category))    { ShowFormError("La catégorie est requise."); return; }
+        if (string.IsNullOrWhiteSpace(_form.Description)) { ShowFormError("La description est requise."); return; }
 
         _form.RequiredJobIds = _selectedJobIds.Count > 0 ? [.. _selectedJobIds] : null;
+        if (_form.UsageLimit == nameof(UsageLimit.None)) _form.UsageLimit = null;
+        if (string.IsNullOrWhiteSpace(_form.ExclusiveGroup)) _form.ExclusiveGroup = null;
         foreach (var e in _form.Effects.Where(e => e.Type != "ForceRollMode")) e.ForcedMode = null;
 
         _saving = true;
         try
         {
             string? error;
-            if (_editMode) (_, error) = await Api.PutAsync<TraitDto>($"/api/traits/{_form.Id}", _form);
-            else           (_, error) = await Api.PostAsync<TraitDto>("/api/traits", _form);
-            if (error is not null) ShowError(error);
+            if (_editMode) (_, error) = await Api.PutAsync<TraitData>(UrlOf(_form), _form);
+            else           (_, error) = await Api.PostAsync<TraitData>("/api/traits", _form);
+            if (error is not null) ShowFormError(error);
             else { ShowSuccess(_editMode ? "Trait modifié." : "Trait créé."); CloseModal(); await LoadTraits(); }
         }
         finally { _saving = false; }
     }
 
-    private async Task Delete(TraitDto trait)
+    private async Task Delete(TraitData trait)
     {
         if (!await JS.InvokeAsync<bool>("confirm", $"Supprimer le trait « {trait.Name} » ?")) return;
-        var error = await Api.DeleteAsync($"/api/traits/{trait.Id}");
+        var error = await Api.DeleteAsync(UrlOf(trait));
         if (error is not null) ShowError(error);
         else { ShowSuccess("Trait supprimé."); await LoadTraits(); }
     }
 
+    private void ShowFormError(string msg) => _formError = msg;
     private void ShowError(string msg)   { _isError = true;  _message = msg; }
     private void ShowSuccess(string msg) { _isError = false; _message = msg; }
 }

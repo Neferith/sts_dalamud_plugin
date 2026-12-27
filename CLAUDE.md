@@ -185,7 +185,8 @@ Types d'action, caractéristiques, actions, traits, jobs et compétences sont da
 - **`/api/data` est figé** : `DataService` sert le `data.json` de la 25.5 à l'octet près. Ne plus rien y écrire.
 - **L'import est manuel** : `import-reference [--check] [fichier]`. Il ajoute et remplace, sans jamais supprimer. Base incomplète : `/api/v2/data` répond 503.
 - `STS.Domain/Data/reference.json` a exactement le format de `/api/v2/data` (`ReferenceJson`). `tools/Update-ReferenceData.ps1` le met à jour depuis l'API.
-- **Lecture stricte** : un champ inconnu du modèle est refusé, au lieu d'être perdu à l'enregistrement. Nouveau champ : l'ajouter à `DataModel`, aux DTO de l'admin (`Dtos.cs`), et à une migration si c'est une colonne.
+- **Lecture stricte** : un champ inconnu du modèle est refusé, au lieu d'être perdu à l'enregistrement. Nouveau champ : l'ajouter à `DataModel`, et à une migration si c'est une colonne.
+- **L'admin emploie les modèles de `DataModel`**, sans DTO à part : il renvoie l'élément entier, un champ oublié serait effacé. Il modifie une copie (`ReferenceJson.Copy`). Nouvel écran de ce genre : hériter de `ReferenceItemsViewModel<T>`, et choisir les jets avec `RollCriteriaFields`.
 - Ne pas renommer un identifiant : les fiches, les traits et `LegacyContexts` s'en servent.
 
 ### Auth JWT unifiée (admin + member)
@@ -332,6 +333,7 @@ Variables d'environnement Docker : `Data__UsersFilePath=/data/users.json`, etc.
 
 ## Blazor — pièges connus
 
+- Paramètre de composant de type `string` : écrire `Message="@_message"`. Sans `@`, c'est le texte « _message » qui s'affiche.
 - `section` est un mot-clé réservé dans les directives Razor — renommer toute variable portant ce nom.
 - `@namespace` obligatoire dans les composants dont le dossier crée une collision de nom avec Blazor.
 - Pour du JS réagissant à des éléments chargés dynamiquement, utiliser un `MutationObserver`.
@@ -417,6 +419,7 @@ Erreurs déjà rencontrées sur ce projet. À relire avant d'écrire du code.
 - Pas de tests en double (mêmes entrées, même attendu).
 
 ### Dépôt
+- **`global.json` impose le SDK .NET 10**, comme la CI et Docker. Le SDK 11 laisse un `dotnet.js.gz` périmé dans l'admin (404 et erreurs d'intégrité). Si ça arrive : supprimer `STS.Admin/bin` et `STS.Admin/obj`.
 - **`STS.Api/data/*.json` sont versionnés** : ne pas commiter les modifications faites pendant un test local.
 - **Un build Release met à jour `repo.json`** : ne le commiter que si le changement de version est voulu.
 

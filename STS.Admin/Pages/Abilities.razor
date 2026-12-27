@@ -1,4 +1,5 @@
 @page "/abilities"
+@using Sts.Domain
 @using Sts.Admin.Utils
 @inject ApiClient Api
 @inject AuthService Auth
@@ -59,7 +60,7 @@
         }
     </div>
 
-    <Alert Message="_message" IsError="_isError" OnDismiss="() => _message = null" />
+    <Alert Message="@_message" IsError="_isError" OnDismiss="() => _message = null" />
 
     @if (_loading)
     {
@@ -223,6 +224,9 @@
                         }
                     </div>
                 </div>
+                <div class="px-3 pt-2">
+                    <Alert Message="@_formError" IsError="true" OnDismiss="() => _formError = null" />
+                </div>
                 <div class="modal-footer">
                     <button class="btn btn-secondary" @onclick="CloseModal">Annuler</button>
                     <button class="btn btn-primary" @onclick="Save" disabled="@_saving">
@@ -235,8 +239,8 @@
 }
 
 @code {
-    private List<AbilityDto> _abilities = [];
-    private List<JobDto>     _allJobs   = [];
+    private List<AbilityData> _abilities = [];
+    private List<JobData>     _allJobs   = [];
     private HashSet<string>  _selectedJobIds = [];
 
     private bool _loading = true;
@@ -244,8 +248,9 @@
     private bool _editMode;
     private bool _saving;
     private string? _message;
+    private string? _formError;
     private bool _isError;
-    private AbilityDto _form = new();
+    private AbilityData _form = new();
 
     // ─── Filtres & tri ────────────────────────────────────────────────────────
     private string _search         = "";
@@ -255,7 +260,7 @@
     private string _sortBy         = "category";
     private bool   _sortAsc        = true;
 
-    private List<AbilityDto> Filtered
+    private List<AbilityData> Filtered
     {
         get
         {
@@ -310,8 +315,10 @@
         _loading = false;
     }
 
-    private async Task LoadAbilities() => _abilities = await Api.GetAsync<List<AbilityDto>>("/api/abilities") ?? [];
-    private async Task LoadJobs()      => _allJobs   = await Api.GetAsync<List<JobDto>>("/api/jobs") ?? [];
+    private async Task LoadAbilities() => _abilities = await Api.GetAsync<List<AbilityData>>("/api/abilities") ?? [];
+    private async Task LoadJobs()      => _allJobs   = await Api.GetAsync<List<JobData>>("/api/jobs") ?? [];
+
+    private static string UrlOf(AbilityData ability) => $"/api/abilities/{Uri.EscapeDataString(ability.Id)}";
 
     private string JobName(string id) => _allJobs.FirstOrDefault(j => j.Id == id)?.Name ?? id;
 
@@ -324,13 +331,15 @@
     // ─── Modal ────────────────────────────────────────────────────────────────
     private void OpenCreate()
     {
-        _form = new AbilityDto(); _selectedJobIds = []; _editMode = false; _showModal = true;
-        _form.Levels.Add(new AbilityLevelDto { Level = 1 });
+        _form = new AbilityData { Category = nameof(AbilityCategory.Job) }; _selectedJobIds = []; _editMode = false; _showModal = true;
+        _form.Levels.Add(new AbilityLevelData { Level = 1 });
     }
 
-    private void OpenEdit(AbilityDto ab)
+    private void OpenEdit(AbilityData ab)
     {
-        _form = ab.Clone(); _selectedJobIds = [.. (_form.RequiredJobIds ?? [])]; _editMode = true; _showModal = true;
+        _form = ReferenceJson.Copy(ab); _selectedJobIds = [.. (_form.RequiredJobIds ?? [])]; _editMode = true; _showModal = true;
+        // L'enregistrement renumérote les niveaux depuis celui de départ : il doit être celui du premier niveau.
+        if (_form.Levels.Count > 0) _form.StartLevel = _form.Levels[0].Level;
     }
 
     private void OnSectionNameChanged(ChangeEventArgs e)
@@ -341,23 +350,23 @@
             _form.Id = SlugUtils.GenerateSlug(name);
     }
 
-    private void CloseModal() => _showModal = false;
+    private void CloseModal() { _showModal = false; _formError = null; }
 
     private void AddLevel()
     {
         var next = _form.Levels.Count > 0 ? _form.Levels[^1].Level + 1 : 1;
-        _form.Levels.Add(new AbilityLevelDto { Level = next });
+        _form.Levels.Add(new AbilityLevelData { Level = next });
     }
 
     private void RemoveLevel(int i) => _form.Levels.RemoveAt(i);
 
     private async Task Save()
     {
-        if (string.IsNullOrWhiteSpace(_form.Id))   { ShowError("L'identifiant est requis."); return; }
-        if (string.IsNullOrWhiteSpace(_form.Name)) { ShowError("Le nom est requis."); return; }
-        if (_form.Levels.Count == 0)               { ShowError("Au moins un niveau est requis."); return; }
+        if (string.IsNullOrWhiteSpace(_form.Id))   { ShowFormError("L'identifiant est requis."); return; }
+        if (string.IsNullOrWhiteSpace(_form.Name)) { ShowFormError("Le nom est requis."); return; }
+        if (_form.Levels.Count == 0)               { ShowFormError("Au moins un niveau est requis."); return; }
         if (_form.Levels.Any(l => string.IsNullOrWhiteSpace(l.Description)))
-            { ShowError("Chaque niveau doit avoir une description."); return; }
+            { ShowFormError("Chaque niveau doit avoir une description."); return; }
 
         _form.RequiredJobIds = _selectedJobIds.Count > 0 ? [.. _selectedJobIds] : null;
         if (_form.UsageLimit == "None") _form.UsageLimit = null;
@@ -367,22 +376,23 @@
         try
         {
             string? error;
-            if (_editMode) (_, error) = await Api.PutAsync<AbilityDto>($"/api/abilities/{_form.Id}", _form);
-            else           (_, error) = await Api.PostAsync<AbilityDto>("/api/abilities", _form);
-            if (error is not null) ShowError(error);
+            if (_editMode) (_, error) = await Api.PutAsync<AbilityData>(UrlOf(_form), _form);
+            else           (_, error) = await Api.PostAsync<AbilityData>("/api/abilities", _form);
+            if (error is not null) ShowFormError(error);
             else { ShowSuccess(_editMode ? "Compétence modifiée." : "Compétence créée."); CloseModal(); await LoadAbilities(); }
         }
         finally { _saving = false; }
     }
 
-    private async Task Delete(AbilityDto ab)
+    private async Task Delete(AbilityData ab)
     {
         if (!await JS.InvokeAsync<bool>("confirm", $"Supprimer la compétence « {ab.Name} » ?")) return;
-        var error = await Api.DeleteAsync($"/api/abilities/{ab.Id}");
+        var error = await Api.DeleteAsync(UrlOf(ab));
         if (error is not null) ShowError(error);
         else { ShowSuccess("Compétence supprimée."); await LoadAbilities(); }
     }
 
+    private void ShowFormError(string msg) => _formError = msg;
     private void ShowError(string msg)   { _isError = true;  _message = msg; }
     private void ShowSuccess(string msg) { _isError = false; _message = msg; }
 }

@@ -22,6 +22,9 @@ public class ReferenceDataRulesTests
         { "action « Attaque mêlée » : prérequis inconnu « Bouclier »", data => data.Actions[0].Requirements = ["Bouclier"] },
         { "trait « Archer » : type inconnu « danse »", data => data.Traits[0].Effects[0].When!.Type = "danse" },
         { "trait « Archer » : type inconnu « danse »", data => data.Traits[0].Effects[0].Unless = new() { Type = "danse" } },
+        { "trait « Archer » : l'exception « sauf » écarte tous les jets visés", data => data.Traits[0].Effects[0].Unless = new() },
+        { "trait « Archer » : l'exception « sauf » écarte tous les jets visés", data => data.Traits[0].Effects[0].Unless = new() { Type = "attaque" } },
+        { "trait « Archer » : l'exception « sauf » écarte tous les jets visés", data => data.Traits[0].Effects[0].Unless = data.Traits[0].Effects[0].When },
         { "trait « Archer » : champ inconnu « cible »", data => data.Traits[0].Effects[0].When!.UnknownFields = new() { ["cible"] = default } },
         { "trait « Archer » : effet inconnu « Magie »", data => data.Traits[0].Effects[0].Type = "Magie" },
         { "trait « Archer » : mode de jet absent ou inconnu", data => data.Traits[0].Effects[0].Type = "ForceRollMode" },
@@ -54,6 +57,18 @@ public class ReferenceDataRulesTests
         breakData(data);
 
         ReferenceDataRules.FindProblems(data).Should().Equal(expected);
+    }
+
+    /// <summary>Une exception qui laisse passer des jets est acceptée.</summary>
+    [Fact]
+    public void FindProblems_ExceptionPartielle_Acceptee()
+    {
+        var data = ReferenceTestData.Build();
+        var effect = data.Traits[0].Effects[0];
+        effect.When!.Values = null;
+        effect.Unless = new() { Values = new() { ["distance"] = "contact" } };
+
+        ReferenceDataRules.FindProblems(data).Should().BeEmpty();
     }
 
     /// <summary>Une action au format 25.5 n'a que des contextes : elle reste acceptée.</summary>
