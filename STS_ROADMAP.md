@@ -4,7 +4,7 @@
 
 ### Plugin Dalamud
 - [x] Les boutons de roll bypassent `StartRoll()`/`StartReroll()` → toujours en mode Internal RNG
-- [ ] Advantage/Disadvantage non supporté en mode GameRandom (second jeu de dés jamais sourcé depuis le jeu)
+- [x] Advantage/Disadvantage non supporté en mode GameRandom (second jeu de dés jamais sourcé depuis le jeu)
 - [x] Mode remote : `_selectedId` pointe vers un Id local qui n'existe pas côté serveur
 - [x] `PUT RemoteCharacterRepository` ignore le statut de la réponse
 - [ ] Portrait modifié depuis le site ne s'affiche qu'au redémarrage du plugin (cache de session — v2 : bouton refresh ou TTL)

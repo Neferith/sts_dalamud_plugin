@@ -394,16 +394,15 @@ public class StsEngineFrozenTests
     [Fact]
     public void RerollRandom_ReutiliseLeSetEcarteSansNouveauTirage()
     {
-        var other = Dice(1, 1, 1);
-        var roller = new FakeDiceRoller(other);
+        var roller = new FakeDiceRoller(Dice(1, 1, 1));
         var engine = Engine(roller);
         engine.Mode = RollMode.Avantage;
 
         engine.BeginRoll();
         engine.ReceiveRandom(999).Should().BeTrue();
+        engine.ReceiveRandom(111).Should().BeTrue();
         var initialRejected = engine.LastResult!.Rejected;
-        initialRejected.Should().BeSameAs(other);
-        roller.Calls.Should().Be(1);
+        initialRejected!.Values.Should().Equal(1, 1, 1);
 
         engine.BeginReroll().Should().BeTrue();
         engine.ReceiveRandom(123).Should().BeTrue();
@@ -412,7 +411,7 @@ public class StsEngineFrozenTests
         result.Chosen.Values.Should().Equal(1, 2, 3);
         result.Rejected.Should().BeSameAs(initialRejected);
         result.Mode.Should().Be(RollMode.Avantage);
-        roller.Calls.Should().Be(1);
+        roller.Calls.Should().Be(0);
     }
 
     /// <summary>Figer l'utilisation du palier forcé pour le jet courant.</summary>

@@ -44,6 +44,9 @@ public sealed class RollTimeout
         _startedAt = _timeProvider.GetUtcNow();
     }
 
+    /// <summary>Repart pour un délai entier, si un jet est encore attendu.</summary>
+    public void Restart() => _startedAt = _timeProvider.GetUtcNow();
+
     /// <summary>Vérifie si le délai est expiré.</summary>
     /// <returns>True une seule fois lorsque le délai expire, false sinon.</returns>
     public bool TryExpire()

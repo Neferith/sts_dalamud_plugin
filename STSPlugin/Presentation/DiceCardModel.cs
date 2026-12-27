@@ -15,6 +15,7 @@ namespace STSPlugin.Presentation;
 /// <param name="EffectivePalier">Palier du prochain jet, donné par le moteur.</param>
 /// <param name="RerollsLeft">Rerolls restants.</param>
 /// <param name="RerollsTotal">Rerolls de l'event.</param>
+/// <param name="FirstSet">Premier set déjà reçu pendant l'attente du second /random, ou null.</param>
 public sealed record DiceCardInput(
     EngineState State,
     RollResult? Result,
@@ -23,7 +24,8 @@ public sealed record DiceCardInput(
     bool IsRerollBlocked,
     int EffectivePalier,
     int RerollsLeft,
-    int RerollsTotal);
+    int RerollsTotal,
+    DiceSet? FirstSet = null);
 
 /// <summary>Texte accompagné de son rôle de couleur.</summary>
 /// <param name="Text">Texte affiché.</param>
@@ -47,6 +49,7 @@ public sealed record DiceCardDie(string Text, bool Succeeded);
 /// <param name="RerollLabel">Libellé du bouton de reroll.</param>
 /// <param name="CanReroll">Indique si le reroll est possible.</param>
 /// <param name="RerollDisabledReason">Raison du reroll impossible, ou null si elle est évidente.</param>
+/// <param name="IsWaiting">Indique que les dés sont attendus, pour les animer.</param>
 public sealed record DiceCardModel(
     DiceCardText Title,
     int Palier,
@@ -58,7 +61,8 @@ public sealed record DiceCardModel(
     string? ModeLine,
     string RerollLabel,
     bool CanReroll,
-    string? RerollDisabledReason)
+    string? RerollDisabledReason,
+    bool IsWaiting = false)
 {
     /// <summary>Résume le jet en quelques mots, pour la barre de raccourcis.</summary>
     /// <param name="input">État du moteur et de l'attente.</param>
@@ -85,11 +89,20 @@ public sealed record DiceCardModel(
                 $"Reroll des 3 dés ({input.RerollsLeft} sur {input.RerollsTotal})"),
             CanReroll = input.Result is not null && obstacle is null,
             RerollDisabledReason = obstacle,
+            IsWaiting = input.State == EngineState.WaitingDice,
         };
     }
 
     private static DiceCardModel CreateContent(DiceCardInput input)
     {
+        if (input.State == EngineState.WaitingDice && input.FirstSet is { } first)
+            return WithoutResult(
+                input,
+                RequestedTitle(input),
+                "?",
+                new DiceCardText("En attente du second /random", TextTone.Warning),
+                new DiceCardText($"Premier : {first.ToDisplayString()}", TextTone.Muted));
+
         if (input.State == EngineState.WaitingDice)
             return WithoutResult(
                 input,

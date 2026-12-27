@@ -255,8 +255,6 @@ dotnet ef migrations add NomExplicatif --context StsDbContext
 
 ### 🐛 Bugs connus
 
-- **GameRandom + Avantage/Désavantage** — contrôles UI désactivés en attendant refacto
-- **Bouton Roll plugin** — bypass `StartRoll()` → toujours en Internal RNG
 - **Session STS.Web** — perdue au refresh (pas de localStorage)
 
 ---

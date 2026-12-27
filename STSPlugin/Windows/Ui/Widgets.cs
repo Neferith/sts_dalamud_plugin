@@ -735,10 +735,13 @@ public sealed class Widgets : IDisposable
     /// <summary>Dessine un dé carré de 56 px avec son chiffre centré dans la police dédiée.</summary>
     /// <param name="text">Chiffre déjà formaté selon les règles du jet.</param>
     /// <param name="succeeded">Indique si le dé est réussi.</param>
-    public void Die(string text, bool succeeded)
+    /// <param name="highlight">Mise en avant pendant l'attente, de 0 à 1 : le dé se soulève et s'éclaire.</param>
+    public void Die(string text, bool succeeded, float highlight = 0f)
     {
         var size = new Vector2(Scale(56f));
-        var position = ImGui.GetCursorScreenPos();
+        var position = ImGui.GetCursorScreenPos() - new Vector2(0f, Scale(4f) * highlight);
+        var border = succeeded ? UiColors.Success : Vector4.Lerp(UiColors.FieldBorder, UiColors.Accent, highlight);
+        var textColor = succeeded ? UiColors.White : Vector4.Lerp(UiColors.MutedText, UiColors.White, highlight);
         var drawList = ImGui.GetWindowDrawList();
         drawList.AddRectFilled(
             position,
@@ -748,7 +751,7 @@ public sealed class Widgets : IDisposable
         drawList.AddRect(
             position,
             position + size,
-            ImGui.GetColorU32(succeeded ? UiColors.Success : UiColors.FieldBorder),
+            ImGui.GetColorU32(border),
             Rounding);
         ImGui.Dummy(size);
 
@@ -757,7 +760,7 @@ public sealed class Widgets : IDisposable
             var textSize = ImGui.CalcTextSize(text);
             drawList.AddText(
                 position + WidgetMetrics.CenteredOffset(size, textSize),
-                ImGui.GetColorU32(succeeded ? UiColors.White : UiColors.MutedText),
+                ImGui.GetColorU32(textColor),
                 text);
         }
     }

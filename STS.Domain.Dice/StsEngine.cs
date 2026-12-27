@@ -22,6 +22,7 @@ public class StsEngine
     private DiceSet? _pendingRejected;
     private RollAction? _pendingAction;
     private bool _isPendingReroll;
+    private (RollMode Mode, bool Cancelled) _pendingMode;
 
     /// <summary>Palier imposé au dernier jet : il vaut aussi pour ses rerolls.</summary>
     private int? _lastRollOverride;
@@ -74,6 +75,9 @@ public class StsEngine
 
     public EngineState State { get; private set; } = EngineState.Idle;
 
+    /// <summary>Premier set reçu d'un jet qui attend encore son second /random, ou null.</summary>
+    public DiceSet? PendingFirstSet { get; private set; }
+
     public List<RollEntry> History { get; } = [];
 
     private readonly IStsLogger _logger;
@@ -112,7 +116,7 @@ public class StsEngine
     {
         _session.Rank = Rank.Get(rankKey);
         _session.Reset();
-        State = EngineState.Idle;
+        ClearPending();
     }
 
     // --- mode Internal ---
@@ -132,8 +136,7 @@ public class StsEngine
 
         _session.RerollsUsed++;
         var action = _session.LastResult?.Action;
-        var result = ResolveWithSet(
-            _diceRoller.Roll(), _session.LastResult?.Rejected, action, isReroll: true);
+        var result = ResolveInternal(_session.LastResult?.Rejected, action, isReroll: true);
 
         _session.LastResult = result;
         PushHistory(_session.LastResult);
@@ -159,27 +162,39 @@ public class StsEngine
         _pendingRejected = _session.LastResult?.Rejected;
         _pendingAction = _session.LastResult?.Action;
         _isPendingReroll = true;
+        PendingFirstSet = null;
+        _pendingMode = DecideMode(_pendingAction);
         State = EngineState.WaitingDice;
         return true;
     }
 
     /// <summary>
     /// [Mode GameRandom] Reçoit la valeur brute du /random (0–999) et résout le jet.
+    /// Avec avantage ou désavantage, sans set écarté à comparer, le premier /random est gardé dans
+    /// <see cref="PendingFirstSet"/> et l'attente continue jusqu'au second.
     /// </summary>
+    /// <param name="randomValue">Valeur du /random.</param>
+    /// <returns>True si la valeur est prise, false si aucun jet n'attend.</returns>
     public bool ReceiveRandom(int randomValue)
     {
         if (State != EngineState.WaitingDice) return false;
 
-        var isReroll = _isPendingReroll;
-        var diceSet = ParseRandomToDiceSet(randomValue);
-        var result = ResolveWithSet(diceSet, _pendingRejected, _pendingAction, isReroll: isReroll);
+        var set = ParseRandomToDiceSet(randomValue);
+        var other = _pendingRejected;
+        if (_pendingMode.Mode != RollMode.Normal && other is null)
+        {
+            if (PendingFirstSet is null)
+            {
+                PendingFirstSet = set;
+                return true;
+            }
 
-        _session.LastResult = result;
+            (set, other) = (PendingFirstSet, set);
+        }
+
+        _session.LastResult = ResolveWithSets(set, other, _pendingAction, _isPendingReroll, _pendingMode);
         PushHistory(_session.LastResult);
-        State = EngineState.Idle;
-        _pendingRejected = null;
-        _pendingAction = null;
-        _isPendingReroll = false;
+        ClearPending();
         return true;
     }
 
@@ -191,19 +206,13 @@ public class StsEngine
             _session.RerollsUsed--;
         else
             PalierOverride = null;
-        State = EngineState.Idle;
-        _pendingRejected = null;
-        _pendingAction = null;
-        _isPendingReroll = false;
+        ClearPending();
     }
 
     public void ResetEvent()
     {
         _session.Reset();
-        State = EngineState.Idle;
-        _pendingRejected = null;
-        _pendingAction = null;
-        _isPendingReroll = false;
+        ClearPending();
         PalierOverride = null;
     }
 
@@ -211,7 +220,7 @@ public class StsEngine
 
     private void RollWithAction(RollAction? action)
     {
-        _session.LastResult = ResolveNewRoll(null, action);
+        _session.LastResult = ResolveInternal(null, action, isReroll: false);
         PushHistory(_session.LastResult);
         PalierOverride = null;
     }
@@ -221,31 +230,45 @@ public class StsEngine
         _pendingRejected = null;
         _pendingAction = action;
         _isPendingReroll = false;
+        PendingFirstSet = null;
+        _pendingMode = DecideMode(action);
         State = EngineState.WaitingDice;
     }
 
-    private RollResult ResolveNewRoll(DiceSet? previousRejected, RollAction? action)
-        => ResolveWithSet(_diceRoller.Roll(), previousRejected, action, isReroll: false);
+    private void ClearPending()
+    {
+        State = EngineState.Idle;
+        PendingFirstSet = null;
+        _pendingRejected = null;
+        _pendingAction = null;
+        _isPendingReroll = false;
+    }
 
-    private RollResult ResolveWithSet(DiceSet set, DiceSet? previousRejected, RollAction? action, bool isReroll)
+    /// <summary>Combine le mode choisi et ceux des traits.</summary>
+    private (RollMode Mode, bool Cancelled) DecideMode(RollAction? action)
+        => TraitEffectResolver.CombineModes([Mode, .. TraitEffectResolver.ForcedModes(_equippedTraits, action)]);
+
+    /// <summary>Tire les dés dans le plugin, avec un second set si le mode en demande un.</summary>
+    private RollResult ResolveInternal(DiceSet? previousRejected, RollAction? action, bool isReroll)
+    {
+        var mode = DecideMode(action);
+        var set = _diceRoller.Roll();
+        var other = mode.Mode == RollMode.Normal ? null : previousRejected ?? _diceRoller.Roll();
+        return ResolveWithSets(set, other, action, isReroll, mode);
+    }
+
+    private RollResult ResolveWithSets(
+        DiceSet set, DiceSet? other, RollAction? action, bool isReroll, (RollMode Mode, bool Cancelled) mode)
     {
         if (!isReroll)
             _lastRollOverride = PalierOverride;
         var (palier, reduction, palierTrait) = isReroll ? RerollPalier(action) : (PalierOverride ?? BasePalier, 0, null);
-        var (effectiveMode, modesCancelled) = TraitEffectResolver.CombineModes(
-            [Mode, .. TraitEffectResolver.ForcedModes(_equippedTraits, action)]);
 
-        DiceSet chosen, rejected;
-
-        if (effectiveMode == RollMode.Normal)
+        var chosen = set;
+        DiceSet? rejected = null;
+        if (mode.Mode != RollMode.Normal && other is not null)
         {
-            chosen = set;
-            rejected = null!;
-        }
-        else
-        {
-            var other = previousRejected ?? _diceRoller.Roll();
-            var pickMode = effectiveMode == RollMode.Avantage ? PickMode.Best : PickMode.Worst;
+            var pickMode = mode.Mode == RollMode.Avantage ? PickMode.Best : PickMode.Worst;
             var picked = _pickDiceSet.Execute(set, other, palier, pickMode);
             chosen = picked.Chosen;
             rejected = picked.Rejected;
@@ -260,15 +283,15 @@ public class StsEngine
 
         return new RollResult(
             chosen,
-            effectiveMode == RollMode.Normal ? null : rejected,
+            rejected,
             resolution.Successes,
             palier,
             finalEffects,
             action,
-            effectiveMode
+            mode.Mode
         )
         {
-            ModesCancelled = modesCancelled,
+            ModesCancelled = mode.Cancelled,
         };
     }
 

@@ -123,7 +123,10 @@ internal sealed class DiceTab
         {
             if (i > 0)
                 ImGui.SameLine();
-            Widgets.Die(card.Dice[i].Text, card.Dice[i].Succeeded);
+            Widgets.Die(
+                card.Dice[i].Text,
+                card.Dice[i].Succeeded,
+                card.IsWaiting ? WaitingWave.Intensity(ImGui.GetTime(), i) : 0f);
         }
 
         ImGui.SameLine(0f, UiTheme.Scale(20f));

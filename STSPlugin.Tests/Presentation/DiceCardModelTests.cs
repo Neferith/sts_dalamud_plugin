@@ -54,6 +54,32 @@ public sealed class DiceCardModelTests
         card.Successes.Should().BeNull();
     }
 
+    /// <summary>Vérifie que le premier jet reçu est affiché pendant l'attente du second.</summary>
+    [Fact]
+    public void Create_EnAttenteDuSecondJet_AfficheLePremier()
+    {
+        var card = DiceCardModel.Create(Idle with
+        {
+            State = EngineState.WaitingDice,
+            FirstSet = new DiceSet([7, 3, 10]),
+        });
+
+        card.Dice.Should().OnlyContain(die => die.Text == "?");
+        card.Messages.Should().Equal(
+            new DiceCardText("En attente du second /random", TextTone.Warning),
+            new DiceCardText("Premier : 7 · 3 · 0", TextTone.Muted));
+    }
+
+    /// <summary>Vérifie que seuls les dés attendus sont animés.</summary>
+    [Fact]
+    public void Create_IsWaiting_SeulementPendantLAttente()
+    {
+        DiceCardModel.Create(Idle with { State = EngineState.WaitingDice }).IsWaiting.Should().BeTrue();
+        DiceCardModel.Create(Idle).IsWaiting.Should().BeFalse();
+        DiceCardModel.Create(Idle with { HasNoResponse = true }).IsWaiting.Should().BeFalse();
+        DiceCardModel.Create(Idle with { Result = Result([7, 3, 1]) }).IsWaiting.Should().BeFalse();
+    }
+
     /// <summary>Vérifie qu'une nouvelle attente cache le résultat précédent et garde le palier du moteur.</summary>
     [Fact]
     public void Create_EnAttenteApresUnResultat_CacheLeResultat()

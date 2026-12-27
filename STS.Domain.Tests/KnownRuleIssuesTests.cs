@@ -38,21 +38,4 @@ public class KnownRuleIssuesTests
         engine.RerollsTotal.Should().Be(1);
         engine.RerollsLeft.Should().Be(1);
     }
-
-    /// <summary>Figer le second set tiré intérieurement en mode /random.</summary>
-    [Fact]
-    public void BugConnu_SecondSetTireParLePluginEnModeRandom()
-    {
-        // Attendu à revoir : en /random, les deux sets devraient venir du jeu plutôt que d'un tirage interne au plugin.
-        var other = Dice(1, 1, 1);
-        var roller = new FakeDiceRoller(other);
-        var engine = StsEngine.CreateDefault(diceRoller: roller);
-        engine.Mode = RollMode.Avantage;
-
-        engine.BeginRoll();
-        engine.ReceiveRandom(999).Should().BeTrue();
-
-        roller.Calls.Should().Be(1);
-        engine.LastResult!.Rejected.Should().BeSameAs(other);
-    }
 }

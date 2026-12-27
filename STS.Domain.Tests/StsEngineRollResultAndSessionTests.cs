@@ -57,6 +57,7 @@ public class StsEngineRollResultAndSessionTests
         {
             engine.BeginRoll();
             engine.ReceiveRandom(123);
+            engine.ReceiveRandom(123); // second set, sans effet en mode normal
         }
         else
         {
@@ -89,6 +90,7 @@ public class StsEngineRollResultAndSessionTests
         {
             engine.BeginRoll();
             engine.ReceiveRandom(123);
+            engine.ReceiveRandom(123); // second set, sans effet en mode normal
         }
         else
         {

@@ -138,6 +138,9 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>Composants graphiques partagés par les fenêtres.</summary>
     public Widgets Widgets { get; }
 
+    /// <summary>Pause avant le second /random, puis entre deux essais : le jeu ignore sans rien dire un /random trop rapproché.</summary>
+    private static readonly TimeSpan SecondRandomDelay = TimeSpan.FromSeconds(1);
+
     private readonly LastRollChoices _lastRollChoices = new();
     private readonly RollTimeout _rollTimeout = new(TimeProvider.System);
     private readonly SessionResetGuard _sessionResetGuard = new();
@@ -164,7 +167,8 @@ public sealed class Plugin : IDalamudPlugin
         IsRerollBlocked,
         Engine.EffectivePalier,
         Engine.RerollsLeft,
-        Engine.RerollsTotal);
+        Engine.RerollsTotal,
+        Engine.PendingFirstSet);
 
     public Plugin()
     {
@@ -692,8 +696,29 @@ public sealed class Plugin : IDalamudPlugin
 
         Log.Debug($"[STS] /random reçu : {value:D3}");
 
-        if (Engine.ReceiveRandom(value))
+        if (!Engine.ReceiveRandom(value)) return;
+
+        if (Engine.PendingFirstSet is { } firstSet)
+        {
+            _rollTimeout.Restart();
+            Plugin.Framework.RunOnTick(() => RequestSecondRandom(firstSet), SecondRandomDelay);
+        }
+        else
+        {
             Plugin.Framework.RunOnTick(OnRollComplete);
+        }
+    }
+
+    /// <summary>Demande le second set d'un jet avec avantage ou désavantage, et réessaie jusqu'à la réponse ou l'expiration.</summary>
+    /// <param name="firstSet">Premier set du jet qui l'a demandé.</param>
+    private void RequestSecondRandom(DiceSet firstSet)
+    {
+        // Pendant la pause, ce jet a pu être annulé, terminé ou remplacé par un autre.
+        if (!ReferenceEquals(Engine.PendingFirstSet, firstSet)) return;
+
+        Log.Debug("[STS] Second /random envoyé au jeu.");
+        Plugin.Framework.RunOnTick(() => RequestSecondRandom(firstSet), SecondRandomDelay);
+        SendRaw("/random");
     }
 
     // ------------------------------------------------------------------ Résultat
