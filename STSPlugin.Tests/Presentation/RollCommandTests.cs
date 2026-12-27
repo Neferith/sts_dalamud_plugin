@@ -65,7 +65,7 @@ public sealed class RollCommandTests
         var options = new[] { "Vie antérieure", "Vie" }
             .Select(label => new RollChoiceOption(label, Attack, "", TextTone.Muted, false)).ToList();
 
-        RollCommand.FindOption(new RollChoice("Savoir", "Sujet", options), "vie")!.Label.Should().Be("Vie");
+        RollCommand.FindOption(new RollChoice("Savoir", "Sujet", [], options), "vie")!.Label.Should().Be("Vie");
     }
 
     /// <summary>Le message liste les choix à écrire.</summary>

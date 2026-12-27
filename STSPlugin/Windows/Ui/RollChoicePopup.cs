@@ -1,4 +1,3 @@
-using System;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
@@ -60,15 +59,15 @@ internal sealed class RollChoicePopup
         }
     }
 
-    private static RollChoiceOption? DrawContent(
-        Widgets widgets, RollChoice choice, bool enabled, string disabledReason)
+    private RollChoiceOption? DrawContent(Widgets widgets, RollChoice choice, bool enabled, string disabledReason)
     {
-        var width = ContentWidth(choice);
-        var left = ImGui.GetCursorPosX();
-        widgets.ColoredText(choice.ActionName, UiColors.Text);
-        ImGui.SameLine();
-        ImGui.SetCursorPosX(left + width - ImGui.CalcTextSize(choice.Question).X);
-        widgets.ColoredText(choice.Question, UiColors.LabelText);
+        var labelWidth = SettingLabelWidth(choice);
+        var width = ContentWidth(choice, labelWidth);
+        DrawTitle(widgets, choice, width);
+        foreach (var setting in choice.Settings)
+            DrawSetting(widgets, choice, setting, labelWidth, width);
+        if (choice.Settings.Count > 0)
+            widgets.ColoredText(choice.Question, UiColors.LabelText);
 
         RollChoiceOption? clicked = null;
         for (var i = 0; i < choice.Options.Count; i++)
@@ -89,12 +88,47 @@ internal sealed class RollChoicePopup
         return clicked;
     }
 
-    private static float ContentWidth(RollChoice choice)
+    private static void DrawTitle(Widgets widgets, RollChoice choice, float width)
+    {
+        var left = ImGui.GetCursorPosX();
+        widgets.ColoredText(choice.ActionName, UiColors.Text);
+        if (choice.Settings.Count > 0)
+            return;
+
+        ImGui.SameLine();
+        ImGui.SetCursorPosX(left + width - ImGui.CalcTextSize(choice.Question).X);
+        widgets.ColoredText(choice.Question, UiColors.LabelText);
+    }
+
+    private void DrawSetting(Widgets widgets, RollChoice choice, RollSetting setting, float labelWidth, float width)
+    {
+        var left = ImGui.GetCursorPosX();
+        widgets.RowText(setting.Name, UiColors.LabelText);
+        ImGui.SameLine();
+        ImGui.SetCursorPosX(left + labelWidth);
+        var selected = setting.Selected;
+        if (widgets.SegmentedChoice(setting.CharacteristicId, setting.Labels, ref selected, width - labelWidth))
+            _choice = choice.Select(setting, selected);
+    }
+
+    private static float SettingLabelWidth(RollChoice choice)
+        => choice.Settings.Count == 0
+            ? 0f
+            : choice.Settings.Max(setting => ImGui.CalcTextSize(setting.Name).X) + UiTheme.Scale(HintSpacing);
+
+    private static float ContentWidth(RollChoice choice, float labelWidth)
     {
         var gap = UiTheme.Scale(HintSpacing);
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
         var title = ImGui.CalcTextSize(choice.ActionName).X + gap + ImGui.CalcTextSize(choice.Question).X;
+        var settings = choice.Settings
+            .Select(setting => labelWidth
+                + setting.Labels.Max(Widgets.ButtonWidth) * setting.Labels.Count
+                + spacing * (setting.Labels.Count - 1))
+            .DefaultIfEmpty(0f)
+            .Max();
         var buttons = choice.Options.Max(option =>
             Widgets.ButtonWidth(option.Label) + gap + ImGui.CalcTextSize(option.Hint).X);
-        return Math.Max(UiTheme.Scale(MinimumWidth), Math.Max(title, buttons));
+        return new[] { UiTheme.Scale(MinimumWidth), title, settings, buttons }.Max();
     }
 }

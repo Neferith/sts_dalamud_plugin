@@ -590,8 +590,9 @@ public sealed class Widgets : IDisposable
     /// <param name="id">Identifiant stable du groupe.</param>
     /// <param name="labels">Libellés des choix.</param>
     /// <param name="selected">Index sélectionné, mis à jour par référence.</param>
+    /// <param name="totalWidth">Largeur du groupe, déjà mise à l'échelle, ou null pour toute la place libre.</param>
     /// <returns>Vrai si la sélection a changé.</returns>
-    public bool SegmentedChoice(string id, IReadOnlyList<string> labels, ref int selected)
+    public bool SegmentedChoice(string id, IReadOnlyList<string> labels, ref int selected, float? totalWidth = null)
     {
         ArgumentNullException.ThrowIfNull(labels);
         if (labels.Count == 0)
@@ -605,7 +606,7 @@ public sealed class Widgets : IDisposable
             var previous = selected;
             var spacing = ImGui.GetStyle().ItemSpacing.X;
             var width = WidgetLayout.SegmentedButtonWidth(
-                ImGui.GetContentRegionAvail().X,
+                totalWidth ?? ImGui.GetContentRegionAvail().X,
                 labels.Count,
                 spacing);
 

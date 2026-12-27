@@ -175,7 +175,7 @@ Les **types d'action** (« Attaque ») et leurs **caractéristiques** (« Type d
 - `ActionCatalog` : types et caractéristiques déclarés. `FindProblem` contrôle un jet ou une condition, `Complete` ajoute les valeurs par défaut.
 - `ActionDetails` : ce qu'est un jet, un type et une valeur par caractéristique.
 - Un effet de trait choisit ses jets par `When` et `Unless` (`ActionCondition`). Passer par `TraitEffect.AppliesTo(action)`, jamais par une comparaison de contextes.
-- **Une valeur absente est demandée au joueur.** `ActionCatalog.PossibleRolls` donne les jets possibles ; à partir de deux, `RollChoice` prépare la question et `RollChoicePopup` la pose. Un bouton d'action passe toujours par `Plugin.RequestRoll`, jamais directement par `StartRoll`.
+- **Une valeur absente est demandée au joueur.** `ActionCatalog.PossibleRolls` donne les jets possibles ; à partir de deux, `RollChoice` prépare la question et `RollChoicePopup` la pose. Une caractéristique qui a une valeur par défaut n'est pas demandée : elle s'affiche au-dessus, déjà choisie (`RollSetting`). Un bouton d'action passe toujours par `Plugin.RequestRoll`, jamais directement par `StartRoll`.
 - **Une action personnalisée est enregistrée aux deux formats**, `Details` et `Contexts` (`LegacyContexts.From`) : la 25.5 ne garde que les contextes quand elle enregistre une fiche.
 - « Magique » veut dire lancer un sort, de près ou de loin. Une épée magique reste une attaque en mêlée.
 - Dans `reference.json`, un effet n'a plus de `context`, sauf les milieux et les traits des jobs en attente (`ReferenceFileTests.WaitingContexts`).

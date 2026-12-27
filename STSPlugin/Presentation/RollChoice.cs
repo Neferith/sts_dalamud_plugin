@@ -15,14 +15,27 @@ namespace STSPlugin.Presentation;
 /// <param name="IsLast">Indique le dernier choix du joueur pour cette action.</param>
 public sealed record RollChoiceOption(string Label, RollAction Action, string Hint, TextTone HintTone, bool IsLast);
 
+/// <summary>Valeur déjà choisie, que le joueur peut changer avant de lancer.</summary>
+/// <param name="CharacteristicId">Identifiant de la caractéristique.</param>
+/// <param name="Name">Nom affiché (ex : « Créature »).</param>
+/// <param name="ValueIds">Identifiants des valeurs, dans l'ordre des règles.</param>
+/// <param name="Labels">Noms des valeurs, dans le même ordre.</param>
+/// <param name="Selected">Index de la valeur choisie.</param>
+public sealed record RollSetting(
+    string CharacteristicId, string Name, IReadOnlyList<string> ValueIds, IReadOnlyList<string> Labels, int Selected);
+
 /// <summary>Question posée avant de lancer une action qui ne dit pas tout.</summary>
 /// <param name="ActionName">Nom de l'action.</param>
 /// <param name="Question">Ce qu'il faut choisir (ex : « Type d'attaque »).</param>
+/// <param name="Settings">Valeurs déjà choisies : celles que les règles donnent par défaut.</param>
 /// <param name="Options">Jets proposés, dans l'ordre des règles.</param>
-public sealed record RollChoice(string ActionName, string Question, IReadOnlyList<RollChoiceOption> Options)
+public sealed record RollChoice(
+    string ActionName, string Question, IReadOnlyList<RollSetting> Settings, IReadOnlyList<RollChoiceOption> Options)
 {
     // Aucun dé à 0 : seuls comptent les effets connus avant de lancer.
     private static readonly DiceSet NeutralDice = new([1, 1, 1]);
+
+    private Func<string, string, RollChoice>? Change { get; init; }
 
     /// <summary>Prépare la question d'une action.</summary>
     /// <param name="action">Action cliquée.</param>
@@ -34,8 +47,24 @@ public sealed record RollChoice(string ActionName, string Question, IReadOnlyLis
         RollAction action, ActionCatalog catalog, IReadOnlyList<Trait> traits, string? lastLabel)
     {
         var rolls = catalog.PossibleRolls(action);
-        if (rolls.Count < 2) return null;
+        return rolls.Count < 2 ? null : Create(action, rolls, rolls, catalog, traits, lastLabel);
+    }
 
+    /// <summary>Change une valeur déjà choisie.</summary>
+    /// <param name="setting">Réglage à changer.</param>
+    /// <param name="index">Index de la nouvelle valeur.</param>
+    /// <returns>La même question, avec les jets et l'effet des traits à jour.</returns>
+    public RollChoice Select(RollSetting setting, int index)
+        => Change?.Invoke(setting.CharacteristicId, setting.ValueIds[index]) ?? this;
+
+    private static RollChoice Create(
+        RollAction action,
+        IReadOnlyList<ActionDetails> original,
+        IReadOnlyList<ActionDetails> rolls,
+        ActionCatalog catalog,
+        IReadOnlyList<Trait> traits,
+        string? lastLabel)
+    {
         var isSingleType = rolls.All(roll => roll.TypeId == rolls[0].TypeId);
         var asked = rolls
             .GroupBy(roll => roll.TypeId)
@@ -43,17 +72,31 @@ public sealed record RollChoice(string ActionName, string Question, IReadOnlyLis
         var question = isSingleType && asked[rolls[0].TypeId] is [var only]
             ? catalog.FindCharacteristic(only)?.Name
             : null;
+        var settings = isSingleType ? CreateSettings(rolls[0], asked[rolls[0].TypeId], catalog) : [];
 
-        return new RollChoice(action.Name, question ?? "Quel jet ?", rolls.Select(CreateOption).ToList());
+        return new RollChoice(action.Name, question ?? "Quel jet ?", settings, rolls.Select(CreateOption).ToList())
+        {
+            Change = (characteristicId, valueId) => Create(
+                action,
+                original,
+                rolls.Select(roll => roll.With(characteristicId, valueId)).ToList(),
+                catalog,
+                traits,
+                lastLabel),
+        };
 
         RollChoiceOption CreateOption(ActionDetails roll)
         {
             var values = asked[roll.TypeId].Select(id => catalog.ValueName(id, roll.Values[id]));
             var type = catalog.FindType(roll.TypeId)?.Name ?? roll.TypeId;
             var label = string.Join(" · ", isSingleType ? values : values.Prepend(type));
+            // Seulement ce que le joueur a changé : l'action dit déjà le reste.
+            var changed = settings
+                .Where(setting => original[0].Values[setting.CharacteristicId] != roll.Values[setting.CharacteristicId])
+                .Select(setting => setting.Labels[setting.Selected]);
 
             var ready = catalog.Specify(action, roll);
-            ready.Name = $"{action.Name} · {label}";
+            ready.Name = string.Join(" · ", [action.Name, label, .. changed]);
             var (hint, tone) = DescribeEffects(TraitEffectResolver.Resolve(traits, ready, NeutralDice, NullStsLogger.Instance));
             return new RollChoiceOption(label, ready, hint, tone, label == lastLabel);
         }
@@ -80,6 +123,28 @@ public sealed record RollChoice(string ActionName, string Question, IReadOnlyLis
             .Where(id => rolls.All(roll => roll.Values.ContainsKey(id))
                 && rolls.Select(roll => roll.Values[id]).Distinct().Count() > 1)
             .ToList();
+
+    /// <summary>Valeurs qui ont un défaut dans les règles, et que la question ne demande pas déjà.</summary>
+    private static IReadOnlyList<RollSetting> CreateSettings(
+        ActionDetails roll, IReadOnlyList<string> asked, ActionCatalog catalog)
+        => (catalog.FindType(roll.TypeId)?.Characteristics ?? [])
+            .Where(used => used.DefaultValueId is not null && !asked.Contains(used.CharacteristicId))
+            .Select(used => catalog.FindCharacteristic(used.CharacteristicId))
+            .OfType<ActionCharacteristic>()
+            .Select(characteristic => CreateSetting(characteristic, roll.Values[characteristic.Id]))
+            .Where(setting => setting.Labels.Count > 1 && setting.Selected >= 0)
+            .ToList();
+
+    private static RollSetting CreateSetting(ActionCharacteristic characteristic, string selectedId)
+    {
+        var ids = characteristic.Values.Select(value => value.Id).ToList();
+        return new RollSetting(
+            characteristic.Id,
+            characteristic.Name,
+            ids,
+            characteristic.Values.Select(value => value.Name).ToList(),
+            ids.IndexOf(selectedId));
+    }
 
     private static (string Text, TextTone Tone) DescribeEffects(AppliedTraitEffects effects)
     {

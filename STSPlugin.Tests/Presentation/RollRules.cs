@@ -12,10 +12,11 @@ internal static class RollRules
             new("type_attaque", "Type d'attaque",
                 [new("melee", "Mêlée"), new("a_distance", "À distance"), new("magique", "Magique")]),
             new("surprise", "Surprise", [new("non", "Normale"), new("oui", "Par surprise")]),
+            new("creature", "Créature", [new("ordinaire", "Ordinaire"), new("aerienne", "Aérienne")]),
         ],
         [
             new("attaque", "Attaque", [new("type_attaque"), new("surprise", "non")], [ActionRequirementType.Weapon]),
-            new("defense", "Défense", [new("type_attaque")], []),
+            new("defense", "Défense", [new("type_attaque"), new("creature", "ordinaire")], []),
             new("discretion", "Discrétion", [], []),
         ]);
 
@@ -34,6 +35,12 @@ internal static class RollRules
 
     internal static readonly Trait Versatile = new("polyvalence", "Polyvalence", "", TraitCategory.RoleDps, Effects:
         [new TraitEffect(TraitEffectType.BonusRerolls, 1)]);
+
+    internal static readonly Trait Feathers = new("plumes", "Talisman des Plumes", "", TraitCategory.Job, Effects:
+    [
+        new TraitEffect(TraitEffectType.BonusSuccess, 1, When: new ActionCondition(
+            "defense", new Dictionary<string, string> { ["creature"] = "aerienne" })),
+    ]);
 
     internal static readonly RollAction Attack = Predefined("attaque", "Attaque", "attaque");
     internal static readonly RollAction Defense = Predefined("defense", "Défense", "defense");

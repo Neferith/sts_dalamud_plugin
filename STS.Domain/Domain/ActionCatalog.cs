@@ -166,12 +166,9 @@ public sealed record ActionCatalog(
         {
             var values = FindCharacteristic(used.CharacteristicId)?.Values ?? [];
             if (values.Count > 0 && !details.Values.ContainsKey(used.CharacteristicId))
-                rolls = rolls.SelectMany(roll => values.Select(value => With(roll, used.CharacteristicId, value.Id)));
+                rolls = rolls.SelectMany(roll => values.Select(value => roll.With(used.CharacteristicId, value.Id)));
         }
 
         return rolls;
     }
-
-    private static ActionDetails With(ActionDetails details, string characteristicId, string valueId)
-        => details with { Values = new Dictionary<string, string>(details.Values) { [characteristicId] = valueId } };
 }

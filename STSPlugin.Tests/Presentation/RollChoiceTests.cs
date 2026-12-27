@@ -60,6 +60,7 @@ public sealed class RollChoiceTests
         var choice = RollChoice.Create(action, Catalog, [], null)!;
 
         choice.Question.Should().Be("Quel jet ?");
+        choice.Settings.Should().BeEmpty();
         choice.Options.Select(option => option.Label).Should().Equal("Défense", "Discrétion");
     }
 
@@ -77,6 +78,68 @@ public sealed class RollChoiceTests
         static (string, TextTone)[] Hints(RollAction action)
             => RollChoice.Create(action, Catalog, [Specialist, Gunner, Versatile], null)!.Options
                 .Select(option => (option.Hint, option.HintTone)).ToArray();
+    }
+
+    /// <summary>Une valeur par défaut n'est pas demandée, mais se voit et peut changer.</summary>
+    [Fact]
+    public void Create_ValeurParDefaut_DevientUnReglage()
+    {
+        var creature = RollChoice.Create(Defense, Catalog, [], null)!.Settings.Should().ContainSingle().Subject;
+
+        creature.Name.Should().Be("Créature");
+        creature.Labels.Should().Equal("Ordinaire", "Aérienne");
+        creature.Selected.Should().Be(0);
+    }
+
+    /// <summary>Changer un réglage met à jour chaque jet, son nom et l'effet des traits.</summary>
+    [Fact]
+    public void Select_ChangeTousLesJets()
+    {
+        var choice = RollChoice.Create(Defense, Catalog, [Feathers], "Mêlée")!;
+        choice.Options.Should().OnlyContain(option => option.Hint.Length == 0);
+
+        var flying = choice.Select(choice.Settings[0], 1);
+
+        flying.Settings[0].Selected.Should().Be(1);
+        flying.Options.Select(option => option.Label).Should().Equal("Mêlée", "À distance", "Magique");
+        flying.Options.Should().OnlyContain(option =>
+            option.Hint == "+1 réussite" && option.Action.Details!.Values["creature"] == "aerienne");
+        flying.Options[0].Action.Name.Should().Be("Défense · Mêlée · Aérienne");
+        flying.Options[0].IsLast.Should().BeTrue();
+
+        var back = flying.Select(flying.Settings[0], 0);
+        back.Options[0].Action.Name.Should().Be("Défense · Mêlée");
+        back.Options.Should().OnlyContain(option => option.Hint.Length == 0);
+    }
+
+    /// <summary>Une action qui fixe un réglage s'ouvre dessus, sans le répéter dans son nom.</summary>
+    [Fact]
+    public void Create_ReglageFixeParLAction_DejaChoisi()
+    {
+        var action = new RollAction
+        {
+            Id = "aerienne", Name = "Défense contre créature aérienne", Details = Roll("defense", ("creature", "aerienne")),
+        };
+
+        var choice = RollChoice.Create(action, Catalog, [], null)!;
+
+        choice.Settings[0].Selected.Should().Be(1);
+        choice.Options[0].Action.Name.Should().Be("Défense contre créature aérienne · Mêlée");
+        choice.Select(choice.Settings[0], 0).Options[0].Action.Name
+            .Should().Be("Défense contre créature aérienne · Mêlée · Ordinaire");
+    }
+
+    /// <summary>Une ancienne action garde ses seuls choix quand un réglage change.</summary>
+    [Fact]
+    public void Select_ActionAncienne_GardeSesChoix()
+    {
+        var action = new RollAction { Name = "Botte", Contexts = ["attaque_melee", "attaque_magique"] };
+        var choice = RollChoice.Create(action, Catalog, [], null)!;
+
+        var surprise = choice.Select(choice.Settings[0], 1);
+
+        surprise.Options.Select(option => option.Action.Name)
+            .Should().Equal("Botte · Mêlée · Par surprise", "Botte · Magique · Par surprise");
     }
 
     /// <summary>Le dernier choix est repéré ; un choix disparu des règles ne l'est plus.</summary>
