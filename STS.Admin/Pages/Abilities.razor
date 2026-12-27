@@ -220,6 +220,17 @@
                                 </div>
                                 <textarea class="form-control form-control-sm" rows="2"
                                           @bind="level.Description" placeholder="Description de ce niveau…"></textarea>
+                                <div class="d-flex align-items-center gap-2 mt-2">
+                                    <label class="small text-nowrap" for="limit_@idx">Limite à partir de ce niveau</label>
+                                    <select class="form-select form-select-sm" id="limit_@idx" value="@(level.UsageLimit ?? "")"
+                                            @onchange='e => level.UsageLimit = e.Value?.ToString() is { Length: > 0 } limit ? limit : null'>
+                                        <option value="">Inchangée</option>
+                                        @foreach (var ul in StsConstants.UsageLimits)
+                                        {
+                                            <option value="@ul">@ul</option>
+                                        }
+                                    </select>
+                                </div>
                             </div>
                         }
                     </div>

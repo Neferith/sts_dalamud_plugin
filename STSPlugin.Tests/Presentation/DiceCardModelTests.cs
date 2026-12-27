@@ -182,8 +182,8 @@ public sealed class DiceCardModelTests
     /// <summary>Vérifie la part des traits, en bonus, en malus et cumulés.</summary>
     [Theory]
     [InlineData(2, 0, "2 aux dés, +2 par les traits")]
-    [InlineData(0, 1, "2 aux dés, −1 par les traits")]
-    [InlineData(2, 1, "2 aux dés, +2 et −1 par les traits")]
+    [InlineData(0, 1, "2 aux dés, -1 par les traits")]
+    [InlineData(2, 1, "2 aux dés, +2 et -1 par les traits")]
     public void Create_AvecTraits_DetailleLeCompte(int bonus, int malus, string expected)
     {
         var effects = AppliedTraitEffects.None with { BonusSuccesses = bonus, MalusSuccesses = malus };
@@ -194,8 +194,8 @@ public sealed class DiceCardModelTests
 
     /// <summary>Vérifie que la baisse du palier au reroll est expliquée, seule ou avec d'autres traits.</summary>
     [Theory]
-    [InlineData(0, "Palier −1 pour ce reroll", "Vagabond")]
-    [InlineData(2, "2 aux dés, +2 par les traits, palier −1", "Pistolero, Vagabond")]
+    [InlineData(0, "Palier -1 pour ce reroll", "Vagabond")]
+    [InlineData(2, "2 aux dés, +2 par les traits, palier -1", "Pistolero, Vagabond")]
     public void Create_PalierBaisse_EstExplique(int bonus, string line, string names)
     {
         var effects = AppliedTraitEffects.None with

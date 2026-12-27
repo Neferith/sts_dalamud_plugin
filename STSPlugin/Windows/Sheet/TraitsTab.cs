@@ -106,7 +106,7 @@ internal sealed class TraitsTab
             tags.Add(ItemRowTag.Certified);
         if (trait is not null)
         {
-            AddUsageLimit(tags, trait);
+            AddUsageTags(tags, trait);
             if (JobCompatibility.IsReservedToOthers(trait.RequiredJobIds, character.JobId))
                 tags.Add(new ItemRowTag(
                     JobCompatibility.ReservedLabel(trait.RequiredJobIds, _plugin.JobRepository), UiColors.Warning));
@@ -137,7 +137,7 @@ internal sealed class TraitsTab
                 trait,
                 _plugin.TraitRepository);
             var tags = new List<ItemRowTag>();
-            AddUsageLimit(tags, trait);
+            AddUsageTags(tags, trait);
             Widgets.ItemRow(trait.Id, new ItemRowContent(trait.Name, trait.Description.Trim())
             {
                 Tags = tags,
@@ -156,10 +156,12 @@ internal sealed class TraitsTab
         }
     }
 
-    private static void AddUsageLimit(List<ItemRowTag> tags, Trait trait)
+    private static void AddUsageTags(List<ItemRowTag> tags, Trait trait)
     {
-        if (SheetTexts.UsageLimit(trait.UsageLimit) is { } limit)
-            tags.Add(new ItemRowTag(limit, UiColors.Warning));
+        if (trait.Stance is not null)
+            tags.Add(new ItemRowTag("Posture", UiColors.LabelText));
+        if (trait.UsageLimit != UsageLimit.None)
+            tags.Add(new ItemRowTag(trait.UsageLimit.Label(), UiColors.Warning));
     }
 
     private void SetOrigin(Guid characterId, string? traitId)

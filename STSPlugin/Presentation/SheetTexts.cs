@@ -41,19 +41,6 @@ public static class SheetTexts
         return string.Join(", ", grants);
     }
 
-    /// <summary>Écrit une limite d'usage.</summary>
-    /// <param name="limit">Limite d'usage.</param>
-    /// <returns>« 1 fois par combat », ou null si l'usage est libre.</returns>
-    public static string? UsageLimit(UsageLimit limit) => limit switch
-    {
-        Sts.Domain.UsageLimit.OncePerCombat => "1 fois par combat",
-        Sts.Domain.UsageLimit.TwicePerCombat => "2 fois par combat",
-        Sts.Domain.UsageLimit.OncePerEvent => "1 fois par event",
-        Sts.Domain.UsageLimit.TwicePerEvent => "2 fois par event",
-        Sts.Domain.UsageLimit.ThreeTimesPerEvent => "3 fois par event",
-        _ => null,
-    };
-
     /// <summary>Écrit le nombre de traits équipés.</summary>
     /// <param name="equipped">Traits équipés.</param>
     /// <param name="slots">Emplacements du rang.</param>

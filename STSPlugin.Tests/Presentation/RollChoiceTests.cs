@@ -91,11 +91,11 @@ public sealed class RollChoiceTests
     public void Create_AfficheLEffetDesTraits()
     {
         Hints(Attack).Should().Equal(
-            ("−1 réussite", TextTone.Warning), ("+2 réussites", TextTone.Success), ("−1 réussite", TextTone.Warning));
+            ("-1 réussite", TextTone.Warning), ("+2 réussites", TextTone.Success), ("-1 réussite", TextTone.Warning));
         Hints(Defense).Should().Equal(
-            ("−1 réussite, désavantage", TextTone.Warning),
+            ("-1 réussite, désavantage", TextTone.Warning),
             ("Désavantage", TextTone.Warning),
-            ("−1 réussite, désavantage", TextTone.Warning));
+            ("-1 réussite, désavantage", TextTone.Warning));
 
         static (string, TextTone)[] Hints(RollAction action)
             => RollChoice.Create(action, Catalog, [Specialist, Gunner, Versatile], null)!.Options

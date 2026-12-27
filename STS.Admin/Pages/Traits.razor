@@ -91,7 +91,7 @@
                     {
                         <tr>
                             <td>
-                                <div class="fw-medium">@trait.Name</div>
+                                <div class="fw-medium">@trait.Name @if (trait.Stance is not null) { <span class="badge bg-info text-dark">Posture</span> }</div>
                                 <small class="text-muted font-monospace">@trait.Id</small>
                             </td>
                             <td><span class="badge bg-secondary">@trait.Category</span></td>
@@ -189,6 +189,11 @@
                             <input class="form-control font-monospace" @bind="_form.ExclusiveGroup" placeholder="ex: style_combat" />
                         </div>
                     </div>
+                    <div class="mb-3">
+                        <label class="form-label">Posture à déclarer <small class="text-muted">(optionnel)</small></label>
+                        <input class="form-control" @bind="_form.Stance" @bind:event="oninput" placeholder="ex: Serment du bouclier" />
+                        <div class="form-text">Libellé de l'interrupteur. Rempli, le trait n'agit que si le joueur l'active. Vide, il agit toujours.</div>
+                    </div>
                     <div class="mb-4">
                         <label class="form-label">Jobs requis <small class="text-muted">(laisser vide = tous)</small></label>
                         <div class="d-flex flex-wrap gap-2 p-2 border rounded">
@@ -250,6 +255,13 @@
                                         <button class="btn btn-sm btn-outline-danger" @onclick="() => RemoveEffect(idx)" title="Retirer l'effet">✕</button>
                                     </div>
                                 </div>
+                                @if (!string.IsNullOrWhiteSpace(_form.Stance))
+                                {
+                                    <div class="form-check mt-2">
+                                        <input class="form-check-input" type="checkbox" id="inactive_@idx" @bind="effect.WhenInactive" />
+                                        <label class="form-check-label small" for="inactive_@idx">Vaut quand la posture est coupée</label>
+                                    </div>
+                                }
                                 @if (effect.Type != nameof(TraitEffectType.Manual))
                                 {
                                     <div class="mt-3">
@@ -431,6 +443,8 @@
         _form.RequiredJobIds = _selectedJobIds.Count > 0 ? [.. _selectedJobIds] : null;
         if (_form.UsageLimit == nameof(UsageLimit.None)) _form.UsageLimit = null;
         if (string.IsNullOrWhiteSpace(_form.ExclusiveGroup)) _form.ExclusiveGroup = null;
+        _form.Stance = string.IsNullOrWhiteSpace(_form.Stance) ? null : _form.Stance.Trim();
+        if (_form.Stance is null) foreach (var e in _form.Effects) e.WhenInactive = false;
         foreach (var e in _form.Effects.Where(e => e.Type != "ForceRollMode")) e.ForcedMode = null;
 
         _saving = true;

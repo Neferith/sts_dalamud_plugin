@@ -59,7 +59,8 @@ public static class DiscordSheetFormatter
                 else if (certByAbility.TryGetValue(eq.AbilityId, out var abCert) && abCert.FreePoints > 0)
                     sb.Append($" *(★ {abCert.Name} — {abCert.FreePoints} pt(s) gratuit(s))*");
                 sb.AppendLine(" :");
-                if (ab.UsageLimit != UsageLimit.None) sb.AppendLine($"> {UsageLimitLabel(ab.UsageLimit)}");
+                var limit = ab.LimitAt(eq.Level);
+                if (limit != UsageLimit.None) sb.AppendLine($"> {UsageLimitLabel(limit)}");
                 foreach (var ld in ab.Levels.Where(l => l.Level <= eq.Level).OrderBy(l => l.Level))
                 {
                     if (string.IsNullOrWhiteSpace(ld.Description)) continue;

@@ -12,13 +12,15 @@ public class MainWindow : StsWindow, IDisposable
 {
     private readonly Plugin plugin;
     private readonly DiceTab diceTab;
+    private readonly CombatTab combatTab;
     private readonly HistoryTab historyTab;
     private readonly CharactersTab charactersTab;
 
-    private static readonly string[] TabLabels = ["Dés", "Historique", "Personnages"];
+    private static readonly string[] TabLabels = ["Dés", "Combat", "Historique", "Personnages"];
     private const int DiceTabIndex = 0;
-    private const int HistoryTabIndex = 1;
-    private const int CharactersTabIndex = 2;
+    private const int CombatTabIndex = 1;
+    private const int HistoryTabIndex = 2;
+    private const int CharactersTabIndex = 3;
 
     private int _activeTab = DiceTabIndex;
 
@@ -27,6 +29,7 @@ public class MainWindow : StsWindow, IDisposable
     {
         this.plugin = plugin;
         diceTab = new DiceTab(plugin, () => _activeTab = CharactersTabIndex);
+        combatTab = new CombatTab(plugin);
         historyTab = new HistoryTab(plugin);
         charactersTab = new CharactersTab(plugin);
         SizeConstraints = new WindowSizeConstraints
@@ -64,6 +67,9 @@ public class MainWindow : StsWindow, IDisposable
         {
             case DiceTabIndex:
                 diceTab.Draw();
+                break;
+            case CombatTabIndex:
+                combatTab.Draw();
                 break;
             case HistoryTabIndex:
                 historyTab.Draw();

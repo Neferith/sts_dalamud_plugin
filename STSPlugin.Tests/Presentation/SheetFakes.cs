@@ -22,6 +22,8 @@ internal static class SheetFakes
 
     public static TraitRepository TraitsWith(params Trait[] traits) => new FakeTraits(traits);
 
+    public static AbilityRepository AbilitiesWith(params Ability[] abilities) => new FakeAbilities(abilities);
+
     public static AbilityRepository Abilities { get; } = new FakeAbilities(
         new Ability("arme_a_feu", "Arme à feu", AbilityCategory.Weapon,
             [new AbilityLevel(1, "Tire."), new AbilityLevel(2, "Tire bien."), new AbilityLevel(3, "Tire très bien.")]),

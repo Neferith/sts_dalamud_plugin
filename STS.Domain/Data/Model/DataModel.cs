@@ -80,6 +80,10 @@ public class TraitData : IHasId
     [JsonPropertyName("exclusiveGroup")]
     public string? ExclusiveGroup { get; set; } = null;
 
+    /// <summary>Libellé de l'interrupteur d'un trait qui se déclare. Null = toujours actif.</summary>
+    [JsonPropertyName("stance")]
+    public string? Stance { get; set; } = null;
+
     [JsonPropertyName("effects")]
     public List<TraitEffectData> Effects { get; set; } = [];
 
@@ -113,6 +117,11 @@ public class TraitEffectData
     /// <summary>Jets exclus parmi ceux que vise <see cref="When"/>.</summary>
     [JsonPropertyName("unless")]
     public ActionDetailsData? Unless { get; set; } = null;
+
+    /// <summary>L'effet vaut quand la posture du trait est coupée, et seulement là.</summary>
+    [JsonPropertyName("whenInactive")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool WhenInactive { get; set; } = false;
 }
 
 /// <summary>Modèle JSON d'une caractéristique de jet (ex : « Type d'attaque »).</summary>
@@ -238,6 +247,10 @@ public class AbilityLevelData
 
     [JsonPropertyName("description")]
     public string Description { get; set; } = string.Empty;
+
+    /// <summary>Nouvelle limite d'usage à partir de ce niveau. Null = inchangée.</summary>
+    [JsonPropertyName("usageLimit")]
+    public string? UsageLimit { get; set; } = null;
 }
 
 /// <summary>Modèle JSON d'une action de jet prédéfinie.</summary>

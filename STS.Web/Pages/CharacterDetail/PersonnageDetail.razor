@@ -203,7 +203,7 @@ else if (VM.Character is { } c)
                                         {
                                             <span class="sts-badge sts-badge-passive">@fp pt(s) offert(s)</span>
                                         }
-                                        @if (ability?.UsageLimit is UsageLimit ul && ul != UsageLimit.None)
+                                        @if (ability?.LimitAt(eq.Level) is UsageLimit ul && ul != UsageLimit.None)
                                         {
                                             <span class="sts-badge sts-badge-job">@VM.UsageLimitLabel(ul)</span>
                                         }

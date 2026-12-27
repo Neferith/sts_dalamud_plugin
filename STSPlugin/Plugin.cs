@@ -144,6 +144,10 @@ public sealed class Plugin : IDalamudPlugin
     private readonly LastRollChoices _lastRollChoices = new();
     private IReadOnlyList<Trait> _ownedTraits = [];
     private IReadOnlyDictionary<string, string> _eventValues = new Dictionary<string, string>();
+
+    /// <summary>Postures actives et utilisations comptées du personnage joué.</summary>
+    public CombatSession Combat { get; } = new();
+
     private readonly RollTimeout _rollTimeout = new(TimeProvider.System);
     private readonly SessionResetGuard _sessionResetGuard = new();
     private readonly CharacterImageUrlTracker _imageUrlTracker = new();
@@ -583,6 +587,7 @@ public sealed class Plugin : IDalamudPlugin
             traits.Count,
             string.Join(", ", traits.Select(t => t.Name)));
 
+        Combat.Follow(active.Id, traits);
         SetEquippedTraits(traits);
 
         Log.Debug("[STS] RefreshEquippedTraits — terminé, rang engine: {0}, palier: {1}",
@@ -593,8 +598,36 @@ public sealed class Plugin : IDalamudPlugin
     private void SetEquippedTraits(IReadOnlyList<Trait> traits)
     {
         _ownedTraits = traits;
-        EquippedTraits = EventConditions.Apply(traits, ActionRepository.Catalog, _eventValues);
+        EquippedTraits = EventConditions.Apply(
+            Stances.Apply(traits, Combat.ActiveStances), ActionRepository.Catalog, _eventValues);
         Engine.SetEquippedTraits(EquippedTraits);
+    }
+
+    // ------------------------------------------------------------------ Combat
+
+    /// <summary>Prépare les postures du personnage actif.</summary>
+    /// <returns>Une ligne par trait qui se déclare.</returns>
+    public IReadOnlyList<StanceRow> GetStances() => StanceRow.Create(_ownedTraits, Combat.ActiveStances);
+
+    /// <summary>Retrouve ce qui se compte pour le personnage actif.</summary>
+    /// <returns>Ses traits et compétences limités.</returns>
+    public IReadOnlyList<LimitedUse> GetLimitedUses()
+        => GetActiveCharacter.Execute() is { } active ? LimitedUse.Of(active, _ownedTraits, AbilityRepository) : [];
+
+    /// <summary>Active ou coupe une posture.</summary>
+    /// <param name="traitId">Identifiant du trait.</param>
+    /// <param name="isActive">Vrai pour l'activer.</param>
+    public void SetStance(string traitId, bool isActive)
+    {
+        Combat.SetStance(traitId, isActive);
+        SetEquippedTraits(_ownedTraits);
+    }
+
+    /// <summary>Commence un combat. Les rerolls et le jet affiché ne changent pas.</summary>
+    public void StartCombat()
+    {
+        Combat.StartCombat();
+        SetEquippedTraits(_ownedTraits);
     }
 
     // ------------------------------------------------------------------ Roll
@@ -691,13 +724,14 @@ public sealed class Plugin : IDalamudPlugin
 
     /// <summary>Prépare un nouvel event pour le personnage actif.</summary>
     /// <returns>Les choix à faire et leurs conséquences.</returns>
-    public NewEventDraft CreateNewEvent() => new(ActionRepository.Catalog, Engine.CurrentRank, _ownedTraits);
+    public NewEventDraft CreateNewEvent() => new(ActionRepository.Catalog, Engine.CurrentRank, Stances.Apply(_ownedTraits, []));
 
     /// <summary>Commence un nouvel event et réinitialise le délai de /random.</summary>
     /// <param name="draft">Event préparé.</param>
     public void StartEvent(NewEventDraft draft)
     {
         _eventValues = new Dictionary<string, string>(draft.Values);
+        Combat.StartEvent();
         SetEquippedTraits(_ownedTraits);
         IsTraining = false;
         Engine.ResetEvent();

@@ -75,9 +75,10 @@ public class DefaultAbilityRepository : AbilityRepository
             Name: data.Name,
             Description: data.Description,
             Category: ParseCategory(data.Category),
-            Levels: data.Levels.Select(l => new AbilityLevel(l.Level, l.Description)).ToList(),
+            Levels: data.Levels.Select(l => new AbilityLevel(
+                l.Level, l.Description, l.UsageLimit is null ? null : UsageLimits.Parse(l.UsageLimit))).ToList(),
             RequiredJobIds: jobIds,
-            UsageLimit: ParseUsageLimit(data.UsageLimit),
+            UsageLimit: UsageLimits.Parse(data.UsageLimit),
             StartLevel: data.StartLevel
         );
     }
@@ -90,15 +91,5 @@ public class DefaultAbilityRepository : AbilityRepository
         "RoleTank" => AbilityCategory.RoleTank,
         "Job" => AbilityCategory.Job,
         _ => AbilityCategory.RoleDps,
-    };
-
-    private static UsageLimit ParseUsageLimit(string? value) => value switch
-    {
-        "OncePerCombat" => UsageLimit.OncePerCombat,
-        "TwicePerCombat" => UsageLimit.TwicePerCombat,
-        "OncePerEvent" => UsageLimit.OncePerEvent,
-        "TwicePerEvent" => UsageLimit.TwicePerEvent,
-        "ThreeTimesPerEvent" => UsageLimit.ThreeTimesPerEvent,
-        _ => UsageLimit.None,
     };
 }

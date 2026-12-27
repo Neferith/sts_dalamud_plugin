@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using FluentAssertions;
 using Sts.Domain;
 using Sts.Domain.Character;
@@ -132,6 +133,33 @@ public class ReferenceFileTests
 
         TemporaryDatabase.ReferenceData.Jobs.Should().OnlyContain(job => weapons.Contains(job.PrimaryWeaponId!));
         weapons.Should().Contain(CharacterSkills.BareHandsId);
+    }
+
+    /// <summary>Les traits qui se déclarent n'agissent que déclarés. Seul le Dresseur a un effet au repos.</summary>
+    [Fact]
+    public void Postures_SansEffetAuRepos()
+    {
+        var stances = Traits.Where(trait => trait.Stance is not null).ToList();
+
+        stances.Select(trait => trait.Id).Should().BeEquivalentTo(
+            "prestance_pretre", "aura_temerite", "serment_bouclier", "serment_epee", "garde_royale", "tourelle_magique",
+            "tenacite", "arme_de_sang", "garde_renforcee", "meilleur_ami_homme");
+        Stances.Apply(stances, []).Where(trait => trait.Effects!.Count > 0).Select(trait => trait.Id)
+            .Should().Equal("meilleur_ami_homme");
+        Stances.Apply(stances, stances.Select(trait => trait.Id).ToHashSet()).Should().OnlyContain(trait => trait.Effects!.Count > 0);
+    }
+
+    /// <summary>Une limite écrite dans une description est aussi comptée.</summary>
+    [Fact]
+    public void Limites_DitesEtComptees()
+    {
+        var pattern = new Regex(@"fois par (combat|event)", RegexOptions.IgnoreCase);
+
+        Traits.Where(trait => pattern.IsMatch(trait.Description) != (trait.UsageLimit != UsageLimit.None))
+            .Should().BeEmpty();
+        var levels = TemporaryDatabase.ReferenceData.Abilities.SelectMany(ability => ability.Levels
+            .Where(level => Regex.IsMatch(level.Description, "(deux|trois) fois par event") != (level.UsageLimit is not null)));
+        levels.Should().BeEmpty();
     }
 
     /// <summary>Attaquer et se défendre demandent une arme maîtrisée. Les autres jets, non.</summary>

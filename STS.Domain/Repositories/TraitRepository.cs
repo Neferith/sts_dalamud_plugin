@@ -81,7 +81,9 @@ public class DefaultTraitRepository : TraitRepository
             Category: ParseCategory(data.Category),
             RequiredJobIds: jobIds,
             ExclusiveGroup: data.ExclusiveGroup,
-            Effects: data.Effects.Select(effect => MapEffect(data.Id, effect, reader, logger)).OfType<TraitEffect>().ToList()
+            Effects: data.Effects.Select(effect => MapEffect(data.Id, effect, reader, logger)).OfType<TraitEffect>().ToList(),
+            UsageLimit: UsageLimits.Parse(data.UsageLimit),
+            Stance: data.Stance
         );
     }
 
@@ -105,7 +107,8 @@ public class DefaultTraitRepository : TraitRepository
             ForcedMode: data.ForcedMode != null ? ParseRollMode(data.ForcedMode) : null,
             Context: data.Context,
             When: when,
-            Unless: unless);
+            Unless: unless,
+            WhenInactive: data.WhenInactive);
     }
 
     private static TraitEffectType ParseEffectType(string value) => value switch

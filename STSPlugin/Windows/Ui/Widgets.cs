@@ -653,7 +653,7 @@ public sealed class Widgets : IDisposable
         {
             var changed = false;
             var buttonSize = new Vector2(Scale(32f));
-            if (Button("−", size: buttonSize, enabled: CounterRules.CanDecrement(value, minimum)))
+            if (Button("-", size: buttonSize, enabled: CounterRules.CanDecrement(value, minimum)))
             {
                 value = CounterRules.Clamp(value - 1, minimum, maximum);
                 changed = true;

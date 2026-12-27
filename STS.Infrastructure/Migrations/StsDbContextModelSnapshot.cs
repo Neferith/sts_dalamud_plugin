@@ -189,6 +189,9 @@ namespace Sts.Infrastructure.Migrations
                     b.Property<string>("RequiredJobIds")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Stance")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("UsageLimit")
                         .HasColumnType("TEXT");
 

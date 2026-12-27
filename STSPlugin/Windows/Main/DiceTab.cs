@@ -55,6 +55,7 @@ internal sealed class DiceTab
         DrawCard();
         DrawMode();
         DrawModifier();
+        DrawStances();
         DrawWeaponWarning(active);
         DrawFreeRoll();
         ImGui.Separator();
@@ -211,6 +212,40 @@ internal sealed class DiceTab
         Widgets.RowText(
             RollDisplay.ModifierHint(modifier, Engine.CurrentRank.Palier, Engine.BasePalier),
             UiColors.MutedText);
+    }
+
+    private void DrawStances()
+    {
+        var stances = _plugin.GetStances();
+        if (stances.Count == 0)
+            return;
+
+        Widgets.RowLabel("Postures", LabelWidth);
+        var left = ImGui.GetCursorPosX();
+        var right = left + ImGui.GetContentRegionAvail().X;
+        var top = ImGui.GetCursorPosY() + UiTheme.Scale(6f);
+        var gap = UiTheme.Scale(16f);
+        var x = left;
+        foreach (var stance in stances)
+        {
+            // La case de 20 px, l'espace, puis le libellé.
+            var width = UiTheme.Scale(20f) + ImGui.GetStyle().ItemSpacing.X + ImGui.CalcTextSize(stance.Label).X;
+            if (x > left && x + width > right)
+            {
+                x = left;
+                top += UiTheme.Scale(28f);
+            }
+
+            ImGui.SetCursorPos(new Vector2(x, top));
+            var isActive = stance.IsActive;
+            if (Widgets.Checkbox(
+                    "stance_" + stance.TraitId, stance.Label, ref isActive, right - x, !IsWaiting, WaitingReason))
+                _plugin.SetStance(stance.TraitId, isActive);
+            x += width + gap;
+        }
+
+        // Garde la hauteur d'une ligne de bouton.
+        ImGui.SetCursorPosY(top + UiTheme.Scale(26f) + ImGui.GetStyle().ItemSpacing.Y);
     }
 
     private void DrawWeaponWarning(Character active)

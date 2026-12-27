@@ -22,7 +22,10 @@ public enum UsageLimit
 }
 
 /// <summary>Description d'un niveau de compétence.</summary>
-public record AbilityLevel(int Level, string Description);
+/// <param name="Level">Niveau.</param>
+/// <param name="Description">Ce qu'il apporte.</param>
+/// <param name="UsageLimit">Nouvelle limite à partir de ce niveau, ou null si elle ne change pas.</param>
+public record AbilityLevel(int Level, string Description, UsageLimit? UsageLimit = null);
 
 /// <summary>
 /// Représente une compétence du système STS.
@@ -49,6 +52,12 @@ public record Ability(
 {
     /// <summary>Niveau maximum de cette compétence.</summary>
     public int MaxLevel => Levels.Count > 0 ? Levels[^1].Level : 1;
+
+    /// <summary>Donne la limite d'usage à un niveau.</summary>
+    /// <param name="level">Niveau atteint.</param>
+    /// <returns>Celle du dernier niveau qui la change, sinon celle de la compétence.</returns>
+    public UsageLimit LimitAt(int level)
+        => Levels.LastOrDefault(item => item.Level <= level && item.UsageLimit is not null)?.UsageLimit ?? UsageLimit;
 
     /// <summary>Indique une compétence réservée à d'autres jobs. Une arme ne l'est jamais.</summary>
     /// <param name="jobId">Job du personnage, ou null.</param>

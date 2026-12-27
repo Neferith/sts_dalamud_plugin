@@ -99,8 +99,11 @@ public static class ReferenceDataRules
         foreach (var problem in CheckJobsAndLimit(item.RequiredJobId, item.RequiredJobIds, item.UsageLimit, jobIds))
             yield return problem;
 
+        if (item.Stance is not null && string.IsNullOrWhiteSpace(item.Stance)) yield return "posture sans libellé";
+
         foreach (var effect in item.Effects)
         {
+            if (effect.WhenInactive && item.Stance is null) yield return "effet au repos sur un trait sans posture";
             if (!IsName<TraitEffectType>(effect.Type)) yield return $"effet inconnu « {effect.Type} »";
             if (effect.Type == nameof(TraitEffectType.ForceRollMode) && !IsName<RollMode>(effect.ForcedMode))
                 yield return "mode de jet absent ou inconnu";
@@ -129,6 +132,8 @@ public static class ReferenceDataRules
         foreach (var problem in CheckJobsAndLimit(item.RequiredJobId, item.RequiredJobIds, item.UsageLimit, jobIds))
             yield return problem;
         if (item.Levels.Count == 0) yield return "aucun niveau";
+        foreach (var level in item.Levels)
+            foreach (var problem in CheckLimit(level.UsageLimit)) yield return problem;
     }
 
     private static IEnumerable<string> CheckJobsAndLimit(
@@ -137,6 +142,11 @@ public static class ReferenceDataRules
         if (formerJobId is not null) yield return "« requiredJobId » est remplacé par « requiredJobIds »";
         foreach (var jobId in (jobs ?? []).Where(id => !jobIds.Contains(id)))
             yield return $"job inconnu « {jobId} »";
+        foreach (var problem in CheckLimit(usageLimit)) yield return problem;
+    }
+
+    private static IEnumerable<string> CheckLimit(string? usageLimit)
+    {
         if (usageLimit is not null && !IsName<UsageLimit>(usageLimit))
             yield return $"limite d'usage inconnue « {usageLimit} »";
     }

@@ -42,7 +42,7 @@ public sealed class SheetRulesTests
     [InlineData(6, "Reconnu (+6)", TextTone.Success)]
     [InlineData(5, "Modéré (+5)", TextTone.Normal)]
     [InlineData(0, "Inexistant (0)", TextTone.Normal)]
-    [InlineData(-2, "Hostile (−2)", TextTone.Error)]
+    [InlineData(-2, "Hostile (-2)", TextTone.Error)]
     public void ReputationLevel_NommeEtColore(int level, string text, TextTone tone)
         => SheetTexts.ReputationLevel(level).Should().Be((text, tone));
 
@@ -95,17 +95,6 @@ public sealed class SheetRulesTests
     [Fact]
     public void ReservedLabel_NommeLesJobs()
         => JobCompatibility.ReservedLabel(["tank", "guerrier"], SheetFakes.Jobs).Should().Be("Réservé à Paladin, guerrier");
-
-    /// <summary>Vérifie les limites d'usage.</summary>
-    [Theory]
-    [InlineData(UsageLimit.None, null)]
-    [InlineData(UsageLimit.OncePerCombat, "1 fois par combat")]
-    [InlineData(UsageLimit.TwicePerCombat, "2 fois par combat")]
-    [InlineData(UsageLimit.OncePerEvent, "1 fois par event")]
-    [InlineData(UsageLimit.TwicePerEvent, "2 fois par event")]
-    [InlineData(UsageLimit.ThreeTimesPerEvent, "3 fois par event")]
-    public void UsageLimit_EnToutesLettres(UsageLimit limit, string? expected)
-        => SheetTexts.UsageLimit(limit).Should().Be(expected);
 
     /// <summary>Vérifie le compte des traits, et l'alerte après une baisse de rang.</summary>
     [Theory]

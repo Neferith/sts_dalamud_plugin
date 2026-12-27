@@ -227,10 +227,10 @@ public sealed class ExportCharacterPdfUseCase(
                                                 card.Item().Text(txt =>
                                                 {
                                                     txt.Span(ab.Name).Bold().FontSize(9.5f);
-                                                    if (ab.UsageLimit != UsageLimit.None)
+                                                    if (ab.LimitAt(eq.Level) != UsageLimit.None)
                                                     {
                                                         txt.Span("  ");
-                                                        txt.Span(UsageLimitLabel(ab.UsageLimit))
+                                                        txt.Span(UsageLimitLabel(ab.LimitAt(eq.Level)))
                                                             .FontSize(7.5f).FontColor(ColorAmber);
                                                     }
                                                 });

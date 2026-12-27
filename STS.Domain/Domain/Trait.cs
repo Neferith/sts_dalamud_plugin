@@ -34,13 +34,15 @@ public enum TraitEffectType
 /// <param name="Context">Contexte visé, au format de la version 25.5. Ignoré si une condition est présente.</param>
 /// <param name="When">Jets visés, ou null pour tous.</param>
 /// <param name="Unless">Jets exclus parmi ceux que vise <paramref name="When"/>.</param>
+/// <param name="WhenInactive">Vrai si l'effet vaut quand la posture du trait est coupée, et seulement là.</param>
 public record TraitEffect(
     TraitEffectType Type,
     int Value = 0,
     RollMode? ForcedMode = null,
     string? Context = null,
     ActionCondition? When = null,
-    ActionCondition? Unless = null
+    ActionCondition? Unless = null,
+    bool WhenInactive = false
 )
 {
     /// <summary>Indique si l'effet vaut pour tous les jets, jet libre compris.</summary>
@@ -90,7 +92,10 @@ public record Trait(
 
     string? ExclusiveGroup = null,
     IReadOnlyList<TraitEffect>? Effects = null,
-    UsageLimit UsageLimit = UsageLimit.None
+    UsageLimit UsageLimit = UsageLimit.None,
+
+    /// <summary>Libellé de l'interrupteur d'un trait qui se déclare. Null pour un trait toujours actif.</summary>
+    string? Stance = null
 )
 {
     /// <summary>Indique un trait qui s'obtient par certification et ne prend jamais d'emplacement.</summary>

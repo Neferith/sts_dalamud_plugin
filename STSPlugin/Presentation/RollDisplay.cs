@@ -35,11 +35,11 @@ public static class RollDisplay
 
     /// <summary>Écrit un nombre avec son signe.</summary>
     /// <param name="value">Nombre à écrire.</param>
-    /// <returns>« +2 », « 0 » ou « −2 ».</returns>
+    /// <returns>« +2 », « 0 » ou « -2 ».</returns>
     public static string Signed(int value) => value switch
     {
         > 0 => FormattableString.Invariant($"+{value}"),
-        < 0 => FormattableString.Invariant($"−{Math.Abs(value)}"),
+        < 0 => FormattableString.Invariant($"-{Math.Abs(value)}"),
         _ => "0",
     };
 
@@ -55,6 +55,6 @@ public static class RollDisplay
     /// <param name="basePalier">Palier du rang et du modificateur, donné par le moteur.</param>
     /// <returns>Les limites si le modificateur est nul, sinon le changement de palier.</returns>
     public static string ModifierHint(int modifier, int rankPalier, int basePalier) => modifier == 0
-        ? "de −3 à +3"
-        : FormattableString.Invariant($"Palier {rankPalier} → {basePalier}+");
+        ? "de -3 à +3"
+        : FormattableString.Invariant($"Palier {basePalier}+ au lieu de {rankPalier}+");
 }

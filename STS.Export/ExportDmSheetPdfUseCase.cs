@@ -596,13 +596,14 @@ public sealed class ExportDmSheetPdfUseCase(
                     row.ConstantItem(6);
                     row.RelativeItem().Text(ability.Name).FontSize(10).Bold();
 
-                    if (ability.UsageLimit != UsageLimit.None)
+                    var limit = ability.LimitAt(acquiredLevel);
+                    if (limit != UsageLimit.None)
                     {
                         row.ConstantItem(4);
                         row.AutoItem()
                             .Border(0.5f).BorderColor(AmberInk)
                             .PaddingHorizontal(5).PaddingVertical(1)
-                            .Text(UsageLimitLabel(ability.UsageLimit))
+                            .Text(UsageLimitLabel(limit))
                             .FontSize(7.5f).FontColor(AmberInk);
                     }
                 });

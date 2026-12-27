@@ -339,7 +339,8 @@
           "type": "Manual",
           "value": 0
         }
-      ]
+      ],
+      "usageLimit": "OncePerEvent"
     },
     {
       "id": "vagabond",
@@ -441,7 +442,8 @@
           "type": "Manual",
           "value": 0
         }
-      ]
+      ],
+      "usageLimit": "OncePerEvent"
     },
     {
       "id": "xaela_des_steppes",
@@ -1077,13 +1079,15 @@
           "type": "Manual",
           "value": 0
         }
-      ]
+      ],
+      "usageLimit": "OncePerEvent"
     },
     {
       "id": "prestance_pretre",
       "name": "Prestance du Prêtre",
       "description": "Avantage jets d'attaque, mais impossible d'utiliser sorts curatifs ou boucliers. Déclaré en début de combat.",
       "category": "RoleSoigneur",
+      "stance": "Prestance du Prêtre",
       "effects": [
         {
           "type": "ForceRollMode",
@@ -1121,13 +1125,15 @@
           "type": "Manual",
           "value": 0
         }
-      ]
+      ],
+      "usageLimit": "OncePerCombat"
     },
     {
       "id": "aura_temerite",
       "name": "Aura de témérité",
       "description": "Attaque avec avantage, défense avec désavantage. Déclaré en début de combat.",
       "category": "RoleTank",
+      "stance": "Aura de témérité",
       "effects": [
         {
           "type": "ForceRollMode",
@@ -1157,7 +1163,8 @@
           "type": "Manual",
           "value": 0
         }
-      ]
+      ],
+      "usageLimit": "OncePerEvent"
     },
     {
       "id": "defense_critique",
@@ -1185,7 +1192,8 @@
           "type": "Manual",
           "value": 0
         }
-      ]
+      ],
+      "usageLimit": "OncePerEvent"
     },
     {
       "id": "pistolero",
@@ -1244,7 +1252,8 @@
           "type": "Manual",
           "value": 0
         }
-      ]
+      ],
+      "usageLimit": "OncePerCombat"
     },
     {
       "id": "kardia",
@@ -1259,7 +1268,8 @@
           "type": "Manual",
           "value": 0
         }
-      ]
+      ],
+      "usageLimit": "OncePerEvent"
     },
     {
       "id": "diplome_sharlayanais",
@@ -1290,7 +1300,8 @@
           "type": "Manual",
           "value": 0
         }
-      ]
+      ],
+      "usageLimit": "OncePerEvent"
     },
     {
       "id": "entrainement_assassin",
@@ -1376,7 +1387,8 @@
           "type": "Manual",
           "value": 0
         }
-      ]
+      ],
+      "usageLimit": "OncePerEvent"
     },
     {
       "id": "frisson_bataille",
@@ -1487,7 +1499,8 @@
           "type": "Manual",
           "value": 0
         }
-      ]
+      ],
+      "usageLimit": "OncePerEvent"
     },
     {
       "id": "maitre_discretion",
@@ -1603,6 +1616,7 @@
         "paladin"
       ],
       "exclusiveGroup": "serment_paladin",
+      "stance": "Serment du bouclier",
       "effects": [
         {
           "type": "BonusSuccess",
@@ -1629,6 +1643,7 @@
         "paladin"
       ],
       "exclusiveGroup": "serment_paladin",
+      "stance": "Serment de l'Epee",
       "effects": [
         {
           "type": "BonusSuccess",
@@ -1659,7 +1674,8 @@
           "type": "Manual",
           "value": 0
         }
-      ]
+      ],
+      "usageLimit": "OncePerCombat"
     },
     {
       "id": "volee_de_coups",
@@ -1714,6 +1730,7 @@
       "requiredJobIds": [
         "pistosabreur"
       ],
+      "stance": "Garde Royale",
       "effects": [
         {
           "type": "ForceRollMode",
@@ -1784,7 +1801,8 @@
           "type": "Manual",
           "value": 0
         }
-      ]
+      ],
+      "usageLimit": "OncePerEvent"
     },
     {
       "id": "saturation",
@@ -1877,7 +1895,8 @@
           "type": "Manual",
           "value": 0
         }
-      ]
+      ],
+      "usageLimit": "OncePerEvent"
     },
     {
       "id": "lame_tranchante",
@@ -1970,7 +1989,8 @@
           "type": "Manual",
           "value": 0
         }
-      ]
+      ],
+      "usageLimit": "OncePerEvent"
     },
     {
       "id": "troubadour",
@@ -1985,7 +2005,8 @@
           "type": "Manual",
           "value": 0
         }
-      ]
+      ],
+      "usageLimit": "OncePerEvent"
     },
     {
       "id": "tir_couverture_barde",
@@ -2000,7 +2021,8 @@
           "type": "Manual",
           "value": 0
         }
-      ]
+      ],
+      "usageLimit": "OncePerCombat"
     },
     {
       "id": "barriere_mana",
@@ -2015,7 +2037,8 @@
           "type": "Manual",
           "value": 0
         }
-      ]
+      ],
+      "usageLimit": "OncePerEvent"
     },
     {
       "id": "chaos_magique",
@@ -2030,7 +2053,8 @@
           "type": "Manual",
           "value": 0
         }
-      ]
+      ],
+      "usageLimit": "OncePerEvent"
     },
     {
       "id": "tourelle_magique",
@@ -2041,6 +2065,7 @@
         "mage_noir"
       ],
       "exclusiveGroup": "posture_mn",
+      "stance": "Tourelle magique",
       "effects": [
         {
           "type": "BonusSuccess",
@@ -2056,7 +2081,8 @@
             "type": "defense"
           }
         }
-      ]
+      ],
+      "usageLimit": "OncePerEvent"
     },
     {
       "id": "tenacite",
@@ -2067,6 +2093,7 @@
         "chevalier_noir"
       ],
       "exclusiveGroup": "posture_cn",
+      "stance": "Tenacite",
       "effects": [
         {
           "type": "ForceRollMode",
@@ -2090,6 +2117,7 @@
         "chevalier_noir"
       ],
       "exclusiveGroup": "posture_cn",
+      "stance": "Arme de Sang",
       "effects": [
         {
           "type": "ForceRollMode",
@@ -2177,10 +2205,21 @@
       "requiredJobIds": [
         "mage_bleu"
       ],
+      "stance": "Garde Renforcée",
       "effects": [
         {
-          "type": "Manual",
-          "value": 0
+          "type": "BonusSuccess",
+          "value": 2,
+          "when": {
+            "type": "defense"
+          }
+        },
+        {
+          "type": "MalusSuccess",
+          "value": 3,
+          "when": {
+            "type": "attaque"
+          }
         }
       ]
     },
@@ -2242,10 +2281,37 @@
       "requiredJobIds": [
         "dresseur"
       ],
+      "stance": "Créature à portée",
       "effects": [
         {
-          "type": "Manual",
-          "value": 0
+          "type": "BonusSuccess",
+          "value": 1,
+          "when": {
+            "type": "attaque"
+          }
+        },
+        {
+          "type": "BonusSuccess",
+          "value": 1,
+          "when": {
+            "type": "defense"
+          }
+        },
+        {
+          "type": "MalusSuccess",
+          "value": 1,
+          "when": {
+            "type": "attaque"
+          },
+          "whenInactive": true
+        },
+        {
+          "type": "MalusSuccess",
+          "value": 1,
+          "when": {
+            "type": "defense"
+          },
+          "whenInactive": true
         }
       ]
     },
@@ -3971,7 +4037,8 @@
         },
         {
           "level": 2,
-          "description": "Peut etre utilise deux fois par event."
+          "description": "Peut etre utilise deux fois par event.",
+          "usageLimit": "TwicePerEvent"
         }
       ]
     },
@@ -6435,7 +6502,8 @@
         },
         {
           "level": 2,
-          "description": "Peut être utilisé deux fois par event."
+          "description": "Peut être utilisé deux fois par event.",
+          "usageLimit": "TwicePerEvent"
         }
       ]
     },
@@ -6740,11 +6808,13 @@
         },
         {
           "level": 2,
-          "description": "Permet d'invoquer une autre créature au cours d'un event parmi celles disponibles du Dresseur. Corne d'Appel peut être utilisée deux fois par event."
+          "description": "Permet d'invoquer une autre créature au cours d'un event parmi celles disponibles du Dresseur. Corne d'Appel peut être utilisée deux fois par event.",
+          "usageLimit": "TwicePerEvent"
         },
         {
           "level": 3,
-          "description": "Permet d'invoquer une autre créature au cours d'un event parmi celles disponibles du Dresseur. Corne d'Appel peut être utilisée trois fois par event."
+          "description": "Permet d'invoquer une autre créature au cours d'un event parmi celles disponibles du Dresseur. Corne d'Appel peut être utilisée trois fois par event.",
+          "usageLimit": "ThreeTimesPerEvent"
         }
       ]
     },
@@ -6819,7 +6889,8 @@
         },
         {
           "level": 2,
-          "description": "Permet d'utiliser la compétence deux fois par event."
+          "description": "Permet d'utiliser la compétence deux fois par event.",
+          "usageLimit": "TwicePerEvent"
         }
       ]
     },
@@ -6840,7 +6911,8 @@
         },
         {
           "level": 2,
-          "description": "Permet d'utiliser la compétence deux fois par event."
+          "description": "Permet d'utiliser la compétence deux fois par event.",
+          "usageLimit": "TwicePerEvent"
         }
       ]
     },
@@ -6861,7 +6933,8 @@
         },
         {
           "level": 2,
-          "description": "Permet d'utiliser la compétence deux fois par event."
+          "description": "Permet d'utiliser la compétence deux fois par event.",
+          "usageLimit": "TwicePerEvent"
         }
       ]
     },
@@ -6882,7 +6955,8 @@
         },
         {
           "level": 2,
-          "description": "Permet d'utiliser la compétence deux fois par event."
+          "description": "Permet d'utiliser la compétence deux fois par event.",
+          "usageLimit": "TwicePerEvent"
         }
       ]
     },
@@ -6903,7 +6977,8 @@
         },
         {
           "level": 2,
-          "description": "Permet d'utiliser la compétence deux fois par event."
+          "description": "Permet d'utiliser la compétence deux fois par event.",
+          "usageLimit": "TwicePerEvent"
         }
       ]
     },
@@ -6924,7 +6999,8 @@
         },
         {
           "level": 2,
-          "description": "Permet d'utiliser la compétence deux fois par event."
+          "description": "Permet d'utiliser la compétence deux fois par event.",
+          "usageLimit": "TwicePerEvent"
         }
       ]
     },
@@ -6945,7 +7021,8 @@
         },
         {
           "level": 2,
-          "description": "Permet d'utiliser la compétence deux fois par event."
+          "description": "Permet d'utiliser la compétence deux fois par event.",
+          "usageLimit": "TwicePerEvent"
         }
       ]
     },
@@ -6966,7 +7043,8 @@
         },
         {
           "level": 2,
-          "description": "Permet d'utiliser la compétence deux fois par event."
+          "description": "Permet d'utiliser la compétence deux fois par event.",
+          "usageLimit": "TwicePerEvent"
         }
       ]
     },

@@ -182,6 +182,9 @@ Les **types d'action** (« Attaque ») et leurs **caractéristiques** (« Type d
 - **Passifs d'une fiche** : `Character.GetPassiveTraitIds()` pour les calculs (trait d'origine choisi et traits certifiés), jamais `OriginTraitId` seul. Pour l'affichage, `CharacterKnowledge` : `GetPassives`, `GetKnowledge` et `GetOtherCertifications`.
 - **Une connaissance est un trait de catégorie « Connaissance »**, un par sujet, donné par une certification et jamais équipé (`Trait.NeedsCertification`). Le sous-sujet est dans le nom de la certification : « Histoire (Eorzea) ». Toute saisie de certification passe par `CertificationDraft`.
 - **Points, niveaux et armes : toujours `CharacterSkills.For(character, jobs)`** (points dépensés, coût, refus, maîtrise), dans le plugin, le site, l'admin et les exports. L'arme principale du job est offerte et maîtrisée sans être apprise. Rien en main : le personnage se bat à mains nues (`mains_nues`). La case « Entraînement » (`Plugin.IsTraining`) enlève le palier 8.
+- **Une posture est un trait qui se déclare** (`Trait.Stance`, le libellé de son interrupteur) : sans effet tant que le joueur ne l'active pas, sauf ses effets `WhenInactive`. `Stances.Apply` passe avant `EventConditions.Apply` ; le moteur et les vues ne voient que le résultat (`Plugin.EquippedTraits`).
+- **`CombatSession`** garde les postures actives et les utilisations comptées, pour le personnage joué et sans rien enregistrer. « Nouveau combat » coupe les postures et rend les limites par combat ; « Nouvel event… » et un autre personnage remettent tout. Une synchronisation ne coupe rien.
+- **Limite d'une compétence : `Ability.LimitAt(niveau)`**, jamais `UsageLimit` seul : un niveau peut la changer. Texte et nombre dans `UsageLimits`.
 - **`LegacyKnowledge` convertit les fiches de la 25.5** : commande `convert-characters [--check]` pour celles du site, au chargement pour celles du PC. Format figé, ne rien y ajouter.
 - **Une action personnalisée est enregistrée aux deux formats**, `Details` et `Contexts` (`LegacyContexts.From`) : la 25.5 ne garde que les contextes quand elle enregistre une fiche.
 - « Magique » veut dire lancer un sort, de près ou de loin. Une épée magique reste une attaque en mêlée.
@@ -414,6 +417,7 @@ Erreurs déjà rencontrées sur ce projet. À relire avant d'écrire du code.
 ### UX plugin
 - **Toute erreur que le joueur doit voir est affichée dans la fenêtre**, pas seulement dans `Plugin.Log`. Désactiver le bouton pendant une opération en cours.
 - **Pas d'emoji dans les libellés ImGui** (absents de la police Dalamud) : utiliser FontAwesome via `ImGuiComponents.IconButton`.
+- **Pas de « moins » typographique (U+2212) ni de flèche dans ImGui** : la police du jeu les affiche « = ». Écrire `-` et tourner la phrase autrement. Le chat, lui, affiche les flèches.
 - **Sélection de fichier** : `FileDialogManager` de Dalamud (`Dalamud.Interface.ImGuiFileDialog`), avec filtre groupé (`"Images{.png,.jpg,.jpeg,.webp}"`) et `Draw()` appelé à chaque image.
 
 ### API, sécurité et configuration

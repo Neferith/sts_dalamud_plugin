@@ -70,7 +70,7 @@ internal sealed class AbilitiesTab
             return;
         }
 
-        var tags = CreateTags(character, ability);
+        var tags = CreateTags(character, ability, equipped.Level);
         if (ability.IsReservedToOthers(character.JobId))
             tags.Add(new ItemRowTag(
                 JobCompatibility.ReservedLabel(ability.RequiredJobIds, _plugin.JobRepository), UiColors.Warning));
@@ -108,7 +108,7 @@ internal sealed class AbilitiesTab
             var ability = abilities[i];
             var level = ability.StartLevel;
             var refusal = Refuse(character, ability, level);
-            var tags = CreateTags(character, ability);
+            var tags = CreateTags(character, ability, level);
             tags.Insert(0, new ItemRowTag(
                 SheetTexts.LearningCost(level, _plugin.GetSkills(character).Cost(ability, level)), UiColors.MutedText));
             Widgets.ItemRow(ability.Id, new ItemRowContent(
@@ -131,7 +131,7 @@ internal sealed class AbilitiesTab
         }
     }
 
-    private List<ItemRowTag> CreateTags(Character character, Ability ability)
+    private List<ItemRowTag> CreateTags(Character character, Ability ability, int level)
     {
         var tags = new List<ItemRowTag>();
         var skills = _plugin.GetSkills(character);
@@ -140,8 +140,9 @@ internal sealed class AbilitiesTab
         var freePoints = skills.FreePoints(ability.Id);
         if (freePoints > 0)
             tags.Add(new ItemRowTag(SheetTexts.FreePoints(freePoints), UiColors.Warning, HasStar: true));
-        if (SheetTexts.UsageLimit(ability.UsageLimit) is { } limit)
-            tags.Add(new ItemRowTag(limit, UiColors.Warning));
+        var limit = ability.LimitAt(level);
+        if (limit != UsageLimit.None)
+            tags.Add(new ItemRowTag(limit.Label(), UiColors.Warning));
         return tags;
     }
 
