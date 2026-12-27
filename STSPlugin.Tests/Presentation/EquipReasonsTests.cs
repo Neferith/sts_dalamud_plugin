@@ -21,6 +21,7 @@ public sealed class EquipReasonsTests
     [InlineData(EquipTraitResult.NoSlotAvailable, "Tous les emplacements sont pris.")]
     [InlineData(EquipTraitResult.JobMismatch, "Réservé à un autre job.")]
     [InlineData(EquipTraitResult.AlreadyEquipped, "Déjà équipé.")]
+    [InlineData(EquipTraitResult.CertificationRequired, "S'obtient par certification.")]
     [InlineData(EquipTraitResult.TraitNotFound, "Introuvable dans les règles chargées.")]
     public void Trait_ChaqueResultat(EquipTraitResult result, string? expected)
         => EquipReasons.Describe(result, new Character(), Contact, Traits).Should().Be(expected);

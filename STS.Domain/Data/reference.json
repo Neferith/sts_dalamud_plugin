@@ -452,9 +452,9 @@
       ]
     },
     {
-      "id": "connaissance_vie",
-      "name": "Connaissance de la Vie",
-      "description": "Avantage sur : Médecine, Biologie, Poisons, Faune, Flore.",
+      "id": "savoir_medecine",
+      "name": "Médecine",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
       "category": "Connaissance",
       "effects": [
         {
@@ -464,16 +464,16 @@
           "when": {
             "type": "connaissance",
             "values": {
-              "sujet": "vie"
+              "sujet": "medecine"
             }
           }
         }
       ]
     },
     {
-      "id": "connaissance_technologie",
-      "name": "Connaissance de la Technologie",
-      "description": "Avantage sur : Machines, Réparations, Modifications, Crochetage, Piratage.",
+      "id": "savoir_biologie",
+      "name": "Biologie",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
       "category": "Connaissance",
       "effects": [
         {
@@ -483,16 +483,16 @@
           "when": {
             "type": "connaissance",
             "values": {
-              "sujet": "technologie"
+              "sujet": "biologie"
             }
           }
         }
       ]
     },
     {
-      "id": "connaissance_monde",
-      "name": "Connaissance du Monde",
-      "description": "Avantage sur : Traditions, Administration, Géographie, Criminalité, Politique.",
+      "id": "savoir_poisons",
+      "name": "Poisons",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
       "category": "Connaissance",
       "effects": [
         {
@@ -502,16 +502,16 @@
           "when": {
             "type": "connaissance",
             "values": {
-              "sujet": "monde"
+              "sujet": "poisons"
             }
           }
         }
       ]
     },
     {
-      "id": "connaissance_arcane",
-      "name": "Connaissance de l'Arcane",
-      "description": "Avantage sur : Éthérologie, Histoire, Écoles de magie.",
+      "id": "savoir_faune",
+      "name": "Faune",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
       "category": "Connaissance",
       "effects": [
         {
@@ -521,7 +521,349 @@
           "when": {
             "type": "connaissance",
             "values": {
-              "sujet": "arcane"
+              "sujet": "faune"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "savoir_flore",
+      "name": "Flore",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "flore"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "savoir_machines",
+      "name": "Utilisation de machines",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "machines"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "savoir_reparations",
+      "name": "Réparations",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "reparations"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "savoir_modifications",
+      "name": "Modifications",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "modifications"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "savoir_crochetage",
+      "name": "Crochetage",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "crochetage"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "savoir_piratage_magitek",
+      "name": "Piratage magitek",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "piratage_magitek"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "savoir_traditions",
+      "name": "Traditions & Légendes",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "traditions"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "savoir_administration",
+      "name": "Administration",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "administration"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "savoir_geographie",
+      "name": "Géographie",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "geographie"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "savoir_criminalite",
+      "name": "Criminalité",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "criminalite"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "savoir_politique",
+      "name": "Politique",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "politique"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "savoir_etherologie",
+      "name": "Éthérologie",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "etherologie"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "savoir_histoire",
+      "name": "Histoire",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "histoire"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "savoir_ecoles_de_magie",
+      "name": "Écoles de magie",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "ecoles_de_magie"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "savoir_artisanat",
+      "name": "Artisanat",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "artisanat"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "savoir_arts",
+      "name": "Arts",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "arts"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "savoir_economie",
+      "name": "Économie",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "economie"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "savoir_religion",
+      "name": "Religion & Divin",
+      "description": "Avantage sur les jets de connaissance de ce sujet.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "religion"
             }
           }
         }
@@ -1923,24 +2265,92 @@
       "name": "Sujet",
       "values": [
         {
-          "id": "vie",
-          "name": "Vie"
+          "id": "medecine",
+          "name": "Médecine"
         },
         {
-          "id": "technologie",
-          "name": "Technologie"
+          "id": "biologie",
+          "name": "Biologie"
         },
         {
-          "id": "monde",
-          "name": "Monde"
+          "id": "poisons",
+          "name": "Poisons"
         },
         {
-          "id": "arcane",
-          "name": "Arcane"
+          "id": "faune",
+          "name": "Faune"
+        },
+        {
+          "id": "flore",
+          "name": "Flore"
+        },
+        {
+          "id": "machines",
+          "name": "Utilisation de machines"
+        },
+        {
+          "id": "reparations",
+          "name": "Réparations"
+        },
+        {
+          "id": "modifications",
+          "name": "Modifications"
+        },
+        {
+          "id": "crochetage",
+          "name": "Crochetage"
+        },
+        {
+          "id": "piratage_magitek",
+          "name": "Piratage magitek"
+        },
+        {
+          "id": "traditions",
+          "name": "Traditions & Légendes"
+        },
+        {
+          "id": "administration",
+          "name": "Administration"
+        },
+        {
+          "id": "geographie",
+          "name": "Géographie"
+        },
+        {
+          "id": "criminalite",
+          "name": "Criminalité"
+        },
+        {
+          "id": "politique",
+          "name": "Politique"
         },
         {
           "id": "etherologie",
           "name": "Éthérologie"
+        },
+        {
+          "id": "histoire",
+          "name": "Histoire"
+        },
+        {
+          "id": "ecoles_de_magie",
+          "name": "Écoles de magie"
+        },
+        {
+          "id": "artisanat",
+          "name": "Artisanat"
+        },
+        {
+          "id": "arts",
+          "name": "Arts"
+        },
+        {
+          "id": "economie",
+          "name": "Économie"
+        },
+        {
+          "id": "religion",
+          "name": "Religion & Divin"
         }
       ]
     },
@@ -2190,50 +2600,11 @@
       "requirements": []
     },
     {
-      "id": "connaissance_vie",
-      "name": "Connaissance — Vie",
+      "id": "connaissance",
+      "name": "Connaissance",
       "contexts": [],
       "details": {
-        "type": "connaissance",
-        "values": {
-          "sujet": "vie"
-        }
-      },
-      "requirements": []
-    },
-    {
-      "id": "connaissance_technologie",
-      "name": "Connaissance — Technologie",
-      "contexts": [],
-      "details": {
-        "type": "connaissance",
-        "values": {
-          "sujet": "technologie"
-        }
-      },
-      "requirements": []
-    },
-    {
-      "id": "connaissance_monde",
-      "name": "Connaissance — Monde",
-      "contexts": [],
-      "details": {
-        "type": "connaissance",
-        "values": {
-          "sujet": "monde"
-        }
-      },
-      "requirements": []
-    },
-    {
-      "id": "connaissance_arcane",
-      "name": "Connaissance — Arcane",
-      "contexts": [],
-      "details": {
-        "type": "connaissance",
-        "values": {
-          "sujet": "arcane"
-        }
+        "type": "connaissance"
       },
       "requirements": []
     },

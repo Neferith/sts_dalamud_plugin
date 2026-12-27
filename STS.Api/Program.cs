@@ -27,7 +27,7 @@ using System.Reflection;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
-if (ImportReferenceCommand.IsRequested(args)) builder.Logging.ClearProviders(); // Seul le compte rendu s'affiche.
+if (ImportReferenceCommand.IsRequested(args) || ConvertCharactersCommand.IsRequested(args)) builder.Logging.ClearProviders(); // Seul le compte rendu s'affiche.
 
 // ─── ForwardedHeaders ─────────────────────────────────────────────────────────
 // Derrière Nginx (reverse proxy sur le VPS), lire X-Forwarded-For / X-Forwarded-Proto.
@@ -153,6 +153,7 @@ builder.Services.AddScoped<IGetAllCharactersUseCase, GetAllCharactersUseCase>();
 builder.Services.AddScoped<IGetCharactersByUserUseCase, GetCharactersByUserUseCase>();
 builder.Services.AddScoped<IGetCharacterByIdUseCase, GetCharacterByIdUseCase>();
 builder.Services.AddScoped<ICreateCharacterUseCase, CreateCharacterUseCase>();
+builder.Services.AddScoped<IConvertCharactersUseCase, ConvertCharactersUseCase>();
 builder.Services.AddScoped<IUpdateCharacterUseCase, UpdateCharacterUseCase>();
 builder.Services.AddScoped<IDeleteCharacterUseCase, DeleteCharacterUseCase>();
 
@@ -350,11 +351,17 @@ using (var scope = app.Services.CreateScope())
     db.Database.Migrate();
 }
 
-// Commande lancée à la main (docker exec) : elle s'arrête ici, sans démarrer l'API.
+// Commandes lancées à la main (docker exec) : elles s'arrêtent ici, sans démarrer l'API.
 if (ImportReferenceCommand.IsRequested(args))
 {
     Console.OutputEncoding = Encoding.UTF8;
     return await ImportReferenceCommand.RunAsync(app.Services, args, Console.Out);
+}
+
+if (ConvertCharactersCommand.IsRequested(args))
+{
+    Console.OutputEncoding = Encoding.UTF8;
+    return await ConvertCharactersCommand.RunAsync(app.Services, args, charactersPath, Console.Out);
 }
 
 // Forcer l'instanciation de DataService au démarrage :

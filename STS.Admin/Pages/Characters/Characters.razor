@@ -153,7 +153,7 @@
                                 <thead>
                                     <tr>
                                         <th>Nom</th>
-                                        <th>Trait origine</th>
+                                        <th>Trait</th>
                                         <th>Compétence</th>
                                         <th>Pts gratuits</th>
                                         <th></th>
@@ -164,8 +164,8 @@
                                     {
                                         <tr>
                                             <td>@cert.Name</td>
-                                            <td class="text-muted small">@(cert.LinkedOriginTraitId ?? "—")</td>
-                                            <td class="text-muted small">@(cert.LinkedAbilityId ?? "—")</td>
+                                            <td class="text-muted small">@VM.TargetName(cert.LinkedOriginTraitId)</td>
+                                            <td class="text-muted small">@VM.TargetName(cert.LinkedAbilityId)</td>
                                             <td class="text-muted small">@cert.FreePoints</td>
                                             <td>
                                                 <button class="btn btn-sm btn-outline-danger"
@@ -182,26 +182,49 @@
                     <div class="border rounded p-3 bg-light">
                         <div class="small fw-medium mb-2 text-muted">Ajouter une certification</div>
                         <div class="row g-2">
+                            <div class="col-md-3">
+                                <select class="form-select form-select-sm" aria-label="Ce que donne la certification"
+                                        @bind="VM.Certification.Kind">
+                                    <option value="@CertificationKind.Origin">Origine</option>
+                                    <option value="@CertificationKind.Knowledge">Connaissance</option>
+                                    <option value="@CertificationKind.Weapon">Arme</option>
+                                </select>
+                            </div>
                             <div class="col-md-4">
-                                <input class="form-control form-control-sm" placeholder="Nom *"
-                                       @bind="VM.FormCertName" />
+                                <select class="form-select form-select-sm" aria-label="Trait ou arme"
+                                        @bind="VM.CertificationTargetId">
+                                    <option value="">Choisir…</option>
+                                    @foreach (var choice in VM.CertificationTargets)
+                                    {
+                                        <option value="@choice.Id">@choice.Name</option>
+                                    }
+                                </select>
                             </div>
-                            <div class="col-md-3">
-                                <input class="form-control form-control-sm" placeholder="ID trait origine"
-                                       @bind="VM.FormCertLinkedOriginTraitId" />
-                            </div>
-                            <div class="col-md-3">
-                                <input class="form-control form-control-sm" placeholder="ID compétence"
-                                       @bind="VM.FormCertLinkedAbilityId" />
-                            </div>
-                            <div class="col-md-2">
-                                <input type="number" class="form-control form-control-sm" placeholder="Pts"
-                                       min="0" @bind="VM.FormCertFreePoints" />
-                            </div>
+                            @if (VM.Certification.Kind == CertificationKind.Knowledge)
+                            {
+                                <div class="col-md-5">
+                                    <input class="form-control form-control-sm" placeholder="Limitée à (facultatif, ex : Eorzea)"
+                                           @bind="VM.Certification.Detail" />
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="col">
+                                    <input class="form-control form-control-sm" placeholder="Nom (facultatif)"
+                                           @bind="VM.Certification.Name" @bind:event="oninput" />
+                                </div>
+                            }
+                            @if (VM.Certification.Kind == CertificationKind.Weapon)
+                            {
+                                <div class="col-md-2">
+                                    <input type="number" class="form-control form-control-sm" aria-label="Points offerts"
+                                           min="0" @bind="VM.Certification.FreePoints" />
+                                </div>
+                            }
                         </div>
                         <button class="btn btn-sm btn-outline-primary mt-2"
                                 @onclick="VM.AddCertification"
-                                disabled="@string.IsNullOrWhiteSpace(VM.FormCertName)">
+                                disabled="@(!VM.Certification.CanAdd)">
                             + Ajouter
                         </button>
                     </div>

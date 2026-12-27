@@ -48,10 +48,9 @@ public sealed class CharacterEditViewModel(
     // ── Formulaire certification ──────────────────────────────────────────────
 
     public bool   ShowCertModal      { get; private set; }
-    public string NewCertName        { get; set; } = string.Empty;
-    public string NewCertOriginTrait { get; set; } = string.Empty;
-    public string NewCertAbilityId   { get; set; } = string.Empty;
-    public int    NewCertFreePoints  { get; set; }
+
+    /// <summary>Certification en cours de saisie.</summary>
+    public CertificationDraft NewCertification { get; private set; } = new();
 
     // ── Formulaire inventaire ─────────────────────────────────────────────────
 
@@ -65,6 +64,13 @@ public sealed class CharacterEditViewModel(
 
     public IReadOnlyList<Job>   AllJobs    => jobs.GetAll();
     public IReadOnlyList<Trait> AllTraits  => traits.GetAll();
+
+    /// <summary>Sujets de connaissance, dans l'ordre des règles.</summary>
+    public IReadOnlyList<Trait> KnowledgeTraits
+        => traits.GetByCategory(TraitCategory.Connaissance);
+
+    /// <summary>Passifs de la fiche, sans les connaissances.</summary>
+    public IReadOnlyList<string> Passives => Character?.GetPassives(traits) ?? [];
 
     public IReadOnlyList<Trait> OriginTraits
         => traits.GetByCategory(TraitCategory.Origine);
@@ -122,7 +128,6 @@ public sealed class CharacterEditViewModel(
 
     public static string CategoryLabel(TraitCategory c) => c switch
     {
-        TraitCategory.Connaissance => "Connaissances",
         TraitCategory.RoleDps      => "Rôle — DPS",
         TraitCategory.RoleSoigneur => "Rôle — Soigneur",
         TraitCategory.RoleTank     => "Rôle — Tank",
@@ -321,8 +326,7 @@ public sealed class CharacterEditViewModel(
 
     public void OpenCertModal()
     {
-        NewCertName = NewCertOriginTrait = NewCertAbilityId = string.Empty;
-        NewCertFreePoints = 0;
+        NewCertification = new CertificationDraft();
         ShowCertModal = true;
         Notify();
     }
@@ -332,16 +336,9 @@ public sealed class CharacterEditViewModel(
     public async Task AddCertificationAsync()
     {
         if (Character is null) return;
-        if (string.IsNullOrWhiteSpace(NewCertName)) { SetError("Le nom est requis."); return; }
+        if (!NewCertification.CanAdd) { SetError(NewCertification.MissingReason); return; }
 
-        Character.Certifications.Add(new Certification
-        {
-            Name                = NewCertName.Trim(),
-            LinkedOriginTraitId = string.IsNullOrEmpty(NewCertOriginTrait) ? null : NewCertOriginTrait,
-            LinkedAbilityId     = string.IsNullOrEmpty(NewCertAbilityId)   ? null : NewCertAbilityId,
-            FreePoints          = Math.Max(0, NewCertFreePoints),
-        });
-
+        Character.Certifications.Add(NewCertification.Create());
         ShowCertModal = false;
         await PersistAsync("Certification ajoutée.");
     }

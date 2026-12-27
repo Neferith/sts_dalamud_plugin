@@ -215,6 +215,13 @@ cd STS.Api
 dotnet run -- import-reference
 ```
 
+Les fiches de la 25.5 se convertissent de la même façon : les anciens traits de connaissance deviennent des certifications. Une copie de `characters.json` est faite avant, et la commande peut être relancée.
+
+```bash
+docker exec sts-api dotnet STS.Api.dll convert-characters --check   # essai, n'écrit rien
+docker exec sts-api dotnet STS.Api.dll convert-characters
+```
+
 Le contenu vient de `STS.Domain/Data/reference.json`. Pour y reprendre les modifications faites dans l'admin : `tools\Update-ReferenceData.ps1`.
 
 Ajouter une migration :

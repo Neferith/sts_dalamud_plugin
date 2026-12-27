@@ -28,6 +28,17 @@ internal static class AdminTestData
          { "id": "ancienne", "name": "Ancienne", "contexts": ["discretion"], "requirements": [] }]
         """;
 
+    internal const string Traits = """
+        [{ "id": "noble", "name": "Noble", "category": "Origine" },
+         { "id": "savoir_histoire", "name": "Histoire", "category": "Connaissance" },
+         { "id": "savoir_poisons", "name": "Poisons", "category": "Connaissance" },
+         { "id": "pistolero", "name": "Pistolero", "category": "Job" }]
+        """;
+
+    internal const string Abilities = """
+        [{ "id": "arc", "name": "Arc", "category": "Weapon" }, { "id": "ruee", "name": "Ruée", "category": "RoleDps" }]
+        """;
+
     /// <summary>Types et caractéristiques.</summary>
     internal static RollDefinitions Definitions => new(
         ReferenceJson.Parse<List<ActionTypeData>>(ActionTypes),
@@ -56,6 +67,9 @@ internal sealed class FakeApi : HttpMessageHandler
                 "/api/characteristics" => AdminTestData.Characteristics,
                 "/api/action-types" => AdminTestData.ActionTypes,
                 "/api/actions" => AdminTestData.Actions,
+                "/api/traits" => AdminTestData.Traits,
+                "/api/abilities" => AdminTestData.Abilities,
+                "/api/characters" or "/api/users" => "[]",
                 _ => throw new InvalidOperationException(url),
             });
 

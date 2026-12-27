@@ -28,14 +28,19 @@ public sealed record RollSetting(
 /// <param name="ActionName">Nom de l'action.</param>
 /// <param name="Question">Ce qu'il faut choisir (ex : « Type d'attaque »).</param>
 /// <param name="Settings">Valeurs déjà choisies : celles que les règles donnent par défaut.</param>
-/// <param name="Options">Jets proposés, dans l'ordre des règles.</param>
+/// <param name="Options">Jets proposés, dans l'ordre des règles, sauf pour une longue liste.</param>
 public sealed record RollChoice(
     string ActionName, string Question, IReadOnlyList<RollSetting> Settings, IReadOnlyList<RollChoiceOption> Options)
 {
+    private const int LongListSize = 8;
+
     // Aucun dé à 0 : seuls comptent les effets connus avant de lancer.
     private static readonly DiceSet NeutralDice = new([1, 1, 1]);
 
     private Func<string, string, RollChoice>? Change { get; init; }
+
+    /// <summary>Indique une longue liste : les jets favorables passent alors devant les autres.</summary>
+    public bool IsLong => Options.Count > LongListSize;
 
     /// <summary>Prépare la question d'une action.</summary>
     /// <param name="action">Action cliquée.</param>
@@ -74,7 +79,11 @@ public sealed record RollChoice(
             : null;
         var settings = isSingleType ? CreateSettings(rolls[0], asked[rolls[0].TypeId], catalog) : [];
 
-        return new RollChoice(action.Name, question ?? "Quel jet ?", settings, rolls.Select(CreateOption).ToList())
+        var options = rolls.Select(CreateOption);
+        if (rolls.Count > LongListSize)
+            options = options.OrderByDescending(option => option.HintTone == TextTone.Success);
+
+        return new RollChoice(action.Name, question ?? "Quel jet ?", settings, options.ToList())
         {
             Change = (characteristicId, valueId) => Create(
                 action,

@@ -2,6 +2,7 @@ using Sts.Admin.Services;
 using Sts.Admin.Models;
 using Sts.Domain;
 using Sts.Domain.Character;
+using Sts.Domain.DataSource;
 
 namespace Sts.Admin.ViewModels;
 
@@ -82,10 +83,42 @@ public sealed class CharactersViewModel(ApiClient api)
 
     // Certifications
     public List<Certification> FormCertifications { get; private set; } = [];
-    public string FormCertName { get; set; } = string.Empty;
-    public string FormCertLinkedAbilityId { get; set; } = string.Empty;
-    public string FormCertLinkedOriginTraitId { get; set; } = string.Empty;
-    public int FormCertFreePoints { get; set; }
+
+    /// <summary>Certification en cours de saisie.</summary>
+    public CertificationDraft Certification { get; private set; } = new();
+
+    /// <summary>Traits ou armes que peut donner la certification en cours de saisie.</summary>
+    public IReadOnlyList<CertificationTarget> CertificationTargets => Certification.Kind switch
+    {
+        CertificationKind.Knowledge => _topics,
+        CertificationKind.Weapon => _weapons,
+        _ => _origins,
+    };
+
+    /// <summary>Identifiant choisi dans cette liste, ou vide.</summary>
+    public string CertificationTargetId
+    {
+        get => (Certification.Kind switch
+        {
+            CertificationKind.Knowledge => Certification.Topic,
+            CertificationKind.Weapon => Certification.Weapon,
+            _ => Certification.Origin,
+        })?.Id ?? string.Empty;
+        set
+        {
+            var target = CertificationTargets.FirstOrDefault(candidate => candidate.Id == value);
+            switch (Certification.Kind)
+            {
+                case CertificationKind.Knowledge: Certification.Topic = target; break;
+                case CertificationKind.Weapon: Certification.Weapon = target; break;
+                default: Certification.Origin = target; break;
+            }
+        }
+    }
+
+    private IReadOnlyList<CertificationTarget> _origins = [];
+    private IReadOnlyList<CertificationTarget> _topics = [];
+    private IReadOnlyList<CertificationTarget> _weapons = [];
 
     public bool IsSaving { get; private set; }
 
@@ -101,7 +134,7 @@ public sealed class CharactersViewModel(ApiClient api)
             LinkedOriginTraitId = x.LinkedOriginTraitId,
             FreePoints = x.FreePoints,
         }).ToList();
-        ResetCertForm();
+        Certification = new CertificationDraft();
         ShowEditModal = true;
         ClearMessages();
         Notify();
@@ -111,15 +144,9 @@ public sealed class CharactersViewModel(ApiClient api)
 
     public void AddCertification()
     {
-        if (string.IsNullOrWhiteSpace(FormCertName)) return;
-        FormCertifications.Add(new Certification
-        {
-            Name = FormCertName.Trim(),
-            LinkedAbilityId = string.IsNullOrWhiteSpace(FormCertLinkedAbilityId) ? null : FormCertLinkedAbilityId.Trim(),
-            LinkedOriginTraitId = string.IsNullOrWhiteSpace(FormCertLinkedOriginTraitId) ? null : FormCertLinkedOriginTraitId.Trim(),
-            FreePoints = FormCertFreePoints,
-        });
-        ResetCertForm();
+        if (!Certification.CanAdd) return;
+        FormCertifications.Add(Certification.Create());
+        Certification = new CertificationDraft();
         Notify();
     }
 
@@ -180,7 +207,16 @@ public sealed class CharactersViewModel(ApiClient api)
             var characters = await api.GetAsync<List<Character>>("/api/characters") ?? [];
             var users = await api.GetAsync<List<UserDto>>("/api/users") ?? [];
 
+            var traits = await api.GetAsync<List<TraitData>>("/api/traits") ?? [];
+            var abilities = await api.GetAsync<List<AbilityData>>("/api/abilities") ?? [];
+
             Characters = characters;
+            _origins = TraitTargets(traits, nameof(TraitCategory.Origine));
+            _topics = TraitTargets(traits, nameof(TraitCategory.Connaissance));
+            _weapons = abilities
+                .Where(ability => ability.Category == nameof(AbilityCategory.Weapon))
+                .Select(ability => new CertificationTarget(ability.Id, ability.Name))
+                .ToList();
             UserNames = users.ToDictionary(u => u.Id, u => u.Username);
         }
         finally { IsLoading = false; Notify(); }
@@ -188,13 +224,19 @@ public sealed class CharactersViewModel(ApiClient api)
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    private void ResetCertForm()
-    {
-        FormCertName = string.Empty;
-        FormCertLinkedAbilityId = string.Empty;
-        FormCertLinkedOriginTraitId = string.Empty;
-        FormCertFreePoints = 0;
-    }
+    /// <summary>Donne le nom d'un trait ou d'une compétence des certifications.</summary>
+    /// <param name="id">Identifiant enregistré, ou null.</param>
+    /// <returns>Le nom, l'identifiant s'il est inconnu des règles, ou un tiret.</returns>
+    public string TargetName(string? id)
+        => id is null
+            ? "—"
+            : _origins.Concat(_topics).Concat(_weapons).FirstOrDefault(target => target.Id == id)?.Name ?? id;
+
+    private static List<CertificationTarget> TraitTargets(IEnumerable<TraitData> traits, string category)
+        => traits
+            .Where(trait => trait.Category == category)
+            .Select(trait => new CertificationTarget(trait.Id, trait.Name))
+            .ToList();
 
     private void SetError(string msg) { Error = msg; Success = null; Notify(); }
     private void SetSuccess(string msg) { Success = msg; Error = null; Notify(); }

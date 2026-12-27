@@ -91,10 +91,15 @@ internal sealed class OverviewTab
         DrawPassives(character);
         SheetSection.DrawSeparator();
 
+        SheetSection.DrawTitle(Widgets, "Connaissances");
+        DrawKnowledge(character, width);
+        SheetSection.DrawSeparator();
+
         SheetSection.DrawTitle(Widgets, "Certifications");
-        if (character.Certifications.Count == 0)
+        var certifications = character.GetOtherCertifications(_plugin.TraitRepository);
+        if (certifications.Count == 0)
             Widgets.ColoredText("Aucune certification.", UiColors.MutedText);
-        foreach (var certification in character.Certifications)
+        foreach (var certification in certifications)
             DrawCertification(certification);
         SheetSection.DrawSeparator();
 
@@ -105,7 +110,7 @@ internal sealed class OverviewTab
 
     private void DrawPassives(Character character)
     {
-        var passives = character.GetPassiveTraitIds();
+        var passives = character.GetPassives(_plugin.TraitRepository);
         if (passives.Count == 0)
             Widgets.ColoredText("Aucun passif.", UiColors.MutedText);
         for (var i = 0; i < passives.Count; i++)
@@ -120,6 +125,15 @@ internal sealed class OverviewTab
                 },
                 separated: i > 0);
         }
+    }
+
+    private void DrawKnowledge(Character character, float width)
+    {
+        var knowledge = character.GetKnowledge(_plugin.TraitRepository);
+        if (knowledge.Count == 0)
+            Widgets.ColoredText("Aucune connaissance certifiée.", UiColors.MutedText);
+        else
+            Widgets.WrappedText("Avantage sur : " + string.Join(", ", knowledge), UiColors.Text, width);
     }
 
     private void DrawCertification(Certification certification)

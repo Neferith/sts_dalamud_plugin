@@ -49,7 +49,7 @@ internal sealed class TraitsTab
 
     private void DrawPassives(Character character, bool isEditing)
     {
-        var passives = character.GetPassiveTraitIds();
+        var passives = character.GetPassives(_plugin.TraitRepository);
         for (var i = 0; i < passives.Count; i++)
             DrawOwnedTrait(
                 character,

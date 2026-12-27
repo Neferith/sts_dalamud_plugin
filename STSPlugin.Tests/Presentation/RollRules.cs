@@ -46,6 +46,18 @@ internal static class RollRules
     internal static readonly RollAction Defense = Predefined("defense", "Défense", "defense");
     internal static readonly RollAction Stealth = Predefined("discretion", "Discrétion", "discretion");
 
+    internal static readonly RollAction Knowledge = Predefined("connaissance", "Connaissance", "connaissance");
+
+    internal static ActionCatalog TopicCatalog(int count) => new(
+        [new("sujet", "Sujet", Enumerable.Range(1, count).Select(i => new CharacteristicValue($"sujet_{i}", $"Sujet {i}")).ToList())],
+        [new("connaissance", "Connaissance", [new("sujet")], [])]);
+
+    internal static Trait Scholar(string topicId) => new("savoir_" + topicId, topicId, "", TraitCategory.Connaissance, Effects:
+    [
+        new TraitEffect(TraitEffectType.ForceRollMode, ForcedMode: RollMode.Avantage, When: new ActionCondition(
+            "connaissance", new Dictionary<string, string> { ["sujet"] = topicId })),
+    ]);
+
     internal static ActionDetails Roll(string typeId, params (string Characteristic, string Value)[] values)
         => new(typeId, values.ToDictionary(value => value.Characteristic, value => value.Value));
 

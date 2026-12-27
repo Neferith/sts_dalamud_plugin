@@ -12,12 +12,13 @@ internal static class SheetFakes
 
     public static TraitRepository Traits { get; } = new FakeTraits(
         new Trait("garlemaldais", "Garlemaldais", "Reroll sur le magitek.", TraitCategory.Origine),
-        new Trait("polyvalence", "Polyvalence", "Reroll supplémentaire.", TraitCategory.Connaissance)
+        new Trait("polyvalence", "Polyvalence", "Reroll supplémentaire.", TraitCategory.RoleDps)
         {
             Effects = [new TraitEffect(TraitEffectType.BonusRerolls, 1)],
         },
         new Trait("pistolero", "Pistolero", " +1 réussite. ", TraitCategory.Job) { RequiredJobIds = ["machiniste"] },
-        new Trait("rempart", "Rempart", "", TraitCategory.Job) { RequiredJobIds = ["tank", "guerrier"] });
+        new Trait("rempart", "Rempart", "", TraitCategory.Job) { RequiredJobIds = ["tank", "guerrier"] },
+        new Trait("savoir_histoire", "Histoire", "Avantage.", TraitCategory.Connaissance));
 
     public static TraitRepository TraitsWith(params Trait[] traits) => new FakeTraits(traits);
 

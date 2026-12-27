@@ -28,6 +28,28 @@ public sealed class RollChoiceTests
         choice.Options[1].Action.Details!.Values.Should().Contain("type_attaque", "a_distance").And.Contain("surprise", "non");
     }
 
+    /// <summary>Une longue liste montre d'abord les jets favorables, puis garde l'ordre des règles.</summary>
+    [Fact]
+    public void Create_LongueListe_JetsFavorablesDAbord()
+    {
+        var choice = RollChoice.Create(Knowledge, TopicCatalog(9), [Scholar("sujet_4"), Scholar("sujet_7")], null)!;
+
+        choice.IsLong.Should().BeTrue();
+        choice.Options.Select(option => option.Label).Should().Equal(
+            "Sujet 4", "Sujet 7", "Sujet 1", "Sujet 2", "Sujet 3", "Sujet 5", "Sujet 6", "Sujet 8", "Sujet 9");
+        choice.Options.Select(option => option.Hint).Take(3).Should().Equal("Avantage", "Avantage", "");
+    }
+
+    /// <summary>Une liste courte garde l'ordre des règles : les boutons ne changent pas de place.</summary>
+    [Fact]
+    public void Create_ListeCourte_OrdreDesRegles()
+    {
+        var choice = RollChoice.Create(Knowledge, TopicCatalog(8), [Scholar("sujet_4")], null)!;
+
+        choice.IsLong.Should().BeFalse();
+        choice.Options[0].Label.Should().Be("Sujet 1");
+    }
+
     /// <summary>Une action déjà précise, ou inconnue des règles, se lance sans question.</summary>
     [Fact]
     public void Create_RienADemander_PasDeChoix()

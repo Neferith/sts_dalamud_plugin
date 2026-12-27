@@ -50,6 +50,15 @@ public sealed class CharacterDetailViewModel(
     public string AbilityName(string abilityId)
         => abilities.GetById(abilityId)?.Name ?? abilityId;
 
+    /// <summary>Passifs de la fiche, sans les connaissances.</summary>
+    public IReadOnlyList<string> Passives => Character?.GetPassives(traits) ?? [];
+
+    /// <summary>Connaissances de la fiche, sous le nom de leur certification.</summary>
+    public IReadOnlyList<string> Knowledge => Character?.GetKnowledge(traits) ?? [];
+
+    /// <summary>Certifications de la fiche, sans les connaissances.</summary>
+    public IReadOnlyList<Certification> OtherCertifications => Character?.GetOtherCertifications(traits) ?? [];
+
     public string TraitName(string traitId)
         => traits.GetById(traitId)?.Name ?? traitId;
 

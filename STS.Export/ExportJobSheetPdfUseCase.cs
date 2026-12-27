@@ -103,7 +103,7 @@ public sealed class ExportJobSheetPdfUseCase(
         var jobId = job?.Id ?? character?.JobId ?? "";
 
         var passiveNames = string.Join(", ",
-            (character?.GetPassiveTraitIds() ?? []).Select(id => traits.GetById(id)?.Name ?? id));
+            (character?.GetPassives(traits) ?? []).Select(id => traits.GetById(id)?.Name ?? id));
 
         byte[]? imageBytes = null;
         if (character is not null)
@@ -488,35 +488,60 @@ public sealed class ExportJobSheetPdfUseCase(
                     });
             });
 
-            // Connaissance & Métier (2 colonnes)
-            col.Item()
-                .Background("#ede6d4")
-                .BorderBottom(0.5f).BorderColor(LineColor)
-                .PaddingHorizontal(12).PaddingVertical(3)
-                .Text("CONNAISSANCE & MÉTIER")
-                .FontSize(7.5f).Bold().FontColor(InkLight).LetterSpacing(0.13f);
-
-            col.Item().Row(row =>
+            // Métier (2 colonnes)
+            if (ctx.JobTraits.Count > 0)
             {
-                row.RelativeItem()
-                    .BorderRight(1).BorderColor(LineColor)
-                    .Padding(7)
-                    .Column(left =>
-                    {
-                        if (ctx.ConnaissanceTraits.Count > 0)
-                            TraitGroup(left, "Connaissance", ctx.ConnaissanceTraits,
-                                t => ctx.EquippedTraitSet.Contains(t.Id));
-                    });
-                row.RelativeItem()
-                    .Padding(7)
-                    .Column(right =>
-                    {
-                        if (ctx.JobTraits.Count > 0)
-                            TraitGroup(right, ctx.Job?.Name ?? "Métier", ctx.JobTraits,
-                                t => ctx.EquippedTraitSet.Contains(t.Id));
-                    });
-            });
+                TraitBand(col.Item(), (ctx.Job?.Name ?? "Métier").ToUpperInvariant());
+                TraitColumns(col.Item(), 2, ctx.JobTraits, t => t.Name, t => ctx.EquippedTraitSet.Contains(t.Id));
+            }
+
+            // Connaissances (3 colonnes)
+            if (ctx.ConnaissanceTraits.Count > 0)
+            {
+                TraitBand(col.Item(), "CONNAISSANCES — PAR CERTIFICATION");
+                TraitColumns(col.Item(), 3, ctx.ConnaissanceTraits,
+                    t => KnowledgeLabel(ctx.Character, t),
+                    t => ctx.Character?.HasCertificationForOriginTrait(t.Id) == true);
+            }
         });
+    }
+
+    private static void TraitBand(IContainer container, string title)
+        => container
+            .Background("#ede6d4")
+            .BorderBottom(0.5f).BorderColor(LineColor)
+            .PaddingHorizontal(12).PaddingVertical(3)
+            .Text(title)
+            .FontSize(7.5f).Bold().FontColor(InkLight).LetterSpacing(0.13f);
+
+    private static void TraitColumns(
+        IContainer container, int columns, List<Trait> traitList, Func<Trait, string> getLabel, Func<Trait, bool> isChecked)
+        => container.BorderBottom(1).BorderColor(Ink).Row(row =>
+        {
+            var parts = traitList.Chunk((traitList.Count + columns - 1) / columns).ToList();
+            for (var i = 0; i < columns; i++)
+            {
+                var part = i < parts.Count ? parts[i] : [];
+                row.RelativeItem()
+                    .BorderRight(i < columns - 1 ? 1 : 0).BorderColor(LineColor)
+                    .Padding(7)
+                    .Column(column =>
+                    {
+                        foreach (var t in part)
+                            TraitRow(column.Item(), getLabel(t), isChecked(t));
+                    });
+            }
+        });
+
+    /// <summary>Le nom d'une certification dit aussi son sous-sujet : il remplace celui du sujet.</summary>
+    private static string KnowledgeLabel(Character? character, Trait topic)
+    {
+        var names = character?.Certifications
+            .Where(certification => certification.LinkedOriginTraitId == topic.Id)
+            .Select(certification => certification.Name)
+            .Distinct()
+            .ToList() ?? [];
+        return names.Count == 0 ? topic.Name : string.Join(", ", names);
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -546,7 +571,7 @@ public sealed class ExportJobSheetPdfUseCase(
                                 .FontSize(7.5f).FontColor(InkLight).LetterSpacing(0.12f);
                         });
 
-                    foreach (var cert in ctx.Character?.Certifications ?? [])
+                    foreach (var cert in ctx.Character?.GetOtherCertifications(traits) ?? [])
                     {
                         inner.Item().BorderBottom(0.5f).BorderColor(LineColor)
                             .PaddingVertical(3).Row(r =>

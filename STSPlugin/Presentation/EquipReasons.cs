@@ -27,6 +27,7 @@ public static class EquipReasons
             EquipTraitResult.JobMismatch => OtherJob,
             EquipTraitResult.ExclusivityConflict => $"Incompatible avec {FindConflict(character, trait, traits)}.",
             EquipTraitResult.AlreadyEquipped => "Déjà équipé.",
+            EquipTraitResult.CertificationRequired => "S'obtient par certification.",
             _ => Unknown,
         };
 

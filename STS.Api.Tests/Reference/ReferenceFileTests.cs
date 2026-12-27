@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Sts.Domain;
+using Sts.Domain.Character;
 using Sts.Domain.Content.Models;
 using Sts.Domain.Content.UseCases;
 using Sts.Domain.DataSource;
@@ -100,6 +101,44 @@ public class ReferenceFileTests
                 .Where(trait => trait.Effects!.Any(effect => effect.Type == TraitEffectType.BonusRerolls && effect.IsPermanent))
                 .Select(trait => trait.Name).Should().Equal(environment.Name);
         }
+    }
+
+    /// <summary>Chaque sujet a son trait, du même nom, qui donne l'avantage sur ses jets et sur aucun autre.</summary>
+    [Fact]
+    public void Connaissances_UnTraitParSujet()
+    {
+        var topics = ActionCatalog.From(TemporaryDatabase.ReferenceData).FindCharacteristic("sujet")!.Values;
+        var knowledge = Traits.Where(trait => trait.Category == TraitCategory.Connaissance).ToList();
+
+        topics.Should().HaveCount(22);
+        knowledge.Select(trait => trait.Name).Should().Equal(topics.Select(topic => topic.Name));
+        foreach (var (trait, topic) in knowledge.Zip(topics))
+        {
+            trait.Effects.Should().ContainSingle().Which.ForcedMode.Should().Be(RollMode.Avantage);
+            topics.Where(other => trait.Effects![0].AppliesTo(KnowledgeRoll(other.Id)))
+                .Should().Equal(topic);
+        }
+
+        static RollAction KnowledgeRoll(string topicId)
+            => new() { Details = new ActionDetails("connaissance", new Dictionary<string, string> { ["sujet"] = topicId }) };
+    }
+
+    /// <summary>La conversion des anciennes fiches donne des sujets qui existent, sous leur nom exact.</summary>
+    [Fact]
+    public void AncienneConnaissance_ConvertieVersDesTraitsDeclares()
+    {
+        var character = new Character
+        {
+            EquippedTraitIds = ["connaissance_vie", "connaissance_technologie", "connaissance_monde", "connaissance_arcane"],
+            QuickbarActionIds = ["connaissance_vie"],
+        };
+
+        LegacyKnowledge.Convert(character);
+
+        character.EquippedTraitIds.Should().BeEmpty();
+        character.Certifications.Should().HaveCount(18).And.OnlyContain(certification =>
+            Traits.Any(trait => trait.Id == certification.LinkedOriginTraitId && trait.Name == certification.Name));
+        Actions.Should().Contain(action => action.Id == character.QuickbarActionIds[0]);
     }
 
     /// <summary>Un reroll lié à une action vise une action que le joueur peut lancer.</summary>

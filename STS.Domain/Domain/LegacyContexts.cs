@@ -32,11 +32,11 @@ public static class LegacyContexts
         ["defense_non_melee"] = new("defense", AttackType, Ranged, Magic),
         ["defense_non_distance"] = new("defense", AttackType, Melee, Magic),
         ["defense_non_magique"] = new("defense", AttackType, Melee, Ranged),
-        ["connaissance_vie"] = new("connaissance", "sujet", "vie"),
-        ["connaissance_technologie"] = new("connaissance", "sujet", "technologie"),
-        ["connaissance_monde"] = new("connaissance", "sujet", "monde"),
-        ["connaissance_arcane"] = new("connaissance", "sujet", "arcane"),
-        ["etherologie"] = new("connaissance", "sujet", "etherologie"),
+        ["connaissance_vie"] = Topics("medecine", "biologie", "poisons", "faune", "flore"),
+        ["connaissance_technologie"] = Topics("machines", "reparations", "modifications", "crochetage", "piratage_magitek"),
+        ["connaissance_monde"] = Topics("traditions", "administration", "geographie", "criminalite", "politique"),
+        ["connaissance_arcane"] = Topics("etherologie", "histoire", "ecoles_de_magie"),
+        ["etherologie"] = Topics("etherologie"),
         ["discretion"] = new("discretion"),
         ["intimidation"] = new("intimidation"),
         ["marchandage"] = new("marchandage"),
@@ -76,9 +76,9 @@ public static class LegacyContexts
 
     private static bool IsExact(Meaning meaning, ActionDetails details)
         => meaning.CharacteristicId is null
-        || (meaning.ValueIds.Count == 1
+        || ((meaning.ValueIds.Count == 1 || meaning.IsDomain)
             && details.Values.TryGetValue(meaning.CharacteristicId, out var value)
-            && value == meaning.ValueIds[0]);
+            && meaning.ValueIds.Contains(value));
 
     private static IEnumerable<ActionDetails> Combine(IGrouping<string, Meaning> sameType)
     {
@@ -110,6 +110,13 @@ public static class LegacyContexts
             : contexts.Aggregate((left, right) => left.Intersect(right).ToList());
     }
 
+    /// <summary>Domaine de connaissance de la 25.5, devenu plusieurs sujets.</summary>
+    private static Meaning Topics(params string[] topicIds) => new("connaissance", "sujet", topicIds) { IsDomain = true };
+
     /// <summary>Ce que dit un contexte : un type d'action et, s'il précise une caractéristique, ses valeurs possibles.</summary>
-    private sealed record Meaning(string TypeId, string? CharacteristicId = null, params IReadOnlyList<string> ValueIds);
+    private sealed record Meaning(string TypeId, string? CharacteristicId = null, params IReadOnlyList<string> ValueIds)
+    {
+        /// <summary>Le contexte regroupe ses valeurs : l'une d'elles suffit pour l'écrire. Un contexte « non … » n'en est pas un.</summary>
+        internal bool IsDomain { get; init; }
+    }
 }

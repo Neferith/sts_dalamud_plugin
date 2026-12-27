@@ -193,7 +193,7 @@ else if (VM.Character is { } c)
     <!-- ══ Passifs ═══════════════════════════════════════════════════════ -->
     <div class="sts-edit-section">
         <h2 class="sts-section-title">Passifs</h2>
-        @foreach (var passiveId in c.GetPassiveTraitIds())
+        @foreach (var passiveId in VM.Passives)
         {
             var passive = VM.GetTrait(passiveId);
             var isCertified = c.HasCertificationForOriginTrait(passiveId);
@@ -253,7 +253,7 @@ else if (VM.Character is { } c)
         @if (c.FreeTraitSlots > 0)
         {
             <p class="sts-dim" style="font-size:12px;margin-bottom:0.5rem;">@c.FreeTraitSlots slot(s) libre(s)</p>
-            @foreach (var cat in new[] { TraitCategory.Connaissance, TraitCategory.RoleDps, TraitCategory.RoleSoigneur, TraitCategory.RoleTank, TraitCategory.Job })
+            @foreach (var cat in new[] { TraitCategory.RoleDps, TraitCategory.RoleSoigneur, TraitCategory.RoleTank, TraitCategory.Job })
             {
                 var avail = VM.AvailableTraits(cat);
                 if (avail.Count == 0) continue;
@@ -411,6 +411,7 @@ else if (VM.Character is { } c)
 <!-- ══ Modal certification ══════════════════════════════════════════════ -->
 @if (VM.ShowCertModal)
 {
+    var draft = VM.NewCertification;
     <div class="sts-modal-backdrop" @onclick="VM.CloseCertModal"></div>
     <div class="sts-modal">
         <div class="sts-modal-header">
@@ -419,52 +420,55 @@ else if (VM.Character is { } c)
         </div>
         <div class="sts-modal-body">
             <div class="sts-field" style="margin-bottom:1rem;">
-                <label class="sts-label">Nom</label>
-                <input class="sts-input" @bind="VM.NewCertName" placeholder="ex : Faucheur" />
-            </div>
-            <div class="sts-field" style="margin-bottom:1rem;">
-                <label class="sts-label">Trait d'origine lié (optionnel)</label>
+                <label class="sts-label">Donne</label>
                 <div class="sts-rank-buttons">
-                    <button class="sts-rank-btn @(string.IsNullOrEmpty(VM.NewCertOriginTrait) ? "active" : "")"
-                            @onclick='() => VM.NewCertOriginTrait = string.Empty' type="button">Aucun</button>
-                    @if (VM.Character is not null)
+                    @foreach (var (kind, label) in CertificationKinds)
                     {
-                        @foreach (var t in VM.OriginTraits)
-                        {
-                            <button class="sts-rank-btn @(VM.NewCertOriginTrait == t.Id ? "active" : "")"
-                                    @onclick="() => VM.NewCertOriginTrait = VM.NewCertOriginTrait == t.Id ? string.Empty : t.Id"
-                                    type="button">@t.Name</button>
-                        }
+                        <button class="sts-rank-btn @(draft.Kind == kind ? "active" : "")"
+                                @onclick="() => draft.Kind = kind" type="button">@label</button>
                     }
                 </div>
             </div>
-            <div class="sts-field" style="margin-bottom:1rem;">
-                <label class="sts-label">Compétence d'arme avec points gratuits (optionnel)</label>
-                <div class="sts-rank-buttons">
-                    <button class="sts-rank-btn @(string.IsNullOrEmpty(VM.NewCertAbilityId) ? "active" : "")"
-                            @onclick='() => { VM.NewCertAbilityId = string.Empty; VM.NewCertFreePoints = 0; }' type="button">Aucune</button>
-                    @foreach (var ab in VM.WeaponAbilities)
-                    {
-                        <button class="sts-rank-btn @(VM.NewCertAbilityId == ab.Id ? "active" : "")"
-                                @onclick="() => VM.NewCertAbilityId = VM.NewCertAbilityId == ab.Id ? string.Empty : ab.Id"
-                                type="button">@ab.Name</button>
-                    }
-                </div>
-                @if (!string.IsNullOrEmpty(VM.NewCertAbilityId))
-                {
-                    <div style="display:flex;align-items:center;gap:0.5rem;margin-top:0.5rem;">
-                        <label class="sts-label" style="white-space:nowrap;">Points gratuits</label>
-                        <button class="sts-rank-btn" @onclick="() => VM.NewCertFreePoints = Math.Max(0, VM.NewCertFreePoints - 1)" type="button">−</button>
-                        <span>@VM.NewCertFreePoints</span>
-                        <button class="sts-rank-btn" @onclick="() => VM.NewCertFreePoints++" type="button">+</button>
+            @switch (draft.Kind)
+            {
+                case CertificationKind.Knowledge:
+                    @CertificationChoice("Sujet", TraitTargets(VM.KnowledgeTraits), draft.Topic, target => draft.Topic = target)
+                    <div class="sts-field" style="margin-bottom:1rem;">
+                        <label class="sts-label">Limitée à (facultatif)</label>
+                        <input class="sts-input" @bind="draft.Detail" placeholder="ex : Eorzea" />
                     </div>
-                }
-            </div>
+                    break;
+                case CertificationKind.Weapon:
+                    @CertificationChoice("Arme",
+                        VM.WeaponAbilities.Select(ability => new CertificationTarget(ability.Id, ability.Name)),
+                        draft.Weapon, target => draft.Weapon = target)
+                    @if (draft.Weapon is not null)
+                    {
+                        <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:1rem;">
+                            <label class="sts-label" style="white-space:nowrap;">Points gratuits</label>
+                            <button class="sts-rank-btn" @onclick="() => draft.FreePoints = Math.Max(0, draft.FreePoints - 1)" type="button">−</button>
+                            <span>@draft.FreePoints</span>
+                            <button class="sts-rank-btn" @onclick="() => draft.FreePoints++" type="button">+</button>
+                        </div>
+                    }
+                    break;
+                default:
+                    @CertificationChoice("Trait d'origine", TraitTargets(VM.OriginTraits), draft.Origin, target => draft.Origin = target)
+                    break;
+            }
+            @if (draft.Kind != CertificationKind.Knowledge)
+            {
+                <div class="sts-field" style="margin-bottom:1rem;">
+                    <label class="sts-label">Nom (facultatif)</label>
+                    <input class="sts-input" @bind="draft.Name" @bind:event="oninput"
+                           placeholder="@((draft.Kind == CertificationKind.Weapon ? draft.Weapon : draft.Origin)?.Name ?? "ex : Faucheur")" />
+                </div>
+            }
         </div>
         <div class="sts-modal-footer">
             <button class="sts-btn sts-btn-ghost" @onclick="VM.CloseCertModal">Annuler</button>
             <button class="sts-btn sts-btn-primary" @onclick="VM.AddCertificationAsync"
-                    disabled="@string.IsNullOrWhiteSpace(VM.NewCertName)" type="button">Ajouter</button>
+                    disabled="@(!draft.CanAdd)" type="button">Ajouter</button>
         </div>
     </div>
 }
@@ -523,6 +527,30 @@ else if (VM.Character is { } c)
 
 @code {
     [Parameter] public Guid Id { get; set; }
+
+    private static readonly (CertificationKind Kind, string Label)[] CertificationKinds =
+    [
+        (CertificationKind.Origin, "Origine"),
+        (CertificationKind.Knowledge, "Connaissance"),
+        (CertificationKind.Weapon, "Arme"),
+    ];
+
+    private static IEnumerable<CertificationTarget> TraitTargets(IEnumerable<Trait> traits)
+        => traits.Select(trait => new CertificationTarget(trait.Id, trait.Name));
+
+    // Cliquer à nouveau sur le choix en cours l'annule.
+    private RenderFragment CertificationChoice(
+        string label, IEnumerable<CertificationTarget> targets, CertificationTarget? selected, Action<CertificationTarget?> select)
+        => @<div class="sts-field" style="margin-bottom:1rem;">
+            <label class="sts-label">@label</label>
+            <div class="sts-rank-buttons">
+                @foreach (var target in targets)
+                {
+                    <button class="sts-rank-btn @(target == selected ? "active" : "")"
+                            @onclick="() => select(target == selected ? null : target)" type="button">@target.Name</button>
+                }
+            </div>
+        </div>;
 
     protected override async Task OnInitializedAsync()
     {

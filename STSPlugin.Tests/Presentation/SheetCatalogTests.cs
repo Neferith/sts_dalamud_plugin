@@ -10,9 +10,9 @@ namespace STSPlugin.Tests.Presentation;
 /// <summary>Tests des traits et compétences proposés.</summary>
 public sealed class SheetCatalogTests
 {
-    /// <summary>Les traits d'origine, d'un autre job ou déjà équipés sont absents.</summary>
+    /// <summary>Les traits certifiés, d'un autre job ou déjà équipés sont absents.</summary>
     [Fact]
-    public void AvailableTraits_SansOrigineNiAutreJobNiEquipe()
+    public void AvailableTraits_SansCertifieNiAutreJobNiEquipe()
     {
         Traits(new Character { JobId = "machiniste" }).Should().Equal("polyvalence", "pistolero");
         Traits(new Character { JobId = "tank" }).Should().Equal("polyvalence", "rempart");

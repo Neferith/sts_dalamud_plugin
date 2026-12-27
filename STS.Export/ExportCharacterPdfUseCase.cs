@@ -153,11 +153,12 @@ public sealed class ExportCharacterPdfUseCase(
                             left.Spacing(6);
 
                             // Certifications
-                            if (character.Certifications.Count > 0)
+                            var certifications = character.GetOtherCertifications(traits);
+                            if (certifications.Count > 0)
                             {
-                                left.Item().Element(e => SectionTitle(e, $"Certifications ({character.Certifications.Count})"));
+                                left.Item().Element(e => SectionTitle(e, $"Certifications ({certifications.Count})"));
 
-                                foreach (var pair in character.Certifications.Chunk(2))
+                                foreach (var pair in certifications.Chunk(2))
                                 {
                                     left.Item().ShowEntire().Row(pr =>
                                     {
@@ -261,7 +262,7 @@ public sealed class ExportCharacterPdfUseCase(
                             right.Spacing(6);
 
                             // Passifs : trait d'origine choisi et traits certifiés
-                            var passives = character.GetPassiveTraitIds();
+                            var passives = character.GetPassives(traits);
                             if (passives.Count > 0)
                                 right.Item().Element(e => SectionTitle(e, "Passifs"));
                             foreach (var passiveId in passives)
@@ -284,6 +285,17 @@ public sealed class ExportCharacterPdfUseCase(
                                                 .Text(passive.Description.Trim())
                                                 .FontSize(8.5f).FontColor(ColorTextSecond);
                                     });
+                            }
+
+                            var knowledge = character.GetKnowledge(traits);
+                            if (knowledge.Count > 0)
+                            {
+                                right.Item().PaddingTop(4).Element(e => SectionTitle(e, "Connaissances"));
+                                right.Item().Text(txt =>
+                                {
+                                    txt.Span("Avantage sur : ").FontSize(8.5f).FontColor(ColorTextSecond);
+                                    txt.Span(string.Join(", ", knowledge)).FontSize(9.5f);
+                                });
                             }
 
                             // Traits équipés

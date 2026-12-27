@@ -128,10 +128,10 @@ else if (VM.Character is { } c)
 
             <!-- Colonne gauche : certifications + compétences -->
             <div>
-                @if (c.Certifications.Count > 0)
+                @if (VM.OtherCertifications.Count > 0)
                 {
                     <div class="sts-collapse-hdr" @onclick="() => _certOpen = !_certOpen">
-                        <span class="sts-section-title" style="margin:0;">Certifications (@c.Certifications.Count)</span>
+                        <span class="sts-section-title" style="margin:0;">Certifications (@VM.OtherCertifications.Count)</span>
                         <svg class="sts-chevron @(_certOpen ? "" : "collapsed")" viewBox="0 0 16 16" fill="none">
                             <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                         </svg>
@@ -139,7 +139,7 @@ else if (VM.Character is { } c)
                     @if (_certOpen)
                     {
                         <div class="sts-cert-grid" style="margin-top:0.4rem;margin-bottom:0.5rem;">
-                            @foreach (var cert in c.Certifications)
+                            @foreach (var cert in VM.OtherCertifications)
                             {
                                 <div class="sts-cert-item">
                                     <div class="sts-cert-name">★ @cert.Name</div>
@@ -226,11 +226,11 @@ else if (VM.Character is { } c)
 
             <!-- Colonne droite : passifs + traits -->
             <div>
-                @if (c.GetPassiveTraitIds().Count > 0)
+                @if (VM.Passives.Count > 0)
                 {
                     <h2 class="sts-section-title">Passifs</h2>
                 }
-                @foreach (var passiveId in c.GetPassiveTraitIds())
+                @foreach (var passiveId in VM.Passives)
                 {
                     var passive = VM.GetTrait(passiveId);
                     <div class="sts-trait-item" style="border-left:2px solid var(--amber);border-radius:0 6px 6px 0;margin-bottom:0.4rem;">
@@ -249,6 +249,12 @@ else if (VM.Character is { } c)
                             }
                         </div>
                     </div>
+                }
+
+                @if (VM.Knowledge.Count > 0)
+                {
+                    <h2 class="sts-section-title" style="margin-top:1.25rem;">Connaissances</h2>
+                    <p class="sts-trait-desc">Avantage sur : @string.Join(", ", VM.Knowledge)</p>
                 }
 
                 @if (c.EquippedTraitIds.Count > 0)

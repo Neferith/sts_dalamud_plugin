@@ -13,7 +13,6 @@ public static class SheetCatalog
     public static IReadOnlyList<(TraitCategory? Value, string Label)> TraitCategories { get; } =
     [
         (null, "Toutes"),
-        (TraitCategory.Connaissance, "Connaissances"),
         (TraitCategory.RoleDps, "Rôle — DPS"),
         (TraitCategory.RoleSoigneur, "Rôle — Soigneur"),
         (TraitCategory.RoleTank, "Rôle — Tank"),
@@ -31,7 +30,7 @@ public static class SheetCatalog
         (AbilityCategory.Job, "Job"),
     ];
 
-    /// <summary>Donne les traits à ajouter : ni équipés, ni d'origine, ni réservés à un autre job.</summary>
+    /// <summary>Donne les traits à ajouter : ni équipés, ni obtenus par certification, ni réservés à un autre job.</summary>
     /// <param name="character">Personnage.</param>
     /// <param name="traits">Traits des règles.</param>
     /// <param name="category">Catégorie voulue, ou null pour toutes.</param>
@@ -40,7 +39,7 @@ public static class SheetCatalog
     public static IReadOnlyList<Trait> AvailableTraits(
         Character character, TraitRepository traits, TraitCategory? category, string query)
         => traits.GetAll()
-            .Where(trait => trait.Category != TraitCategory.Origine && (category is null || trait.Category == category))
+            .Where(trait => !trait.NeedsCertification && (category is null || trait.Category == category))
             .Where(trait => !character.HasTrait(trait.Id))
             .Where(trait => !JobCompatibility.IsReservedToOthers(trait.RequiredJobIds, character.JobId))
             .Where(trait => TextSearch.Matches(query, trait.Name, trait.Description))

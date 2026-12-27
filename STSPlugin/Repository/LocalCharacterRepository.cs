@@ -83,11 +83,28 @@ public class LocalCharacterRepository : ICharacterRepository
         try
         {
             var json = await File.ReadAllTextAsync(path);
-            return JsonSerializer.Deserialize<Character>(json, JsonOptions);
+            var character = JsonSerializer.Deserialize<Character>(json, JsonOptions);
+            if (character is not null && LegacyKnowledge.Convert(character) is not null)
+                await SaveConvertedAsync(path, character);
+            return character;
         }
         catch
         {
             return null;
+        }
+    }
+
+    /// <summary>Enregistre une fiche de la 25.5 mise au nouveau format, et garde l'ancienne à côté.</summary>
+    private async Task SaveConvertedAsync(string path, Character character)
+    {
+        try
+        {
+            File.Copy(path, path + ".avant-26", overwrite: true);
+            await SaveAsync(character);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // La fiche reste utilisable, et la conversion sera refaite au prochain chargement.
         }
     }
 }

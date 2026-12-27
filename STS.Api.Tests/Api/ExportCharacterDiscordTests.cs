@@ -12,7 +12,7 @@ namespace Sts.Api.Tests.Api;
 /// <summary>Tests de l'export d'une fiche pour Discord.</summary>
 public class ExportCharacterDiscordTests
 {
-    /// <summary>Tous les passifs sont écrits, même si deux certifications donnent le même.</summary>
+    /// <summary>Tous les passifs sont écrits, même si deux certifications donnent le même, et les connaissances à part.</summary>
     [Fact]
     public void Execute_Passifs_ChoisiEtCertifies()
     {
@@ -27,6 +27,7 @@ public class ExportCharacterDiscordTests
             [
                 new Certification { Name = "Enfant des bois", LinkedOriginTraitId = "forestier" },
                 new Certification { Name = "Bis", LinkedOriginTraitId = "forestier" },
+                new Certification { Name = "Histoire (Eorzea)", LinkedOriginTraitId = "savoir_histoire" },
             ],
         }).ReplaceLineEndings("\n");
 
@@ -39,8 +40,19 @@ public class ExportCharacterDiscordTests
             > Reroll supplémentaire en environnement forestier.
             > Déblocage : trois events en environnement Forestier, et une leçon sur ce type d'environnement.
 
+            ## Connaissances :
+            - Histoire (Eorzea)
+
             ## Traits :
             - Aucun
+
+            ## Certifications :
+            - **Enfant des bois**
+            > Trait d'origine gratuit : Forestier
+            - **Bis**
+            > Trait d'origine gratuit : Forestier
+
+            ## Inventaire :
             """.ReplaceLineEndings("\n"));
     }
 

@@ -91,4 +91,8 @@ public record Trait(
     string? ExclusiveGroup = null,
     IReadOnlyList<TraitEffect>? Effects = null,
     UsageLimit UsageLimit = UsageLimit.None
-);
+)
+{
+    /// <summary>Indique un trait qui s'obtient par certification et ne prend jamais d'emplacement.</summary>
+    public bool NeedsCertification => Category is TraitCategory.Origine or TraitCategory.Connaissance;
+}

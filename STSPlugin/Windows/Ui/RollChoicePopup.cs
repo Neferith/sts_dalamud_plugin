@@ -69,16 +69,21 @@ internal sealed class RollChoicePopup
         if (choice.Settings.Count > 0)
             widgets.ColoredText(choice.Question, UiColors.LabelText);
 
+        var columns = Columns(choice);
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        var size = new Vector2((width - spacing * (columns - 1)) / columns, UiTheme.Scale(ButtonHeight));
         RollChoiceOption? clicked = null;
         for (var i = 0; i < choice.Options.Count; i++)
         {
             var option = choice.Options[i];
+            if (i % columns > 0)
+                ImGui.SameLine();
             if (widgets.HintButton(
                     i,
                     option.Label,
                     option.Hint,
                     UiColors.For(option.HintTone),
-                    new Vector2(width, UiTheme.Scale(ButtonHeight)),
+                    size,
                     option.IsLast ? ButtonKind.Primary : ButtonKind.Normal,
                     enabled,
                     disabledReason))
@@ -111,6 +116,8 @@ internal sealed class RollChoicePopup
             _choice = choice.Select(setting, selected);
     }
 
+    private static int Columns(RollChoice choice) => choice.IsLong ? 2 : 1;
+
     private static float SettingLabelWidth(RollChoice choice)
         => choice.Settings.Count == 0
             ? 0f
@@ -129,6 +136,7 @@ internal sealed class RollChoicePopup
             .Max();
         var buttons = choice.Options.Max(option =>
             Widgets.ButtonWidth(option.Label) + gap + ImGui.CalcTextSize(option.Hint).X);
-        return new[] { UiTheme.Scale(MinimumWidth), title, settings, buttons }.Max();
+        var columns = Columns(choice);
+        return new[] { UiTheme.Scale(MinimumWidth), title, settings, buttons * columns + spacing * (columns - 1) }.Max();
     }
 }

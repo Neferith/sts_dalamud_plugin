@@ -16,10 +16,6 @@ public class LegacyContextsTests
     [InlineData("attaque_surprise", "attaque", "surprise", "oui")]
     [InlineData("attaque", "attaque", "surprise", "non")]
     [InlineData("defense_magique", "defense", "type_attaque", "magique")]
-    [InlineData("connaissance_vie", "connaissance", "sujet", "vie")]
-    [InlineData("connaissance_technologie", "connaissance", "sujet", "technologie")]
-    [InlineData("connaissance_monde", "connaissance", "sujet", "monde")]
-    [InlineData("connaissance_arcane", "connaissance", "sujet", "arcane")]
     [InlineData("etherologie", "connaissance", "sujet", "etherologie")]
     public void Translate_ContexteAvecValeur(string context, string typeId, string characteristic, string value)
     {
@@ -97,13 +93,23 @@ public class LegacyContextsTests
     /// <summary>Une action personnalisée peut compter pour plusieurs types.</summary>
     [Fact]
     public void Translate_PlusieursTypes_UnJetParType()
-        => LegacyContexts.Translate(["defense_magique", "primordial", "marchandage", "connaissance_vie"])
+        => LegacyContexts.Translate(["defense_magique", "primordial", "marchandage", "etherologie"])
             .Should().BeEquivalentTo(
             [
                 Roll("defense", ("type_attaque", "magique")),
                 Roll("marchandage"),
-                Roll("connaissance", ("sujet", "vie")),
+                Roll("connaissance", ("sujet", "etherologie")),
             ]);
+
+    /// <summary>Un ancien domaine de connaissance propose ses sujets.</summary>
+    [Theory]
+    [InlineData("connaissance_vie", "medecine", "biologie", "poisons", "faune", "flore")]
+    [InlineData("connaissance_technologie", "machines", "reparations", "modifications", "crochetage", "piratage_magitek")]
+    [InlineData("connaissance_monde", "traditions", "administration", "geographie", "criminalite", "politique")]
+    [InlineData("connaissance_arcane", "etherologie", "histoire", "ecoles_de_magie")]
+    public void Translate_AncienDomaine_UnJetParSujet(string context, params string[] topics)
+        => LegacyContexts.Translate([context])
+            .Should().BeEquivalentTo(topics.Select(topic => Roll("connaissance", ("sujet", topic))));
 
     /// <summary>Un jet s'écrit aussi au format de la 25.5, avec les mêmes contextes que les actions des règles d'alors.</summary>
     [Fact]
@@ -114,7 +120,10 @@ public class LegacyContextsTests
             .Should().BeEquivalentTo("attaque", "attaque_magique", "attaque_surprise");
         LegacyContexts.From(Roll("attaque", ("type_attaque", "melee"), ("surprise", "non")))
             .Should().BeEquivalentTo("attaque", "attaque_melee");
-        LegacyContexts.From(Roll("connaissance", ("sujet", "vie"))).Should().Equal("connaissance_vie");
+        LegacyContexts.From(Roll("connaissance", ("sujet", "medecine"))).Should().Equal("connaissance_vie");
+        LegacyContexts.From(Roll("connaissance", ("sujet", "etherologie")))
+            .Should().BeEquivalentTo("connaissance_arcane", "etherologie");
+        LegacyContexts.From(Roll("connaissance", ("sujet", "arts"))).Should().BeEmpty();
         LegacyContexts.From(Roll("danse", ("lune", "pleine"))).Should().BeEmpty();
     }
 

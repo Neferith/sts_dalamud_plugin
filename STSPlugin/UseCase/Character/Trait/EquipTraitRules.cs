@@ -22,6 +22,9 @@ public static class EquipTraitRules
         if (character.HasTrait(trait.Id))
             return EquipTraitResult.AlreadyEquipped;
 
+        if (trait.NeedsCertification)
+            return EquipTraitResult.CertificationRequired;
+
         if (character.FreeTraitSlots <= 0)
             return EquipTraitResult.NoSlotAvailable;
 

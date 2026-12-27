@@ -65,19 +65,24 @@ public sealed class ExportCharacterDiscordUseCase(
         }
 
         sb.AppendLine();
-        AppendTraits(sb, "Passifs", character.GetPassiveTraitIds(), certByTrait);
+        AppendTraits(sb, "Passifs", character.GetPassives(traits), certByTrait);
+        sb.AppendLine();
+        var knowledge = character.GetKnowledge(traits);
+        sb.AppendLine("## Connaissances :");
+        sb.AppendLine(knowledge.Count == 0 ? "- Aucune" : $"- {string.Join(", ", knowledge)}");
         sb.AppendLine();
         AppendTraits(sb, "Traits", character.EquippedTraitIds, certByTrait);
 
         sb.AppendLine();
+        var certifications = character.GetOtherCertifications(traits);
         sb.AppendLine("## Certifications :");
-        if (character.Certifications.Count == 0)
+        if (certifications.Count == 0)
         {
             sb.AppendLine("- Aucune");
         }
         else
         {
-            foreach (var cert in character.Certifications)
+            foreach (var cert in certifications)
             {
                 sb.AppendLine($"- **{cert.Name}**");
                 if (cert.LinkedOriginTraitId != null)

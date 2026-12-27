@@ -32,6 +32,9 @@ public sealed class DiscordSheetFormatterTests
             ## Passifs :
             - Aucun
 
+            ## Connaissances :
+            - Aucune
+
             ## Traits :
             - Aucun
 
@@ -64,7 +67,9 @@ public sealed class DiscordSheetFormatterTests
             Certifications =
             [
                 new Certification { Name = "Enfant de Garlemald", LinkedOriginTraitId = "garlemaldais" },
+                new Certification { Name = "Histoire (Eorzea)", LinkedOriginTraitId = "savoir_histoire" },
                 new Certification { Name = "Tireur", LinkedAbilityId = "arme_a_feu", FreePoints = 1 },
+                new Certification { Name = "Histoire (Ilsabard)", LinkedOriginTraitId = "savoir_histoire" },
             ],
             Inventory =
             [
@@ -100,6 +105,9 @@ public sealed class DiscordSheetFormatterTests
             ## Passifs :
             - **Garlemaldais** *(★ Enfant de Garlemald — gratuit)* :
             > Reroll sur le magitek.
+
+            ## Connaissances :
+            - Histoire (Eorzea), Histoire (Ilsabard)
 
             ## Traits :
             - **Pistolero** :

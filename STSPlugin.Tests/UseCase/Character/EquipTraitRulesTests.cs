@@ -31,6 +31,18 @@ public sealed class EquipTraitRulesTests
         result.Should().Be(EquipTraitResult.AlreadyEquipped);
     }
 
+    /// <summary>Un trait d'origine ou une connaissance s'obtient par certification, jamais par un emplacement.</summary>
+    [Theory]
+    [InlineData(TraitCategory.Origine)]
+    [InlineData(TraitCategory.Connaissance)]
+    public void Check_TraitCertifie_RetourneCertificationRequired(TraitCategory category)
+    {
+        var trait = NewTrait("trait") with { Category = category };
+
+        EquipTraitRules.Check(NewCharacter(), trait, new FakeTraitRepository(trait))
+            .Should().Be(EquipTraitResult.CertificationRequired);
+    }
+
     /// <summary>L'absence d'emplacement rend NoSlotAvailable.</summary>
     [Fact]
     public void Check_SansEmplacement_RetourneNoSlotAvailable()

@@ -21,6 +21,8 @@ public enum EquipTraitResult
     JobMismatch,
     /// <summary>Un trait du même groupe d'exclusivité est déjà équipé.</summary>
     ExclusivityConflict,
+    /// <summary>Le trait s'obtient par certification.</summary>
+    CertificationRequired,
 }
 
 /// <summary>

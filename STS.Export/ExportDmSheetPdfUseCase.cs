@@ -34,7 +34,7 @@ public sealed class ExportDmSheetPdfUseCase(
         List<Trait> EquippedRoleDpsTraits,
         List<Trait> EquippedRoleTankTraits,
         List<Trait> EquippedRoleSoigneurTraits,
-        List<Trait> EquippedConnaissanceTraits,
+        IReadOnlyList<string> Knowledge,
         List<Trait> EquippedJobTraits,
         List<(Ability Ability, int Level)> EquippedWeaponAbilities,
         List<(Ability Ability, int Level)> EquippedJobAbilities,
@@ -90,11 +90,11 @@ public sealed class ExportDmSheetPdfUseCase(
         return new DmContext(
             Job: job,
             Character: character,
-            Passives: character.GetPassiveTraitIds().Select(traits.GetById).OfType<Trait>().ToList(),
+            Passives: character.GetPassives(traits).Select(traits.GetById).OfType<Trait>().ToList(),
             EquippedRoleDpsTraits: FilterTraits(TraitCategory.RoleDps),
             EquippedRoleTankTraits: FilterTraits(TraitCategory.RoleTank),
             EquippedRoleSoigneurTraits: FilterTraits(TraitCategory.RoleSoigneur),
-            EquippedConnaissanceTraits: FilterTraits(TraitCategory.Connaissance),
+            Knowledge: character.GetKnowledge(traits),
             EquippedJobTraits: FilterTraits(TraitCategory.Job,
                                             t => t.RequiredJobIds?.Contains(jobId) == true),
             EquippedWeaponAbilities: abilities.GetWeapons()
@@ -354,13 +354,11 @@ public sealed class ExportDmSheetPdfUseCase(
             .Concat(ctx.EquippedRoleTankTraits)
             .Concat(ctx.EquippedRoleSoigneurTraits)
             .ToList();
-        var connMetierTraits = ctx.EquippedConnaissanceTraits
-            .Concat(ctx.EquippedJobTraits)
-            .ToList();
 
         bool hasAny = ctx.Passives.Count > 0
                    || roleTraits.Count > 0
-                   || connMetierTraits.Count > 0;
+                   || ctx.Knowledge.Count > 0
+                   || ctx.EquippedJobTraits.Count > 0;
         if (!hasAny) return;
 
         container.Column(col =>
@@ -370,31 +368,36 @@ public sealed class ExportDmSheetPdfUseCase(
             foreach (var passive in ctx.Passives)
                 TraitDmRow(col.Item(), passive, isPassive: true);
 
+            if (ctx.Knowledge.Count > 0)
+            {
+                TraitBand(col.Item(), "CONNAISSANCES");
+                col.Item().PaddingHorizontal(12).PaddingVertical(5)
+                    .Text($"Avantage sur : {string.Join(", ", ctx.Knowledge)}").FontSize(9);
+            }
+
             if (roleTraits.Count > 0)
             {
-                col.Item()
-                    .Background("#ede6d4")
-                    .BorderBottom(0.5f).BorderColor(LineColor)
-                    .PaddingHorizontal(12).PaddingVertical(3)
-                    .Text("RÔLES")
-                    .FontSize(7.5f).Bold().FontColor(InkLight).LetterSpacing(0.13f);
+                TraitBand(col.Item(), "RÔLES");
                 foreach (var t in roleTraits)
                     TraitDmRow(col.Item(), t);
             }
 
-            if (connMetierTraits.Count > 0)
+            if (ctx.EquippedJobTraits.Count > 0)
             {
-                col.Item()
-                    .Background("#ede6d4")
-                    .BorderBottom(0.5f).BorderColor(LineColor)
-                    .PaddingHorizontal(12).PaddingVertical(3)
-                    .Text("CONNAISSANCE & MÉTIER")
-                    .FontSize(7.5f).Bold().FontColor(InkLight).LetterSpacing(0.13f);
-                foreach (var t in connMetierTraits)
+                TraitBand(col.Item(), "MÉTIER");
+                foreach (var t in ctx.EquippedJobTraits)
                     TraitDmRow(col.Item(), t);
             }
         });
     }
+
+    private static void TraitBand(IContainer container, string title)
+        => container
+            .Background("#ede6d4")
+            .BorderBottom(0.5f).BorderColor(LineColor)
+            .PaddingHorizontal(12).PaddingVertical(3)
+            .Text(title)
+            .FontSize(7.5f).Bold().FontColor(InkLight).LetterSpacing(0.13f);
 
     // ══════════════════════════════════════════════════════════════════════
     // SECTIONS — PAGE 3
@@ -402,7 +405,7 @@ public sealed class ExportDmSheetPdfUseCase(
 
     private void CertificationsSection(IContainer container, DmContext ctx)
     {
-        var certs = ctx.Character.Certifications;
+        var certs = ctx.Character.GetOtherCertifications(traits);
         if (certs.Count == 0) return;
 
         container
