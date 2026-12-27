@@ -55,6 +55,7 @@ jobs:
         run: tools/Test-Release.ps1 -Package latest.zip
 
       - uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/v')
         with:
           name: stsplugin
           path: latest.zip
