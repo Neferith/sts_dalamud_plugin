@@ -50,6 +50,9 @@ public sealed class CharacterDetailViewModel(
     public string AbilityName(string abilityId)
         => abilities.GetById(abilityId)?.Name ?? abilityId;
 
+    /// <summary>Points et armes de la fiche.</summary>
+    public CharacterSkills Skills => CharacterSkills.For(Character ?? new Character(), jobs);
+
     /// <summary>Passifs de la fiche, sans les connaissances.</summary>
     public IReadOnlyList<string> Passives => Character?.GetPassives(traits) ?? [];
 

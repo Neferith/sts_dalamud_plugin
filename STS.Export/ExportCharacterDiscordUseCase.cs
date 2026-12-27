@@ -15,6 +15,7 @@ public sealed class ExportCharacterDiscordUseCase(
     public string Execute(Character character)
     {
         var rank = Rank.Get(character.RankKey);
+        var skills = CharacterSkills.For(character, jobs);
         var job  = character.JobId != null ? jobs.GetById(character.JobId) : null;
         var sb   = new StringBuilder();
 
@@ -49,7 +50,9 @@ public sealed class ExportCharacterDiscordUseCase(
                 if (ab is null) continue;
 
                 sb.Append($"- **{ab.Name} Lv{eq.Level}**");
-                if (certByAbility.TryGetValue(eq.AbilityId, out var abCert) && abCert.FreePoints > 0)
+                if (skills.IsJobWeapon(eq.AbilityId))
+                    sb.Append(" *(arme du job)*");
+                else if (certByAbility.TryGetValue(eq.AbilityId, out var abCert) && abCert.FreePoints > 0)
                     sb.Append($" *(★ {abCert.Name} — {abCert.FreePoints} pt(s) gratuit(s))*");
                 sb.AppendLine(" :");
 
@@ -118,7 +121,7 @@ public sealed class ExportCharacterDiscordUseCase(
                     if (character.MainHandItemId == w.Id) slots.Add("main principale");
                     if (character.OffHandItemId  == w.Id) slots.Add("main secondaire");
                     var equippedNote  = slots.Count > 0 ? $" *(équipée — {string.Join(", ", slots)})*" : "";
-                    var masteredNote  = character.IsWeaponUnmastered(w) ? " *(non maîtrisée — palier 8)*" : "";
+                    var masteredNote  = skills.IsUnmastered(w) ? " *(non maîtrisée — palier 8)*" : "";
                     var linkedAbility = w.LinkedAbilityId != null ? abilities.GetById(w.LinkedAbilityId) : null;
                     var linkedNote    = linkedAbility != null ? $" — compétence : {linkedAbility.Name}" : "";
 

@@ -77,7 +77,7 @@ else if (VM.Character is { } c)
             <div class="sts-stat-grid sts-stats-row" style="margin-top:0.75rem;">
                 <div class="sts-stat-box">
                     <div class="sts-stat-label">Points de compétence</div>
-                    <div class="sts-stat-value">@c.SpentSkillPoints <span style="font-size:12px;color:var(--text-muted);">/ @c.SkillPoints pts</span></div>
+                    <div class="sts-stat-value">@VM.Skills.SpentPoints <span style="font-size:12px;color:var(--text-muted);">/ @c.SkillPoints pts</span></div>
                 </div>
                 <div class="sts-stat-box">
                     <div class="sts-stat-label">Réputation</div>
@@ -160,7 +160,7 @@ else if (VM.Character is { } c)
                 }
 
                 <div class="sts-collapse-hdr" style="margin-top:1.25rem;" @onclick="() => _compOpen = !_compOpen">
-                    <span class="sts-section-title" style="margin:0;">Compétences (@c.SpentSkillPoints / @c.SkillPoints pts)</span>
+                    <span class="sts-section-title" style="margin:0;">Compétences (@VM.Skills.SpentPoints / @c.SkillPoints pts)</span>
                     <svg class="sts-chevron @(_compOpen ? "" : "collapsed")" viewBox="0 0 16 16" fill="none">
                         <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
@@ -185,7 +185,7 @@ else if (VM.Character is { } c)
                             @foreach (var eq in groupe)
                             {
                                 var ability     = VM.GetAbility(eq.AbilityId);
-                                var fp          = c.GetFreePointsForAbility(eq.AbilityId);
+                                var fp          = VM.Skills.FreePoints(eq.AbilityId);
                                 var levelDesc   = ability?.Levels
                                     .Where(l => l.Level <= eq.Level)
                                     .OrderBy(l => l.Level)
@@ -195,9 +195,13 @@ else if (VM.Character is { } c)
                                 <div class="sts-ability-card @accentClass">
                                     <div class="sts-card-header">
                                         <span class="sts-card-title">@(ability?.Name ?? eq.AbilityId)</span>
+                                        @if (VM.Skills.IsJobWeapon(eq.AbilityId))
+                                        {
+                                            <span class="sts-badge sts-badge-passive">Arme du job</span>
+                                        }
                                         @if (fp > 0)
                                         {
-                                            <span class="sts-badge sts-badge-passive">@fp pt(s) certif.</span>
+                                            <span class="sts-badge sts-badge-passive">@fp pt(s) offert(s)</span>
                                         }
                                         @if (ability?.UsageLimit is UsageLimit ul && ul != UsageLimit.None)
                                         {
@@ -315,7 +319,7 @@ else if (VM.Character is { } c)
                 {
                     var isMain     = c.MainHandItemId == item.Id;
                     var isOff      = c.OffHandItemId  == item.Id;
-                    var unmastered = c.IsWeaponUnmastered(item);
+                    var unmastered = VM.Skills.IsUnmastered(item);
 
                     <div class="sts-inv-card @(isMain || isOff ? "sts-inv-card-equipped" : "")"
                          @onclick="() => OpenItemModal(item, isMain, isOff, unmastered)">

@@ -73,10 +73,22 @@ public sealed class SheetRulesTests
     [Fact]
     public void IsReservedToOthers_IgnoreLesArmes()
     {
-        JobCompatibility.IsAbilityReservedToOthers(SheetFakes.Abilities.GetById("bouclier")!, "machiniste").Should().BeTrue();
-        JobCompatibility.IsAbilityReservedToOthers(SheetFakes.Abilities.GetById("bouclier")!, "tank").Should().BeFalse();
-        JobCompatibility.IsAbilityReservedToOthers(
-            new Ability("arc", "Arc", AbilityCategory.Weapon, [], ["tank"]), "machiniste").Should().BeFalse();
+        SheetFakes.Abilities.GetById("bouclier")!.IsReservedToOthers("machiniste").Should().BeTrue();
+        SheetFakes.Abilities.GetById("bouclier")!.IsReservedToOthers("tank").Should().BeFalse();
+        new Ability("arc", "Arc", AbilityCategory.Weapon, [], ["tank"]).IsReservedToOthers("machiniste").Should().BeFalse();
+    }
+
+    /// <summary>Quitter un job avertit si son arme fait dépasser les points.</summary>
+    [Theory]
+    [InlineData(3, null)]
+    [InlineData(1, "L'arme de l'ancien job n'est plus offerte : 2 dépensés sur 1.")]
+    public void DescribePoints_ArmeQuiNEstPlusOfferte(int skillPoints, string? expected)
+    {
+        var character = new Character { EquippedAbilities = [new EquippedAbility { AbilityId = "arme_a_feu", Level = 2 }] };
+
+        JobCompatibility.DescribePoints(
+                skillPoints, new CharacterSkills(character, "arme_a_feu"), new CharacterSkills(character, "arc"))
+            .Should().Be(expected);
     }
 
     /// <summary>Vérifie les jobs nommés, et l'identifiant d'un job inconnu.</summary>

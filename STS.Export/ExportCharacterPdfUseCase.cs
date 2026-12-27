@@ -40,6 +40,8 @@ public sealed class ExportCharacterPdfUseCase(
         var rank = Rank.Get(character.RankKey);
         var job = character.JobId != null ? jobs.GetById(character.JobId) : null;
 
+        var skills = CharacterSkills.For(character, jobs);
+
         // Rien n'interdit deux certifications sur la même arme : la première est affichée.
         var certByAbility = character.Certifications
             .Where(c => c.LinkedAbilityId != null)
@@ -114,7 +116,7 @@ public sealed class ExportCharacterPdfUseCase(
                                 {
                                     sr.RelativeItem().Element(e => StatBox(e,
                                         "POINTS DE COMPÉTENCE",
-                                        $"{character.SpentSkillPoints} / {character.SkillPoints} pts"));
+                                        $"{skills.SpentPoints} / {character.SkillPoints} pts"));
                                     sr.ConstantItem(6);
                                     sr.RelativeItem().Element(e => StatBox(e,
                                         "RÉPUTATION",
@@ -189,7 +191,7 @@ public sealed class ExportCharacterPdfUseCase(
                             if (character.EquippedAbilities.Count > 0)
                             {
                                 left.Item().PaddingTop(4)
-                                    .Element(e => SectionTitle(e, $"Compétences ({character.SpentSkillPoints} / {character.SkillPoints} pts)"));
+                                    .Element(e => SectionTitle(e, $"Compétences ({skills.SpentPoints} / {character.SkillPoints} pts)"));
 
                                 foreach (var rang in new[] { 1, 2, 3 })
                                 {
@@ -233,7 +235,11 @@ public sealed class ExportCharacterPdfUseCase(
                                                     }
                                                 });
 
-                                                if (certByAbility.TryGetValue(eq.AbilityId, out var abCert) && abCert.FreePoints > 0)
+                                                if (skills.IsJobWeapon(eq.AbilityId))
+                                                    card.Item().PaddingTop(1)
+                                                        .Text("★ Arme du job")
+                                                        .FontSize(7.5f).FontColor(ColorSuccess);
+                                                else if (certByAbility.TryGetValue(eq.AbilityId, out var abCert) && abCert.FreePoints > 0)
                                                     card.Item().PaddingTop(1)
                                                         .Text($"★ {abCert.FreePoints} pt(s) certif. — {abCert.Name}")
                                                         .FontSize(7.5f).FontColor(ColorSuccess);
@@ -363,7 +369,7 @@ public sealed class ExportCharacterPdfUseCase(
                                             var w = group[i];
                                             var isMain = character.MainHandItemId == w.Id;
                                             var isOff = character.OffHandItemId == w.Id;
-                                            var unm = character.IsWeaponUnmastered(w);
+                                            var unm = skills.IsUnmastered(w);
 
                                             row.RelativeItem()
                                                 .Background(isMain || isOff ? ColorTealLight : ColorBgCard)

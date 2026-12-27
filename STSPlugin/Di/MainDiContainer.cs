@@ -311,7 +311,8 @@ public class MainDiContainer : IPluginFactory
     // ── Use cases compétences ─────────────────────────────────────────────────
 
     public EquipAbilityUseCase MakeEquipAbility()
-        => _equipAbility ??= new DefaultEquipAbilityUseCase(MakeCharacterRepository(), MakeAbilityRepository());
+        => _equipAbility ??= new DefaultEquipAbilityUseCase(
+            MakeCharacterRepository(), MakeAbilityRepository(), MakeJobRepository());
 
     public UnequipAbilityUseCase MakeUnequipAbility()
         => _unequipAbility ??= new DefaultUnequipAbilityUseCase(MakeCharacterRepository());

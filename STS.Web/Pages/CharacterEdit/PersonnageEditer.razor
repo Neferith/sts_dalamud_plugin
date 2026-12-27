@@ -147,7 +147,7 @@ else if (VM.Character is { } c)
                     <button class="sts-rank-btn" @onclick="() => { VM.FormSkillPoints = Math.Max(0, VM.FormSkillPoints - 1); }" type="button">−</button>
                     <span style="min-width:2rem;text-align:center;">@VM.FormSkillPoints</span>
                     <button class="sts-rank-btn" @onclick="() => VM.FormSkillPoints++" type="button">+</button>
-                    <span class="sts-dim" style="font-size:12px;">(@c.SpentSkillPoints dépensés · @VM.RemainingSkillPoints restants)</span>
+                    <span class="sts-dim" style="font-size:12px;">(@VM.Skills.SpentPoints dépensés · @VM.RemainingFormPoints restants)</span>
                 </div>
             </div>
 
@@ -281,7 +281,12 @@ else if (VM.Character is { } c)
 
     <!-- ══ Compétences ═══════════════════════════════════════════════════ -->
     <div class="sts-edit-section">
-        <h2 class="sts-section-title">Compétences (@c.SpentSkillPoints / @VM.FormSkillPoints pts)</h2>
+        @{ var skills = VM.Skills; }
+        <h2 class="sts-section-title">Compétences (@skills.SpentPoints / @c.SkillPoints pts)</h2>
+        @if (VM.FormSkillPoints != c.SkillPoints)
+        {
+            <p class="sts-dim" style="font-size:12px;">Les points accordés ont changé : sauvegardez-les pour les utiliser ici.</p>
+        }
 
         @if (c.EquippedAbilities.Count > 0)
         {
@@ -289,18 +294,20 @@ else if (VM.Character is { } c)
                 @foreach (var eq in c.EquippedAbilities)
                 {
                     var ab  = VM.GetAbility(eq.AbilityId);
-                    var fp  = c.GetFreePointsForAbility(eq.AbilityId);
-                    var rnk = Rank.Get(c.RankKey);
-                    var canUp = eq.Level < (ab?.MaxLevel ?? 1) && rnk.AllowsAbilityLevel(eq.Level + 1) && VM.RemainingSkillPoints > 0;
+                    var fp  = skills.FreePoints(eq.AbilityId);
+                    var canLevelUp = eq.Level < (ab?.MaxLevel ?? 1);
+                    var problem = canLevelUp ? skills.FindProblem(ab, eq.Level + 1) : null;
 
                     <div class="sts-card">
                         <div class="sts-card-header">
                             <span class="sts-card-title">@(ab?.Name ?? eq.AbilityId)</span>
                             <span class="sts-badge sts-badge-active">Lv@(eq.Level)</span>
-                            @if (fp > 0) { <span class="sts-badge sts-badge-passive">@fp pt(s) certif.</span> }
-                            @if (canUp)
+                            @if (skills.IsJobWeapon(eq.AbilityId)) { <span class="sts-badge sts-badge-passive">Arme du job</span> }
+                            @if (fp > 0) { <span class="sts-badge sts-badge-passive">@fp pt(s) offert(s)</span> }
+                            @if (canLevelUp)
                             {
-                                <button class="sts-rank-btn" style="font-size:11px;padding:2px 8px;"
+                                <button class="sts-rank-btn" style="font-size:11px;padding:2px 8px;@(problem is null ? "" : "opacity:0.4;")"
+                                        title="@problem" disabled="@(problem is not null)"
                                         @onclick="() => VM.LevelUpAbilityAsync(eq.AbilityId)" type="button">
                                     ↑ Lv@(eq.Level + 1)
                                 </button>
@@ -313,31 +320,27 @@ else if (VM.Character is { } c)
             </div>
         }
 
-        @if (VM.RemainingSkillPoints > 0 || c.EquippedAbilities.Count == 0)
+        <p class="sts-dim" style="font-size:12px;margin-bottom:0.5rem;">Apprendre (@skills.RemainingPoints pt(s) disponible(s))</p>
+        @foreach (var cat in new[] { AbilityCategory.Weapon, AbilityCategory.RoleDps, AbilityCategory.RoleSoigneur, AbilityCategory.RoleTank, AbilityCategory.Job })
         {
-            <p class="sts-dim" style="font-size:12px;margin-bottom:0.5rem;">Apprendre (@VM.RemainingSkillPoints pt(s) disponible(s))</p>
-            @foreach (var cat in new[] { AbilityCategory.Weapon, AbilityCategory.RoleDps, AbilityCategory.RoleSoigneur, AbilityCategory.RoleTank, AbilityCategory.Job })
-            {
-                var avail = VM.AvailableAbilities(cat);
-                if (avail.Count == 0) continue;
-                <p class="sts-dim" style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;margin:0.5rem 0 0.25rem;">@CharacterEditViewModel.AbilityCategoryLabel(cat)</p>
-                <div class="sts-rank-buttons" style="margin-bottom:0.5rem;">
-                    @foreach (var ab in avail)
-                    {
-                        var sl   = ab.StartLevel;
-                        var fp   = c.GetFreePointsForAbility(ab.Id);
-                        var cost = Math.Max(0, sl - fp);
-                        var ok   = Rank.Get(c.RankKey).AllowsAbilityLevel(sl) && (cost == 0 || VM.RemainingSkillPoints >= cost);
-                        <button class="sts-rank-btn"
-                                style="@(!ok ? "opacity:0.4;" : "")"
-                                title="@(ab.Levels.FirstOrDefault(l => l.Level == sl)?.Description ?? "")"
-                                @onclick="() => VM.LearnAbilityAsync(ab.Id)"
-                                disabled="@(!ok)" type="button">
-                            + @ab.Name (Lv@sl@(fp > 0 ? $" · {fp}pt certif." : ""))
-                        </button>
-                    }
-                </div>
-            }
+            var avail = VM.AvailableAbilities(cat);
+            if (avail.Count == 0) continue;
+            <p class="sts-dim" style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;margin:0.5rem 0 0.25rem;">@CharacterEditViewModel.AbilityCategoryLabel(cat)</p>
+            <div class="sts-rank-buttons" style="margin-bottom:0.5rem;">
+                @foreach (var ab in avail)
+                {
+                    var sl      = ab.StartLevel;
+                    var problem = skills.FindProblem(ab, sl);
+                    var isFree  = skills.Cost(ab, sl) == 0;
+                    <button class="sts-rank-btn"
+                            style="@(problem is null ? "" : "opacity:0.4;")"
+                            title="@(problem ?? ab.Levels.FirstOrDefault(l => l.Level == sl)?.Description)"
+                            @onclick="() => VM.LearnAbilityAsync(ab.Id)"
+                            disabled="@(problem is not null)" type="button">
+                        + @ab.Name (Lv@(sl)@(isFree ? " · offert" : ""))
+                    </button>
+                }
+            </div>
         }
     </div>
 
@@ -361,7 +364,7 @@ else if (VM.Character is { } c)
                     {
                         var isMain    = c.MainHandItemId == w.Id;
                         var isOff     = c.OffHandItemId  == w.Id;
-                        var unmastered = c.IsWeaponUnmastered(w);
+                        var unmastered = skills.IsUnmastered(w);
                         <div class="sts-card">
                             <div class="sts-card-header">
                                 <span class="sts-card-title">@w.Name</span>

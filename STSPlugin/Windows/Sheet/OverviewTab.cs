@@ -204,7 +204,7 @@ internal sealed class OverviewTab
         if (Widgets.Counter("points", ref points, 0, MaxSkillPoints, valueWidth: CounterWidth))
             draft.SkillPoints = points;
         ImGui.SameLine();
-        Widgets.RowText(SheetTexts.SpentPoints(character.SpentSkillPoints), UiColors.MutedText);
+        Widgets.RowText(SheetTexts.SpentPoints(_plugin.GetSkills(character).SpentPoints), UiColors.MutedText);
 
         DrawPortrait(character);
 
@@ -231,13 +231,18 @@ internal sealed class OverviewTab
                 ref jobId))
             draft.JobId = jobId;
 
-        var warning = JobCompatibility.Describe(
-            character, draft.JobId, _plugin.TraitRepository, _plugin.AbilityRepository);
-        if (warning is null)
-            return;
-
-        ImGui.SetCursorPosX(fieldX);
-        Widgets.WrappedText(warning, UiColors.Warning, ImGui.GetContentRegionAvail().X);
+        var newWeaponId = draft.JobId is null ? null : _plugin.JobRepository.GetById(draft.JobId)?.PrimaryWeaponId;
+        string?[] warnings =
+        [
+            JobCompatibility.Describe(character, draft.JobId, _plugin.TraitRepository, _plugin.AbilityRepository),
+            JobCompatibility.DescribePoints(
+                draft.SkillPoints, _plugin.GetSkills(character), new CharacterSkills(character, newWeaponId)),
+        ];
+        foreach (var warning in warnings.OfType<string>())
+        {
+            ImGui.SetCursorPosX(fieldX);
+            Widgets.WrappedText(warning, UiColors.Warning, ImGui.GetContentRegionAvail().X);
+        }
     }
 
     private void DrawPortrait(Character character)

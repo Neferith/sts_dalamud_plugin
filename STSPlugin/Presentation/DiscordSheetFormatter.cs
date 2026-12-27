@@ -24,6 +24,7 @@ public static class DiscordSheetFormatter
         AbilityRepository abilities)
     {
         var rank = Rank.Get(character.RankKey);
+        var skills = CharacterSkills.For(character, jobs);
         var job = character.JobId != null ? jobs.GetById(character.JobId) : null;
         var sb = new StringBuilder();
 
@@ -53,7 +54,9 @@ public static class DiscordSheetFormatter
             {
                 var ab = abilities.GetById(eq.AbilityId); if (ab is null) continue;
                 sb.Append($"- **{ab.Name} Lv{eq.Level}**");
-                if (certByAbility.TryGetValue(eq.AbilityId, out var abCert) && abCert.FreePoints > 0)
+                if (skills.IsJobWeapon(eq.AbilityId))
+                    sb.Append(" *(arme du job)*");
+                else if (certByAbility.TryGetValue(eq.AbilityId, out var abCert) && abCert.FreePoints > 0)
                     sb.Append($" *(★ {abCert.Name} — {abCert.FreePoints} pt(s) gratuit(s))*");
                 sb.AppendLine(" :");
                 if (ab.UsageLimit != UsageLimit.None) sb.AppendLine($"> {UsageLimitLabel(ab.UsageLimit)}");
@@ -104,7 +107,7 @@ public static class DiscordSheetFormatter
                     if (character.MainHandItemId == w.Id) slots.Add("main principale");
                     if (character.OffHandItemId == w.Id) slots.Add("main secondaire");
                     var equippedNote = slots.Count > 0 ? $" *(équipée — {string.Join(", ", slots)})*" : "";
-                    var masteredNote = character.IsWeaponUnmastered(w) ? " *(non maîtrisée — palier 8)*" : "";
+                    var masteredNote = skills.IsUnmastered(w) ? " *(non maîtrisée — palier 8)*" : "";
                     var linkedAbility = w.LinkedAbilityId != null ? abilities.GetById(w.LinkedAbilityId) : null;
                     var linkedNote = linkedAbility != null ? $" — compétence : {linkedAbility.Name}" : "";
                     sb.AppendLine($"- **{w.Name}**{equippedNote}{masteredNote}{linkedNote}");

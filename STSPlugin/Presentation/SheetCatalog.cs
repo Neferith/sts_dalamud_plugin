@@ -57,7 +57,7 @@ public static class SheetCatalog
         => abilities.GetAll()
             .Where(ability => category is null || ability.Category == category)
             .Where(ability => character.GetAbilityLevel(ability.Id) == 0)
-            .Where(ability => !JobCompatibility.IsAbilityReservedToOthers(ability, character.JobId))
+            .Where(ability => !ability.IsReservedToOthers(character.JobId))
             .Where(ability => TextSearch.Matches(
                 query, [ability.Name, .. ability.Levels.Select(level => level.Description)]))
             .OrderBy(ability => ability.Category)

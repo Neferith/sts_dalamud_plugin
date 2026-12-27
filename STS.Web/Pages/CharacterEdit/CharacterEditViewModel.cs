@@ -105,8 +105,11 @@ public sealed class CharacterEditViewModel(
     public string AbilityName(string id)  => abilities.GetById(id)?.Name ?? id;
     public string TraitName(string id)    => traits.GetById(id)?.Name ?? id;
 
-    public int RemainingSkillPoints =>
-        Character is null ? 0 : Math.Max(0, FormSkillPoints - Character.SpentSkillPoints);
+    /// <summary>Points et armes de la fiche, avec les points enregistrés.</summary>
+    public CharacterSkills Skills => CharacterSkills.For(Character ?? new Character(), jobs);
+
+    /// <summary>Points restants avec la valeur saisie, pas encore enregistrée.</summary>
+    public int RemainingFormPoints => Math.Max(0, FormSkillPoints - Skills.SpentPoints);
 
     public bool HasTraitConflict(Trait t)
     {
@@ -287,15 +290,9 @@ public sealed class CharacterEditViewModel(
         var ability = abilities.GetById(abilityId);
         if (ability is null) return;
 
-        var rank       = Rank.Get(Character.RankKey);
-        var sl         = ability.StartLevel;
-        var fp         = Character.GetFreePointsForAbility(abilityId);
-        var cost       = Math.Max(0, sl - fp);
+        if (Skills.FindProblem(ability, ability.StartLevel) is { } problem) { SetError(problem); return; }
 
-        if (!rank.AllowsAbilityLevel(sl)) return;
-        if (cost > 0 && cost > RemainingSkillPoints) return;
-
-        Character.EquippedAbilities.Add(new EquippedAbility { AbilityId = abilityId, Level = sl });
+        Character.EquippedAbilities.Add(new EquippedAbility { AbilityId = abilityId, Level = ability.StartLevel });
         await PersistAsync();
     }
 
@@ -306,12 +303,9 @@ public sealed class CharacterEditViewModel(
         var equipped = Character.EquippedAbilities.FirstOrDefault(a => a.AbilityId == abilityId);
         if (ability is null || equipped is null) return;
 
-        var nl   = equipped.Level + 1;
-        var rank = Rank.Get(Character.RankKey);
-        if (!rank.AllowsAbilityLevel(nl)) return;
-        if (RemainingSkillPoints <= 0) return;
+        if (Skills.FindProblem(ability, equipped.Level + 1) is { } problem) { SetError(problem); return; }
 
-        equipped.Level = nl;
+        equipped.Level++;
         await PersistAsync();
     }
 

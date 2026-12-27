@@ -123,6 +123,23 @@ public class ReferenceFileTests
             => new() { Details = new ActionDetails("connaissance", new Dictionary<string, string> { ["sujet"] = topicId }) };
     }
 
+    /// <summary>Chaque job offre une arme, et les mains nues existent dans les règles.</summary>
+    [Fact]
+    public void Jobs_ChacunSonArme()
+    {
+        var weapons = TemporaryDatabase.ReferenceData.Abilities
+            .Where(ability => ability.Category == "Weapon").Select(ability => ability.Id).ToList();
+
+        TemporaryDatabase.ReferenceData.Jobs.Should().OnlyContain(job => weapons.Contains(job.PrimaryWeaponId!));
+        weapons.Should().Contain(CharacterSkills.BareHandsId);
+    }
+
+    /// <summary>Attaquer et se défendre demandent une arme maîtrisée. Les autres jets, non.</summary>
+    [Fact]
+    public void ArmeRequise_AttaqueEtDefense()
+        => TemporaryDatabase.ReferenceData.ActionTypes.Where(type => type.Requirements.Contains("Weapon"))
+            .Select(type => type.Id).Should().Equal("attaque", "defense");
+
     /// <summary>La conversion des anciennes fiches donne des sujets qui existent, sous leur nom exact.</summary>
     [Fact]
     public void AncienneConnaissance_ConvertieVersDesTraitsDeclares()

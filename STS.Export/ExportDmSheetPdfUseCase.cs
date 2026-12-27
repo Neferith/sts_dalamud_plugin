@@ -30,6 +30,7 @@ public sealed class ExportDmSheetPdfUseCase(
     private sealed record DmContext(
         Job? Job,
         Character Character,
+        CharacterSkills Skills,
         List<Trait> Passives,
         List<Trait> EquippedRoleDpsTraits,
         List<Trait> EquippedRoleTankTraits,
@@ -90,6 +91,7 @@ public sealed class ExportDmSheetPdfUseCase(
         return new DmContext(
             Job: job,
             Character: character,
+            Skills: CharacterSkills.For(character, jobs),
             Passives: character.GetPassives(traits).Select(traits.GetById).OfType<Trait>().ToList(),
             EquippedRoleDpsTraits: FilterTraits(TraitCategory.RoleDps),
             EquippedRoleTankTraits: FilterTraits(TraitCategory.RoleTank),
@@ -326,8 +328,8 @@ public sealed class ExportDmSheetPdfUseCase(
                 FieldCell(row.RelativeItem(2).BorderRight(1).BorderColor(Ink),
                     "RÉPUTATION", c.ReputationLevel.ToString("+#;-#;0"));
                 FieldCell(row.RelativeItem(2),
-                    "POINTS DE COMPÉTENCE", $"{c.SpentSkillPoints} / {c.SkillPoints}",
-                    sub: $"{c.RemainingSkillPoints} restant(s)");
+                    "POINTS DE COMPÉTENCE", $"{ctx.Skills.SpentPoints} / {c.SkillPoints}",
+                    sub: $"{ctx.Skills.RemainingPoints} restant(s)");
             });
         });
     }

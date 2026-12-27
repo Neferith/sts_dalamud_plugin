@@ -2,6 +2,7 @@ using FluentAssertions;
 using Sts.Domain;
 using Sts.Domain.Character;
 using STSPlugin.CharacterUseCases;
+using STSPlugin.Tests.Presentation;
 using Xunit;
 using CharacterModel = Sts.Domain.Character.Character;
 
@@ -264,7 +265,7 @@ public sealed class EquipAbilityUseCaseTests
 
     private static DefaultEquipAbilityUseCase UseCase(
         FakeCharacterRepository repository, params Ability[] abilities)
-        => new(repository, new FakeAbilityRepository(abilities));
+        => new(repository, new FakeAbilityRepository(abilities), SheetFakes.Jobs);
 
     private static CharacterModel NewCharacter(
         RankKey rank = RankKey.Mentor, string? jobId = "job", int skillPoints = 10) => new()

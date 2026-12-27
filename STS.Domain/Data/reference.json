@@ -4,24 +4,28 @@
       "id": "machiniste",
       "name": "Machiniste",
       "iconUrl": "https://api.nlrp.fr/images/2e876fb428284fd9ac8cfd2807a4ee13.png",
+      "primaryWeaponId": "arme_a_feu",
       "isLimited": false
     },
     {
       "id": "sage",
       "name": "Sage",
       "iconUrl": "https://api.nlrp.fr/images/6b671747f6354057b8f6f9e6e28644b8.png",
+      "primaryWeaponId": "noulith",
       "isLimited": false
     },
     {
       "id": "faucheur",
       "name": "Faucheur",
       "iconUrl": "https://api.nlrp.fr/images/05a38b8f4a00452eb8370204193b521d.png",
+      "primaryWeaponId": "faux",
       "isLimited": false
     },
     {
       "id": "guerrier",
       "name": "Guerrier",
       "iconUrl": "https://api.nlrp.fr/images/8188c667e16749a383959b187de22261.png",
+      "primaryWeaponId": "hache",
       "isLimited": false
     },
     {
@@ -135,12 +139,14 @@
       "name": "Rôdeur Vipère",
       "description": "## *Combo du Rôdeur Vipère*\n*Le rodeur Vipère peut faire un combo composé d'une ouverture, d'un enchaînement et d'une fermeture à travers trois tours séparés sauf contre indication.*\n*Seule une ouverture permet n'importe quel enchaînement (Sauf Surcadençage), Seul un enchaînement permet n'importe quelle fermeture.*\n*Un combo s'arrête si le rôdeur subit une blessure, s'il fait une autre action que la suite du combo ou une fermeture.*",
       "iconUrl": "https://api.nlrp.fr/images/4c76676562684590801eebad021d8cf7.png",
+      "primaryWeaponId": "doubles_lames",
       "isLimited": false
     },
     {
       "id": "mage_bleu",
       "name": "Mage Bleu",
       "iconUrl": "https://api.nlrp.fr/images/b62d0a2696ee4246902ecb5bbe3b2058.png",
+      "primaryWeaponId": "sceptre",
       "isLimited": false
     },
     {
@@ -148,6 +154,7 @@
       "name": "Dresseur",
       "description": "Le Dresseur doit avoir sur sa fiche de personnage une liste de ses créatures à disposition, incluant Type, Classe et niveau de Blessure de chaque créature. Avant de partir en event, merci de préciser à votre MJ la/les créature(s) que vous décidez d'attribuer à Corne d'Appel. Pour ajouter une nouvelle créature à votre liste, passez par le channel ⁠tickets et demandez un ticket Mandat !",
       "iconUrl": "https://api.nlrp.fr/images/c27cf36d133d499ebc50092b0c87aa83.png",
+      "primaryWeaponId": "hache",
       "isLimited": false
     }
   ],
@@ -2211,6 +2218,51 @@
         }
       ],
       "usageLimit": "OncePerEvent"
+    },
+    {
+      "id": "maitre_betes",
+      "name": "Maître des bêtes",
+      "description": "Choisissez deux classes de créatures (Thérien, Floréen, Insectoïde, Hybride, Ptérien, Cuirassien, Nécroïde, Animide). Gagnez l'avantage sur tout jet impliquant ces deux classes de créatures. Vous devez les choisir en prenant ce trait, et ne pouvez les changer qu'une fois tous les trois mois.",
+      "category": "Job",
+      "requiredJobIds": [
+        "dresseur"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "meilleur_ami_homme",
+      "name": "Meilleur ami de l'Homme",
+      "description": "Vous obtenez 1 succès supplémentaire sur vos jets d'attaque et de défense tant que vous avez une créature invoquée près de vous (à portée de bras). Vous perdez 1 succès sur vos jets d'attaque et de défense si vous n'avez pas de créature invoquée/si elle est hors de portée.",
+      "category": "Job",
+      "requiredJobIds": [
+        "dresseur"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "vengeur_meute",
+      "name": "Vengeur de la Meute",
+      "description": "Vous obtenez un succès supplémentaire sur vos jets d'attaque et de défense par créature ayant une blessure supérieure à Majeure.",
+      "category": "Job",
+      "requiredJobIds": [
+        "dresseur"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
     }
   ],
   "characteristics": [
@@ -2431,7 +2483,9 @@
           "defaultValue": "ordinaire"
         }
       ],
-      "requirements": []
+      "requirements": [
+        "Weapon"
+      ]
     },
     {
       "id": "connaissance",
@@ -6270,6 +6324,26 @@
       ]
     },
     {
+      "id": "doubles_lames",
+      "name": "Doubles lames",
+      "category": "Weapon",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Connaissances theoriques suffisantes pour manier son arme en se concentrant."
+        },
+        {
+          "level": 2,
+          "description": "Peut desormais utiliser son arme de maniere fiable peu importe la situation."
+        },
+        {
+          "level": 3,
+          "description": "Passe maitre dans l'art d'utiliser son arme, peut desormais utiliser des techniques avancees."
+        }
+      ]
+    },
+    {
       "id": "crochets_daciers",
       "name": "Crochets d'aciers",
       "category": "Job",
@@ -6646,6 +6720,301 @@
         {
           "level": 3,
           "description": " L'effet de cette capacité dépends du rôle assimilé par Imitation Ethéréenne :\nDégâts : Inflige une frappe dévastatrice en huit coups, qui ignore la plupart des résistances de la cible.\nTank : Réduit la prochaine blessure subie de 2 rangs. Peut être utilisé en réaction.\nSoigneur : Diminue les blessures des alliés à proximité d'un rang. Au tour suivant, diminue les blessures d'un rang supplémentaire. Sans effet sur les Blessures Létales."
+        }
+      ]
+    },
+    {
+      "id": "corne_appel",
+      "name": "Corne d'Appel",
+      "description": "Une seule créature active à la fois.",
+      "category": "Job",
+      "requiredJobIds": [
+        "dresseur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Permet d'invoquer une créature sous les ordres du Dresseur (parmi les créatures que le Dresseur possède). La créature peut subir des blessures tout comme un personnage, possède les mêmes temps de récupération qu'un personnage, et peut être incapacitée/tuée définitivement si elle subit trop de dégâts (blessure létale). Le Dresseur peut faire agir sa créature à sa place pendant son tour.\n- Une créature peut être d'un des quatre types suivants : Féroce, Robuste, Aérien ou Arcanique.\n- Une créature appartient à l'une des huit classes suivantes : Thériens, Insectoïdes, Ptériens, Floréens, Hybrides, Cuirassiens, Animides et Nécroïdes."
+        },
+        {
+          "level": 2,
+          "description": "Permet d'invoquer une autre créature au cours d'un event parmi celles disponibles du Dresseur. Corne d'Appel peut être utilisée deux fois par event."
+        },
+        {
+          "level": 3,
+          "description": "Permet d'invoquer une autre créature au cours d'un event parmi celles disponibles du Dresseur. Corne d'Appel peut être utilisée trois fois par event."
+        }
+      ]
+    },
+    {
+      "id": "fer_mordant",
+      "name": "Fer Mordant",
+      "category": "Job",
+      "requiredJobIds": [
+        "dresseur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Effectue une attaque physique au corps à corps sur la cible. Inflige plus de dégâts si une créature est invoquée."
+        },
+        {
+          "level": 2,
+          "description": "Permet de lancer Fendeur de Bouclier à la place, en cas de réussite permet à la créature invoquée de faire deux actions lors du prochain tour."
+        }
+      ]
+    },
+    {
+      "id": "technique_instinctive",
+      "name": "Technique Instinctive",
+      "description": "Nécessite une créature invoquée.",
+      "category": "Job",
+      "requiredJobIds": [
+        "dresseur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Effectue une attaque qui dépend du type de votre créature actuellement invoquée :\n- Féroce : Inflige un saignement sur la cible en cas de réussite.\n- Robuste : Permet à la créature invoquée d'absorber complètement la prochaine blessure Majeure qu'elle subira. Sans effet sur les blessures plus importantes.\n- Aérien : Permet de réattaquer une seconde fois ce tour-ci.\n- Arcanique : Frappe toute cible à proximité de la cible principale."
+        },
+        {
+          "level": 2,
+          "description": "Permet à la créature invoquée d'attaquer en même temps que le Dresseur."
+        }
+      ]
+    },
+    {
+      "id": "va_tout",
+      "name": "Va-tout",
+      "category": "Job",
+      "requiredJobIds": [
+        "dresseur"
+      ],
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Inflige énormément de dégâts à toute cible autour de votre créature invoquée, tout en la faisant passer en blessure létale."
+        }
+      ]
+    },
+    {
+      "id": "salve_therien",
+      "name": "Salve de Thérien",
+      "description": "Nécessite un compagnon Thérien actif.",
+      "category": "Job",
+      "requiredJobIds": [
+        "dresseur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Ordonne à votre créature d'infliger Paralysie à une cible, ce qui l'empêche d'attaquer pour le prochain tour."
+        },
+        {
+          "level": 2,
+          "description": "Permet d'utiliser la compétence deux fois par event."
+        }
+      ]
+    },
+    {
+      "id": "salve_insectoide",
+      "name": "Salve d'Insectoïde",
+      "description": "Nécessite un compagnon Insectoïde actif.",
+      "category": "Job",
+      "requiredJobIds": [
+        "dresseur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Ordonne à votre créature d'infliger Pesanteur à une cible, ce qui l'empêche de se déplacer pour le prochain tour."
+        },
+        {
+          "level": 2,
+          "description": "Permet d'utiliser la compétence deux fois par event."
+        }
+      ]
+    },
+    {
+      "id": "salve_pterien",
+      "name": "Salve de Ptérien",
+      "description": "Nécessite un compagnon Ptérien actif.",
+      "category": "Job",
+      "requiredJobIds": [
+        "dresseur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Ordonne à votre créature d'infliger une série de frappes rapides, brisant l'armure d'un ennemi."
+        },
+        {
+          "level": 2,
+          "description": "Permet d'utiliser la compétence deux fois par event."
+        }
+      ]
+    },
+    {
+      "id": "salve_floreen",
+      "name": "Salve de Floréen",
+      "description": "Nécessite un compagnon Floréen actif.",
+      "category": "Job",
+      "requiredJobIds": [
+        "dresseur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Ordonne à votre créature d'infliger un empoisonnement à la cible."
+        },
+        {
+          "level": 2,
+          "description": "Permet d'utiliser la compétence deux fois par event."
+        }
+      ]
+    },
+    {
+      "id": "salve_hybride",
+      "name": "Salve d'Hybride",
+      "description": "Nécessite un compagnon Hybride actif.",
+      "category": "Job",
+      "requiredJobIds": [
+        "dresseur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Ordonne à votre créature d'effectuer une attaque d'eau sur la cible et la rapproche de la créature invoquée."
+        },
+        {
+          "level": 2,
+          "description": "Permet d'utiliser la compétence deux fois par event."
+        }
+      ]
+    },
+    {
+      "id": "salve_cuirassien",
+      "name": "Salve de Cuirassien",
+      "description": "Nécessite un compagnon Cuirassien actif.",
+      "category": "Job",
+      "requiredJobIds": [
+        "dresseur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Ordonne à votre créature de se défendre, annulant complètement les prochains dégâts physiques reçus, ce qui l'empêche de se déplacer tant que la technique est active."
+        },
+        {
+          "level": 2,
+          "description": "Permet d'utiliser la compétence deux fois par event."
+        }
+      ]
+    },
+    {
+      "id": "salve_animide",
+      "name": "Salve d'Animide",
+      "description": "Nécessite un compagnon Animide actif.",
+      "category": "Job",
+      "requiredJobIds": [
+        "dresseur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Ordonne à votre créature de forcer un ennemi à attaquer un autre membre du groupe pendant deux tours."
+        },
+        {
+          "level": 2,
+          "description": "Permet d'utiliser la compétence deux fois par event."
+        }
+      ]
+    },
+    {
+      "id": "salve_necroide",
+      "name": "Salve Nécroïde",
+      "description": "Nécessite un compagnon Nécroïde actif.",
+      "category": "Job",
+      "requiredJobIds": [
+        "dresseur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Ordonne à votre créature d'augmenter l'efficacité du prochain soin utilisé par un membre du groupe, qui soigne un niveau de blessure supplémentaire."
+        },
+        {
+          "level": 2,
+          "description": "Permet d'utiliser la compétence deux fois par event."
+        }
+      ]
+    },
+    {
+      "id": "assimilation",
+      "name": "Assimilation",
+      "description": "Nécessite une créature invoquée. Une fois par invocation.",
+      "category": "Job",
+      "requiredJobIds": [
+        "dresseur"
+      ],
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Permet au Dresseur d'utiliser une technique dépendant de la classe de sa créature actuellement invoquée :\n- Thérien, Cuir de Thérien : Augmente les dégâts d'un allié jusqu'à sa prochaine action.\n- Insectoïde, Carapace d'insectoïde : Réduit de 1 rang la prochaine blessure subie d'un allié.\n- Ptérien, Rase-nuages : Permet de se précipiter sur une cible et lui asséner un coup. Force une cible aérienne à atterrir.\n- Floréen, Plante-graines : Inflige un empoisonnement à toutes les cibles autour du Dresseur.\n- Hybride, Vague répressive : Effectue une attaque d'eau à longue portée sur une cible que le Dresseur peut voir.\n- Cuirassien, Peau d'écailles : Octroie un bouclier au lanceur capable d'absorber la prochaine blessure majeure subie lors des deux prochains tours.\n- Animide, Sape Psychique : Inflige Silence à une cible.\n- Nécroïde, Cendres purifiantes : Permet de guérir le Dresseur d'un poison/maladie/affaiblissement."
+        }
+      ]
+    },
+    {
+      "id": "marche_univers",
+      "name": "Marche de l'univers",
+      "category": "Job",
+      "requiredJobIds": [
+        "dresseur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Effectue une charge simultanée avec la créature invoquée, infligeant d'énormes dégâts à toute cible sur le chemin."
+        }
+      ]
+    },
+    {
+      "id": "capture",
+      "name": "Capture",
+      "category": "Job",
+      "requiredJobIds": [
+        "dresseur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Permet de prendre le contrôle d'une créature ennemie pendant la durée de l'event, comme s'il s'agissait d'une créature invoquée du Dresseur. Ne consomme pas de charge de Corne d'Appel, et peut être utilisé indépendamment de Corne d'Appel."
         }
       ]
     }

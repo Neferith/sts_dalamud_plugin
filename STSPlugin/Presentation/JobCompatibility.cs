@@ -16,13 +16,6 @@ public static class JobCompatibility
     public static bool IsReservedToOthers(IReadOnlyList<string>? requiredJobIds, string? jobId)
         => requiredJobIds is { Count: > 0 } && (jobId is null || !requiredJobIds.Contains(jobId));
 
-    /// <summary>Indique si une compétence est réservée à d'autres jobs. Une arme ne l'est jamais.</summary>
-    /// <param name="ability">Compétence.</param>
-    /// <param name="jobId">Job du personnage, ou null.</param>
-    /// <returns>Vrai si le job n'est pas autorisé.</returns>
-    public static bool IsAbilityReservedToOthers(Ability ability, string? jobId)
-        => ability.Category != AbilityCategory.Weapon && IsReservedToOthers(ability.RequiredJobIds, jobId);
-
     /// <summary>Nomme les jobs auxquels un élément est réservé.</summary>
     /// <param name="requiredJobIds">Jobs autorisés.</param>
     /// <param name="jobs">Jobs des règles.</param>
@@ -41,7 +34,7 @@ public static class JobCompatibility
     {
         var count = character.EquippedTraitIds.Count(id => IsReservedToOthers(traits.GetById(id)?.RequiredJobIds, jobId))
             + character.EquippedAbilities.Count(
-                equipped => abilities.GetById(equipped.AbilityId) is { } ability && IsAbilityReservedToOthers(ability, jobId));
+                equipped => abilities.GetById(equipped.AbilityId)?.IsReservedToOthers(jobId) == true);
         return count switch
         {
             0 => null,
@@ -49,4 +42,14 @@ public static class JobCompatibility
             _ => $"{count} traits ou compétences sont réservés à un autre job. Ils restent équipés.",
         };
     }
+
+    /// <summary>Avertit d'un job qui n'offre plus une arme déjà apprise.</summary>
+    /// <param name="skillPoints">Points accordés par le MJ.</param>
+    /// <param name="before">Points et armes avec le job actuel.</param>
+    /// <param name="after">Points et armes avec le job choisi.</param>
+    /// <returns>L'avertissement, ou null si les points suffisent toujours.</returns>
+    public static string? DescribePoints(int skillPoints, CharacterSkills before, CharacterSkills after)
+        => after.SpentPoints > before.SpentPoints && after.SpentPoints > skillPoints
+            ? $"L'arme de l'ancien job n'est plus offerte : {SheetTexts.SpentPoints(after.SpentPoints)} sur {skillPoints}."
+            : null;
 }

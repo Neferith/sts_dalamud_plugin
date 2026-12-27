@@ -49,4 +49,12 @@ public record Ability(
 {
     /// <summary>Niveau maximum de cette compétence.</summary>
     public int MaxLevel => Levels.Count > 0 ? Levels[^1].Level : 1;
+
+    /// <summary>Indique une compétence réservée à d'autres jobs. Une arme ne l'est jamais.</summary>
+    /// <param name="jobId">Job du personnage, ou null.</param>
+    /// <returns>Vrai si le job n'est pas autorisé.</returns>
+    public bool IsReservedToOthers(string? jobId)
+        => Category != AbilityCategory.Weapon
+        && RequiredJobIds is { Count: > 0 }
+        && (jobId is null || !RequiredJobIds.Contains(jobId));
 }

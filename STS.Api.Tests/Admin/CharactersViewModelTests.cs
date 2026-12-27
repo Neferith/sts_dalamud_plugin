@@ -53,6 +53,21 @@ public class CharactersViewModelTests
         screen.TargetName(null).Should().Be("—");
     }
 
+    /// <summary>Les points dépensés suivent l'arme du job, le rang et les certifications en cours de saisie.</summary>
+    [Fact]
+    public async Task PointsDepenses_ArmeDuJobOfferte()
+    {
+        var screen = await OpenAsync(new Character
+        {
+            JobId = "barde",
+            EquippedAbilities = [new() { AbilityId = "arc", Level = 3 }, new() { AbilityId = "lance", Level = 1 }],
+        });
+
+        screen.SpentPoints.Should().Be(2);
+        screen.FormRank = RankKey.Veteran;
+        screen.SpentPoints.Should().Be(1);
+    }
+
     private async Task<CharactersViewModel> OpenAsync(Character character)
     {
         var screen = new CharactersViewModel(_api.Client);

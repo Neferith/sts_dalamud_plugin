@@ -74,7 +74,7 @@ public static class SheetTexts
         return ($"{Points(remaining)} {(remaining > 1 ? "restants" : "restant")} sur {granted}", TextTone.Normal);
     }
 
-    /// <summary>Écrit les points offerts par les certifications.</summary>
+    /// <summary>Écrit les points offerts sur une compétence.</summary>
     /// <param name="points">Points offerts.</param>
     /// <returns>« 1 point offert » ou « 2 points offerts ».</returns>
     public static string FreePoints(int points)

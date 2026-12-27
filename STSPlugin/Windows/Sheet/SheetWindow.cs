@@ -54,6 +54,9 @@ public sealed class SheetWindow : StsWindow
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
+    /// <summary>Passe à l'onglet Inventaire.</summary>
+    internal void ShowInventory() => _activeTab = InventoryIndex;
+
     /// <inheritdoc/>
     protected override void DrawContent()
     {

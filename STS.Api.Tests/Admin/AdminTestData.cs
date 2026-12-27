@@ -67,6 +67,7 @@ internal sealed class FakeApi : HttpMessageHandler
                 "/api/characteristics" => AdminTestData.Characteristics,
                 "/api/action-types" => AdminTestData.ActionTypes,
                 "/api/actions" => AdminTestData.Actions,
+                "/api/jobs" => """[{ "id": "barde", "name": "Barde", "primaryWeaponId": "arc" }]""",
                 "/api/traits" => AdminTestData.Traits,
                 "/api/abilities" => AdminTestData.Abilities,
                 "/api/characters" or "/api/users" => "[]",

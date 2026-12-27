@@ -521,6 +521,14 @@ public sealed class Plugin : IDalamudPlugin
         else StartRoll(RollChoice.Ready(action, ActionRepository.Catalog));
     }
 
+    /// <summary>Ouvre la fiche d'un personnage sur son inventaire.</summary>
+    /// <param name="characterId">Identifiant du personnage.</param>
+    public void OpenInventory(Guid characterId)
+    {
+        OpenSheet(characterId);
+        _sheetWindows[characterId].ShowInventory();
+    }
+
     /// <summary>Ouvre la fiche d'un personnage, ou la ramène avec son brouillon.</summary>
     /// <param name="characterId">Identifiant du personnage.</param>
     public void OpenSheet(Guid characterId)
@@ -591,6 +599,14 @@ public sealed class Plugin : IDalamudPlugin
 
     // ------------------------------------------------------------------ Roll
 
+    /// <summary>Entraînement en cours : se battre sans arme maîtrisée garde le palier normal.</summary>
+    public bool IsTraining { get; set; }
+
+    /// <summary>Lit les points et les armes d'un personnage avec les règles chargées.</summary>
+    /// <param name="character">Fiche.</param>
+    /// <returns>Ses points et ses armes.</returns>
+    public CharacterSkills GetSkills(Character character) => CharacterSkills.For(character, JobRepository);
+
     /// <summary>Écrit le libellé du bouton d'une action.</summary>
     /// <param name="action">Action affichée.</param>
     /// <returns>Le nom, suivi de trois points si l'action pose une question.</returns>
@@ -629,7 +645,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             var active = GetActiveCharacter.Execute();
             if (active != null)
-                Engine.PalierOverride = WeaponRules.ForcedPalier(action, active);
+                Engine.PalierOverride = WeaponRules.ForcedPalier(action, GetSkills(active), IsTraining);
         }
 
         if (Configuration.RollSource == RollSource.GameRandom)
@@ -683,6 +699,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         _eventValues = new Dictionary<string, string>(draft.Values);
         SetEquippedTraits(_ownedTraits);
+        IsTraining = false;
         Engine.ResetEvent();
         _rollTimeout.Reset();
     }

@@ -49,9 +49,9 @@ internal sealed class InventoryTab
         SheetSection.DrawTitle(Widgets, "En main");
         DrawHand(character, EquipSlot.MainHand, weapons, isEditing);
         DrawHand(character, EquipSlot.OffHand, weapons, isEditing);
-        if (!WeaponRules.HasMasteredWeapon(character))
+        if (!_plugin.GetSkills(character).HasMasteredWeapon)
             Widgets.WrappedText(
-                "Palier 8 sur les attaques : aucune arme maîtrisée en main.",
+                "Attaque et défense au palier 8 : aucune arme maîtrisée en main.",
                 UiColors.Warning,
                 ImGui.GetContentRegionAvail().X);
         SheetSection.DrawSeparator();
@@ -149,7 +149,7 @@ internal sealed class InventoryTab
 
     private List<ItemRowTag> CreateTags(Character character, CharacterItem weapon)
     {
-        var tags = WeaponRules.Describe(character, weapon)
+        var tags = WeaponRules.Describe(character, _plugin.GetSkills(character), weapon)
             .Select(state => new ItemRowTag(state.Text, UiColors.For(state.Tone)))
             .ToList();
         if (weapon.LinkedAbilityId is { } abilityId)

@@ -60,6 +60,7 @@ public sealed class ExportJobSheetPdfUseCase(
     private sealed record SheetContext(
         Job? Job,
         Character? Character,
+        CharacterSkills? Skills,
         List<Trait> JobTraits,
         List<Trait> ConnaissanceTraits,
         List<Trait> RoleDpsTraits,
@@ -124,6 +125,7 @@ public sealed class ExportJobSheetPdfUseCase(
         return new SheetContext(
             Job: job,
             Character: character,
+            Skills: character is null ? null : CharacterSkills.For(character, jobs),
             JobTraits: [.. traits.GetByCategory(TraitCategory.Job)
                                     .Where(t => t.RequiredJobIds?.Contains(jobId) == true)],
             ConnaissanceTraits: [.. traits.GetByCategory(TraitCategory.Connaissance)],
@@ -386,8 +388,8 @@ public sealed class ExportJobSheetPdfUseCase(
         string PalierVal() => rank?.Palier.ToString() ?? "—";
         string RerollVal() => rank?.Rerolls.ToString() ?? "—";
         string RepVal() => c != null ? c.ReputationLevel.ToString("+#;-#;0") : "—";
-        string PtsVal() => c != null ? $"{c.SpentSkillPoints} / {c.SkillPoints}" : "—";
-        string? PtsSub() => c != null ? $"{c.RemainingSkillPoints} restant(s)" : null;
+        string PtsVal() => ctx.Skills is { } skills ? $"{skills.SpentPoints} / {c!.SkillPoints}" : "—";
+        string? PtsSub() => ctx.Skills is { } skills ? $"{skills.RemainingPoints} restant(s)" : null;
 
         container.BorderBottom(2).BorderColor(Ink).Column(rows =>
         {

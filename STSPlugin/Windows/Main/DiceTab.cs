@@ -55,6 +55,7 @@ internal sealed class DiceTab
         DrawCard();
         DrawMode();
         DrawModifier();
+        DrawWeaponWarning(active);
         DrawFreeRoll();
         ImGui.Separator();
         DrawActions(active);
@@ -210,6 +211,32 @@ internal sealed class DiceTab
         Widgets.RowText(
             RollDisplay.ModifierHint(modifier, Engine.CurrentRank.Palier, Engine.BasePalier),
             UiColors.MutedText);
+    }
+
+    private void DrawWeaponWarning(Character active)
+    {
+        if (_plugin.GetSkills(active).HasMasteredWeapon)
+            return;
+
+        const string inventoryLabel = "Inventaire";
+        var right = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X;
+        var isTraining = _plugin.IsTraining;
+        Widgets.WrappedText(
+            isTraining
+                ? "Entraînement : palier normal, même sans arme maîtrisée."
+                : "Attaque et défense au palier 8 : aucune arme maîtrisée en main.",
+            isTraining ? UiColors.MutedText : UiColors.Warning,
+            ImGui.GetContentRegionAvail().X);
+
+        // La case fait 20 px, le bouton 32.
+        var top = ImGui.GetCursorPosY();
+        ImGui.SetCursorPosY(top + UiTheme.Scale(6f));
+        if (Widgets.Checkbox("training", "Entraînement", ref isTraining))
+            _plugin.IsTraining = isTraining;
+        ImGui.SameLine();
+        ImGui.SetCursorPos(new Vector2(right - Widgets.ButtonWidth(inventoryLabel), top));
+        if (Widgets.Button(inventoryLabel))
+            _plugin.OpenInventory(active.Id);
     }
 
     private void DrawActions(Character active)

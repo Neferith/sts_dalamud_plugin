@@ -81,6 +81,20 @@ public sealed class CharactersViewModel(ApiClient api)
     // Points de compétence
     public int FormSkillPoints { get; set; }
 
+    /// <summary>Points dépensés par la fiche ouverte, avec le rang et les certifications en cours de saisie.</summary>
+    public int SpentPoints => EditTarget is null
+        ? 0
+        : new CharacterSkills(
+            new Character
+            {
+                RankKey = FormRank,
+                EquippedAbilities = EditTarget.EquippedAbilities,
+                Certifications = FormCertifications,
+            },
+            _jobs.Find(job => job.Id == EditTarget.JobId)?.PrimaryWeaponId).SpentPoints;
+
+    private List<JobData> _jobs = [];
+
     // Certifications
     public List<Certification> FormCertifications { get; private set; } = [];
 
@@ -211,6 +225,7 @@ public sealed class CharactersViewModel(ApiClient api)
             var abilities = await api.GetAsync<List<AbilityData>>("/api/abilities") ?? [];
 
             Characters = characters;
+            _jobs = await api.GetAsync<List<JobData>>("/api/jobs") ?? [];
             _origins = TraitTargets(traits, nameof(TraitCategory.Origine));
             _topics = TraitTargets(traits, nameof(TraitCategory.Connaissance));
             _weapons = abilities

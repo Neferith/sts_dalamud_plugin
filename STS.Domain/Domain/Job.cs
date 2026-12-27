@@ -18,5 +18,8 @@ public record Job(
     /// Chemin relatif de l'icône du job (ex : "jobs/machiniste.png").
     /// Null si aucune icône n'a encore été uploadée.
     /// </summary>
-    string? IconUrl = null
+    string? IconUrl = null,
+
+    /// <summary>Compétence d'arme offerte par le job. Null s'il n'en a pas.</summary>
+    string? PrimaryWeaponId = null
 );

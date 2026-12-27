@@ -74,13 +74,6 @@ public class Character
     public IEnumerable<CharacterItem> EquippedWeapons
         => Inventory.Where(i => i.Category == ItemCategory.Weapon && i.IsEquipped);
 
-    /// <summary>Indique si une arme équipée n'a pas la compétence requise (palier → 8).</summary>
-    /// <param name="weapon">L'arme à vérifier.</param>
-    public bool IsWeaponUnmastered(CharacterItem weapon)
-        => weapon.Category == ItemCategory.Weapon
-        && weapon.LinkedAbilityId != null
-        && GetAbilityLevel(weapon.LinkedAbilityId) == 0;
-
     // ── Helpers traits ────────────────────────────────────────────────────────
 
     /// <summary>Nombre de slots de traits disponibles selon le rang.</summary>
@@ -121,34 +114,8 @@ public class Character
 
     // ── Helpers compétences ───────────────────────────────────────────────────
 
-    /// <summary>Points gratuits accordés par les certifications pour une compétence.</summary>
-    /// <param name="abilityId">Identifiant de la compétence.</param>
-    public int GetFreePointsForAbility(string abilityId)
-        => Certifications
-            .Where(c => c.LinkedAbilityId == abilityId)
-            .Sum(c => c.FreePoints);
-
-    /// <summary>Points de compétence dépensés (net des points gratuits de certifications).</summary>
-    public int SpentSkillPoints
-        => EquippedAbilities.Sum(a => Math.Max(0, a.Level - GetFreePointsForAbility(a.AbilityId)));
-
-    /// <summary>Points de compétence restants disponibles.</summary>
-    public int RemainingSkillPoints => Math.Max(0, SkillPoints - SpentSkillPoints);
-
     /// <summary>Niveau atteint pour une compétence, ou 0 si non apprise.</summary>
     /// <param name="abilityId">Identifiant de la compétence.</param>
     public int GetAbilityLevel(string abilityId)
         => EquippedAbilities.FirstOrDefault(a => a.AbilityId == abilityId)?.Level ?? 0;
-
-    /// <summary>
-    /// Nombre de compétences atteignant ou dépassant le niveau donné,
-    /// en ne comptant que les niveaux payés (hors points gratuits).
-    /// </summary>
-    /// <param name="level">Niveau minimum à compter.</param>
-    public int CountAbilitiesAtLevel(int level)
-        => EquippedAbilities.Count(a =>
-        {
-            var paid = a.Level - GetFreePointsForAbility(a.AbilityId);
-            return paid >= level;
-        });
 }
