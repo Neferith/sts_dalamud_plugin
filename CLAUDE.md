@@ -166,6 +166,15 @@ Utiliser `<inheritdoc/>` sur les implémentations d'interface.
 
 **Constructeur pré-charge :** les Default*Repository chargent dans leur constructeur via `dataSource.Load()`. C'est possible car `Load()` est synchrone et le cache est déjà rempli (pre-load async au démarrage côté web, sync côté plugin).
 
+### Actions structurées et conditions d'effets
+
+Les **types d'action** (« Attaque ») et leurs **caractéristiques** (« Distance » : Contact, À distance) sont des données, déclarées dans l'admin : pas d'enum, et aucun identifiant de type dans le code. Seule exception, `LegacyContexts`, qui traduit les contextes texte de la 25.5.
+
+- `ActionCatalog` : types et caractéristiques déclarés. `FindProblem` contrôle un jet ou une condition, `Complete` ajoute les valeurs par défaut.
+- `ActionDetails` : ce qu'est un jet, un type et une valeur par caractéristique.
+- Un effet de trait choisit ses jets par `When` et `Unless` (`ActionCondition`). Passer par `TraitEffect.AppliesTo(action)`, jamais par une comparaison de contextes.
+- Une condition illisible, ou avec un champ inconnu, **désactive son effet** et l'écrit dans le log : l'ignorer ferait toucher tous les jets.
+
 ### Auth JWT unifiée (admin + member)
 
 Un seul endpoint `POST /api/auth/login`. Le JWT contient :

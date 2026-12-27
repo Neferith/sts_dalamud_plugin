@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Sts.Domain.DataSource;
 using Sts.Domain;
+using STS.Domain;
 
 namespace Sts.Domain.Repository;
 
@@ -31,11 +32,15 @@ public class DefaultTraitRepository : TraitRepository
 {
     private readonly IReadOnlyDictionary<string, Trait> _cache;
 
-    public DefaultTraitRepository(IDataSource dataSource)
+    /// <summary>Charge les traits.</summary>
+    /// <param name="dataSource">Source des données.</param>
+    /// <param name="logger">Reçoit les effets illisibles, qui sont ignorés.</param>
+    public DefaultTraitRepository(IDataSource dataSource, IStsLogger? logger = null)
     {
         var data = dataSource.Load();
+        var reader = new ActionDetailsReader(data);
         _cache = data.Traits
-            .Select(MapTrait)
+            .Select(trait => MapTrait(trait, reader, logger ?? NullStsLogger.Instance))
             .ToDictionary(t => t.Id);
     }
 
@@ -60,7 +65,7 @@ public class DefaultTraitRepository : TraitRepository
 
     // --- mapping ---
 
-    private static Trait MapTrait(TraitData data)
+    private static Trait MapTrait(TraitData data, ActionDetailsReader reader, IStsLogger logger)
     {
         // Support both legacy requiredJobId and new requiredJobIds
         List<string>? jobIds = null;
@@ -76,16 +81,32 @@ public class DefaultTraitRepository : TraitRepository
             Category: ParseCategory(data.Category),
             RequiredJobIds: jobIds,
             ExclusiveGroup: data.ExclusiveGroup,
-            Effects: data.Effects.Select(MapEffect).ToList()
+            Effects: data.Effects.Select(effect => MapEffect(data.Id, effect, reader, logger)).OfType<TraitEffect>().ToList()
         );
     }
 
-    private static TraitEffect MapEffect(TraitEffectData data) => new(
-        Type: ParseEffectType(data.Type),
-        Value: data.Value,
-        ForcedMode: data.ForcedMode != null ? ParseRollMode(data.ForcedMode) : null,
-        Context: data.Context
-    );
+    /// <summary>
+    /// Rend null si une condition est illisible : sans elle, l'effet toucherait des jets qu'il ne vise pas.
+    /// </summary>
+    private static TraitEffect? MapEffect(
+        string traitId, TraitEffectData data, ActionDetailsReader reader, IStsLogger logger)
+    {
+        var when = reader.ReadCondition(data.When, out var whenProblem);
+        var unless = reader.ReadCondition(data.Unless, out var unlessProblem);
+        if ((whenProblem ?? unlessProblem) is { } problem)
+        {
+            logger.Warning("[STS] Effet ignoré sur le trait {0} : {1}.", traitId, problem);
+            return null;
+        }
+
+        return new TraitEffect(
+            Type: ParseEffectType(data.Type),
+            Value: data.Value,
+            ForcedMode: data.ForcedMode != null ? ParseRollMode(data.ForcedMode) : null,
+            Context: data.Context,
+            When: when,
+            Unless: unless);
+    }
 
     private static TraitEffectType ParseEffectType(string value) => value switch
     {

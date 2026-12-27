@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Sts.Domain.DataSource;
@@ -11,6 +12,14 @@ public class DataModel
 
     [JsonPropertyName("traits")]
     public List<TraitData> Traits { get; set; } = [];
+
+    /// <summary>Caractéristiques des jets et leurs valeurs. Vide dans les données de la version 25.5.</summary>
+    [JsonPropertyName("characteristics")]
+    public List<CharacteristicData> Characteristics { get; set; } = [];
+
+    /// <summary>Types d'action. Vide dans les données de la version 25.5.</summary>
+    [JsonPropertyName("actionTypes")]
+    public List<ActionTypeData> ActionTypes { get; set; } = [];
 
     [JsonPropertyName("actions")]
     public List<ActionData> Actions { get; set; } = [];
@@ -85,9 +94,96 @@ public class TraitEffectData
     [JsonPropertyName("forcedMode")]
     public string? ForcedMode { get; set; } = null;
 
-    /// <summary>Contexte conditionnel. Null = effet permanent.</summary>
+    /// <summary>Contexte conditionnel, au format de la version 25.5.</summary>
     [JsonPropertyName("context")]
     public string? Context { get; set; } = null;
+
+    /// <summary>Jets visés. Null = tous.</summary>
+    [JsonPropertyName("when")]
+    public ActionDetailsData? When { get; set; } = null;
+
+    /// <summary>Jets exclus parmi ceux que vise <see cref="When"/>.</summary>
+    [JsonPropertyName("unless")]
+    public ActionDetailsData? Unless { get; set; } = null;
+}
+
+/// <summary>Modèle JSON d'une caractéristique de jet (ex : « Distance »).</summary>
+public class CharacteristicData : IHasId
+{
+    /// <summary>Identifiant, inchangé si la caractéristique est renommée.</summary>
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Nom affiché.</summary>
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Valeurs possibles.</summary>
+    [JsonPropertyName("values")]
+    public List<CharacteristicValueData> Values { get; set; } = [];
+}
+
+/// <summary>Modèle JSON d'une valeur de caractéristique (ex : « Contact »).</summary>
+public class CharacteristicValueData
+{
+    /// <summary>Identifiant, inchangé si la valeur est renommée.</summary>
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Nom affiché.</summary>
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+}
+
+/// <summary>Modèle JSON d'un type d'action (ex : « Attaque »).</summary>
+public class ActionTypeData : IHasId
+{
+    /// <summary>Identifiant, inchangé si le type est renommé.</summary>
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Nom affiché.</summary>
+    [JsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Caractéristiques qui décrivent ses jets.</summary>
+    [JsonPropertyName("characteristics")]
+    public List<ActionTypeCharacteristicData> Characteristics { get; set; } = [];
+
+    /// <summary>Prérequis de toutes ses actions (ex : "Weapon").</summary>
+    [JsonPropertyName("requirements")]
+    public List<string> Requirements { get; set; } = [];
+}
+
+/// <summary>Modèle JSON d'une caractéristique utilisée par un type d'action.</summary>
+public class ActionTypeCharacteristicData
+{
+    /// <summary>Identifiant de la caractéristique.</summary>
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = string.Empty;
+
+    /// <summary>Valeur prise quand l'action n'en précise pas. Null = à demander.</summary>
+    [JsonPropertyName("defaultValue")]
+    public string? DefaultValue { get; set; } = null;
+}
+
+/// <summary>Modèle JSON des précisions d'une action, ou des critères d'un effet de trait.</summary>
+public class ActionDetailsData
+{
+    /// <summary>Identifiant du type d'action.</summary>
+    [JsonPropertyName("type")]
+    public string? Type { get; set; } = null;
+
+    /// <summary>Identifiant de la valeur, par identifiant de caractéristique.</summary>
+    [JsonPropertyName("values")]
+    public Dictionary<string, string>? Values { get; set; } = null;
+
+    /// <summary>
+    /// Champs ajoutés par une version plus récente. Ignorer un critère inconnu élargirait l'effet :
+    /// leur présence le rend illisible.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? UnknownFields { get; set; } = null;
 }
 
 /// <summary>Modèle JSON d'une compétence.</summary>
@@ -140,8 +236,13 @@ public class ActionData : IHasId
     [JsonPropertyName("name")]
     public string Name { get; set; } = string.Empty;
 
+    /// <summary>Contextes, au format de la version 25.5.</summary>
     [JsonPropertyName("contexts")]
     public List<string> Contexts { get; set; } = [];
+
+    /// <summary>Précisions du jet. Null = action qui n'a que des contextes.</summary>
+    [JsonPropertyName("details")]
+    public ActionDetailsData? Details { get; set; } = null;
 
     [JsonPropertyName("requirements")]
     public List<string> Requirements { get; set; } = [];

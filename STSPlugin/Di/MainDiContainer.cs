@@ -248,13 +248,13 @@ public class MainDiContainer : IPluginFactory
     // ── Repositories données de référence ─────────────────────────────────────
 
     public TraitRepository MakeTraitRepository()
-        => _traitRepository ??= new DefaultTraitRepository(MakeDataSource());
+        => _traitRepository ??= new DefaultTraitRepository(MakeDataSource(), new DalamudStsLogger(_log));
 
     public JobRepository MakeJobRepository()
         => _jobRepository ??= new DefaultJobRepository(MakeDataSource());
 
     public ActionRepository MakeActionRepository()
-        => _actionRepository ??= new DefaultActionRepository(MakeDataSource());
+        => _actionRepository ??= new DefaultActionRepository(MakeDataSource(), new DalamudStsLogger(_log));
 
     public AbilityRepository MakeAbilityRepository()
         => _abilityRepository ??= new DefaultAbilityRepository(MakeDataSource());

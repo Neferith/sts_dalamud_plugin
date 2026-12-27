@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace Sts.Domain;
 
@@ -27,9 +28,17 @@ public class RollAction
     public string Name { get; set; } = string.Empty;
 
     /// <summary>
-    /// Contextes du jet — l'engine filtre les effets de traits dont le context correspond.
+    /// Contextes du jet, au format de la version 25.5. Traduits par <see cref="LegacyContexts"/>
+    /// quand <see cref="Details"/> est absent.
     /// </summary>
     public List<string> Contexts { get; set; } = [];
+
+    /// <summary>
+    /// Ce qu'est le jet, ou null si l'action n'a que des contextes.
+    /// Pas encore enregistré dans les fiches : les actions personnalisées gardent leurs contextes.
+    /// </summary>
+    [JsonIgnore]
+    public ActionDetails? Details { get; set; } = null;
 
     /// <summary>
     /// Prérequis matériels pour ce jet.
@@ -39,4 +48,9 @@ public class RollAction
 
     /// <summary>Action prédéfinie (data.json) — non supprimable par le joueur.</summary>
     public bool IsPredefined { get; set; } = false;
+
+    /// <summary>Jets décrits par l'action : ses précisions, ou la traduction de ses contextes.</summary>
+    /// <returns>Un élément par jet possible. Vide si l'action ne se traduit pas.</returns>
+    public IReadOnlyList<ActionDetails> ResolveDetails()
+        => Details is null ? LegacyContexts.Translate(Contexts) : [Details];
 }

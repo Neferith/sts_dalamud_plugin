@@ -12,7 +12,6 @@ public static class TraitEffectResolver
     /// <returns>Le mode imposé, ou null si aucun trait ne l'impose.</returns>
     public static RollMode? ForcedMode(IReadOnlyList<Trait> traits, RollAction? action)
     {
-        var contexts = action?.Contexts ?? [];
         RollMode? forcedMode = null;
 
         foreach (var trait in traits)
@@ -20,7 +19,7 @@ public static class TraitEffectResolver
             if (trait.Effects is null) continue;
             foreach (var effect in trait.Effects)
             {
-                var matches = effect.Context == null || contexts.Contains(effect.Context);
+                var matches = effect.AppliesTo(action);
                 if (matches && effect.Type == TraitEffectType.ForceRollMode)
                     forcedMode = effect.ForcedMode;
             }
@@ -72,14 +71,12 @@ public static class TraitEffectResolver
         RollAction? action)
     {
         if (traits.Count == 0) return (0, []);
-        var contexts = action?.Contexts ?? [];
 
         var bonus = 0;
         var names = new List<string>();
         foreach (var trait in traits.Where(t => t.Effects != null))
             foreach (var e in trait.Effects!)
-                if (e.Type == TraitEffectType.BonusSuccessOnReroll &&
-                    (e.Context == null || contexts.Contains(e.Context)))
+                if (e.Type == TraitEffectType.BonusSuccessOnReroll && e.AppliesTo(action))
                 {
                     bonus += e.Value;
                     names.Add(trait.Name);
@@ -121,7 +118,7 @@ public static class TraitEffectResolver
 
             foreach (var effect in trait.Effects)
             {
-                var matches = effect.Context == null || contexts.Contains(effect.Context);
+                var matches = effect.AppliesTo(action);
                 logger.Debug($"[STS] Trait '{trait.Name}' — type={effect.Type}, context={effect.Context ?? "null"}, matches={matches}");
                 if (!matches) continue;
 
@@ -174,15 +171,13 @@ public static class TraitEffectResolver
         RollAction? action)
     {
         if (traits.Count == 0) return (0, []);
-        var contexts = action?.Contexts ?? [];
         if (!dice.Values.Any(v => v == 10)) return (0, []);
 
         var bonus = 0;
         var names = new List<string>();
         foreach (var trait in traits.Where(t => t.Effects != null))
             foreach (var e in trait.Effects!)
-                if (e.Type == TraitEffectType.BonusSuccessOnZero &&
-                    (e.Context == null || contexts.Contains(e.Context)))
+                if (e.Type == TraitEffectType.BonusSuccessOnZero && e.AppliesTo(action))
                 {
                     bonus += e.Value;
                     names.Add(trait.Name);

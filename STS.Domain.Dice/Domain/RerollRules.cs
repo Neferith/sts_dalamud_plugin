@@ -15,7 +15,7 @@ public static class RerollRules
         => rank.Rerolls + traits
             .Where(t => t.Effects != null)
             .SelectMany(t => t.Effects!)
-            .Where(e => e.Type == TraitEffectType.BonusRerolls && e.Context == null)
+            .Where(e => e.Type == TraitEffectType.BonusRerolls && e.IsPermanent)
             .Sum(e => e.Value);
 
     /// <summary>Calcule la disponibilité et le nombre de rerolls restants.</summary>
