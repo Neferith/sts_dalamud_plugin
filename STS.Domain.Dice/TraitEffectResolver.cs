@@ -6,26 +6,50 @@ namespace Sts.Domain.Dice;
 /// <summary>Résout les effets des traits sur un jet de dés.</summary>
 public static class TraitEffectResolver
 {
-    /// <summary>Retourne le dernier mode imposé par les traits applicables.</summary>
+    /// <summary>Combine des modes : les mêmes ne se cumulent pas, avantage et désavantage s'annulent.</summary>
+    /// <param name="modes">Modes demandés par le joueur et les traits.</param>
+    /// <returns>Le mode du jet, et si deux modes contraires se sont annulés.</returns>
+    public static (RollMode Mode, bool Cancelled) CombineModes(params IReadOnlyCollection<RollMode> modes)
+        => (modes.Contains(RollMode.Avantage), modes.Contains(RollMode.Desavantage)) switch
+        {
+            (true, true) => (RollMode.Normal, true),
+            (true, false) => (RollMode.Avantage, false),
+            (false, true) => (RollMode.Desavantage, false),
+            _ => (RollMode.Normal, false),
+        };
+
+    /// <summary>Modes imposés par les traits applicables.</summary>
     /// <param name="traits">Traits équipés du personnage.</param>
     /// <param name="action">Action ayant déclenché le jet, ou null pour un jet libre.</param>
-    /// <returns>Le mode imposé, ou null si aucun trait ne l'impose.</returns>
+    /// <returns>Un mode par effet, sans les combiner.</returns>
+    public static IReadOnlyList<RollMode> ForcedModes(IReadOnlyList<Trait> traits, RollAction? action)
+        => traits
+            .SelectMany(trait => trait.Effects ?? [])
+            .Where(effect => effect.Type == TraitEffectType.ForceRollMode && effect.AppliesTo(action))
+            .Select(effect => effect.ForcedMode)
+            .OfType<RollMode>()
+            .ToList();
+
+    /// <summary>Retourne le mode imposé par l'ensemble des traits applicables.</summary>
+    /// <param name="traits">Traits équipés du personnage.</param>
+    /// <param name="action">Action ayant déclenché le jet, ou null pour un jet libre.</param>
+    /// <returns>Le mode imposé, Normal s'ils se contredisent, ou null si aucun trait n'en impose.</returns>
     public static RollMode? ForcedMode(IReadOnlyList<Trait> traits, RollAction? action)
+        => ForcedModes(traits, action) is { Count: > 0 } modes ? CombineModes(modes).Mode : null;
+
+    /// <summary>Baisse du palier de réussite pour un reroll. Non cumulable : le trait le plus fort l'emporte.</summary>
+    /// <param name="traits">Traits équipés du personnage.</param>
+    /// <param name="action">Action relancée, ou null pour un jet libre.</param>
+    /// <returns>La baisse et le nom du trait, ou 0 et null si aucun trait n'en donne.</returns>
+    public static (int Value, string? TraitName) RerollPalierReduction(IReadOnlyList<Trait> traits, RollAction? action)
     {
-        RollMode? forcedMode = null;
-
+        var best = (Value: 0, TraitName: (string?)null);
         foreach (var trait in traits)
-        {
-            if (trait.Effects is null) continue;
-            foreach (var effect in trait.Effects)
-            {
-                var matches = effect.AppliesTo(action);
-                if (matches && effect.Type == TraitEffectType.ForceRollMode)
-                    forcedMode = effect.ForcedMode;
-            }
-        }
+            foreach (var effect in trait.Effects ?? [])
+                if (effect.Type == TraitEffectType.BonusPalier && effect.Value > best.Value && effect.AppliesTo(action))
+                    best = (effect.Value, trait.Name);
 
-        return forcedMode;
+        return best;
     }
 
     /// <summary>Résout tous les effets des traits sur le set retenu.</summary>
@@ -103,7 +127,7 @@ public static class TraitEffectResolver
         var bonusRerolls = 0;
         var bonusSuccess = 0;
         var malusSuccess = 0;
-        RollMode? forcedMode = null;
+        var forcedMode = ForcedMode(traits, action);
         var bonusTraitNames = new List<string>();
         var malusTraitNames = new List<string>();
 
@@ -128,10 +152,6 @@ public static class TraitEffectResolver
                         bonusRerolls += effect.Value;
                         logger.Debug($"[STS] → BonusRerolls +{effect.Value}, total={bonusRerolls}");
                         break;
-                    case TraitEffectType.ForceRollMode:
-                        forcedMode = effect.ForcedMode;
-                        logger.Debug($"[STS] → ForceRollMode={forcedMode}");
-                        break;
                     case TraitEffectType.BonusSuccess:
                         bonusSuccess += effect.Value;
                         bonusTraitNames.Add(trait.Name);
@@ -142,7 +162,8 @@ public static class TraitEffectResolver
                         malusTraitNames.Add(trait.Name);
                         logger.Debug($"[STS] → MalusSuccess +{effect.Value}, total={malusSuccess}");
                         break;
-                    case TraitEffectType.BonusPalier when isReroll:
+                    case TraitEffectType.ForceRollMode:
+                    case TraitEffectType.BonusPalier:
                     case TraitEffectType.BonusSuccessOnZero:
                     case TraitEffectType.BonusSuccessOnReroll:
                     case TraitEffectType.Manual:

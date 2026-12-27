@@ -23,6 +23,9 @@ public class StsEngine
     private RollAction? _pendingAction;
     private bool _isPendingReroll;
 
+    /// <summary>Palier imposé au dernier jet : il vaut aussi pour ses rerolls.</summary>
+    private int? _lastRollOverride;
+
     // --- propriétés publiques ---
 
     public Rank CurrentRank => _session.Rank;
@@ -42,14 +45,17 @@ public class StsEngine
     /// <summary>
     /// Palier forcé par une règle externe (ex : arme non maîtrisée → 8).
     /// Null = palier normal calculé depuis le rang et le modificateur MJ.
-    /// Automatiquement remis à null à chaque nouveau jet et à ResetEvent().
+    /// Remis à null après un jet interne et par ResetEvent(). Les rerolls gardent celui de leur jet.
     /// </summary>
     public int? PalierOverride { get; set; } = null;
 
     /// <summary>Palier calculé depuis le rang et le modificateur, sans palier forcé.</summary>
     public int BasePalier => _computePalier.Execute(_session.Rank, _session.Modifier);
 
-    public int EffectivePalier => PalierOverride ?? BasePalier;
+    /// <summary>Palier du jet à venir, ou du reroll en attente du /random.</summary>
+    public int EffectivePalier => _isPendingReroll
+        ? RerollPalier(_pendingAction).Palier
+        : PalierOverride ?? BasePalier;
 
     /// <summary>Nombre total de rerolls du rang et des traits permanents.</summary>
     public int RerollsTotal => RerollRules.Total(_session.Rank, _equippedTraits);
@@ -223,8 +229,11 @@ public class StsEngine
 
     private RollResult ResolveWithSet(DiceSet set, DiceSet? previousRejected, RollAction? action, bool isReroll)
     {
-        var palier = EffectivePalier;
-        var effectiveMode = TraitEffectResolver.ForcedMode(_equippedTraits, action) ?? Mode;
+        if (!isReroll)
+            _lastRollOverride = PalierOverride;
+        var (palier, reduction, palierTrait) = isReroll ? RerollPalier(action) : (PalierOverride ?? BasePalier, 0, null);
+        var (effectiveMode, modesCancelled) = TraitEffectResolver.CombineModes(
+            [Mode, .. TraitEffectResolver.ForcedModes(_equippedTraits, action)]);
 
         DiceSet chosen, rejected;
 
@@ -243,7 +252,11 @@ public class StsEngine
         }
 
         var resolution = _resolveDiceSet.Execute(chosen, palier);
-        var finalEffects = TraitEffectResolver.Resolve(_equippedTraits, action, chosen, _logger, isReroll);
+        var finalEffects = TraitEffectResolver.Resolve(_equippedTraits, action, chosen, _logger, isReroll) with
+        {
+            PalierReduction = reduction,
+            PalierTraitNames = palierTrait is null ? [] : [palierTrait],
+        };
 
         return new RollResult(
             chosen,
@@ -253,7 +266,22 @@ public class StsEngine
             finalEffects,
             action,
             effectiveMode
-        );
+        )
+        {
+            ModesCancelled = modesCancelled,
+        };
+    }
+
+    /// <summary>Palier d'un reroll : celui imposé au jet, sinon celui du rang baissé par les traits, au moins 1.</summary>
+    private (int Palier, int Reduction, string? TraitName) RerollPalier(RollAction? action)
+    {
+        if ((PalierOverride ?? _lastRollOverride) is { } forced)
+            return (forced, 0, null);
+
+        var (value, traitName) = TraitEffectResolver.RerollPalierReduction(_equippedTraits, action);
+        var palier = Math.Max(1, BasePalier - value);
+        var reduction = BasePalier - palier;
+        return (palier, reduction, reduction > 0 ? traitName : null);
     }
 
     public static DiceSet ParseRandomToDiceSet(int value)

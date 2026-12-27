@@ -54,6 +54,13 @@ public record AppliedTraitEffects(
 {
     /// <summary>Succès nets après application des bonus et malus.</summary>
     public int NetSuccesses => BonusSuccesses - MalusSuccesses;
+
+    /// <summary>Baisse du palier apportée par un trait à ce reroll. 0 pour un jet.</summary>
+    public int PalierReduction { get; init; }
+
+    /// <summary>Noms des traits qui ont baissé le palier.</summary>
+    public IReadOnlyList<string> PalierTraitNames { get; init; } = Array.Empty<string>();
+
     public static AppliedTraitEffects None => new(0, 0, 0, null, Array.Empty<string>(), Array.Empty<string>());
 }
 
@@ -74,6 +81,9 @@ public record RollResult(
 {
     /// <summary>Succès totaux = dés + bonus traits - malus traits.</summary>
     public int Successes => Math.Max(0, RawSuccesses + TraitEffects.NetSuccesses);
+
+    /// <summary>Indique qu'un avantage et un désavantage se sont annulés sur ce jet.</summary>
+    public bool ModesCancelled { get; init; }
 }
 
 /// <summary>Entrée d'historique.</summary>

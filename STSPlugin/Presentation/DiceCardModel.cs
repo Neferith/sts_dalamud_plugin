@@ -43,7 +43,7 @@ public sealed record DiceCardDie(string Text, bool Succeeded);
 /// <param name="Successes">Nombre de réussites en grand, ou null sans résultat.</param>
 /// <param name="TraitLine">Part des dés et des traits, ou null si aucun trait n'a joué.</param>
 /// <param name="TraitNames">Noms des traits qui ont joué, ou null.</param>
-/// <param name="RejectedLine">Description du set écarté, ou null.</param>
+/// <param name="ModeLine">Set écarté par le mode, ou modes annulés, ou null.</param>
 /// <param name="RerollLabel">Libellé du bouton de reroll.</param>
 /// <param name="CanReroll">Indique si le reroll est possible.</param>
 /// <param name="RerollDisabledReason">Raison du reroll impossible, ou null si elle est évidente.</param>
@@ -55,7 +55,7 @@ public sealed record DiceCardModel(
     DiceCardText? Successes,
     string? TraitLine,
     string? TraitNames,
-    string? RejectedLine,
+    string? ModeLine,
     string RerollLabel,
     bool CanReroll,
     string? RerollDisabledReason)
@@ -134,7 +134,7 @@ public sealed record DiceCardModel(
             Successes: null,
             TraitLine: null,
             TraitNames: null,
-            RejectedLine: null,
+            ModeLine: null,
             RerollLabel: string.Empty,
             CanReroll: false,
             RerollDisabledReason: null);
@@ -152,7 +152,7 @@ public sealed record DiceCardModel(
                 RollDisplay.SuccessTone(result.Successes)),
             DescribeTraits(result),
             JoinTraitNames(result.TraitEffects),
-            DescribeRejected(result),
+            DescribeMode(result),
             RerollLabel: string.Empty,
             CanReroll: false,
             RerollDisabledReason: null);
@@ -178,19 +178,27 @@ public sealed record DiceCardModel(
         if (malus > 0)
             parts.Add(RollDisplay.Signed(-malus));
 
-        return parts.Count == 0
-            ? null
-            : $"{result.RawSuccesses} aux dés, {string.Join(" et ", parts)} par les traits";
+        var reduction = result.TraitEffects.PalierReduction;
+        if (parts.Count == 0)
+            return reduction > 0 ? $"Palier {RollDisplay.Signed(-reduction)} pour ce reroll" : null;
+
+        var line = $"{result.RawSuccesses} aux dés, {string.Join(" et ", parts)} par les traits";
+        return reduction > 0 ? $"{line}, palier {RollDisplay.Signed(-reduction)}" : line;
     }
 
     private static string? JoinTraitNames(AppliedTraitEffects effects)
     {
-        var names = effects.BonusTraitNames.Concat(effects.MalusTraitNames).Distinct().ToList();
+        var names = effects.BonusTraitNames
+            .Concat(effects.MalusTraitNames)
+            .Concat(effects.PalierTraitNames)
+            .Distinct().ToList();
         return names.Count == 0 ? null : string.Join(", ", names);
     }
 
-    private static string? DescribeRejected(RollResult result)
+    private static string? DescribeMode(RollResult result)
     {
+        if (result.ModesCancelled)
+            return "Avantage et désavantage s'annulent.";
         if (result.Rejected is not { } rejected)
             return null;
 

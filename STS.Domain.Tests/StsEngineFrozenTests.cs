@@ -215,7 +215,6 @@ public class StsEngineFrozenTests
         var second = Dice(1, 1, 1);
         var roller = new FakeDiceRoller(first, second);
         var engine = Engine(roller);
-        engine.Mode = RollMode.Avantage;
         engine.SetEquippedTraits([
             TraitWith(TraitEffectType.ForceRollMode, forcedMode: RollMode.Desavantage, context: "combat", name: "Force")
         ]);
@@ -322,25 +321,6 @@ public class StsEngineFrozenTests
 
         engine.RerollsTotal.Should().Be(3);
         engine.RerollsLeft.Should().Be(3);
-    }
-
-    /// <summary>Figer le comportement actuel surprenant de BonusPalier, hors liste des bugs connus.</summary>
-    [Theory]
-    [InlineData(null)]
-    [InlineData("combat")]
-    [InlineData("social")]
-    public void Trait_BonusPalier_ComportementActuelIgnore(string? context)
-    {
-        // Comportement surprenant hors liste des bugs connus : BonusPalier ne change pas le palier, même sur reroll.
-        var roller = new FakeDiceRoller(Dice(6, 6, 6), Dice(6, 6, 6));
-        var engine = Engine(roller);
-        engine.SetEquippedTraits([TraitWith(TraitEffectType.BonusPalier, 2, context: context, name: "Palier")]);
-
-        engine.Roll(Action("combat"));
-        engine.LastResult!.Palier.Should().Be(6);
-
-        engine.Reroll().Should().BeTrue();
-        engine.LastResult!.Palier.Should().Be(6);
     }
 
     /// <summary>Figer l'absence d'effet mécanique de Manual selon le contexte.</summary>

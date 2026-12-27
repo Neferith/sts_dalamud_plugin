@@ -189,8 +189,8 @@ internal sealed class DiceTab
                 Widgets.SingleLineText(traitLine, UiColors.Text, width);
             if (card.TraitNames is { } traitNames)
                 Widgets.SingleLineText(traitNames, UiColors.LabelText, width);
-            if (card.RejectedLine is { } rejectedLine)
-                Widgets.SingleLineText(rejectedLine, UiColors.MutedText, width);
+            if (card.ModeLine is { } modeLine)
+                Widgets.SingleLineText(modeLine, UiColors.MutedText, width);
         }
         finally
         {

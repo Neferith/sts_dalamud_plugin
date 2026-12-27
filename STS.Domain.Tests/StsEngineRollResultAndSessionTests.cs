@@ -70,8 +70,8 @@ public class StsEngineRollResultAndSessionTests
     [Theory]
     [InlineData(false, RollMode.Normal, RollMode.Avantage)]
     [InlineData(true, RollMode.Normal, RollMode.Avantage)]
-    [InlineData(false, RollMode.Avantage, RollMode.Desavantage)]
-    [InlineData(true, RollMode.Avantage, RollMode.Desavantage)]
+    [InlineData(false, RollMode.Desavantage, RollMode.Desavantage)]
+    [InlineData(true, RollMode.Desavantage, RollMode.Desavantage)]
     public void RollResult_ModeInterneEtRandom_RefleteLeModeImposeParUnTrait(
         bool gameRandom,
         RollMode selectedMode,

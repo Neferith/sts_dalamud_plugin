@@ -35,7 +35,7 @@ public sealed class DiceCardModelTests
         card.Successes.Should().BeNull();
         card.TraitLine.Should().BeNull();
         card.TraitNames.Should().BeNull();
-        card.RejectedLine.Should().BeNull();
+        card.ModeLine.Should().BeNull();
     }
 
     /// <summary>Vérifie l'attente du /random, avec et sans action.</summary>
@@ -150,7 +150,7 @@ public sealed class DiceCardModelTests
 
         card.TraitLine.Should().BeNull();
         card.TraitNames.Should().BeNull();
-        card.RejectedLine.Should().BeNull();
+        card.ModeLine.Should().BeNull();
     }
 
     /// <summary>Vérifie la part des traits, en bonus, en malus et cumulés.</summary>
@@ -164,6 +164,26 @@ public sealed class DiceCardModelTests
 
         DiceCardModel.Create(Idle with { Result = Result([7, 8, 1], effects: effects) })
             .TraitLine.Should().Be(expected);
+    }
+
+    /// <summary>Vérifie que la baisse du palier au reroll est expliquée, seule ou avec d'autres traits.</summary>
+    [Theory]
+    [InlineData(0, "Palier −1 pour ce reroll", "Vagabond")]
+    [InlineData(2, "2 aux dés, +2 par les traits, palier −1", "Pistolero, Vagabond")]
+    public void Create_PalierBaisse_EstExplique(int bonus, string line, string names)
+    {
+        var effects = AppliedTraitEffects.None with
+        {
+            BonusSuccesses = bonus,
+            BonusTraitNames = bonus > 0 ? ["Pistolero"] : [],
+            PalierReduction = 1,
+            PalierTraitNames = ["Vagabond"],
+        };
+
+        var card = DiceCardModel.Create(Idle with { Result = Result([7, 8, 1], effects: effects) });
+
+        card.TraitLine.Should().Be(line);
+        card.TraitNames.Should().Be(names);
     }
 
     /// <summary>Vérifie les noms des traits, sans répéter celui qui a joué deux fois.</summary>
@@ -193,8 +213,14 @@ public sealed class DiceCardModelTests
         var effects = AppliedTraitEffects.None with { ForcedMode = forced ? mode : null };
 
         DiceCardModel.Create(Idle with { Result = Result([7, 8, 1], effects: effects, rejected: rejected, mode: mode) })
-            .RejectedLine.Should().Be(expected);
+            .ModeLine.Should().Be(expected);
     }
+
+    /// <summary>Vérifie que deux modes contraires sont expliqués, sinon le set unique surprendrait.</summary>
+    [Fact]
+    public void Create_ModesContraires_ExpliqueLAnnulation()
+        => DiceCardModel.Create(Idle with { Result = Result([7, 8, 1]) with { ModesCancelled = true } })
+            .ModeLine.Should().Be("Avantage et désavantage s'annulent.");
 
     /// <summary>Vérifie que changer de mode après un jet ne change pas le résultat affiché.</summary>
     [Fact]
@@ -208,7 +234,7 @@ public sealed class DiceCardModelTests
         engine.Mode = RollMode.Desavantage;
         var after = DiceCardModel.Create(Idle with { Result = engine.LastResult });
 
-        after.RejectedLine.Should().StartWith("Avantage, set écarté").And.Be(before.RejectedLine);
+        after.ModeLine.Should().StartWith("Avantage, set écarté").And.Be(before.ModeLine);
     }
 
     /// <summary>Vérifie le libellé du reroll dans tous les états.</summary>

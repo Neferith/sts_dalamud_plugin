@@ -17,22 +17,6 @@ public class KnownRuleIssuesTests
         Contexts = contexts.ToList()
     };
 
-    /// <summary>Figer la perte du palier forcé lors d'un reroll interne.</summary>
-    [Fact]
-    public void BugConnu_RerollInternePerdLePalierForce()
-    {
-        // Attendu à revoir : le reroll interne devrait conserver le palier 8 de l'arme non maîtrisée.
-        var roller = new FakeDiceRoller(Dice(8, 8, 8), Dice(8, 8, 8));
-        var engine = StsEngine.CreateDefault(diceRoller: roller);
-        engine.PalierOverride = 8;
-
-        engine.Roll();
-        engine.LastResult!.Palier.Should().Be(8);
-
-        engine.Reroll().Should().BeTrue();
-        engine.LastResult!.Palier.Should().Be(6);
-    }
-
     /// <summary>Figer les rerolls contextuels calculés mais jamais accordés.</summary>
     [Theory]
     [InlineData("combat", 2)]

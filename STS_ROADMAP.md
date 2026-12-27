@@ -13,8 +13,8 @@
 ### Règles du jeu (plugin) — à revoir ensemble
 - [x] Malus des trois Spécialistes jamais appliqués (contextes comme `attaque_non_distance` absents des actions)
 - [ ] Rerolls contextuels des traits d'origine calculés mais jamais accordés
-- [ ] Reroll en mode interne : perd le palier 8 d'une arme non maîtrisée
-- [ ] Trait Vagabond sans effet : le moteur ignore `BonusPalier`
+- [x] Reroll en mode interne : perd le palier 8 d'une arme non maîtrisée
+- [x] Trait Vagabond sans effet : le moteur ignore `BonusPalier`
 - [x] `data.json` : Briseur des Cieux, Flamme de la Vie et Transe-Primordiale n'ont qu'un niveau 3 mais s'apprennent au niveau 1 (`startLevel` manquant ?)
 
 ### API
