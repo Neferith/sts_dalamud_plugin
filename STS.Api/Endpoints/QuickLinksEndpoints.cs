@@ -1,3 +1,4 @@
+using Sts.Api.Auth;
 using Sts.Domain.Content;
 using Sts.Domain.Content.UseCases;
 
@@ -18,14 +19,14 @@ public static class QuickLinksEndpoints
             .WithSummary("Retourne les liens rapides visibles (home publique).")
             .AllowAnonymous();
 
-        // ── Admin (JWT requis) ────────────────────────────────────────────────
+        // ── Admin (rôle admin) ────────────────────────────────────────────────
 
         app.MapGet("/api/quick-links/all", async (IGetQuickLinksUseCase useCase) =>
             Results.Ok(await useCase.ExecuteAsync()))
             .WithName("GetAllQuickLinks")
             .WithTags("QuickLinks")
             .WithSummary("Retourne tous les liens rapides (admin).")
-            .RequireAuthorization();
+            .RequireAuthorization(AuthorizationPolicies.Admin);
 
         app.MapPost("/api/quick-links", async (
             CreateQuickLinkParameters parameters,
@@ -37,7 +38,7 @@ public static class QuickLinksEndpoints
         .WithName("CreateQuickLink")
         .WithTags("QuickLinks")
         .WithSummary("Crée un nouveau lien rapide.")
-        .RequireAuthorization();
+        .RequireAuthorization(AuthorizationPolicies.Admin);
 
         app.MapPut("/api/quick-links/{id:guid}", async (
             Guid id,
@@ -50,7 +51,7 @@ public static class QuickLinksEndpoints
         .WithName("UpdateQuickLink")
         .WithTags("QuickLinks")
         .WithSummary("Met à jour un lien rapide existant.")
-        .RequireAuthorization();
+        .RequireAuthorization(AuthorizationPolicies.Admin);
 
         app.MapDelete("/api/quick-links/{id:guid}", async (
             Guid id,
@@ -62,6 +63,6 @@ public static class QuickLinksEndpoints
         .WithName("DeleteQuickLink")
         .WithTags("QuickLinks")
         .WithSummary("Supprime un lien rapide.")
-        .RequireAuthorization();
+        .RequireAuthorization(AuthorizationPolicies.Admin);
     }
 }

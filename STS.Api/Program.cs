@@ -297,14 +297,7 @@ builder.Services
         };
     });
 
-builder.Services.AddAuthorization(options =>
-{
-    options.AddPolicy("admin", policy =>
-        policy.RequireRole("admin"));
-
-    options.AddPolicy("member", policy =>
-        policy.RequireRole("member"));
-});
+builder.Services.AddAuthorization(options => options.AddStsPolicies());
 
 // ─── Swagger ──────────────────────────────────────────────────────────────────
 
@@ -403,20 +396,7 @@ app.MapGet("/api/version", () =>
 .WithSummary("Retourne la version de l'application.")
 .AllowAnonymous();
 
-app.MapUserEndpoints();     // GET/POST /api/users         (auth requis)
-app.MapCharacterEndpoints();  // CRUD  /api/characters     (auth requis)
-app.MapAuthEndpoints(builder.Configuration);     // POST  /api/auth/login   (public)
-app.MapDataEndpoints();     // GET   /api/data          (public — plugin)
-app.MapRulesEndpoints();    // GET   /api/rules         (public — web)
-app.MapJobEndpoints();      // CRUD  /api/jobs          (auth requis)
-app.MapTraitEndpoints();    // CRUD  /api/traits        (auth requis)
-app.MapAbilityEndpoints();  // CRUD  /api/abilities     (auth requis)
-app.MapActionEndpoints();   // CRUD  /api/actions       (auth requis)
-app.MapImageEndpoints();
-app.MapQuickLinksEndpoints();   // GET /api/quick-links (public) + CRUD (auth)
-app.MapSiteSettingsEndpoints(); // GET /api/site-settings (public) + PUT (auth)
-app.MapHomeCardEndpoints(); // CRUD /api/home-cards (auth requis, GET /api/home-cards visible publiquement)
-app.MapDiscordMappingsEndpoints(); // ← supprimer si Discord désactivé
+app.MapStsEndpoints();
 
 app.MapFallbackToFile("index.html");
 

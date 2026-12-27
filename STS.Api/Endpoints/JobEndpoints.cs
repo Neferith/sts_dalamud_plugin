@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Sts.Api.Auth;
 using Sts.Api.Services;
 using Sts.Domain.DataSource;
 using STS.Export;
@@ -7,7 +8,7 @@ namespace Sts.Api.Endpoints;
 
 /// <summary>
 /// Endpoints CRUD pour les jobs STS.
-/// Tous les endpoints nécessitent une authentification JWT.
+/// Tous les endpoints exigent le rôle admin, sauf l'export PDF, ouvert aux membres.
 /// </summary>
 public static class JobEndpoints
 {
@@ -15,7 +16,7 @@ public static class JobEndpoints
     {
         var group = app.MapGroup("/api/jobs")
             .WithTags("Jobs")
-            .RequireAuthorization();
+            .RequireAuthorization(AuthorizationPolicies.Admin);
 
         group.MapGet("/", GetAll)
             .WithName("GetAllJobs")
@@ -46,7 +47,10 @@ public static class JobEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .Produces(StatusCodes.Status404NotFound);
 
-        group.MapGet("/{id}/export/pdf", ExportPdf)
+        // Hors du groupe : les membres téléchargent cette fiche vierge depuis le site.
+        app.MapGet("/api/jobs/{id}/export/pdf", ExportPdf)
+            .WithTags("Jobs")
+            .RequireAuthorization()
             .WithName("ExportJobPdf")
             .WithSummary("Exporte la fiche vierge du job au format PDF (parchemin).")
             .Produces<FileContentResult>()

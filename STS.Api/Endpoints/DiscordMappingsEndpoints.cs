@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Sts.Api.Auth;
 using Sts.Discord;
 using Sts.Domain.Content.UseCases;
 
@@ -23,13 +24,13 @@ public static class DiscordMappingsEndpoints
             var sections = store.GetAllSectionMappings();
             return Results.Ok(sections);
         })
-        .RequireAuthorization()
+        .RequireAuthorization(AuthorizationPolicies.Admin)
         .WithName("GetDiscordSectionMappings")
         .WithSummary("Retourne les mappings section → Forum Channel Discord.");
 
         group.MapGet("/mappings/posts", ([FromServices] DiscordMappingStore store) =>
             Results.Ok(store.GetAllPostMappings()))
-        .RequireAuthorization()
+        .RequireAuthorization(AuthorizationPolicies.Admin)
         .WithName("GetDiscordPostMappings")
         .WithSummary("Retourne les posts déjà publiés sur Discord (postId → threadId).");
 
@@ -47,7 +48,7 @@ public static class DiscordMappingsEndpoints
             await store.SaveAsync();
             return Results.NoContent();
         })
-        .RequireAuthorization()
+        .RequireAuthorization(AuthorizationPolicies.Admin)
         .WithName("SetDiscordSectionMapping")
         .WithSummary("Associe un Forum Channel Discord à une section.");
 
@@ -59,7 +60,7 @@ public static class DiscordMappingsEndpoints
             await store.SaveAsync();
             return Results.NoContent();
         })
-        .RequireAuthorization()
+        .RequireAuthorization(AuthorizationPolicies.Admin)
         .WithName("DeleteDiscordSectionMapping")
         .WithSummary("Supprime le mapping Discord d'une section.");
 
@@ -83,7 +84,7 @@ public static class DiscordMappingsEndpoints
             await publisher.PublishPostAsync(post, sectionId);
             return Results.NoContent();
         })
-        .RequireAuthorization()
+        .RequireAuthorization(AuthorizationPolicies.Admin)
         .WithName("PublishPostToDiscord")
         .WithSummary("Publie manuellement un post sur Discord.");
     }

@@ -1,3 +1,4 @@
+using Sts.Api.Auth;
 using Sts.Domain.DataSource;
 using Sts.Api.Services;
 
@@ -5,7 +6,7 @@ namespace Sts.Api.Endpoints;
 
 /// <summary>
 /// Endpoints CRUD pour les actions de jet STS.
-/// Tous les endpoints nécessitent une authentification JWT.
+/// Tous les endpoints exigent le rôle admin.
 /// </summary>
 public static class ActionEndpoints
 {
@@ -13,7 +14,7 @@ public static class ActionEndpoints
     {
         var group = app.MapGroup("/api/actions")
             .WithTags("Actions")
-            .RequireAuthorization();
+            .RequireAuthorization(AuthorizationPolicies.Admin);
 
         group.MapGet("/", GetAll)
             .WithName("GetAllActions")

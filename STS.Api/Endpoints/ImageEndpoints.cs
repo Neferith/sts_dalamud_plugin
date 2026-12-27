@@ -1,3 +1,4 @@
+using Sts.Api.Auth;
 using Sts.Domain.Content.UseCases;
 
 namespace Sts.Api.Endpoints;
@@ -19,14 +20,14 @@ public static class ImageEndpoints
                 ? Results.BadRequest(error)
                 : Results.Ok(new { url });
         })
-        .RequireAuthorization()
+        .RequireAuthorization(AuthorizationPolicies.Admin)
         .DisableAntiforgery()
         .WithName("UploadImage")
         .WithSummary("Uploade une image et retourne son URL publique complète.");
 
         group.MapGet("/", async (IGetImagesUseCase uc) =>
             Results.Ok(await uc.ExecuteAsync()))
-        .RequireAuthorization()
+        .RequireAuthorization(AuthorizationPolicies.Admin)
         .WithName("GetImages")
         .WithSummary("Liste toutes les images uploadées.");
 
@@ -38,7 +39,7 @@ public static class ImageEndpoints
                 ? Results.NoContent()
                 : Results.NotFound($"Image '{fileName}' introuvable.");
         })
-        .RequireAuthorization()
+        .RequireAuthorization(AuthorizationPolicies.Admin)
         .WithName("DeleteImage")
         .WithSummary("Supprime une image.");
     }
