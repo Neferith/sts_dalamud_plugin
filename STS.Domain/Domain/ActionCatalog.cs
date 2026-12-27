@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
+using Sts.Domain.DataSource;
+using Sts.Domain.Repository;
 
 namespace Sts.Domain;
 
@@ -40,6 +42,26 @@ public sealed record ActionCatalog(
     IReadOnlyList<ActionCharacteristic> Characteristics,
     IReadOnlyList<ActionType> Types)
 {
+    /// <summary>Lit les types et les caractéristiques déclarés dans les données.</summary>
+    /// <param name="data">Données de référence.</param>
+    /// <returns>Le catalogue.</returns>
+    public static ActionCatalog From(DataModel data)
+        => new(
+            data.Characteristics
+                .Select(item => new ActionCharacteristic(
+                    item.Id,
+                    item.Name,
+                    item.Values.Select(value => new CharacteristicValue(value.Id, value.Name)).ToList()))
+                .ToList(),
+            data.ActionTypes
+                .Select(type => new ActionType(
+                    type.Id,
+                    type.Name,
+                    type.Characteristics
+                        .Select(used => new ActionTypeCharacteristic(used.Id, used.DefaultValue)).ToList(),
+                    type.Requirements.Select(ActionDetailsReader.ReadRequirement).ToList()))
+                .ToList());
+
     /// <summary>Cherche un type d'action.</summary>
     /// <param name="typeId">Identifiant du type.</param>
     /// <returns>Le type, ou null s'il n'existe pas.</returns>
@@ -58,6 +80,14 @@ public sealed record ActionCatalog(
 
         return details with { Values = values };
     }
+
+    /// <summary>Contrôle les précisions d'une action ou une condition d'effet, telles qu'écrites dans les données.</summary>
+    /// <param name="details">Précisions ou condition à contrôler.</param>
+    /// <returns>Le premier problème trouvé, ou null.</returns>
+    public string? FindProblem(ActionDetailsData details)
+        => details.UnknownFields is { Count: > 0 } unknown
+            ? $"champ inconnu « {unknown.Keys.First()} »"
+            : FindProblem(details.Type, details.Values ?? []);
 
     /// <summary>Contrôle qu'un jet ou une condition n'utilise que ce qui est déclaré.</summary>
     /// <param name="typeId">Type visé, ou null pour une condition qui les accepte tous.</param>

@@ -48,24 +48,24 @@ public sealed class DataServiceTests : IDisposable
     }
 
     [Fact]
-    public void Constructor_ValidJson_LoadsSuccessfully()
+    public void Constructor_ValidJson_KeepsContentUnchanged()
     {
         // Arrange
-        File.WriteAllText(_dataFilePath, """
+        const string content = """
             {
               "jobs": [{ "id": "war", "name": "Guerrier" }],
               "traits": [],
               "abilities": [],
               "actions": []
             }
-            """);
+            """;
+        File.WriteAllText(_dataFilePath, content);
 
         // Act
         var service = MakeService(MakeConfig());
 
         // Assert
-        service.GetJobs().Should().HaveCount(1);
-        service.GetJobs()[0].Id.Should().Be("war");
+        service.GetRawJson().Should().Be(content);
     }
 
     [Fact]

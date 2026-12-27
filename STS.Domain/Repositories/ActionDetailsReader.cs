@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Linq;
 using Sts.Domain.DataSource;
 
 namespace Sts.Domain.Repository;
@@ -8,9 +6,7 @@ namespace Sts.Domain.Repository;
 internal sealed class ActionDetailsReader(DataModel data)
 {
     /// <summary>Types et caractéristiques déclarés.</summary>
-    internal ActionCatalog Catalog { get; } = new(
-        data.Characteristics.Select(MapCharacteristic).ToList(),
-        data.ActionTypes.Select(MapType).ToList());
+    internal ActionCatalog Catalog { get; } = ActionCatalog.From(data);
 
     /// <summary>Lit un prérequis matériel.</summary>
     internal static ActionRequirementType ReadRequirement(string value) => value switch
@@ -42,26 +38,9 @@ internal sealed class ActionDetailsReader(DataModel data)
     /// <returns>La condition, ou null si elle est absente ou illisible.</returns>
     internal ActionCondition? ReadCondition(ActionDetailsData? condition, out string? problem)
     {
-        problem = null;
-        if (condition is null) return null;
-
-        IReadOnlyDictionary<string, string> values = condition.Values ?? [];
-        problem = condition.UnknownFields is { Count: > 0 } unknown
-            ? $"champ inconnu « {unknown.Keys.First()} »"
-            : Catalog.FindProblem(condition.Type, values);
-        return problem is null ? new ActionCondition(condition.Type, values) : null;
+        problem = condition is null ? null : Catalog.FindProblem(condition);
+        return condition is null || problem is not null
+            ? null
+            : new ActionCondition(condition.Type, condition.Values ?? []);
     }
-
-    private static ActionCharacteristic MapCharacteristic(CharacteristicData characteristic)
-        => new(
-            characteristic.Id,
-            characteristic.Name,
-            characteristic.Values.Select(value => new CharacteristicValue(value.Id, value.Name)).ToList());
-
-    private static ActionType MapType(ActionTypeData type)
-        => new(
-            type.Id,
-            type.Name,
-            type.Characteristics.Select(used => new ActionTypeCharacteristic(used.Id, used.DefaultValue)).ToList(),
-            type.Requirements.Select(ReadRequirement).ToList());
 }

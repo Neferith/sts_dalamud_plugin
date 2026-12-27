@@ -1,0 +1,5959 @@
+{
+  "jobs": [
+    {
+      "id": "machiniste",
+      "name": "Machiniste",
+      "iconUrl": "https://api.nlrp.fr/images/2e876fb428284fd9ac8cfd2807a4ee13.png",
+      "isLimited": false
+    },
+    {
+      "id": "sage",
+      "name": "Sage",
+      "iconUrl": "https://api.nlrp.fr/images/6b671747f6354057b8f6f9e6e28644b8.png",
+      "isLimited": false
+    },
+    {
+      "id": "faucheur",
+      "name": "Faucheur",
+      "iconUrl": "https://api.nlrp.fr/images/05a38b8f4a00452eb8370204193b521d.png",
+      "isLimited": false
+    },
+    {
+      "id": "guerrier",
+      "name": "Guerrier",
+      "iconUrl": "https://api.nlrp.fr/images/8188c667e16749a383959b187de22261.png",
+      "isLimited": false
+    },
+    {
+      "id": "maitre_hast",
+      "name": "Maître d'Hast",
+      "iconUrl": "https://api.nlrp.fr/images/4f63be9761f44db2979236c8be34fabc.png",
+      "primaryWeaponId": "lance",
+      "isLimited": false
+    },
+    {
+      "id": "chevalier_dragon",
+      "name": "Chevalier Dragon",
+      "description": "Job Limité. De part des raisons de cohérence ou de puissance, ce job est restreint et nécessite une autorisation des Officiers pour pouvoir être utilisé.\nLe Chevalier Dragon peut utiliser certaines techniques du Maître d'Hast. Le reste de ses capacités est indiqué au-dessous de ce message.",
+      "iconUrl": "https://api.nlrp.fr/images/b29d1fa1a20b4a84893c5693329a6cab.png",
+      "primaryWeaponId": "lance",
+      "isLimited": true
+    },
+    {
+      "id": "ninja",
+      "name": "Ninja",
+      "iconUrl": "https://api.nlrp.fr/images/522ca5002aaa485c828de11af5739764.png",
+      "primaryWeaponId": "dague",
+      "isLimited": false
+    },
+    {
+      "id": "voleur",
+      "name": "Voleur",
+      "iconUrl": "https://api.nlrp.fr/images/522ca5002aaa485c828de11af5739764.png",
+      "primaryWeaponId": "dague",
+      "isLimited": false
+    },
+    {
+      "id": "mage_blanc",
+      "name": "Mage blanc",
+      "iconUrl": "https://api.nlrp.fr/images/b02ace08fbff4e4f994412a00c59c8eb.png",
+      "primaryWeaponId": "sceptre",
+      "isLimited": false
+    },
+    {
+      "id": "paladin",
+      "name": "Paladin",
+      "iconUrl": "https://api.nlrp.fr/images/7cf36ed2250444498ac3ee2254e7f7c4.png",
+      "primaryWeaponId": "epee",
+      "isLimited": false
+    },
+    {
+      "id": "moine",
+      "name": "Moine",
+      "iconUrl": "https://api.nlrp.fr/images/f046ece42305487b9b2757ea6245a70c.png",
+      "primaryWeaponId": "mains_nues",
+      "isLimited": false
+    },
+    {
+      "id": "pistosabreur",
+      "name": "Pistosabreur",
+      "iconUrl": "https://api.nlrp.fr/images/27db8f80605c41e78f5410dcbd6262d3.png",
+      "primaryWeaponId": "pistolame",
+      "isLimited": false
+    },
+    {
+      "id": "pictomancien",
+      "name": "Pictomancien",
+      "iconUrl": "https://api.nlrp.fr/images/5fd00d8863db48b7bb4821076b29f761.png",
+      "primaryWeaponId": "pinceau",
+      "isLimited": false
+    },
+    {
+      "id": "astromancien",
+      "name": "Astromancien",
+      "iconUrl": "https://api.nlrp.fr/images/032b2c095d9f4956823daa09addf022f.png",
+      "primaryWeaponId": "globe_stellaire",
+      "isLimited": false
+    },
+    {
+      "id": "samourai",
+      "name": "Samourai",
+      "iconUrl": "https://api.nlrp.fr/images/164dbed7a8194bba9058c331a8ab26ed.png",
+      "primaryWeaponId": "katana",
+      "isLimited": false
+    },
+    {
+      "id": "invocateur",
+      "name": "Invocateur",
+      "iconUrl": "https://api.nlrp.fr/images/aac44f937d5d4b16b8042435ff4d7e69.png",
+      "primaryWeaponId": "sceptre_arcanique",
+      "isLimited": false
+    },
+    {
+      "id": "barde",
+      "name": "Barde",
+      "iconUrl": "https://api.nlrp.fr/images/eeae4f5bafc044a784140a10325be30d.png",
+      "primaryWeaponId": "arc",
+      "isLimited": false
+    },
+    {
+      "id": "mage_noir",
+      "name": "Mage noir",
+      "iconUrl": "https://api.nlrp.fr/images/34c5f0b9f5b9481892843dffb4533ec2.png",
+      "primaryWeaponId": "sceptre",
+      "isLimited": false
+    },
+    {
+      "id": "chevalier_noir",
+      "name": "Chevalier noir",
+      "iconUrl": "https://api.nlrp.fr/images/5dd9914a019b4c5b9646de9df95ce261.png",
+      "primaryWeaponId": "epee_lourde",
+      "isLimited": false
+    },
+    {
+      "id": "rodeur_vipere",
+      "name": "Rôdeur Vipère",
+      "description": "## *Combo du Rôdeur Vipère*\n*Le rodeur Vipère peut faire un combo composé d'une ouverture, d'un enchaînement et d'une fermeture à travers trois tours séparés sauf contre indication.*\n*Seule une ouverture permet n'importe quel enchaînement (Sauf Surcadençage), Seul un enchaînement permet n'importe quelle fermeture.*\n*Un combo s'arrête si le rôdeur subit une blessure, s'il fait une autre action que la suite du combo ou une fermeture.*",
+      "iconUrl": "https://api.nlrp.fr/images/4c76676562684590801eebad021d8cf7.png",
+      "isLimited": false
+    },
+    {
+      "id": "mage_bleu",
+      "name": "Mage Bleu",
+      "iconUrl": "https://api.nlrp.fr/images/b62d0a2696ee4246902ecb5bbe3b2058.png",
+      "isLimited": false
+    },
+    {
+      "id": "dresseur",
+      "name": "Dresseur",
+      "description": "Le Dresseur doit avoir sur sa fiche de personnage une liste de ses créatures à disposition, incluant Type, Classe et niveau de Blessure de chaque créature. Avant de partir en event, merci de préciser à votre MJ la/les créature(s) que vous décidez d'attribuer à Corne d'Appel. Pour ajouter une nouvelle créature à votre liste, passez par le channel ⁠tickets et demandez un ticket Mandat !",
+      "iconUrl": "https://api.nlrp.fr/images/c27cf36d133d499ebc50092b0c87aa83.png",
+      "isLimited": false
+    }
+  ],
+  "traits": [
+    {
+      "id": "forestier",
+      "name": "Forestier",
+      "description": "Reroll supplémentaire en environnement forestier.",
+      "category": "Origine",
+      "effects": [
+        {
+          "type": "BonusRerolls",
+          "value": 1,
+          "context": "forestier"
+        }
+      ]
+    },
+    {
+      "id": "urbain",
+      "name": "Urbain",
+      "description": "Reroll supplémentaire en environnement urbain.",
+      "category": "Origine",
+      "effects": [
+        {
+          "type": "BonusRerolls",
+          "value": 1,
+          "context": "urbain"
+        }
+      ]
+    },
+    {
+      "id": "maritime",
+      "name": "Maritime",
+      "description": "Reroll supplémentaire en environnement maritime.",
+      "category": "Origine",
+      "effects": [
+        {
+          "type": "BonusRerolls",
+          "value": 1,
+          "context": "maritime"
+        }
+      ]
+    },
+    {
+      "id": "aride",
+      "name": "Aride",
+      "description": "Reroll supplémentaire en environnement aride.",
+      "category": "Origine",
+      "effects": [
+        {
+          "type": "BonusRerolls",
+          "value": 1,
+          "context": "aride"
+        }
+      ]
+    },
+    {
+      "id": "campagnard",
+      "name": "Campagnard",
+      "description": "Reroll supplémentaire en environnement campagnard.",
+      "category": "Origine",
+      "effects": [
+        {
+          "type": "BonusRerolls",
+          "value": 1,
+          "context": "campagnard"
+        }
+      ]
+    },
+    {
+      "id": "glacial",
+      "name": "Glacial",
+      "description": "Reroll supplémentaire en environnement glacial.",
+      "category": "Origine",
+      "effects": [
+        {
+          "type": "BonusRerolls",
+          "value": 1,
+          "context": "glacial"
+        }
+      ]
+    },
+    {
+      "id": "montagnard",
+      "name": "Montagnard",
+      "description": "Reroll supplémentaire en environnement montagnard.",
+      "category": "Origine",
+      "effects": [
+        {
+          "type": "BonusRerolls",
+          "value": 1,
+          "context": "montagnard"
+        }
+      ]
+    },
+    {
+      "id": "souterrain",
+      "name": "Souterrain",
+      "description": "Reroll supplémentaire en environnement souterrain.",
+      "category": "Origine",
+      "effects": [
+        {
+          "type": "BonusRerolls",
+          "value": 1,
+          "context": "souterrain"
+        }
+      ]
+    },
+    {
+      "id": "noble",
+      "name": "Noble",
+      "description": "Reroll supplémentaire en environnement aisé.",
+      "category": "Origine",
+      "effects": [
+        {
+          "type": "BonusRerolls",
+          "value": 1,
+          "context": "noble"
+        }
+      ]
+    },
+    {
+      "id": "pauvre",
+      "name": "Pauvre",
+      "description": "Reroll supplémentaire en environnement démuni (camps de réfugiés, bas-fonds...).",
+      "category": "Origine",
+      "effects": [
+        {
+          "type": "BonusRerolls",
+          "value": 1,
+          "context": "pauvre"
+        }
+      ]
+    },
+    {
+      "id": "parieur",
+      "name": "Parieur",
+      "description": "Une fois par event en cas d'échec, relancez un dé 3. Le résultat devient votre nombre de réussites.",
+      "category": "Origine",
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "vagabond",
+      "name": "Vagabond",
+      "description": "Quand vous utilisez un reroll, diminuez votre palier de réussite de 1 pour ce reroll. Non cumulable.",
+      "category": "Origine",
+      "effects": [
+        {
+          "type": "BonusPalier",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "uldien",
+      "name": "Ul'dien",
+      "description": "Reroll supplémentaire sur les jets liés au marchandage.",
+      "category": "Origine",
+      "effects": [
+        {
+          "type": "BonusRerolls",
+          "value": 1,
+          "context": "marchandage"
+        }
+      ]
+    },
+    {
+      "id": "sharlayanais",
+      "name": "Sharlayanais",
+      "description": "Reroll supplémentaire sur les jets liés à l'éthérologie.",
+      "category": "Origine",
+      "effects": [
+        {
+          "type": "BonusRerolls",
+          "value": 1,
+          "context": "etherologie"
+        }
+      ]
+    },
+    {
+      "id": "thavnairois",
+      "name": "Thavnairois",
+      "description": "Reroll supplémentaire sur les jets liés à l'alchimie.",
+      "category": "Origine",
+      "effects": [
+        {
+          "type": "BonusRerolls",
+          "value": 1,
+          "context": "alchimie"
+        }
+      ]
+    },
+    {
+      "id": "garlemaldais",
+      "name": "Garlemaldais",
+      "description": "Reroll supplémentaire sur les jets liés à l'ingénierie magitek.",
+      "category": "Origine",
+      "effects": [
+        {
+          "type": "BonusRerolls",
+          "value": 1,
+          "context": "magitek"
+        }
+      ]
+    },
+    {
+      "id": "saltimbanque",
+      "name": "Saltimbanque",
+      "description": "Reroll supplémentaire sur les jets liés au déguisement ou à la tromperie.",
+      "category": "Origine",
+      "effects": [
+        {
+          "type": "BonusRerolls",
+          "value": 1,
+          "context": "deguisement"
+        }
+      ]
+    },
+    {
+      "id": "xaela_des_steppes",
+      "name": "Xaela des Steppes",
+      "description": "Reroll supplémentaire sur les jets liés à l'intimidation.",
+      "category": "Origine",
+      "effects": [
+        {
+          "type": "BonusRerolls",
+          "value": 1,
+          "context": "intimidation"
+        }
+      ]
+    },
+    {
+      "id": "connaissance_vie",
+      "name": "Connaissance de la Vie",
+      "description": "Avantage sur : Médecine, Biologie, Poisons, Faune, Flore.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "context": "connaissance_vie"
+        }
+      ]
+    },
+    {
+      "id": "connaissance_technologie",
+      "name": "Connaissance de la Technologie",
+      "description": "Avantage sur : Machines, Réparations, Modifications, Crochetage, Piratage.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "context": "connaissance_technologie"
+        }
+      ]
+    },
+    {
+      "id": "connaissance_monde",
+      "name": "Connaissance du Monde",
+      "description": "Avantage sur : Traditions, Administration, Géographie, Criminalité, Politique.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "context": "connaissance_monde"
+        }
+      ]
+    },
+    {
+      "id": "connaissance_arcane",
+      "name": "Connaissance de l'Arcane",
+      "description": "Avantage sur : Éthérologie, Histoire, Écoles de magie.",
+      "category": "Connaissance",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "context": "connaissance_arcane"
+        }
+      ]
+    },
+    {
+      "id": "specialiste_magie",
+      "name": "Spécialiste de la magie",
+      "description": "+1 réussite attaques magiques. +1 réussite requise autres attaques et défenses non-magiques. Incompatible avec les autres spécialistes.",
+      "category": "RoleDps",
+      "exclusiveGroup": "specialiste",
+      "effects": [
+        {
+          "type": "BonusSuccess",
+          "value": 1,
+          "context": "attaque_magique"
+        },
+        {
+          "type": "MalusSuccess",
+          "value": 1,
+          "context": "attaque_non_magique"
+        },
+        {
+          "type": "MalusSuccess",
+          "value": 1,
+          "context": "defense_non_magique"
+        }
+      ]
+    },
+    {
+      "id": "specialiste_contact",
+      "name": "Spécialiste du contact",
+      "description": "+1 réussite attaques mêlée. +1 réussite requise autres attaques et défenses hors mêlée. Incompatible avec les autres spécialistes.",
+      "category": "RoleDps",
+      "exclusiveGroup": "specialiste",
+      "effects": [
+        {
+          "type": "BonusSuccess",
+          "value": 1,
+          "context": "attaque_melee"
+        },
+        {
+          "type": "MalusSuccess",
+          "value": 1,
+          "context": "attaque_non_melee"
+        },
+        {
+          "type": "MalusSuccess",
+          "value": 1,
+          "context": "defense_non_melee"
+        }
+      ]
+    },
+    {
+      "id": "specialiste_distance",
+      "name": "Spécialiste à distance",
+      "description": "+1 réussite attaques à distance. +1 réussite requise autres attaques et défenses hors distance. Incompatible avec les autres spécialistes.",
+      "category": "RoleDps",
+      "exclusiveGroup": "specialiste",
+      "effects": [
+        {
+          "type": "BonusSuccess",
+          "value": 1,
+          "context": "attaque_distance"
+        },
+        {
+          "type": "MalusSuccess",
+          "value": 1,
+          "context": "attaque_non_distance"
+        },
+        {
+          "type": "MalusSuccess",
+          "value": 1,
+          "context": "defense_non_distance"
+        }
+      ]
+    },
+    {
+      "id": "polyviolence",
+      "name": "Polyviolence",
+      "description": "+1 réussite jets d'attaque. +1 réussite requise jets de défense.",
+      "category": "RoleDps",
+      "effects": [
+        {
+          "type": "BonusSuccess",
+          "value": 1,
+          "context": "attaque"
+        },
+        {
+          "type": "MalusSuccess",
+          "value": 1,
+          "context": "defense"
+        }
+      ]
+    },
+    {
+      "id": "polyvalence",
+      "name": "Polyvalence",
+      "description": "Reroll supplémentaire.",
+      "category": "RoleDps",
+      "effects": [
+        {
+          "type": "BonusRerolls",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "attaques_coordonnees",
+      "name": "Attaques coordonnées",
+      "description": "Vous pouvez offrir un de vos rerolls à un allié sur un jet d'attaque.",
+      "category": "RoleDps",
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "coup_critique",
+      "name": "Coup critique",
+      "description": "+1 réussite si un 0 (ou chiffre absent) apparaît dans un jet d'attaque. Incompatible avec Défense Critique.",
+      "category": "RoleDps",
+      "exclusiveGroup": "critique",
+      "effects": [
+        {
+          "type": "BonusSuccessOnZero",
+          "value": 1,
+          "context": "attaque"
+        }
+      ]
+    },
+    {
+      "id": "aura_apaisante",
+      "name": "Aura apaisante",
+      "description": "Une fois par event, annule l'impact de blessure d'un joueur proche.",
+      "category": "RoleSoigneur",
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "prestance_pretre",
+      "name": "Prestance du Prêtre",
+      "description": "Avantage jets d'attaque, mais impossible d'utiliser sorts curatifs ou boucliers. Déclaré en début de combat.",
+      "category": "RoleSoigneur",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "context": "attaque"
+        },
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "defense_coordonnee",
+      "name": "Défense Coordonnée",
+      "description": "Vous pouvez offrir un de vos rerolls à un allié sur un jet de défense.",
+      "category": "RoleSoigneur",
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "assistance_heroique",
+      "name": "Assistance héroïque",
+      "description": "Une fois par combat, si un allié échoue un jet de défense, lancez un dé et ajoutez max 2 réussites à son résultat.",
+      "category": "RoleSoigneur",
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "aura_temerite",
+      "name": "Aura de témérité",
+      "description": "Attaque avec avantage, défense avec désavantage. Déclaré en début de combat.",
+      "category": "RoleTank",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "context": "attaque"
+        },
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Desavantage",
+          "context": "defense"
+        }
+      ]
+    },
+    {
+      "id": "aura_protecteur",
+      "name": "Aura de protecteur",
+      "description": "Une fois par event, encaissez une blessure à la place d'un allié à proximité.",
+      "category": "RoleTank",
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "defense_critique",
+      "name": "Défense Critique",
+      "description": "Un 0 (ou chiffre absent) sur un jet de défense ajoute une réussite. Incompatible avec Coup Critique.",
+      "category": "RoleTank",
+      "exclusiveGroup": "critique",
+      "effects": [
+        {
+          "type": "BonusSuccessOnZero",
+          "value": 1,
+          "context": "defense"
+        }
+      ]
+    },
+    {
+      "id": "controle_combat",
+      "name": "Contrôle du combat",
+      "description": "Une fois par event, appliquez vos bonus de défense à un jet d'attaque.",
+      "category": "RoleTank",
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "pistolero",
+      "name": "Pistolero",
+      "description": "+1 réussite jets d'attaque contre des cibles à distance. Désavantage sur jets de défense.",
+      "category": "Job",
+      "requiredJobIds": [
+        "machiniste"
+      ],
+      "effects": [
+        {
+          "type": "BonusSuccess",
+          "value": 1,
+          "context": "attaque_distance"
+        },
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Desavantage",
+          "context": "defense"
+        }
+      ]
+    },
+    {
+      "id": "bouclier_mecanique",
+      "name": "Bouclier mécanique",
+      "description": "+1 réussite défense (soi ou allié) par tourelle à proximité. Les tourelles sont détruites. Reine = +2.",
+      "category": "Job",
+      "requiredJobIds": [
+        "machiniste"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "tir_couverture",
+      "name": "Tir de Couverture",
+      "description": "+1 réussite jet allié de votre choix tant que vous n'attaquez pas. Une fois par combat, cumulable sur un même allié.",
+      "category": "Job",
+      "requiredJobIds": [
+        "machiniste"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "kardia",
+      "name": "Kardia",
+      "description": "Une fois par event, applique Kardia à un équipier. Réussir une attaque réduit sa blessure d'un niveau (hors létale).",
+      "category": "Job",
+      "requiredJobIds": [
+        "sage"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "diplome_sharlayanais",
+      "name": "Diplôme Sharlayannais",
+      "description": "+1 réussite sur les jets de connaissance effectués avec avantage.",
+      "category": "Job",
+      "requiredJobIds": [
+        "sage"
+      ],
+      "effects": [
+        {
+          "type": "BonusSuccess",
+          "value": 1,
+          "context": "connaissance_avantage"
+        }
+      ]
+    },
+    {
+      "id": "bile_vipere",
+      "name": "Bile de Vipère",
+      "description": "Une fois par event, ignore les modificateurs négatifs sur vos jets de dés.",
+      "category": "Job",
+      "requiredJobIds": [
+        "sage"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "entrainement_assassin",
+      "name": "Entraînement d'assassin",
+      "description": "Avantage sur les jets de discrétion et attaques surprises. +1 réussite requise sur jets de défense.",
+      "category": "Job",
+      "requiredJobIds": [
+        "faucheur"
+      ],
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "context": "discretion"
+        },
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "context": "attaque_surprise"
+        },
+        {
+          "type": "MalusSuccess",
+          "value": 1,
+          "context": "defense"
+        }
+      ]
+    },
+    {
+      "id": "presence_terrifiante",
+      "name": "Présence terrifiante",
+      "description": "+1 réussite sur les jets d'intimidation.",
+      "category": "Job",
+      "requiredJobIds": [
+        "faucheur"
+      ],
+      "effects": [
+        {
+          "type": "BonusSuccess",
+          "value": 1,
+          "context": "intimidation"
+        }
+      ]
+    },
+    {
+      "id": "endurance_mentale",
+      "name": "Endurance Mentale",
+      "description": "+1 réussite contre les attaques mentales.",
+      "category": "Job",
+      "requiredJobIds": [
+        "faucheur"
+      ],
+      "effects": [
+        {
+          "type": "BonusSuccess",
+          "value": 1,
+          "context": "attaque_mentale"
+        }
+      ]
+    },
+    {
+      "id": "bain_de_sang",
+      "name": "Bain de Sang",
+      "description": "Une fois par event, en réussissant une attaque, diminue le niveau de votre blessure selon vos succès. Déclaré avant le lancer.",
+      "category": "Job",
+      "requiredJobIds": [
+        "guerrier"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "frisson_bataille",
+      "name": "Frisson de la Bataille",
+      "description": "Avantage en nombre inférieur, désavantage en nombre supérieur. Déclaré en début de combat.",
+      "category": "Job",
+      "requiredJobIds": [
+        "guerrier"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "insensible_douleur",
+      "name": "Insensible à la douleur",
+      "description": "Palier de défense réduit de moitié (arrondi au supérieur) contre les créatures de grande taille.",
+      "category": "Job",
+      "requiredJobIds": [
+        "guerrier"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "distance_securite",
+      "name": "Distance de Securite",
+      "description": "Gagnez la distance au debut du combat ou sur la reussite d'une attaque au corps a corps. Perdez-la sur toute defense au corps a corps, ce qui vous octroie un succes supplementaire.",
+      "category": "Job",
+      "requiredJobIds": [
+        "maitre_hast",
+        "chevalier_dragon"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "armure_renforcee",
+      "name": "Armure Renforcee",
+      "description": "Vous gagnez un succès sur vos jets de défense. Sans effet sur les attaques de zone.",
+      "category": "Job",
+      "requiredJobIds": [
+        "maitre_hast",
+        "chevalier_dragon"
+      ],
+      "effects": [
+        {
+          "type": "BonusSuccess",
+          "value": 1,
+          "context": "defense"
+        }
+      ]
+    },
+    {
+      "id": "combattant_elementaire",
+      "name": "Combattant elementaire",
+      "description": "Vous gagnez un succes sur toutes vos actions tant que votre arme est infusee d'un element.",
+      "category": "Job",
+      "requiredJobIds": [
+        "maitre_hast"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "mort_venue_den_haut",
+      "name": "Mort venue d'en haut",
+      "description": "Vous gagnez un succès sur toutes vos actions tant que votre personnage ne touche pas le sol.",
+      "category": "Job",
+      "requiredJobIds": [
+        "chevalier_dragon"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "decalage_ombre",
+      "name": "Decalage d'Ombre",
+      "description": "Une fois par event, diminuez votre palier de reussite de 1 sur un jet de defense.",
+      "category": "Job",
+      "requiredJobIds": [
+        "ninja",
+        "voleur"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "maitre_discretion",
+      "name": "Maitre de la discretion",
+      "description": "Vous avez l'avantage sur tous les jets de discretion.",
+      "category": "Job",
+      "requiredJobIds": [
+        "ninja",
+        "voleur"
+      ],
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "context": "discretion"
+        }
+      ]
+    },
+    {
+      "id": "meisui",
+      "name": "Meisui",
+      "description": "Vos Ninjutsu obtiennent un succes supplementaire en jet d'attaque.",
+      "category": "Job",
+      "requiredJobIds": [
+        "ninja"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "attaque_deloyale",
+      "name": "Attaque deloyale",
+      "description": "Vous avez l'avantage sur vos jets d'attaque si votre cible ne vous a pas repere.",
+      "category": "Job",
+      "requiredJobIds": [
+        "voleur"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "sponte",
+      "name": "Sponte",
+      "description": "Deux fois par event, vous pouvez ignorer les malus de blessures en lancant un de.",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_blanc"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ],
+      "usageLimit": "TwicePerEvent"
+    },
+    {
+      "id": "presence_esprit",
+      "name": "Presence d'esprit",
+      "description": "Une fois par event, vous pouvez reduire la difficulte de vos jets de 1.",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_blanc"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ],
+      "usageLimit": "OncePerEvent"
+    },
+    {
+      "id": "mage_lumiere",
+      "name": "Mage de lumiere",
+      "description": "Vous avez avantage en combattant toutes les creatures du neant et morts-vivants.",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_blanc"
+      ],
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "context": "creature_neant"
+        },
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "context": "mort_vivant"
+        }
+      ]
+    },
+    {
+      "id": "serment_bouclier",
+      "name": "Serment du bouclier",
+      "description": "+2 reussites sur vos jets de defense. +2 reussites requises sur vos jets d'attaque. Annonce en debut de combat. Dure tout un combat.",
+      "category": "Job",
+      "requiredJobIds": [
+        "paladin"
+      ],
+      "exclusiveGroup": "serment_paladin",
+      "effects": [
+        {
+          "type": "BonusSuccess",
+          "value": 2,
+          "context": "defense"
+        },
+        {
+          "type": "MalusSuccess",
+          "value": 2,
+          "context": "attaque"
+        }
+      ]
+    },
+    {
+      "id": "serment_epee",
+      "name": "Serment de l'Epee",
+      "description": "+1 reussite sur vos jets d'attaque. +1 reussite requise sur vos jets de defense. Annonce en debut de combat. Dure tout un combat.",
+      "category": "Job",
+      "requiredJobIds": [
+        "paladin"
+      ],
+      "exclusiveGroup": "serment_paladin",
+      "effects": [
+        {
+          "type": "BonusSuccess",
+          "value": 1,
+          "context": "attaque"
+        },
+        {
+          "type": "MalusSuccess",
+          "value": 1,
+          "context": "defense"
+        }
+      ]
+    },
+    {
+      "id": "couverture_paladin",
+      "name": "Couverture",
+      "description": "Une fois par combat, vous pouvez ajouter votre de a la defense d'un allie.",
+      "category": "Job",
+      "requiredJobIds": [
+        "paladin"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "volee_de_coups",
+      "name": "Volee de coups",
+      "description": "Vous permet de faire deux actions en un tour. Votre prochain jet de defense necessite une reussite supplementaire. Cumulable.",
+      "category": "Job",
+      "requiredJobIds": [
+        "moine"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "suprematie_mains_nues",
+      "name": "Suprematie a mains nues",
+      "description": "Quand vous combattez sans arme face a un ennemi humain sans arme, ajoutez deux reussites a vos jets.",
+      "category": "Job",
+      "requiredJobIds": [
+        "moine"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "bravoure_splendeur",
+      "name": "Bravoure de la Splendeur",
+      "description": "La premiere fois que vous deviez subir une blessure Critique, vous subissez une blessure majeure a la place.",
+      "category": "Job",
+      "requiredJobIds": [
+        "moine"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "garde_royale",
+      "name": "Garde Royale",
+      "description": "Avantage sur les jets de defense contre les attaques physiques. Desavantage contre les attaques magiques. Annonce en debut de combat.",
+      "category": "Job",
+      "requiredJobIds": [
+        "pistosabreur"
+      ],
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "context": "defense_physique"
+        },
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Desavantage",
+          "context": "defense_magique"
+        }
+      ]
+    },
+    {
+      "id": "acharnement",
+      "name": "Acharnement",
+      "description": "Gagnez un succes supplementaire quand vous utilisez un reroll.",
+      "category": "Job",
+      "requiredJobIds": [
+        "pistosabreur"
+      ],
+      "effects": [
+        {
+          "type": "BonusSuccessOnReroll",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "garde_du_corps",
+      "name": "Garde du corps",
+      "description": "Au debut d'un event, declarez-vous Garde du Corps pour un joueur. +1 succes a ses jets de defense et a vos jets d'attaque en restant a cote de lui. Non changeable pendant l'event.",
+      "category": "Job",
+      "requiredJobIds": [
+        "pistosabreur"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "enduit_tempera",
+      "name": "Enduit a Tempera",
+      "description": "Une fois par event, ajoutez un succes sur un jet de defense pour vous ou un allie.",
+      "category": "Job",
+      "requiredJobIds": [
+        "pictomancien"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "saturation",
+      "name": "Saturation",
+      "description": "Vous pouvez ajouter 2 succes a un jet colore. Vous ne pouvez plus utiliser cette couleur et sa palette soustractive pour le reste de l'event.",
+      "category": "Job",
+      "requiredJobIds": [
+        "pictomancien"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "couleurs_complementaires",
+      "name": "Couleurs complementaires",
+      "description": "Une fois par ennemi, gagnez l'avantage sur un jet d'attaque si cet ennemi est d'une couleur complementaire a la votre.",
+      "category": "Job",
+      "requiredJobIds": [
+        "pictomancien"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "vitesse_lumiere",
+      "name": "Vitesse de la Lumiere",
+      "description": "Une fois par combat, effectuez deux actions en un tour.",
+      "category": "Job",
+      "requiredJobIds": [
+        "astromancien"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ],
+      "usageLimit": "OncePerCombat"
+    },
+    {
+      "id": "exaltation",
+      "name": "Exaltation",
+      "description": "Une fois par event, ajoutez deux succes au reroll d'un allie.",
+      "category": "Job",
+      "requiredJobIds": [
+        "astromancien"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ],
+      "usageLimit": "OncePerEvent"
+    },
+    {
+      "id": "reve_lucide",
+      "name": "Reve Lucide",
+      "description": "Une fois par event, si vous n'avez plus de rerolls et qu'un allie utilise son dernier reroll, donnez-lui un reroll supplementaire jusqu'a la fin de l'event.",
+      "category": "Job",
+      "requiredJobIds": [
+        "astromancien"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ],
+      "usageLimit": "OncePerEvent"
+    },
+    {
+      "id": "meditation_sam",
+      "name": "Meditation",
+      "description": "Une fois par event, entrez en meditation. Chaque tour passee a mediter ajoute un succes sur toutes vos actions pour le reste du combat. Se faire blesser rompt la meditation.",
+      "category": "Job",
+      "requiredJobIds": [
+        "samourai"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "lame_tranchante",
+      "name": "Lame tranchante",
+      "description": "Ajoutez deux succes a un jet d'attaque. Vous avez un succes en moins sur vos jets de defense pour le reste de l'event. Le malus se cumule.",
+      "category": "Job",
+      "requiredJobIds": [
+        "samourai"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "clarte_esprit",
+      "name": "Clarte d'esprit",
+      "description": "+1 reussite sur vos jets de defense mentale.",
+      "category": "Job",
+      "requiredJobIds": [
+        "samourai"
+      ],
+      "effects": [
+        {
+          "type": "BonusSuccess",
+          "value": 1,
+          "context": "attaque_mentale"
+        }
+      ]
+    },
+    {
+      "id": "sacrifice_familier",
+      "name": "Sacrifice de Familier",
+      "description": "Vous pouvez vous donner avantage sur un jet en renvoyant votre familier.",
+      "category": "Job",
+      "requiredJobIds": [
+        "invocateur"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "reserve_ether",
+      "name": "Reserve d'ether",
+      "description": "Vous obtenez une reussite supplementaire tant qu'il vous reste des charges d'invocation en reserve.",
+      "category": "Job",
+      "requiredJobIds": [
+        "invocateur"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "expert_primordial",
+      "name": "Expert primordial",
+      "description": "Vous avez l'avantage sur tous jets impliquant des primordiaux ou creatures etherees.",
+      "category": "Job",
+      "requiredJobIds": [
+        "invocateur"
+      ],
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "context": "primordial"
+        }
+      ]
+    },
+    {
+      "id": "rafale_de_coups",
+      "name": "Rafale de coups",
+      "description": "Une fois par event, effectuez deux actions en un tour OU donnez-vous avantage sur un jet d'attaque.",
+      "category": "Job",
+      "requiredJobIds": [
+        "barde"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "troubadour",
+      "name": "Troubadour",
+      "description": "Une fois par event, donnez l'avantage a tous vos allies sur un jet de defense. Vous n'en beneficiez pas.",
+      "category": "Job",
+      "requiredJobIds": [
+        "barde"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "tir_couverture_barde",
+      "name": "Tir de Couverture",
+      "description": "Ajoutez un succes au jet d'un allie de votre choix tant que vous n'effectuez pas d'attaque. Une fois par combat. Cumulable sur un meme allie.",
+      "category": "Job",
+      "requiredJobIds": [
+        "barde"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "barriere_mana",
+      "name": "Barriere de mana",
+      "description": "Une fois par event, ajoutez un succes pour un jet de defense.",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_noir"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "chaos_magique",
+      "name": "Chaos magique",
+      "description": "Une fois par event, ajoutez a votre jet d'attaque 1 succes par ennemi (et allie) dans le rayon d'un de vos sorts de zone.",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_noir"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "tourelle_magique",
+      "name": "Tourelle magique",
+      "description": "+2 succes a vos jets d'attaque. +2 reussites requises sur vos jets de defense. Disparait si vous vous deplacez. Annonce pour etre actif. Une seule fois par event.",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_noir"
+      ],
+      "exclusiveGroup": "posture_mn",
+      "effects": [
+        {
+          "type": "BonusSuccess",
+          "value": 2,
+          "context": "attaque"
+        },
+        {
+          "type": "MalusSuccess",
+          "value": 2,
+          "context": "defense"
+        }
+      ]
+    },
+    {
+      "id": "tenacite",
+      "name": "Tenacite",
+      "description": "- Vous avez l'avantage sur vos jets de défense contre toute attaque magique. Vos attaques ne peuvent plus être utilisées à distance.\n- Doit être annoncé pour être activé. Dure tout un combat. Non cumulable avec Arme de Sang.",
+      "category": "Job",
+      "requiredJobIds": [
+        "chevalier_noir"
+      ],
+      "exclusiveGroup": "posture_cn",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "context": "defense_magique"
+        }
+      ]
+    },
+    {
+      "id": "arme_de_sang",
+      "name": "Arme de Sang",
+      "description": "- Vous avez l'avantage sur vos jets d'attaque, mais retire une réussite pour vos jets de défense.\n- Doit être annoncé pour être activé. Dure tout un combat. Non cumulable avec Ténacité.",
+      "category": "Job",
+      "requiredJobIds": [
+        "chevalier_noir"
+      ],
+      "exclusiveGroup": "posture_cn",
+      "effects": [
+        {
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "context": "attaque"
+        },
+        {
+          "type": "MalusSuccess",
+          "value": 1,
+          "context": "defense"
+        }
+      ]
+    },
+    {
+      "id": "oblation",
+      "name": "Oblation",
+      "description": "Deux fois par combat, reduisez de 1 le palier de reussite d'un allie (ou de vous-meme) sur un jet de defense.",
+      "category": "Job",
+      "requiredJobIds": [
+        "chevalier_noir"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ],
+      "usageLimit": "TwicePerCombat"
+    },
+    {
+      "id": "chasseur_monstre",
+      "name": "Chasseur de monstre",
+      "description": "Gagnez un avantage sur tout dés impliquant des créatures sauvages terrestres. (Beastkin, Cloudkin, Scalekin, Vilekin.)",
+      "category": "Job",
+      "requiredJobIds": [
+        "rodeur_vipere"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "surcadencage ",
+      "name": "Surcadençage ",
+      "description": "Vous pouvez commencer votre combinaison par un combo, mais le palier de réussite de la prochaine défense augmente de 1. Cumulable.",
+      "category": "Job",
+      "requiredJobIds": [
+        "rodeur_vipere"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "attrition",
+      "name": "Attrition",
+      "description": "Attrition :\n- Si vous portez deux attaques avec succès sur une cible donnée durant le même tour, réduit le nombre de succès nécessaires pour se défendre de cette créature de 1 jusqu'à la fin du tour. Non cumulable.\n- Une attaque empoisonnée réussie compte comme deux attaques réussies dans ce sens.",
+      "category": "Job",
+      "requiredJobIds": [
+        "rodeur_vipere"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "garde_renforcee",
+      "name": "Garde Renforcée",
+      "description": "- Vous obtenez deux succès sur vos jets de défenses. Vos jets d'attaque nécessitent trois réussites supplémentaires.\n- Doit être déclaré en début de combat, dure tout un combat.",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_bleu"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "mage_spectacle",
+      "name": "Mage de Spectacle",
+      "description": "Vous obtenez l'avantage sur tout les jets liés à la représentation et au spectacle.",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_bleu"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "acuite",
+      "name": "Acuité",
+      "description": "Une fois par event, vous pouvez donner deux succès supplémentaire au jet d'attaque d'un allié.",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_bleu"
+      ],
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
+        }
+      ],
+      "usageLimit": "OncePerEvent"
+    }
+  ],
+  "characteristics": [
+    {
+      "id": "distance",
+      "name": "Distance",
+      "values": [
+        {
+          "id": "contact",
+          "name": "Contact"
+        },
+        {
+          "id": "a_distance",
+          "name": "À distance"
+        }
+      ]
+    },
+    {
+      "id": "degats",
+      "name": "Dégâts",
+      "values": [
+        {
+          "id": "physique",
+          "name": "Physique"
+        },
+        {
+          "id": "magique",
+          "name": "Magique"
+        }
+      ]
+    },
+    {
+      "id": "surprise",
+      "name": "Surprise",
+      "values": [
+        {
+          "id": "non",
+          "name": "Non"
+        },
+        {
+          "id": "oui",
+          "name": "Oui"
+        }
+      ]
+    },
+    {
+      "id": "sujet",
+      "name": "Sujet",
+      "values": [
+        {
+          "id": "vie",
+          "name": "Vie"
+        },
+        {
+          "id": "technologie",
+          "name": "Technologie"
+        },
+        {
+          "id": "monde",
+          "name": "Monde"
+        },
+        {
+          "id": "arcane",
+          "name": "Arcane"
+        },
+        {
+          "id": "etherologie",
+          "name": "Éthérologie"
+        }
+      ]
+    }
+  ],
+  "actionTypes": [
+    {
+      "id": "attaque",
+      "name": "Attaque",
+      "characteristics": [
+        {
+          "id": "distance"
+        },
+        {
+          "id": "degats"
+        },
+        {
+          "id": "surprise",
+          "defaultValue": "non"
+        }
+      ],
+      "requirements": [
+        "Weapon"
+      ]
+    },
+    {
+      "id": "defense",
+      "name": "Défense",
+      "characteristics": [
+        {
+          "id": "distance"
+        },
+        {
+          "id": "degats"
+        }
+      ],
+      "requirements": []
+    },
+    {
+      "id": "connaissance",
+      "name": "Connaissance",
+      "characteristics": [
+        {
+          "id": "sujet"
+        }
+      ],
+      "requirements": []
+    },
+    {
+      "id": "discretion",
+      "name": "Discrétion",
+      "characteristics": [],
+      "requirements": []
+    },
+    {
+      "id": "intimidation",
+      "name": "Intimidation",
+      "characteristics": [],
+      "requirements": []
+    },
+    {
+      "id": "marchandage",
+      "name": "Marchandage",
+      "characteristics": [],
+      "requirements": []
+    },
+    {
+      "id": "alchimie",
+      "name": "Alchimie",
+      "characteristics": [],
+      "requirements": []
+    },
+    {
+      "id": "magitek",
+      "name": "Ingénierie magitek",
+      "characteristics": [],
+      "requirements": []
+    },
+    {
+      "id": "representation",
+      "name": "Représentation",
+      "characteristics": [],
+      "requirements": []
+    }
+  ],
+  "actions": [
+    {
+      "id": "attaque",
+      "name": "Attaque",
+      "contexts": [
+        "attaque",
+        "attaque_non_distance"
+      ],
+      "requirements": [
+        "Weapon"
+      ]
+    },
+    {
+      "id": "attaque_magique",
+      "name": "Attaque magique",
+      "contexts": [
+        "attaque",
+        "attaque_magique"
+      ],
+      "requirements": [
+        "Weapon"
+      ]
+    },
+    {
+      "id": "attaque_melee",
+      "name": "Attaque mêlée",
+      "contexts": [
+        "attaque",
+        "attaque_melee",
+        "attaque_non_distance"
+      ],
+      "requirements": [
+        "Weapon"
+      ]
+    },
+    {
+      "id": "attaque_distance",
+      "name": "Attaque à distance",
+      "contexts": [
+        "attaque",
+        "attaque_distance"
+      ],
+      "requirements": [
+        "Weapon"
+      ]
+    },
+    {
+      "id": "attaque_surprise",
+      "name": "Attaque surprise",
+      "contexts": [
+        "attaque",
+        "attaque_surprise"
+      ],
+      "requirements": [
+        "Weapon"
+      ]
+    },
+    {
+      "id": "defense",
+      "name": "Défense",
+      "contexts": [
+        "defense"
+      ],
+      "requirements": []
+    },
+    {
+      "id": "defense_magique",
+      "name": "Défense magique",
+      "contexts": [
+        "defense",
+        "defense_magique"
+      ],
+      "requirements": []
+    },
+    {
+      "id": "discretion",
+      "name": "Discrétion",
+      "contexts": [
+        "discretion"
+      ],
+      "requirements": []
+    },
+    {
+      "id": "intimidation",
+      "name": "Intimidation",
+      "contexts": [
+        "intimidation"
+      ],
+      "requirements": []
+    },
+    {
+      "id": "connaissance_vie",
+      "name": "Connaissance — Vie",
+      "contexts": [
+        "connaissance_vie"
+      ],
+      "requirements": []
+    },
+    {
+      "id": "connaissance_technologie",
+      "name": "Connaissance — Technologie",
+      "contexts": [
+        "connaissance_technologie"
+      ],
+      "requirements": []
+    },
+    {
+      "id": "connaissance_monde",
+      "name": "Connaissance — Monde",
+      "contexts": [
+        "connaissance_monde"
+      ],
+      "requirements": []
+    },
+    {
+      "id": "connaissance_arcane",
+      "name": "Connaissance — Arcane",
+      "contexts": [
+        "connaissance_arcane"
+      ],
+      "requirements": []
+    },
+    {
+      "id": "marchandage",
+      "name": "Marchandage",
+      "contexts": [
+        "marchandage"
+      ],
+      "requirements": []
+    },
+    {
+      "id": "alchimie",
+      "name": "Alchimie",
+      "contexts": [
+        "alchimie"
+      ],
+      "requirements": []
+    },
+    {
+      "id": "magitek",
+      "name": "Ingénierie magitek",
+      "contexts": [
+        "magitek"
+      ],
+      "requirements": []
+    }
+  ],
+  "abilities": [
+    {
+      "id": "noulith",
+      "name": "Noulith",
+      "category": "Weapon",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Connaissances theoriques suffisantes pour manier son arme en se concentrant."
+        },
+        {
+          "level": 2,
+          "description": "Peut desormais utiliser son arme de maniere fiable peu importe la situation."
+        },
+        {
+          "level": 3,
+          "description": "Passe maitre dans l'art d'utiliser son arme, peut desormais utiliser des techniques avancees."
+        }
+      ]
+    },
+    {
+      "id": "dague",
+      "name": "Dague",
+      "category": "Weapon",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Connaissances theoriques suffisantes pour manier son arme en se concentrant."
+        },
+        {
+          "level": 2,
+          "description": "Peut desormais utiliser son arme de maniere fiable peu importe la situation."
+        },
+        {
+          "level": 3,
+          "description": "Passe maitre dans l'art d'utiliser son arme, peut desormais utiliser des techniques avancees."
+        }
+      ]
+    },
+    {
+      "id": "pistolame",
+      "name": "Pistolame",
+      "category": "Weapon",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Connaissances theoriques suffisantes pour manier son arme en se concentrant."
+        },
+        {
+          "level": 2,
+          "description": "Peut desormais utiliser son arme de maniere fiable peu importe la situation."
+        },
+        {
+          "level": 3,
+          "description": "Passe maitre dans l'art d'utiliser son arme, peut desormais utiliser des techniques avancees."
+        }
+      ]
+    },
+    {
+      "id": "arc",
+      "name": "Arc",
+      "category": "Weapon",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Connaissances theoriques suffisantes pour manier son arme en se concentrant."
+        },
+        {
+          "level": 2,
+          "description": "Peut desormais utiliser son arme de maniere fiable peu importe la situation."
+        },
+        {
+          "level": 3,
+          "description": "Passe maitre dans l'art d'utiliser son arme, peut desormais utiliser des techniques avancees."
+        }
+      ]
+    },
+    {
+      "id": "faux",
+      "name": "Faux",
+      "category": "Weapon",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Connaissances theoriques suffisantes pour manier son arme en se concentrant."
+        },
+        {
+          "level": 2,
+          "description": "Peut desormais utiliser son arme de maniere fiable peu importe la situation."
+        },
+        {
+          "level": 3,
+          "description": "Passe maitre dans l'art d'utiliser son arme, peut desormais utiliser des techniques avancees."
+        }
+      ]
+    },
+    {
+      "id": "epee_lourde",
+      "name": "Epee lourde",
+      "category": "Weapon",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Connaissances theoriques suffisantes pour manier son arme en se concentrant."
+        },
+        {
+          "level": 2,
+          "description": "Peut desormais utiliser son arme de maniere fiable peu importe la situation."
+        },
+        {
+          "level": 3,
+          "description": "Passe maitre dans l'art d'utiliser son arme, peut desormais utiliser des techniques avancees."
+        }
+      ]
+    },
+    {
+      "id": "sceptre",
+      "name": "Sceptre",
+      "category": "Weapon",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Connaissances theoriques suffisantes pour manier son arme en se concentrant."
+        },
+        {
+          "level": 2,
+          "description": "Peut desormais utiliser son arme de maniere fiable peu importe la situation."
+        },
+        {
+          "level": 3,
+          "description": "Passe maitre dans l'art d'utiliser son arme, peut desormais utiliser des techniques avancees."
+        }
+      ]
+    },
+    {
+      "id": "sceptre_arcanique",
+      "name": "Sceptre arcanique",
+      "category": "Weapon",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Connaissances theoriques suffisantes pour manier son arme en se concentrant."
+        },
+        {
+          "level": 2,
+          "description": "Peut desormais utiliser son arme de maniere fiable peu importe la situation."
+        },
+        {
+          "level": 3,
+          "description": "Passe maitre dans l'art d'utiliser son arme, peut desormais utiliser des techniques avancees."
+        }
+      ]
+    },
+    {
+      "id": "katana",
+      "name": "Katana",
+      "category": "Weapon",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Connaissances theoriques suffisantes pour manier son arme en se concentrant."
+        },
+        {
+          "level": 2,
+          "description": "Peut desormais utiliser son arme de maniere fiable peu importe la situation."
+        },
+        {
+          "level": 3,
+          "description": "Passe maitre dans l'art d'utiliser son arme, peut desormais utiliser des techniques avancees."
+        }
+      ]
+    },
+    {
+      "id": "globe_stellaire",
+      "name": "Globe stellaire",
+      "category": "Weapon",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Connaissances theoriques suffisantes pour manier son arme en se concentrant."
+        },
+        {
+          "level": 2,
+          "description": "Peut desormais utiliser son arme de maniere fiable peu importe la situation."
+        },
+        {
+          "level": 3,
+          "description": "Passe maitre dans l'art d'utiliser son arme, peut desormais utiliser des techniques avancees."
+        }
+      ]
+    },
+    {
+      "id": "pinceau",
+      "name": "Pinceau",
+      "category": "Weapon",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Connaissances theoriques suffisantes pour manier son arme en se concentrant."
+        },
+        {
+          "level": 2,
+          "description": "Peut desormais utiliser son arme de maniere fiable peu importe la situation."
+        },
+        {
+          "level": 3,
+          "description": "Passe maitre dans l'art d'utiliser son arme, peut desormais utiliser des techniques avancees."
+        }
+      ]
+    },
+    {
+      "id": "mains_nues",
+      "name": "Mains nues",
+      "category": "Weapon",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Connaissances theoriques suffisantes pour manier son arme en se concentrant."
+        },
+        {
+          "level": 2,
+          "description": "Peut desormais utiliser son arme de maniere fiable peu importe la situation."
+        },
+        {
+          "level": 3,
+          "description": "Passe maitre dans l'art d'utiliser son arme, peut desormais utiliser des techniques avancees."
+        }
+      ]
+    },
+    {
+      "id": "epee",
+      "name": "Epee",
+      "category": "Weapon",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Connaissances theoriques suffisantes pour manier son arme en se concentrant."
+        },
+        {
+          "level": 2,
+          "description": "Peut desormais utiliser son arme de maniere fiable peu importe la situation."
+        },
+        {
+          "level": 3,
+          "description": "Passe maitre dans l'art d'utiliser son arme, peut desormais utiliser des techniques avancees."
+        }
+      ]
+    },
+    {
+      "id": "lance",
+      "name": "Lance",
+      "category": "Weapon",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Connaissances theoriques suffisantes pour manier son arme en se concentrant."
+        },
+        {
+          "level": 2,
+          "description": "Peut desormais utiliser son arme de maniere fiable peu importe la situation."
+        },
+        {
+          "level": 3,
+          "description": "Passe maitre dans l'art d'utiliser son arme, peut desormais utiliser des techniques avancees."
+        }
+      ]
+    },
+    {
+      "id": "arme_a_feu",
+      "name": "Arme à feu",
+      "category": "Weapon",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Connaissances théoriques suffisantes pour manier son arme en se concentrant."
+        },
+        {
+          "level": 2,
+          "description": "Peut désormais utiliser son arme de manière fiable peu importe la situation."
+        },
+        {
+          "level": 3,
+          "description": "Passé maître dans l'art d'utiliser son arme, peut désormais utiliser des techniques avancées."
+        }
+      ]
+    },
+    {
+      "id": "lance_flamme",
+      "name": "Lance-flamme",
+      "category": "Weapon",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Connaissances théoriques suffisantes pour manier son arme en se concentrant."
+        },
+        {
+          "level": 2,
+          "description": "Peut désormais utiliser son arme de manière fiable peu importe la situation."
+        },
+        {
+          "level": 3,
+          "description": "Passé maître dans l'art d'utiliser son arme, peut désormais utiliser des techniques avancées."
+        }
+      ]
+    },
+    {
+      "id": "ruee",
+      "name": "Ruée",
+      "category": "RoleDps",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Permet d'arriver au corps à corps contre sa cible pour l'attaquer. Distance moyenne."
+        },
+        {
+          "level": 2,
+          "description": "Depuis n'importe quelle distance."
+        }
+      ]
+    },
+    {
+      "id": "repli",
+      "name": "Repli",
+      "category": "RoleDps",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Permet de s'éloigner d'une cible pour l'attaquer. Distance moyenne."
+        },
+        {
+          "level": 2,
+          "description": "Depuis n'importe quelle distance."
+        }
+      ]
+    },
+    {
+      "id": "restreinte",
+      "name": "Restreinte / Embrouillement",
+      "category": "RoleDps",
+      "usageLimit": "OncePerCombat",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Donne l'avantage à un allié sur un jet de défense."
+        }
+      ]
+    },
+    {
+      "id": "second_souffle",
+      "name": "Second Souffle",
+      "category": "RoleDps",
+      "usageLimit": "OncePerCombat",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Dissipe une blessure Modérée ou inférieure."
+        }
+      ]
+    },
+    {
+      "id": "derobade",
+      "name": "Dérobade",
+      "category": "RoleDps",
+      "usageLimit": "OncePerCombat",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Redirige une attaque vous étant destinée vers un allié."
+        }
+      ]
+    },
+    {
+      "id": "guerison",
+      "name": "Guérison",
+      "category": "RoleSoigneur",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Permet de guérir une personne d'un poison/maladie/affaiblissement de faible puissance."
+        },
+        {
+          "level": 2,
+          "description": "Permet de guérir une personne d'un poison/maladie/affaiblissement."
+        },
+        {
+          "level": 3,
+          "description": "Permet également de guérir les malédictions."
+        }
+      ]
+    },
+    {
+      "id": "secours",
+      "name": "Secours",
+      "category": "RoleSoigneur",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Permet d'attirer un équipier vers vous. Utilisable pendant le tour d'un ennemi."
+        }
+      ]
+    },
+    {
+      "id": "sommeil",
+      "name": "Sommeil",
+      "category": "RoleSoigneur",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Permet d'endormir un monstre ou ennemi de petite taille."
+        },
+        {
+          "level": 2,
+          "description": "Permet d'endormir un monstre ou ennemi de taille moyenne."
+        },
+        {
+          "level": 3,
+          "description": "Permet d'endormir un monstre ou ennemi de votre choix."
+        }
+      ]
+    },
+    {
+      "id": "soin",
+      "name": "Soin",
+      "category": "RoleSoigneur",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Réduit la blessure d'un allié de 1 (ou la vôtre), si elle est en dessous de Majeure."
+        },
+        {
+          "level": 2,
+          "description": "Affecte également les blessures Majeures."
+        },
+        {
+          "level": 3,
+          "description": "Affecte également les blessures Critiques."
+        }
+      ]
+    },
+    {
+      "id": "rempart",
+      "name": "Rempart",
+      "category": "RoleTank",
+      "usageLimit": "OncePerCombat",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Si vous devez recevoir une blessure inférieure à Majeure, prenez à la place une blessure du rang au dessous."
+        },
+        {
+          "level": 2,
+          "description": "S'applique désormais aux blessures Majeures."
+        },
+        {
+          "level": 3,
+          "description": "S'applique désormais aux blessures Critiques."
+        }
+      ]
+    },
+    {
+      "id": "retorsion",
+      "name": "Rétorsion",
+      "category": "RoleTank",
+      "usageLimit": "OncePerCombat",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Les ennemis à proximité infligent moins de dégâts. Sans effets sur blessures critiques/létales."
+        }
+      ]
+    },
+    {
+      "id": "interception",
+      "name": "Interception",
+      "category": "RoleTank",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Permet de vous rapprocher rapidement d'un allié, peu importe la distance."
+        }
+      ]
+    },
+    {
+      "id": "coup_bas",
+      "name": "Coup bas",
+      "category": "RoleTank",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Étourdit un adversaire de petite taille."
+        },
+        {
+          "level": 2,
+          "description": "Étourdit un adversaire de taille moyenne."
+        }
+      ]
+    },
+    {
+      "id": "portee_de_bras",
+      "name": "Portée de Bras",
+      "category": "RoleTank",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Immunise aux projections et déplacements forcés."
+        }
+      ]
+    },
+    {
+      "id": "tir_de_balles",
+      "name": "Tir de balles",
+      "category": "Job",
+      "requiredJobIds": [
+        "machiniste"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Effectue une série de tirs rapide vers la ou les cibles."
+        },
+        {
+          "level": 2,
+          "description": "Les balles explosent au contact, infligeant des brûlures supplémentaires."
+        }
+      ]
+    },
+    {
+      "id": "tir_net",
+      "name": "Tir net",
+      "category": "Job",
+      "requiredJobIds": [
+        "machiniste"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Effectue un tir unique sur une cible que vous pouvez voir, peu importe la distance. Perd en puissance avec la distance."
+        },
+        {
+          "level": 2,
+          "description": "Le tir est suivi d'une décharge électrique, permettant d'étourdir temporairement un adversaire."
+        }
+      ]
+    },
+    {
+      "id": "fusil_a_pompe",
+      "name": "Fusil à pompe",
+      "category": "Job",
+      "requiredJobIds": [
+        "machiniste"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Modifie votre arme pour avoir une très courte portée mais infliger de lourds dégâts à une cible unique."
+        },
+        {
+          "level": 2,
+          "description": "Augmente la dispersion, permettant de toucher plusieurs ennemis."
+        }
+      ]
+    },
+    {
+      "id": "bioblaster",
+      "name": "BioBlaster",
+      "category": "Job",
+      "requiredJobIds": [
+        "machiniste"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Modifie votre arme pour tirer une balle empoisonnée."
+        },
+        {
+          "level": 2,
+          "description": "La balle explose au contact, répandant du poison dans une zone donnée."
+        }
+      ]
+    },
+    {
+      "id": "tourelle_tour",
+      "name": "Tourelle Tour",
+      "category": "Job",
+      "requiredJobIds": [
+        "machiniste"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Déploie une tourelle qui va tirer et distraire un ennemi."
+        },
+        {
+          "level": 2,
+          "description": "La tourelle devient capable de changer de cible."
+        }
+      ]
+    },
+    {
+      "id": "tourelle_fou",
+      "name": "Tourelle Fou",
+      "category": "Job",
+      "requiredJobIds": [
+        "machiniste"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Déploie une tourelle qui crée une zone de dégâts autour d'elle."
+        },
+        {
+          "level": 2,
+          "description": "La zone de dégâts peut être convertie en bouclier pour les alliés."
+        }
+      ]
+    },
+    {
+      "id": "flambee",
+      "name": "Flambée",
+      "category": "Job",
+      "requiredJobIds": [
+        "machiniste"
+      ],
+      "usageLimit": "TwicePerCombat",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Lance un explosif qui détone quand on lui tire dessus, ou bien après quelques instants."
+        }
+      ]
+    },
+    {
+      "id": "demontage",
+      "name": "Démontage",
+      "category": "Job",
+      "requiredJobIds": [
+        "machiniste"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Lance un outil vers la cible, une attaque réussie interrompt le lancement d'un sort."
+        }
+      ]
+    },
+    {
+      "id": "foreuse",
+      "name": "Foreuse",
+      "category": "Job",
+      "requiredJobIds": [
+        "machiniste"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Matérialise une tête de foreuse pour infliger de lourds dégâts sur un décor ou une cible à petite distance."
+        },
+        {
+          "level": 3,
+          "description": "La foreuse est désormais propulsée, permettant d'atteindre les cibles à distance."
+        }
+      ]
+    },
+    {
+      "id": "tourelle_reine",
+      "name": "Tourelle Reine",
+      "category": "Job",
+      "requiredJobIds": [
+        "machiniste"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Appelle un automate Reine pour rejoindre le combat. L'automate possède une grande durabilité et attaque au corps à corps tout ennemi à portée."
+        }
+      ]
+    },
+    {
+      "id": "fusil_mystique",
+      "name": "Fusil Mystique",
+      "category": "Job",
+      "requiredJobIds": [
+        "machiniste"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Tire une balle de sniper unique qui atteindra toujours sa cible peu importe la portée, tant qu'elle reste dans votre champ de vision. La balle ignore la plupart des résistances."
+        }
+      ]
+    },
+    {
+      "id": "eventration",
+      "name": "Eventration",
+      "category": "Job",
+      "requiredJobIds": [
+        "maitre_hast",
+        "chevalier_dragon"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Assène une feinte qui termine par un coup unique capable de perforer/endommager l'armure d'un ennemi."
+        },
+        {
+          "level": 2,
+          "description": "Permet de lancer Percée Chaotique, une perforante faisant saigner la cible."
+        }
+      ]
+    },
+    {
+      "id": "griffe_percante",
+      "name": "Griffe Percante",
+      "category": "Job",
+      "requiredJobIds": [
+        "maitre_hast",
+        "chevalier_dragon"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Lance l'arme du porteur vers une cible à moyenne portée avant de la faire revenir vers soi."
+        },
+        {
+          "level": 2,
+          "description": "La distance devient \"que le porteur peut voir\". Perds en puissance avec la distance."
+        }
+      ]
+    },
+    {
+      "id": "percee_vorpale",
+      "name": "Percee Vorpale",
+      "category": "Job",
+      "requiredJobIds": [
+        "maitre_hast",
+        "chevalier_dragon"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Effectue une série d'attaques à la lance, particulièrement efficace sur les cibles en mouvement et les cibles aériennes."
+        },
+        {
+          "level": 2,
+          "description": "Permet de lancer Percée Totale, une attaque unique qui infligera des dégâts supplémentaire si la cible ne fait pas face au lanceur."
+        }
+      ]
+    },
+    {
+      "id": "litanie_combattante",
+      "name": "Litanie Combattante",
+      "category": "Job",
+      "requiredJobIds": [
+        "maitre_hast",
+        "chevalier_dragon"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Renforce le moral des allies, rendant leurs attaques extremement efficaces."
+        }
+      ]
+    },
+    {
+      "id": "pointe_destin",
+      "name": "Pointe du Destin",
+      "category": "Job",
+      "requiredJobIds": [
+        "maitre_hast"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Plante l'arme du lanceur au sol, pour effectuer une attaque circulaire tout autour de cette dernière."
+        },
+        {
+          "level": 2,
+          "description": "Si l'arme du lanceur est infusée d'un élément, permet de créer une zone persistante au sol de cet élément."
+        }
+      ]
+    },
+    {
+      "id": "enchantement_glace",
+      "name": "Enchantement de Glace",
+      "category": "Job",
+      "requiredJobIds": [
+        "maitre_hast"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": " Permet d'infuser son arme d'éther de Glace, augmentant ses dégâts des prochains tours."
+        }
+      ]
+    },
+    {
+      "id": "enchantement_terre",
+      "name": "Enchantement de Terre",
+      "category": "Job",
+      "requiredJobIds": [
+        "maitre_hast"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Permet d'infuser son arme d'éther de Terre, augmentant ses dégâts pour les prochains tours."
+        }
+      ]
+    },
+    {
+      "id": "enchantement_vent",
+      "name": "Enchantement de Vent",
+      "category": "Job",
+      "requiredJobIds": [
+        "maitre_hast"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Permet d'infuser son arme d'éther de Vent, augmentant ses dégâts pour les prochains tours."
+        }
+      ]
+    },
+    {
+      "id": "posture_defensive",
+      "name": "Posture Defensive",
+      "category": "Job",
+      "requiredJobIds": [
+        "maitre_hast"
+      ],
+      "usageLimit": "TwicePerCombat",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Adopte une posture défensive, empêchant le lanceur de bouger, mais augmentant ses chances de défense. Se défendre contre un adversaire de cette manière inflige des dégâts de riposte à ce dernier. "
+        },
+        {
+          "level": 2,
+          "description": "Permet de bloquer à coup sûr les dégâts d'une charge ou toute approche rapide."
+        }
+      ]
+    },
+    {
+      "id": "cercle_ronces",
+      "name": "Cercle de Ronces",
+      "category": "Job",
+      "requiredJobIds": [
+        "maitre_hast"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Plante l'arme du lanceur dans le sol, invoquant des plantes qui vont enraciner toutes les créatures de petite taille/taille moyenne qu'il peut voir, les immobilisant complètement. Inflige des dégâts supplémentaire si l'arme du lanceur est infusée d'un élément."
+        }
+      ]
+    },
+    {
+      "id": "geirskogul",
+      "name": "Geirskogul",
+      "category": "Job",
+      "requiredJobIds": [
+        "chevalier_dragon"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Relâche une décharge d'énergie draconique face au lanceur, infligeant des dégâts aux ennemis face à lui sur une distance moyenne."
+        },
+        {
+          "level": 2,
+          "description": "Permet de lancer Naströnd juste après Geirskögul, une décharge d'énergie draconique enflammée. Capable de mettre feu aux ennemis et objets dans la zone d'effet."
+        }
+      ]
+    },
+    {
+      "id": "saut_cd",
+      "name": "Saut",
+      "category": "Job",
+      "requiredJobIds": [
+        "chevalier_dragon"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Effectue un bond dans les airs avant de retomber sur la cible pour l'empaler depuis les cieux. Connaître cette technique immunise le lanceur aux dégâts de chute."
+        }
+      ]
+    },
+    {
+      "id": "pique_mirage",
+      "name": "Pique Mirage",
+      "category": "Job",
+      "requiredJobIds": [
+        "chevalier_dragon"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Lance un projectile d'énergie dans le ciel, qui retombera sur la cible pour infliger des dégâts. Si la cible est dans les airs, la force à atterrir."
+        }
+      ]
+    },
+    {
+      "id": "rugissement_horrible",
+      "name": "Rugissement Horrible",
+      "category": "Job",
+      "requiredJobIds": [
+        "chevalier_dragon"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Lance un cri redoutable imitant celui des dragons, affaiblissant tout les ennemis à proximité en réduisant leur précision."
+        }
+      ]
+    },
+    {
+      "id": "saut_insaisissable",
+      "name": "Saut Insaisissable",
+      "category": "Job",
+      "requiredJobIds": [
+        "chevalier_dragon"
+      ],
+      "usageLimit": "TwicePerCombat",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Effectue un saut dans les airs pour éviter une attaque et retomber sans danger plus loin. Ne peut pas être utilisé dans un endroit couvert. Peut être utilisé pour se déplacer rapidement en hauteur."
+        },
+        {
+          "level": 2,
+          "description": "Si une attaque est évitée de la sorte, permet d'effectuer une riposte à distance juste après."
+        }
+      ]
+    },
+    {
+      "id": "briseur_cieux",
+      "name": "Briseur des Cieux",
+      "category": "Job",
+      "requiredJobIds": [
+        "chevalier_dragon"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "S'élance haut dans les airs pendant un tour, devenant immunisé à toutes les attaques. Retombe ensuite avec fracas pour le tour suivant, infligeant de lourds dégâts de feu à la cible et aux ennemis proches. Extrêmement efficace contre les cibles dans les airs."
+        }
+      ]
+    },
+    {
+      "id": "lame_tournoyante",
+      "name": "Lame Tournoyante",
+      "category": "Job",
+      "requiredJobIds": [
+        "ninja",
+        "voleur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Serie d'attaques de corps a corps pour desequilibrer un adversaire."
+        },
+        {
+          "level": 2,
+          "description": "Lame empoisonnee : degats supplementaires sur cibles sans armure."
+        }
+      ]
+    },
+    {
+      "id": "perce_armure",
+      "name": "Perce-Armure",
+      "category": "Job",
+      "requiredJobIds": [
+        "ninja",
+        "voleur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Attaque physique ignorant la plupart des protections."
+        },
+        {
+          "level": 2,
+          "description": "Permet de briser l'armure de la cible."
+        }
+      ]
+    },
+    {
+      "id": "furtivite",
+      "name": "Furtivite",
+      "category": "Job",
+      "requiredJobIds": [
+        "ninja",
+        "voleur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Invisible si immobile et hors combat."
+        },
+        {
+          "level": 2,
+          "description": "Peut se deplacer en etant invisible."
+        },
+        {
+          "level": 3,
+          "description": "Peut etre lancee en combat."
+        }
+      ]
+    },
+    {
+      "id": "assassinat",
+      "name": "Assassinat",
+      "category": "Job",
+      "requiredJobIds": [
+        "ninja",
+        "voleur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Attaque puissante. Tue instantanement une cible moyenne si vulnerable ou attaque en furtivite."
+        }
+      ]
+    },
+    {
+      "id": "lancer_kunai",
+      "name": "Lancer de Kunai",
+      "category": "Job",
+      "requiredJobIds": [
+        "ninja"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Lancer de Kunai a distance."
+        },
+        {
+          "level": 2,
+          "description": "Le Kunai explose au contact, degats de zone."
+        }
+      ]
+    },
+    {
+      "id": "shukuchi",
+      "name": "Shukuchi",
+      "category": "Job",
+      "requiredJobIds": [
+        "ninja"
+      ],
+      "usageLimit": "OncePerCombat",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Ecran de fumee pour eviter une attaque ou teleportation a distance moyenne."
+        },
+        {
+          "level": 2,
+          "description": "Si une attaque est evitee, teleportation la ou la cible peut voir."
+        }
+      ]
+    },
+    {
+      "id": "mudra_ten",
+      "name": "Mudra Ten",
+      "category": "Job",
+      "requiredJobIds": [
+        "ninja"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Lance un shuriken, invoque un lapin, ou finit un Ninjutsu de 2 Mudra par Ten."
+        },
+        {
+          "level": 2,
+          "description": "Permet de finir un Ninjutsu de 3 Mudra par Ten."
+        }
+      ]
+    },
+    {
+      "id": "mudra_chi",
+      "name": "Mudra Chi",
+      "category": "Job",
+      "requiredJobIds": [
+        "ninja"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Lance un shuriken, invoque un lapin, ou finit un Ninjutsu de 2 Mudra par Chi."
+        },
+        {
+          "level": 2,
+          "description": "Permet de finir un Ninjutsu de 3 Mudra par Chi."
+        }
+      ]
+    },
+    {
+      "id": "mudra_jin",
+      "name": "Mudra Jin",
+      "category": "Job",
+      "requiredJobIds": [
+        "ninja"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Lance un shuriken, invoque un lapin, ou finit un Ninjutsu de 2 Mudra par Jin."
+        },
+        {
+          "level": 2,
+          "description": "Permet de finir un Ninjutsu de 3 Mudra par Jin."
+        }
+      ]
+    },
+    {
+      "id": "kassatsu",
+      "name": "Kassatsu",
+      "category": "Job",
+      "requiredJobIds": [
+        "ninja"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Augmente drastiquement la puissance du prochain Ninjutsu."
+        }
+      ]
+    },
+    {
+      "id": "bunshin",
+      "name": "Bunshin",
+      "category": "Job",
+      "requiredJobIds": [
+        "ninja"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Cree un double pendant 3 tours repetant toutes les actions, invulnerable."
+        }
+      ]
+    },
+    {
+      "id": "attaque_sournoise",
+      "name": "Attaque Sournoise",
+      "category": "Job",
+      "requiredJobIds": [
+        "ninja"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Attaque exposant un point faible, rendant la cible plus vulnerable aux attaques suivantes."
+        }
+      ]
+    },
+    {
+      "id": "rapine",
+      "name": "Rapine",
+      "category": "Job",
+      "requiredJobIds": [
+        "voleur"
+      ],
+      "usageLimit": "TwicePerEvent",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Derobe un objet de faible valeur."
+        },
+        {
+          "level": 2,
+          "description": "Derobe des objets de valeur plus importante, hors vetements et armes."
+        }
+      ]
+    },
+    {
+      "id": "pas_ombre",
+      "name": "Pas de l'Ombre",
+      "category": "Job",
+      "requiredJobIds": [
+        "voleur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Teleportation moyenne distance vers un endroit a l'ombre."
+        },
+        {
+          "level": 2,
+          "description": "Peut etre utilise deux fois par event."
+        }
+      ]
+    },
+    {
+      "id": "jugulation",
+      "name": "Jugulation",
+      "category": "Job",
+      "requiredJobIds": [
+        "voleur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Attaque au corps a corps infligeant Silence a la cible."
+        }
+      ]
+    },
+    {
+      "id": "fiole_corrosive",
+      "name": "Fiole Corrosive",
+      "category": "Job",
+      "requiredJobIds": [
+        "voleur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Jette un poison instable creant un nuage toxique."
+        },
+        {
+          "level": 2,
+          "description": "Le poison corrode aussi les armes des personnes touchees."
+        }
+      ]
+    },
+    {
+      "id": "grenade_aveuglante",
+      "name": "Grenade Aveuglante",
+      "category": "Job",
+      "requiredJobIds": [
+        "voleur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Grenade aveuglant toute personne touchee pendant deux tours."
+        }
+      ]
+    },
+    {
+      "id": "coupe_tendons",
+      "name": "Coupe-Tendons",
+      "category": "Job",
+      "requiredJobIds": [
+        "voleur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Frappe visant les tendons, immobilisant une cible de taille moyenne."
+        },
+        {
+          "level": 2,
+          "description": "Fonctionne sur les cibles de grande taille."
+        }
+      ]
+    },
+    {
+      "id": "tir_traitre",
+      "name": "Tir en Traitre",
+      "category": "Job",
+      "requiredJobIds": [
+        "voleur"
+      ],
+      "usageLimit": "OncePerCombat",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Attaque a distance dissimilee. Plus efficace sur les cibles qui ne vous ont pas repere. Ne necessite pas de competence d'arme a feu."
+        }
+      ]
+    },
+    {
+      "id": "voile_dissimulation",
+      "name": "Voile de Dissimulation",
+      "category": "Job",
+      "requiredJobIds": [
+        "voleur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Dissimule tout un groupe pendant 2 tours. Fin a la moindre action offensive ou detection."
+        }
+      ]
+    },
+    {
+      "id": "terre_mb",
+      "name": "Terre",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_blanc"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Effectue une attaque magique de terre sur un ennemi que vous pouvez voir."
+        },
+        {
+          "level": 2,
+          "description": "Permet de lancer Chatoiement à la place, une attaque magique de lumière. Très efficace contre les morts-vivants et créatures du néant."
+        }
+      ]
+    },
+    {
+      "id": "vent_mb",
+      "name": "Vent",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_blanc"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Effectue une attaque magique de vent sur un ennemi que vous pouvez voir, appliquant un affaiblissement."
+        },
+        {
+          "level": 2,
+          "description": "Permet de lancer Lumen à la place, un affaiblissement de lumière. Très efficace contre les morts-vivants et créatures du néant."
+        }
+      ]
+    },
+    {
+      "id": "eau_mb",
+      "name": "Eau",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_blanc"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Attaque magique d'eau sur les ennemis alentours."
+        },
+        {
+          "level": 2,
+          "description": "Permet de lancer Miracle à la place, une attaque de lumière sur les ennemis alentours. Très efficace contre les morts-vivants et créatures du néant. Peut aveugler."
+        }
+      ]
+    },
+    {
+      "id": "asile",
+      "name": "Asile",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_blanc"
+      ],
+      "usageLimit": "TwicePerCombat",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Crée une aura bénéfique dans la zone ciblée, soulageant les douleurs et les blessures mineures des alliés y restant. Dure 2 tours."
+        },
+        {
+          "level": 2,
+          "description": "L'aura est plus grande, soigne jusqu'au blessures modérées, et les créatures du néant et morts-vivants ne peuvent y pénétrer."
+        }
+      ]
+    },
+    {
+      "id": "tetragramme",
+      "name": "Tetragramme",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_blanc"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Soigne la cible, réduisant de 1 sa blessure. Affecte jusqu'aux blessures modérées."
+        },
+        {
+          "level": 2,
+          "description": "Affecte jusqu'aux blessures majeures. Réduit la blessure de 2."
+        },
+        {
+          "level": 3,
+          "description": "Affecte jusqu'aux blessures critiques. Réduit la blessure de 2."
+        }
+      ]
+    },
+    {
+      "id": "temperance",
+      "name": "Temperance",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_blanc"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Réduit les dégâts subis des alliés à proximité pendant deux tours. Les blessues du groupe sont réduites de 1 rang si elles sont subies pendant la durée de l'effet."
+        },
+        {
+          "level": 3,
+          "description": "Augmente également de 1 le rang de vos sorts pendant la durée."
+        }
+      ]
+    },
+    {
+      "id": "benediction",
+      "name": "Benediction",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_blanc"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Soigne toutes les blessures de la cible. Permet de remettre debout une cible ayant perdue connaissance, mais elle reçoit une blessure critique."
+        }
+      ]
+    },
+    {
+      "id": "lys_de_sang",
+      "name": "Lys de Sang",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_blanc"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Effectue une puissante attaque magique de lumière sur la cible et les ennemis alentours. Dévastatrice sur les morts vivants et créatures du néant de niveau moyen ou inférieur."
+        }
+      ]
+    },
+    {
+      "id": "indulgence_pleniere",
+      "name": "Indulgence pleniere",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_blanc"
+      ],
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Crée un lien éthéré entre un allié et vous-même. Le prochain sort de soin que vous utiliserez soignera également cet allié."
+        }
+      ]
+    },
+    {
+      "id": "aquavoile",
+      "name": "Aquavoile",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_blanc"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Réduit les dégâts subis d'un allié que vous pouvez voir pour le prochain tour."
+        },
+        {
+          "level": 2,
+          "description": "Réduit les dégâts subis de tout les alliés que vous pouvez voir pour le prochain tour."
+        }
+      ]
+    },
+    {
+      "id": "deplacement_ethereen_mb",
+      "name": "Deplacement ethereen",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_blanc"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Permet de se déplacer rapidement vers un allié."
+        }
+      ]
+    },
+    {
+      "id": "lame_etripante",
+      "name": "Lame Etripante",
+      "category": "Job",
+      "requiredJobIds": [
+        "paladin"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Attaque au corps a corps infligeant un saignement mineur."
+        },
+        {
+          "level": 2,
+          "description": "Applique desormais une Hemorragie."
+        }
+      ]
+    },
+    {
+      "id": "esprit_interieur",
+      "name": "Esprit Interieur",
+      "category": "Job",
+      "requiredJobIds": [
+        "paladin"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Coup d'epee charge de magie divine, etourdit la cible."
+        },
+        {
+          "level": 2,
+          "description": "L'impact est plus grand et peut toucher plusieurs ennemis proches."
+        }
+      ]
+    },
+    {
+      "id": "schiltron",
+      "name": "Schiltron",
+      "category": "Job",
+      "requiredJobIds": [
+        "paladin"
+      ],
+      "usageLimit": "OncePerCombat",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Reduit de un niveau une blessure Moderee recue."
+        },
+        {
+          "level": 2,
+          "description": "Fonctionne sur les blessures Majeures."
+        },
+        {
+          "level": 3,
+          "description": "Peut etre utilise sur un allie."
+        }
+      ]
+    },
+    {
+      "id": "volonte_de_fer",
+      "name": "Volonte de fer",
+      "category": "Job",
+      "requiredJobIds": [
+        "paladin"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Force un ennemi a vous attaquer."
+        },
+        {
+          "level": 2,
+          "description": "Force tous les ennemis alentours a vous attaquer."
+        }
+      ]
+    },
+    {
+      "id": "esprit_saint",
+      "name": "Esprit saint",
+      "category": "Job",
+      "requiredJobIds": [
+        "paladin"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Attaque de magie divine sur un adversaire proche."
+        },
+        {
+          "level": 2,
+          "description": "Peut etre utilisee a distance."
+        },
+        {
+          "level": 3,
+          "description": "Touche plusieurs ennemis."
+        }
+      ]
+    },
+    {
+      "id": "clemence",
+      "name": "Clemence",
+      "category": "Job",
+      "requiredJobIds": [
+        "paladin"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Guerit un poison/maladie/affaiblissement."
+        },
+        {
+          "level": 2,
+          "description": "Fait baisser la blessure d'une cible de un rang, jusqu'a Majeure."
+        }
+      ]
+    },
+    {
+      "id": "lien_protection",
+      "name": "Lien de protection",
+      "category": "Job",
+      "requiredJobIds": [
+        "paladin"
+      ],
+      "usageLimit": "OncePerCombat",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Encaisse toutes les blessures d'un allie jusqu'aux Majeures pendant 2 tours."
+        },
+        {
+          "level": 3,
+          "description": "Inclut desormais les blessures critiques."
+        }
+      ]
+    },
+    {
+      "id": "invincible",
+      "name": "Invincible",
+      "category": "Job",
+      "requiredJobIds": [
+        "paladin"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Immunise a tout degats et blessures pour le tour suivant."
+        }
+      ]
+    },
+    {
+      "id": "confiteor",
+      "name": "Confiteor",
+      "category": "Job",
+      "requiredJobIds": [
+        "paladin"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Invoque une arme celeste tombant du ciel, causant de lourds degats dans son rayon."
+        }
+      ]
+    },
+    {
+      "id": "briseur_rocs",
+      "name": "Briseur de rocs",
+      "category": "Job",
+      "requiredJobIds": [
+        "moine"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Coup au sol faisant trembler la terre, desequilibrant les personnes autour."
+        },
+        {
+          "level": 2,
+          "description": "Fait tomber tous les ennemis terrestres. Peut faire s'effondrer des bouts de terrain."
+        }
+      ]
+    },
+    {
+      "id": "coup_pied_tornade",
+      "name": "Coup de pied Tornade",
+      "category": "Job",
+      "requiredJobIds": [
+        "moine"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Coup de pied brutal sur la cible."
+        },
+        {
+          "level": 2,
+          "description": "Eruption de vent a l'impact, peut toucher plusieurs ennemis."
+        }
+      ]
+    },
+    {
+      "id": "champ_elixir",
+      "name": "Champ-elixir",
+      "category": "Job",
+      "requiredJobIds": [
+        "moine"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Attaque magique autour de vous."
+        },
+        {
+          "level": 2,
+          "description": "Peut etre utilisee a distance."
+        }
+      ]
+    },
+    {
+      "id": "enigme_feu",
+      "name": "Enigme du Feu",
+      "category": "Job",
+      "requiredJobIds": [
+        "moine"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Attaques renforcees pendant 2 tours."
+        },
+        {
+          "level": 3,
+          "description": "Dure 3 tours."
+        }
+      ]
+    },
+    {
+      "id": "enigme_vent",
+      "name": "Enigme du Vent",
+      "category": "Job",
+      "requiredJobIds": [
+        "moine"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Mobilite et vivacite drastiquement augmentees pendant 2 tours."
+        },
+        {
+          "level": 2,
+          "description": "Dure 3 tours."
+        }
+      ]
+    },
+    {
+      "id": "enigme_terre",
+      "name": "Enigme de la Terre",
+      "category": "Job",
+      "requiredJobIds": [
+        "moine"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Empeche de prendre une blessure moderee."
+        },
+        {
+          "level": 2,
+          "description": "Si une blessure est empechee, soigne une blessure mineure d'un allie."
+        }
+      ]
+    },
+    {
+      "id": "chakra_interdit",
+      "name": "Chakra interdit",
+      "category": "Job",
+      "requiredJobIds": [
+        "moine"
+      ],
+      "usageLimit": "OncePerCombat",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Puissante attaque au corps a corps."
+        },
+        {
+          "level": 3,
+          "description": "Peut atteindre une cible a distance moderee."
+        }
+      ]
+    },
+    {
+      "id": "rixe_evanescente",
+      "name": "Rixe evanescente",
+      "category": "Job",
+      "requiredJobIds": [
+        "moine"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Serie d'attaques, puis coup final au tour suivant."
+        }
+      ]
+    },
+    {
+      "id": "fraternite",
+      "name": "Fraternite",
+      "category": "Job",
+      "requiredJobIds": [
+        "moine"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Coordination parfaite du groupe pour combiner ou enchainer les actions au tour suivant."
+        }
+      ]
+    },
+    {
+      "id": "salve_tranchante",
+      "name": "Salve Tranchante",
+      "category": "Job",
+      "requiredJobIds": [
+        "pistosabreur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Serie d'attaques physiques chargeant une Cartouche d'Ether."
+        },
+        {
+          "level": 2,
+          "description": "Reduit une blessure Majeure ou inferieure de un rang a la place."
+        }
+      ]
+    },
+    {
+      "id": "barillet_tonnerre",
+      "name": "Barillet Tonnerre",
+      "category": "Job",
+      "requiredJobIds": [
+        "pistosabreur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Attaque a distance sur la cible."
+        },
+        {
+          "level": 2,
+          "description": "Charge une Cartouche d'Ether."
+        }
+      ]
+    },
+    {
+      "id": "frappe_explosive",
+      "name": "Frappe Explosive",
+      "category": "Job",
+      "requiredJobIds": [
+        "pistosabreur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Consomme une Cartouche pour une frappe explosive au corps a corps."
+        },
+        {
+          "level": 2,
+          "description": "Continuation : Hypervitesse, seconde frappe ne consommant pas de cartouche."
+        }
+      ]
+    },
+    {
+      "id": "croc_griffe_serre",
+      "name": "Croc, Griffe et Serre",
+      "category": "Job",
+      "requiredJobIds": [
+        "pistosabreur"
+      ],
+      "usageLimit": "TwicePerEvent",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Consomme une Cartouche pour trois attaques explosives."
+        },
+        {
+          "level": 3,
+          "description": "Continuation : Arrachage, Laceration et Perforation, nouvelle serie sans cartouche."
+        }
+      ]
+    },
+    {
+      "id": "arc_de_choc",
+      "name": "Arc de Choc",
+      "category": "Job",
+      "requiredJobIds": [
+        "pistosabreur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Attaque etheree autour du lanceur, paralysant les cibles."
+        },
+        {
+          "level": 2,
+          "description": "Repousse egalement les cibles touchees."
+        }
+      ]
+    },
+    {
+      "id": "cartouche_de_sang",
+      "name": "Cartouche de Sang",
+      "category": "Job",
+      "requiredJobIds": [
+        "pistosabreur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Charge deux Cartouches et force une cible a vous attaquer."
+        }
+      ]
+    },
+    {
+      "id": "coeur_de_corindon",
+      "name": "Coeur de Corindon",
+      "category": "Job",
+      "requiredJobIds": [
+        "pistosabreur"
+      ],
+      "usageLimit": "TwicePerCombat",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Bouclier absorbant une blessure inferieure a Majeure ou la reduisant de un rang."
+        },
+        {
+          "level": 2,
+          "description": "Peut etre utilise sur un allie. Arrete une blessure Majeure sur le lanceur."
+        },
+        {
+          "level": 3,
+          "description": "Peut affecter tous les allies a proximite."
+        }
+      ]
+    },
+    {
+      "id": "camouflage_pisto",
+      "name": "Camouflage",
+      "category": "Job",
+      "requiredJobIds": [
+        "pistosabreur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Evite completement une attaque physique."
+        }
+      ]
+    },
+    {
+      "id": "bolide",
+      "name": "Bolide",
+      "category": "Job",
+      "requiredJobIds": [
+        "pistosabreur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Passe en Blessure Letale. Pendant 3 tours, immunise aux degats et malus de blessures."
+        }
+      ]
+    },
+    {
+      "id": "gachette_terminale",
+      "name": "Gachette Terminale",
+      "category": "Job",
+      "requiredJobIds": [
+        "pistosabreur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Serie d'attaques explosives. Chaque Cartouche prolonge l'attaque. Derniere frappe devastatrice sur une cible unique."
+        }
+      ]
+    },
+    {
+      "id": "peinture_rouge",
+      "name": "Peinture Rouge",
+      "category": "Job",
+      "requiredJobIds": [
+        "pictomancien"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Peint des attaques dans les tons Rouge."
+        },
+        {
+          "level": 2,
+          "description": "Palette Soustractive : tons Cyan."
+        }
+      ]
+    },
+    {
+      "id": "peinture_verte",
+      "name": "Peinture Verte",
+      "category": "Job",
+      "requiredJobIds": [
+        "pictomancien"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Peint des attaques dans les tons Vert."
+        },
+        {
+          "level": 2,
+          "description": "Palette Soustractive : tons Jaune."
+        }
+      ]
+    },
+    {
+      "id": "peinture_bleue",
+      "name": "Peinture Bleue",
+      "category": "Job",
+      "requiredJobIds": [
+        "pictomancien"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Peint des attaques dans les tons Bleu."
+        },
+        {
+          "level": 2,
+          "description": "Palette Soustractive : tons Magenta."
+        }
+      ]
+    },
+    {
+      "id": "peinture_blanche",
+      "name": "Peinture Blanche",
+      "category": "Job",
+      "requiredJobIds": [
+        "pictomancien"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Peint des attaques dans les tons Blanc."
+        },
+        {
+          "level": 2,
+          "description": "Palette Soustractive : tons Noir."
+        }
+      ]
+    },
+    {
+      "id": "caricature",
+      "name": "Caricature",
+      "category": "Job",
+      "requiredJobIds": [
+        "pictomancien"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Caricature grotesque destabilisant les adversaires intelligents."
+        }
+      ]
+    },
+    {
+      "id": "picto_animal",
+      "name": "Picto Animal",
+      "category": "Job",
+      "requiredJobIds": [
+        "pictomancien"
+      ],
+      "usageLimit": "TwicePerEvent",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Peint une partie d'animal et lui donne vie."
+        },
+        {
+          "level": 2,
+          "description": "Peint une creature entiere."
+        }
+      ]
+    },
+    {
+      "id": "picto_arme",
+      "name": "Picto Arme",
+      "category": "Job",
+      "requiredJobIds": [
+        "pictomancien"
+      ],
+      "usageLimit": "TwicePerEvent",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Peint une arme etheree sans competence requise, disparait au tour suivant."
+        },
+        {
+          "level": 2,
+          "description": "Peut peindre des armes a distance egalement."
+        }
+      ]
+    },
+    {
+      "id": "picto_paysage",
+      "name": "Picto Paysage",
+      "category": "Job",
+      "requiredJobIds": [
+        "pictomancien"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Enveloppe les personnes proches dans un paysage tangible. Bonus pour les allies. Impossible de se defendre pendant l'effet."
+        }
+      ]
+    },
+    {
+      "id": "barbouillage",
+      "name": "Barbouillage",
+      "category": "Job",
+      "requiredJobIds": [
+        "pictomancien"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Trainee de peinture au sol pour se deplacer rapidement. Fait glisser les autres."
+        }
+      ]
+    },
+    {
+      "id": "prisme_etoiles",
+      "name": "Prisme d'Etoiles",
+      "category": "Job",
+      "requiredJobIds": [
+        "pictomancien"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Etoiles filantes tombant sur une cible visible, infligeant de lourds degats."
+        }
+      ]
+    },
+    {
+      "id": "malfaisance",
+      "name": "Malfaisance",
+      "category": "Job",
+      "requiredJobIds": [
+        "astromancien"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Affaiblissement sur une cible unique."
+        },
+        {
+          "level": 2,
+          "description": "Lance en zone autour d'une cible."
+        }
+      ]
+    },
+    {
+      "id": "gravite",
+      "name": "Gravite",
+      "category": "Job",
+      "requiredJobIds": [
+        "astromancien"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Ralentit ou immobilise une cible pour le tour suivant."
+        },
+        {
+          "level": 2,
+          "description": "Affecte une zone autour de la cible."
+        }
+      ]
+    },
+    {
+      "id": "etoile_terrestre",
+      "name": "Etoile Terrestre",
+      "category": "Job",
+      "requiredJobIds": [
+        "astromancien"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Invoque une etoile activable au tour suivant creant une explosion."
+        },
+        {
+          "level": 2,
+          "description": "N'inflige plus de degats aux allies et ameliore les allies proches."
+        }
+      ]
+    },
+    {
+      "id": "bienfaisance",
+      "name": "Bienfaisance",
+      "category": "Job",
+      "requiredJobIds": [
+        "astromancien"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Sort curatif soignant les blessures en dessous de Majeures."
+        },
+        {
+          "level": 2,
+          "description": "Se redeclenche a la prochaine blessure de la cible, reduisant de 1."
+        }
+      ]
+    },
+    {
+      "id": "inconscient_collectif",
+      "name": "Inconscient Collectif",
+      "category": "Job",
+      "requiredJobIds": [
+        "astromancien"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Dome de protection empechant l'entree/sortie et les attaques. Le lanceur ne peut rien faire d'autre."
+        }
+      ]
+    },
+    {
+      "id": "tirage_astral",
+      "name": "Tirage Astral",
+      "category": "Job",
+      "requiredJobIds": [
+        "astromancien"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Lance 1d2 : Balance ou Fleche."
+        },
+        {
+          "level": 2,
+          "description": "Lance 1d3 : ajoute la Tour."
+        },
+        {
+          "level": 3,
+          "description": "Lance 1d4 : ajoute le Roi."
+        }
+      ]
+    },
+    {
+      "id": "tirage_ombral",
+      "name": "Tirage Ombral",
+      "category": "Job",
+      "requiredJobIds": [
+        "astromancien"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Lance 1d2 : Epieu ou Tronc."
+        },
+        {
+          "level": 2,
+          "description": "Lance 1d3 : ajoute l'Aiguiere."
+        },
+        {
+          "level": 3,
+          "description": "Lance 1d4 : ajoute la Reine."
+        }
+      ]
+    },
+    {
+      "id": "synastrie",
+      "name": "Synastrie",
+      "category": "Job",
+      "requiredJobIds": [
+        "astromancien"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Lie deux entites : soigner l'une soigne l'autre, blesser l'une blesse l'autre."
+        }
+      ]
+    },
+    {
+      "id": "opposition_celeste",
+      "name": "Opposition Celeste",
+      "category": "Job",
+      "requiredJobIds": [
+        "astromancien"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Aveugle les ennemis proches pendant un tour."
+        },
+        {
+          "level": 2,
+          "description": "Repousse egalement les ennemis."
+        }
+      ]
+    },
+    {
+      "id": "divination",
+      "name": "Divination",
+      "category": "Job",
+      "requiredJobIds": [
+        "astromancien"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Predit les deux prochains tours, augmentant les capacites offensives et defensives du groupe."
+        }
+      ]
+    },
+    {
+      "id": "macrocosme",
+      "name": "Macrocosme",
+      "category": "Job",
+      "requiredJobIds": [
+        "astromancien"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Infuse les allies proches d'energie cosmique. Apres 2 tours, annule tous les degats subis pendant ces 2 tours."
+        }
+      ]
+    },
+    {
+      "id": "shifu",
+      "name": "Shifu",
+      "category": "Job",
+      "requiredJobIds": [
+        "samourai"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Serie d'attaques rapides au katana."
+        },
+        {
+          "level": 2,
+          "description": "Permet d'utiliser Kasha au tour suivant, frappe etheree multiple."
+        }
+      ]
+    },
+    {
+      "id": "jinpu",
+      "name": "Jinpu",
+      "category": "Job",
+      "requiredJobIds": [
+        "samourai"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Serie d'attaques lentes mais puissantes au katana."
+        },
+        {
+          "level": 2,
+          "description": "Permet d'utiliser Gekko, frappe etheree bonus si attaque ce tour."
+        }
+      ]
+    },
+    {
+      "id": "yukikaze",
+      "name": "Yukikaze",
+      "category": "Job",
+      "requiredJobIds": [
+        "samourai"
+      ],
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Attaque lente et perforante infusee de glace. Plus efficace si la cible porte une armure."
+        }
+      ]
+    },
+    {
+      "id": "hissatsu",
+      "name": "Hissatsu",
+      "category": "Job",
+      "requiredJobIds": [
+        "samourai"
+      ],
+      "usageLimit": "ThreeTimesPerEvent",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Infuse la lame d'ether pour la prochaine action d'attaque."
+        }
+      ]
+    },
+    {
+      "id": "troisieme_oeil",
+      "name": "Troisieme Oeil",
+      "category": "Job",
+      "requiredJobIds": [
+        "samourai"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Voit la presence des etres vivants dans l'obscurite ou dissimules."
+        },
+        {
+          "level": 2,
+          "description": "Sent les emotions et la puissance des autres."
+        },
+        {
+          "level": 3,
+          "description": "Predit les intentions en se concentrant."
+        }
+      ]
+    },
+    {
+      "id": "enpi",
+      "name": "Enpi",
+      "category": "Job",
+      "requiredJobIds": [
+        "samourai"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Iaijutsu : lance un projectile etheree a portee moyenne, faible puissance."
+        },
+        {
+          "level": 2,
+          "description": "Permet de lancer Guren, serie de projectiles."
+        }
+      ]
+    },
+    {
+      "id": "higanbana",
+      "name": "Higanbana",
+      "category": "Job",
+      "requiredJobIds": [
+        "samourai"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Iaijutsu : cree une breche etheree affaiblissant la cible au fil du temps."
+        }
+      ]
+    },
+    {
+      "id": "tenka_goken",
+      "name": "Tenka Goken",
+      "category": "Job",
+      "requiredJobIds": [
+        "samourai"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Iaijutsu : invoque cinq epees etherees frappant dans une direction."
+        }
+      ]
+    },
+    {
+      "id": "midare_setsugekka",
+      "name": "Midare Setsugekka",
+      "category": "Job",
+      "requiredJobIds": [
+        "samourai"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Iaijutsu : coupe le fil de l'ame. Peut tuer instantanement la plupart des ennemis vivants."
+        }
+      ]
+    },
+    {
+      "id": "tsubame_gaeshi",
+      "name": "Tsubame Gaeshi",
+      "category": "Job",
+      "requiredJobIds": [
+        "samourai"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Iaijutsu : copie l'effet du dernier Iaijutsu utilise."
+        }
+      ]
+    },
+    {
+      "id": "shoha",
+      "name": "Shoha",
+      "category": "Job",
+      "requiredJobIds": [
+        "samourai"
+      ],
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Attaque de suivi renforçant l'esprit, immunisant aux attaques mentales pour le tour suivant. Uniquement apres un Iaijutsu."
+        }
+      ]
+    },
+    {
+      "id": "ruine",
+      "name": "Ruine",
+      "category": "Job",
+      "requiredJobIds": [
+        "invocateur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Attaque arcanique a distance moyenne."
+        },
+        {
+          "level": 2,
+          "description": "Permet de lancer Mega Ruine, attaque longue distance controlable."
+        },
+        {
+          "level": 3,
+          "description": "Permet de lancer Giga Ruine, attaque de zone longue distance."
+        }
+      ]
+    },
+    {
+      "id": "tri_entrave",
+      "name": "Tri-Entrave",
+      "category": "Job",
+      "requiredJobIds": [
+        "invocateur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Immobilise les entites dans une zone pendant 2 tours."
+        },
+        {
+          "level": 2,
+          "description": "Permet de lancer Tri-Desastre, attaque tri-elementaire."
+        }
+      ]
+    },
+    {
+      "id": "drain_energie",
+      "name": "Drain d'energie",
+      "category": "Job",
+      "requiredJobIds": [
+        "invocateur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Attaque drainant les forces de la cible pour se renforcer."
+        },
+        {
+          "level": 2,
+          "description": "Peut affecter plusieurs cibles autour de la principale."
+        }
+      ]
+    },
+    {
+      "id": "flamme_vie",
+      "name": "Flamme de la Vie",
+      "category": "Job",
+      "requiredJobIds": [
+        "invocateur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Attaque de Phenix en zone, augmentant les capacites curatives des allies pendant 3 tours."
+        }
+      ]
+    },
+    {
+      "id": "invocation_familier_1",
+      "name": "Invocation de Familier 1",
+      "category": "Job",
+      "requiredJobIds": [
+        "invocateur"
+      ],
+      "usageLimit": "TwicePerCombat",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Carbuncle elementaire, detruit si blessure moderee."
+        },
+        {
+          "level": 2,
+          "description": "Egi, detruit si blessure majeure."
+        }
+      ]
+    },
+    {
+      "id": "invocation_familier_2",
+      "name": "Invocation de Familier 2",
+      "category": "Job",
+      "requiredJobIds": [
+        "invocateur"
+      ],
+      "usageLimit": "TwicePerCombat",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Carbuncle elementaire, detruit si blessure moderee."
+        },
+        {
+          "level": 2,
+          "description": "Egi, detruit si blessure majeure."
+        }
+      ]
+    },
+    {
+      "id": "invocation_familier_3",
+      "name": "Invocation de Familier 3",
+      "category": "Job",
+      "requiredJobIds": [
+        "invocateur"
+      ],
+      "usageLimit": "TwicePerCombat",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Carbuncle elementaire, detruit si blessure moderee."
+        },
+        {
+          "level": 2,
+          "description": "Egi, detruit si blessure majeure."
+        }
+      ]
+    },
+    {
+      "id": "eclat_gemmes",
+      "name": "Eclat des Gemmes",
+      "category": "Job",
+      "requiredJobIds": [
+        "invocateur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Altere les sorts pour leur donner l'element du familier."
+        }
+      ]
+    },
+    {
+      "id": "attaque_familier",
+      "name": "Attaque de Familier",
+      "category": "Job",
+      "requiredJobIds": [
+        "invocateur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Le familier effectue une attaque elementaire."
+        },
+        {
+          "level": 2,
+          "description": "L'attaque gagne en puissance et peut toucher plusieurs ennemis."
+        }
+      ]
+    },
+    {
+      "id": "egide_radiante",
+      "name": "Egide radiante",
+      "category": "Job",
+      "requiredJobIds": [
+        "invocateur"
+      ],
+      "usageLimit": "OncePerCombat",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Le familier cree un bouclier absorbant une blessure moderee."
+        },
+        {
+          "level": 2,
+          "description": "Si l'attaque est du meme element que le familier, redonne une utilisation."
+        }
+      ]
+    },
+    {
+      "id": "transe_primordiale",
+      "name": "Transe-Primordiale",
+      "category": "Job",
+      "requiredJobIds": [
+        "invocateur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Puise dans l'essence d'un primordial, amplifiant les sorts pendant 3 tours et invoquant un Demi-Primordial."
+        }
+      ]
+    },
+    {
+      "id": "morsure_caustique",
+      "name": "Morsure Caustique",
+      "category": "Job",
+      "requiredJobIds": [
+        "barde"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Fleche infligeant un faible empoisonnement."
+        },
+        {
+          "level": 2,
+          "description": "Empoisonnement plus puissant, empeche la cible de se soigner."
+        }
+      ]
+    },
+    {
+      "id": "morsure_tempete",
+      "name": "Morsure de la Tempete",
+      "category": "Job",
+      "requiredJobIds": [
+        "barde"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Fleche de vent desequilibrant la cible, repousse les petits ennemis."
+        },
+        {
+          "level": 2,
+          "description": "Desequilibre et repousse les ennemis de taille moyenne."
+        }
+      ]
+    },
+    {
+      "id": "fleche_rayonnante",
+      "name": "Fleche Rayonnante",
+      "category": "Job",
+      "requiredJobIds": [
+        "barde"
+      ],
+      "usageLimit": "OncePerCombat",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Serie de fleches lumineuses suivant une cible en mouvement."
+        }
+      ]
+    },
+    {
+      "id": "pluie_mortelle",
+      "name": "Pluie Mortelle",
+      "category": "Job",
+      "requiredJobIds": [
+        "barde"
+      ],
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Pluie de fleches magiques en zone autour de la cible."
+        }
+      ]
+    },
+    {
+      "id": "fleche_harmonique",
+      "name": "Fleche harmonique",
+      "category": "Job",
+      "requiredJobIds": [
+        "barde"
+      ],
+      "usageLimit": "OncePerCombat",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Fleche rebondissant entre cibles. Degats augmentant avec les rebonds."
+        }
+      ]
+    },
+    {
+      "id": "ballade_mage",
+      "name": "Ballade du mage",
+      "category": "Job",
+      "requiredJobIds": [
+        "barde"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Chant augmentant l'efficacite des sorts de 2 allies."
+        },
+        {
+          "level": 2,
+          "description": "Peut faire d'autres actions, affecte 5 personnes."
+        },
+        {
+          "level": 3,
+          "description": "Affecte tous les equipiers a portee."
+        }
+      ]
+    },
+    {
+      "id": "pean_martial",
+      "name": "Pean martial",
+      "category": "Job",
+      "requiredJobIds": [
+        "barde"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Chant augmentant la force physique de 2 allies."
+        },
+        {
+          "level": 2,
+          "description": "Peut faire d'autres actions, affecte 5 personnes."
+        },
+        {
+          "level": 3,
+          "description": "Affecte tous les equipiers a portee."
+        }
+      ]
+    },
+    {
+      "id": "menuet_vagabond",
+      "name": "Menuet du Vagabond",
+      "category": "Job",
+      "requiredJobIds": [
+        "barde"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Chant offrant un bonus de vitesse a 2 allies."
+        },
+        {
+          "level": 2,
+          "description": "Peut faire d'autres actions, 5 personnes. Fin du chant : attaque sur un ennemi."
+        },
+        {
+          "level": 3,
+          "description": "Affecte tous les equipiers a portee."
+        }
+      ]
+    },
+    {
+      "id": "pean_contemplateur",
+      "name": "Pean du Contemplateur",
+      "category": "Job",
+      "requiredJobIds": [
+        "barde"
+      ],
+      "usageLimit": "TwicePerCombat",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Soigne un affaiblissement/empoisonnement modere chez le lanceur ou un allie."
+        }
+      ]
+    },
+    {
+      "id": "nocturne_muet",
+      "name": "Nocturne Muet",
+      "category": "Job",
+      "requiredJobIds": [
+        "barde"
+      ],
+      "usageLimit": "TwicePerCombat",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Inflige silence a une cible."
+        }
+      ]
+    },
+    {
+      "id": "fantaisie_finale",
+      "name": "Fantaisie Finale",
+      "category": "Job",
+      "requiredJobIds": [
+        "barde"
+      ],
+      "usageLimit": "OncePerCombat",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Chant heroique augmentant drastiquement les capacites de combat du groupe pendant 4 tours."
+        }
+      ]
+    },
+    {
+      "id": "trait_alpha",
+      "name": "Trait Alpha",
+      "category": "Job",
+      "requiredJobIds": [
+        "barde"
+      ],
+      "usageLimit": "OncePerCombat",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Fleche surchargee d'ether repoussant toute personne dans son champ et ignorant les resistances."
+        }
+      ]
+    },
+    {
+      "id": "feu_mn",
+      "name": "Feu",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_noir"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Attaque magique de feu. Peut enflammer des objets."
+        },
+        {
+          "level": 2,
+          "description": "Permet de lancer Mega Feu, puissante attaque avec degats autour de la cible."
+        },
+        {
+          "level": 3,
+          "description": "Permet de lancer Giga Feu, attaque de zone."
+        }
+      ]
+    },
+    {
+      "id": "glace_mn",
+      "name": "Glace",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_noir"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Attaque magique de glace. Peut geler des objets."
+        },
+        {
+          "level": 2,
+          "description": "Permet de lancer Mega Glace."
+        },
+        {
+          "level": 3,
+          "description": "Permet de lancer Giga Glace, attaque de zone."
+        }
+      ]
+    },
+    {
+      "id": "foudre_mn",
+      "name": "Foudre",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_noir"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Attaque magique de foudre. Peut electrocuter des objets."
+        },
+        {
+          "level": 2,
+          "description": "Permet de lancer Mega Foudre."
+        },
+        {
+          "level": 3,
+          "description": "Permet de lancer Giga Foudre, attaque de zone."
+        }
+      ]
+    },
+    {
+      "id": "vasque_de_mana",
+      "name": "Vasque de Mana",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_noir"
+      ],
+      "usageLimit": "OncePerCombat",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Ignore les affaiblissements, augmente le rang du prochain sort de 1."
+        },
+        {
+          "level": 2,
+          "description": "Augmente le rang du prochain sort de 2."
+        }
+      ]
+    },
+    {
+      "id": "manalignements",
+      "name": "Manalignements",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_noir"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Cercle magique permettant de lancer deux sorts de rang 1 en meme temps."
+        },
+        {
+          "level": 2,
+          "description": "Immunise aux effets de controle dans le cercle. Deplacement rapide sur le cercle."
+        }
+      ]
+    },
+    {
+      "id": "triple_sort",
+      "name": "Triple Sort",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_noir"
+      ],
+      "usageLimit": "OncePerCombat",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Lance les trois prochains sorts instantanement sans incantation."
+        }
+      ]
+    },
+    {
+      "id": "manipulation_ether_mn",
+      "name": "Manipulation de l'Ether",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_noir"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Se deplace rapidement vers un allie visible."
+        }
+      ]
+    },
+    {
+      "id": "brasier",
+      "name": "Brasier",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_noir"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Attaque de feu devastatrice en zone. Necessite un tour de canalisation. Place en blessure letale si blesse pendant."
+        }
+      ]
+    },
+    {
+      "id": "transfert_ether",
+      "name": "Transfert d'ether",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_noir"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Insuffle de l'ether a un allie lui permettant de relancer une capacite outrepassant les limites."
+        }
+      ]
+    },
+    {
+      "id": "harpe",
+      "name": "Harpé",
+      "category": "Job",
+      "requiredJobIds": [
+        "faucheur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Incantation d'une attaque magique à distance, en restant immobile."
+        },
+        {
+          "level": 2,
+          "description": "Le sort est instantané et peut être utilisé en déplacement."
+        }
+      ]
+    },
+    {
+      "id": "intrusion",
+      "name": "Intrusion",
+      "category": "Job",
+      "requiredJobIds": [
+        "faucheur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Vous téléporte sur une moyenne distance, à un endroit que vous pouvez voir."
+        },
+        {
+          "level": 2,
+          "description": "Vous pouvez revenir à votre point de départ au tour suivant."
+        }
+      ]
+    },
+    {
+      "id": "Arrêt de Mort",
+      "name": "Arrêt de Mort",
+      "category": "Job",
+      "requiredJobIds": [
+        "faucheur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Vous pouvez maudire votre cible, qui prendra des dégâts au tour suivant, peu importe sa distance."
+        }
+      ]
+    },
+    {
+      "id": " Blason Arcanique",
+      "name": "Blason Arcanique",
+      "category": "Job",
+      "requiredJobIds": [
+        "faucheur"
+      ],
+      "usageLimit": "OncePerCombat",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Vous empêche de prendre une blessure modérée."
+        }
+      ]
+    },
+    {
+      "id": "invocation_avatar",
+      "name": "Invocation d'Avatar",
+      "category": "Job",
+      "requiredJobIds": [
+        "faucheur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Vous pouvez invoquer votre Avatar pour attaquer."
+        },
+        {
+          "level": 2,
+          "description": "L'invocation peut être faite à distance, à un endroit que vous pouvez voir."
+        }
+      ]
+    },
+    {
+      "id": "cercle_arcanique",
+      "name": "Cercle Arcanique",
+      "category": "Job",
+      "requiredJobIds": [
+        "faucheur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Renforce l'âme et les armes de vos alliés pour accroître les dégâts de votre groupe pour le tour suivant."
+        }
+      ]
+    },
+    {
+      "id": "Moisson Abondante",
+      "name": "Moisson Abondante",
+      "category": "Job",
+      "requiredJobIds": [
+        "faucheur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Vous déclenchez une attaque simultanée avec votre avatar."
+        },
+        {
+          "level": 3,
+          "description": "L'attaque déclenche Perfectio, une explosion magique à son point d'arrivée."
+        }
+      ]
+    },
+    {
+      "id": "terreur",
+      "name": "Terreur ",
+      "category": "Job",
+      "requiredJobIds": [
+        "faucheur"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Permet d'effrayer les ennemis de petite taille avec votre avatar."
+        },
+        {
+          "level": 2,
+          "description": "Fonctionne sur les ennemis de taille moyenne."
+        }
+      ]
+    },
+    {
+      "id": "linceul",
+      "name": "Linceul ",
+      "category": "Job",
+      "requiredJobIds": [
+        "faucheur"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Vous offrez votre enveloppe corporelle à votre avatar, renforçant ainsi toutes vos capacités et permettant d'utiliser Communio, une explosion magique à distance."
+        }
+      ]
+    },
+    {
+      "id": "frappe_siphon",
+      "name": "Frappe Siphon",
+      "category": "Job",
+      "requiredJobIds": [
+        "chevalier_noir"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Assène une série de frappes lourdes, diminuant les blessures modérées ou inférieures du lanceur de 1 rang."
+        },
+        {
+          "level": 2,
+          "description": "Renforce également la prochaine capacité offensive du lanceur."
+        }
+      ]
+    },
+    {
+      "id": "deterioration",
+      "name": "Deterioration",
+      "category": "Job",
+      "requiredJobIds": [
+        "chevalier_noir"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Lance une attaque magique à distance sur un ennemi unique."
+        },
+        {
+          "level": 2,
+          "description": "Contraint la cible a vous attaquer."
+        }
+      ]
+    },
+    {
+      "id": "dechainement",
+      "name": "Dechainement",
+      "category": "Job",
+      "requiredJobIds": [
+        "chevalier_noir"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Le lanceur plonge son épée dans le sol, créant une mare d'ombre autour de lui, permettant d'attaquer les cibles prises dedans."
+        },
+        {
+          "level": 2,
+          "description": "Permet de manipuler la mare dans un rayon limité autour du lanceur, et augmente la puissance des attaques qu'elle peut asséner."
+        }
+      ]
+    },
+    {
+      "id": "nuit_noirissime",
+      "name": "Nuit Noirissime",
+      "category": "Job",
+      "requiredJobIds": [
+        "chevalier_noir"
+      ],
+      "usageLimit": "OncePerCombat",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Permet de créer un bouclier autour du lanceur absorbant jusqu'à une blessure Modérée. Si la blessure est trop importante, la réduit de un rang."
+        },
+        {
+          "level": 2,
+          "description": "Permet de créer un bouclier autour du lanceur absorbant jusqu'à une blessure Modérée. Si la blessure est trop importante, la réduit de un rang."
+        },
+        {
+          "level": 3,
+          "description": "Le bouclier peut être utilisé sur un allié."
+        }
+      ]
+    },
+    {
+      "id": "mort_vivant_cn",
+      "name": "Mort-Vivant",
+      "category": "Job",
+      "requiredJobIds": [
+        "chevalier_noir"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "En atteignant un niveau de blessure létal, lancez un dé. Vous diminuez votre blessure de 1 niveau par succès."
+        }
+      ]
+    },
+    {
+      "id": "terre_salee",
+      "name": "Terre Salee",
+      "category": "Job",
+      "requiredJobIds": [
+        "chevalier_noir"
+      ],
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Permet de maudire une zone à proximité du porteur, infligeant des dégâts et affaiblissant toute personne s'y trouvant en dehors du lanceur."
+        },
+        {
+          "level": 3,
+          "description": "La zone est plus grande, la portée maximale augmente et il est possible de la faire détoner pour infliger des dégâts aux individus à l'intérieur."
+        }
+      ]
+    },
+    {
+      "id": "porteur_ombre",
+      "name": "Porteur d'Ombre",
+      "category": "Job",
+      "requiredJobIds": [
+        "chevalier_noir"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Assène une frappe chargée en énergie obscure sur un ennemi pour l'étourdir."
+        },
+        {
+          "level": 2,
+          "description": "La frappe peut désormais toucher en zone face au lanceur."
+        }
+      ]
+    },
+    {
+      "id": "ombre_vivante",
+      "name": "Ombre Vivante",
+      "category": "Job",
+      "requiredJobIds": [
+        "chevalier_noir"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Invoque la part d'ombre du lanceur pour prendre part au combat. Cette part d'ombre est considérée comme un joueur supplémentaire et agit indépendamment de ce dernier pendant trois tours."
+        }
+      ]
+    },
+    {
+      "id": "esprit_tenebreux",
+      "name": "Esprit Tenebreux",
+      "category": "Job",
+      "requiredJobIds": [
+        "chevalier_noir"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Permet au lanceur d'absorber une attaque magique dirigée contre lui."
+        },
+        {
+          "level": 2,
+          "description": "Permet d'affecter un autre personnage en même temps que le lanceur."
+        }
+      ]
+    },
+    {
+      "id": "hache",
+      "name": "Hache",
+      "category": "Weapon",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Connaissances theoriques suffisantes pour manier son arme en se concentrant."
+        },
+        {
+          "level": 2,
+          "description": "Peut desormais utiliser son arme de maniere fiable peu importe la situation."
+        },
+        {
+          "level": 3,
+          "description": "Passe maitre dans l'art d'utiliser son arme, peut desormais utiliser des techniques avancees."
+        }
+      ]
+    },
+    {
+      "id": "crochets_daciers",
+      "name": "Crochets d'aciers",
+      "category": "Job",
+      "requiredJobIds": [
+        "rodeur_vipere"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Ouverture Effectue une attaque sur une cible unique avec votre arme."
+        },
+        {
+          "level": 2,
+          "description": "Enchaînement Devient Crochets frénétiques: Effectue deux attaques tranchantes puissantes sur une cible unique qui perfore l'armure."
+        }
+      ]
+    },
+    {
+      "id": "machoire_dacier",
+      "name": "Mâchoire d'acier",
+      "category": "Job",
+      "requiredJobIds": [
+        "rodeur_vipere"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Ouverture Effectue une attaque jusqu'à trois cibles avec votre arme."
+        },
+        {
+          "level": 2,
+          "description": "Enchaînement Devient Mâchoire mortelle: Effectue une attaque puissantes sur toutes les cibles autour de vous qui repousse les ennemis jusqu'à taille moyenne."
+        }
+      ]
+    },
+    {
+      "id": "saignee_echine",
+      "name": "Saignée de l'échine",
+      "category": "Job",
+      "requiredJobIds": [
+        "rodeur_vipere"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Enchainement Effectue une attaque puissante qui affaibli l'ennemi et le fait saigner."
+        },
+        {
+          "level": 2,
+          "description": "Fermeture Devient Déchirement de l'échine: Effectue quatre attaques puissante à distribuer entre les cibles. Étourdit les cibles de petite, moyenne, ou grande taille respectivement selon le nombre de coup reçus par une seule cible."
+        }
+      ]
+    },
+    {
+      "id": "reptation",
+      "name": "Reptation",
+      "category": "Job",
+      "requiredJobIds": [
+        "rodeur_vipere"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Permet de se déplacer rapidement vers un allié ou un ennemi ciblé. Peut être utilisé gratuitement comme Fermeture dans le même tour qu'un enchaînement."
+        },
+        {
+          "level": 2,
+          "description": "S'il n'est pas utilisé comme Fermeture, reptation permet de faire une Ouverture dans le même tour."
+        }
+      ]
+    },
+    {
+      "id": "venin_vipere",
+      "name": "Venin de Vipère",
+      "category": "Job",
+      "requiredJobIds": [
+        "rodeur_vipere"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Permet d'enduire son arme de poison, augmentant les dégâts de vos attaques physiques jusqu'à la fin de votre combo."
+        },
+        {
+          "level": 2,
+          "description": "Peut être utilisé deux fois par event."
+        }
+      ]
+    },
+    {
+      "id": "assaut_serpentin",
+      "name": "Assaut serpentin",
+      "category": "Job",
+      "requiredJobIds": [
+        "rodeur_vipere"
+      ],
+      "usageLimit": "OncePerCombat",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Ouverture Effectue une attaque à distance moyenne sur un ennemi et les cibles alentours. Permet d'utiliser Reptation pendant le même tour."
+        }
+      ]
+    },
+    {
+      "id": "communion_ophidienne",
+      "name": "Communion ophidienne",
+      "category": "Job",
+      "requiredJobIds": [
+        "rodeur_vipere"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Permet au lanceur d'utiliser d'effectuer une Ouverture, un Enchainement et une Fermeture en un seul tour."
+        }
+      ]
+    },
+    {
+      "id": "esprit_serpent_monde",
+      "name": "Esprit du Serpent-Monde",
+      "category": "Job",
+      "requiredJobIds": [
+        "rodeur_vipere"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Fermeture. Effectue une puissante attaque physique sur une cible unique. En cas de succès, diminue les blessures de tout les alliés de 2 niveaux. Sans effet sur les blessures létales."
+        }
+      ]
+    },
+    {
+      "id": "traque",
+      "name": "Traque",
+      "category": "Job",
+      "requiredJobIds": [
+        "rodeur_vipere"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Permet au lanceur de suivre les traces d'une personne ou d'une créature -connue ou non-, de remonter des pistes vieilles de plusieurs heures et d'identifier les comportements/habitudes/caractéristiques de l'entitée traquée."
+        },
+        {
+          "level": 2,
+          "description": "Le lanceur peut désormais suivre des pistes vieilles de plusieurs jours, ou bien de multiples pistes séparées."
+        }
+      ]
+    },
+    {
+      "id": "ecailles-inflexibles",
+      "name": "Écailles Inflexibles",
+      "description": "Fermeture. Peut être utilisé dans le même tour qu'un enchaînement.",
+      "category": "Job",
+      "requiredJobIds": [
+        "rodeur_vipere"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Renforce les défenses du lanceur, réduisant la prochaine blessure qu'il subit dans les deux prochains tours de 1 niveau."
+        },
+        {
+          "level": 2,
+          "description": "Si une blessure est réduite par cet effet, le lanceur peut déclencher une contre attaque sur l'attaquant au corps à corps."
+        }
+      ]
+    },
+    {
+      "id": "arme-invoquee",
+      "name": "Arme Invoquée",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_bleu"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Le lanceur peut créer une arme à partir d'éther concentré pour attaquer une cible pendant un tour. Tant que l'arme est active, le lanceur peut manier ce type d'arme comme s'il avait une compétence d'arme rang 1."
+        },
+        {
+          "level": 2,
+          "description": "Le lanceur peut manier l'arme invoquée comme si il avait une compétence d'arme de rang 2, et peut toucher plusieurs ennemis au prix de l'efficacité de l'attaque."
+        }
+      ]
+    },
+    {
+      "id": "sort-elementaire",
+      "name": "Sort Elementaire",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_bleu"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Effectue une attaque magique à distance sur une cible unique. L'attaque doit spécifier un élément précis dans sa description"
+        },
+        {
+          "level": 2,
+          "description": "L'attaque peut désormais toucher plusieurs cibles à proximité de la cible principale au prix de l'efficacité de l'attaque."
+        }
+      ]
+    },
+    {
+      "id": "renfort-bleu",
+      "name": "Renfort Bleu",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_bleu"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Augmente la puissance brute de la prochaine capacité utilisée par le lanceur ou lui octroie un rang supplémentaire."
+        }
+      ]
+    },
+    {
+      "id": "provocation-bleue",
+      "name": "Provocation Bleue",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_bleu"
+      ],
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Le lanceur encourage un ennemi moyen à l'attaquer, et défend avec désavantage contre l'ennemi provoqué.\nUn seul ennemi peut être provoqué à la fois."
+        },
+        {
+          "level": 2,
+          "description": "Vous ne défendez plus avec désavantage face à l'ennemi provoqué."
+        },
+        {
+          "level": 3,
+          "description": "Une fois par event, vous pouvez provoquer ainsi plusieurs ennemis moyens ou un grand ennemi. \nCeci supprime les bénéfices du Rang 2"
+        }
+      ]
+    },
+    {
+      "id": "soin-bleu",
+      "name": "Soin Bleu",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_bleu"
+      ],
+      "usageLimit": "OncePerCombat",
+      "startLevel": 1,
+      "levels": [
+        {
+          "level": 1,
+          "description": "Le lanceur lance un sort curatif autour de lui, réduisant les blessures inférieures à majeur de 1 rang. Le soin affecte les ennemis."
+        },
+        {
+          "level": 2,
+          "description": "Le sort n'affecte plus les ennemis."
+        },
+        {
+          "level": 3,
+          "description": "Le sort peut aussi guérir un poison/maladie/affaiblissement."
+        }
+      ]
+    },
+    {
+      "id": "imitation-ethereenne",
+      "name": "Imitation éthéréenne",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_bleu"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Le lanceur peut imiter les forces d'un de ses compagnons. En faisant cela, il peut soit augmenter le rang d'un de ses propres sort du rôle correspondant de 1 (jusqu'à utilisation), ou bien copier une capacité disponible sur la fiche de cet allié (jusqu'à utilisation)."
+        }
+      ]
+    },
+    {
+      "id": "barriere",
+      "name": "Barrière ",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_bleu"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Immunise le lanceur à tout type de dégâts pendant deux tours, mais le rends incapable de bouger ou d'agir pendant la durée de l'effet."
+        }
+      ]
+    },
+    {
+      "id": "auto-destruction",
+      "name": "Auto Destruction",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_bleu"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Le lanceur passe en Blessure Létale pour effectuer une attaque dévastatrice sur un ou plusieurs ennemis, éliminant instantanément la plupart des cibles touchées. La blessure subie ne peut pas être mitigée par d'autres capacités ou traits."
+        }
+      ]
+    },
+    {
+      "id": "fusion",
+      "name": "Fusion",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_bleu"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 2,
+      "levels": [
+        {
+          "level": 2,
+          "description": "Le lanceur passe en Blessure Létale pour restaurer instantanément la santé et l'énergie d'un allié, guérissant toutes les blessures qu'il possède. La blessure subie ne peut pas être mitigée par d'autres capacités ou traits."
+        }
+      ]
+    },
+    {
+      "id": "flute-lunaire",
+      "name": "Flute Lunaire",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_bleu"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": "Le lanceur s'octroie un énorme bonus de puissance magique et de mobilité pendant trois tours. Une fois que l'effet a expiré, le lanceur se voit incapable d'utiliser des capacités pendant trois tours."
+        }
+      ]
+    },
+    {
+      "id": "totem-bleu",
+      "name": "Totem Bleu",
+      "category": "Job",
+      "requiredJobIds": [
+        "mage_bleu"
+      ],
+      "usageLimit": "OncePerEvent",
+      "startLevel": 3,
+      "levels": [
+        {
+          "level": 3,
+          "description": " L'effet de cette capacité dépends du rôle assimilé par Imitation Ethéréenne :\nDégâts : Inflige une frappe dévastatrice en huit coups, qui ignore la plupart des résistances de la cible.\nTank : Réduit la prochaine blessure subie de 2 rangs. Peut être utilisé en réaction.\nSoigneur : Diminue les blessures des alliés à proximité d'un rang. Au tour suivant, diminue les blessures d'un rang supplémentaire. Sans effet sur les Blessures Létales."
+        }
+      ]
+    }
+  ]
+}

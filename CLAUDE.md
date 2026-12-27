@@ -18,7 +18,7 @@ STS est un écosystème full-stack autour d'un système de roleplay tabulaire Fi
 STS.sln
 ├── STS.Domain/              # Modèles partagés, DataSource/DataModel, repositories partagés ; namespace : Sts.Domain
 ├── STS.Domain.Dice/         # Moteur de dés et use cases de dés ; namespace : Sts.Domain.Dice
-├── STS.Domain.Content/      # Modèles de contenu (règles, QuickLinks, SiteSettings) ; partagé API ↔ Web ↔ Admin
+├── STS.Domain.Content/      # Contenu modifiable (règles, QuickLinks, SiteSettings, données de référence) ; partagé API ↔ Web ↔ Admin
 ├── STS.Domain.Character/    # Modèle Character, ICharacterRepository, use cases character ; namespace : Sts.Domain.Character
 ├── STS.Domain.User/         # Modèle User (roles : Admin/Member), IUserRepository, use cases auth ; namespace : Sts.Domain.User
 ├── STS.Domain.Tests/        # Tests xUnit de STS.Domain et STS.Domain.Dice
@@ -55,6 +55,7 @@ Le projet applique la **Clean Architecture**. Ne jamais la violer.
 STS.Domain.Dice       →  STS.Domain
 STS.Domain.Character  →  STS.Domain + STS.Domain.User   (RankKey, Rank, RollAction… + UserRole, CharacterLimits)
 STS.Domain.User       →  (aucune)          User est autonome
+STS.Domain.Content    →  STS.Domain        (modèles des données de référence)
 STS.Api               →  STS.Domain.Character + STS.Domain.User
 STSPlugin             →  STS.Domain + STS.Domain.Dice + STS.Domain.Character
 STS.Web               →  STS.Domain.Character + STS.Domain.User
@@ -156,7 +157,8 @@ Utiliser `<inheritdoc/>` sur les implémentations d'interface.
 - `LocalJsonDataSource` — lit `data.json` sur disque (plugin mode local)
 - `RemoteJsonDataSource` — GET HTTP sync avec timeout (plugin mode remote)
 - `CachedDataSource` — décorateur remote → cache disque → local (plugin)
-- `HttpDataSource` — GET `/api/data` async avec cache mémoire (STS.Web)
+- `SqliteReferenceDataSource` — base SQLite (API et exports)
+- `HttpDataSource` — GET `/api/v2/data` async avec cache mémoire (STS.Web)
 
 **Dans STS.Web** : `HttpDataSource.LoadAsync()` est appelé au démarrage avant `host.RunAsync()`. Les repositories singletons appellent `Load()` de façon synchrone ensuite.
 
@@ -174,6 +176,17 @@ Les **types d'action** (« Attaque ») et leurs **caractéristiques** (« Distan
 - `ActionDetails` : ce qu'est un jet, un type et une valeur par caractéristique.
 - Un effet de trait choisit ses jets par `When` et `Unless` (`ActionCondition`). Passer par `TraitEffect.AppliesTo(action)`, jamais par une comparaison de contextes.
 - Une condition illisible, ou avec un champ inconnu, **désactive son effet** et l'écrit dans le log : l'ignorer ferait toucher tous les jets.
+
+### Données de référence en base (`/api/v2/data`)
+
+Types d'action, caractéristiques, actions, traits, jobs et compétences sont dans SQLite, une table par sorte, les listes en colonne JSON (`ReferenceDataConfiguration`). Les modèles de `DataModel` servent directement d'entités.
+
+- **Tout passe par `IReferenceDataSource`** et par les use cases génériques de `STS.Domain.Content` (`ICreate…`, `IUpdate…`, `IDeleteReferenceItemUseCase<T>`, `IImportReferenceDataUseCase`). `ReferenceDataRules` contrôle l'import comme l'admin : une nouvelle règle s'ajoute là.
+- **`/api/data` est figé** : `DataService` sert le `data.json` de la 25.5 à l'octet près. Ne plus rien y écrire.
+- **L'import est manuel** : `import-reference [--check] [fichier]`. Il ajoute et remplace, sans jamais supprimer. Base incomplète : `/api/v2/data` répond 503.
+- `STS.Domain/Data/reference.json` a exactement le format de `/api/v2/data` (`ReferenceJson`). `tools/Update-ReferenceData.ps1` le met à jour depuis l'API.
+- **Lecture stricte** : un champ inconnu du modèle est refusé, au lieu d'être perdu à l'enregistrement. Nouveau champ : l'ajouter à `DataModel`, aux DTO de l'admin (`Dtos.cs`), et à une migration si c'est une colonne.
+- Ne pas renommer un identifiant : les fiches, les traits et `LegacyContexts` s'en servent.
 
 ### Auth JWT unifiée (admin + member)
 

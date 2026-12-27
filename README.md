@@ -197,10 +197,27 @@ Persistés dans le volume `/data/` — créés automatiquement au premier write.
 /data/site-settings.json
 ```
 
-> **Note** : `data.json` (données de référence : jobs, traits, compétences, actions) est dans le volume `sts-db`.
-> Pour le consulter ou le modifier : `docker cp sts-api:/data/data.json .` (récupérer) ou `docker cp ./data.json sts-api:/data/data.json` (envoyer).
+> **Note** : `data.json` ne sert plus qu'aux plugins jusqu'à la version 25.5, par `GET /api/data`. Il est figé : l'admin ne le modifie plus.
 
-### SQLite (règles)
+### SQLite (règles du site et données de référence)
+
+Les jobs, traits, compétences, actions, types d'action et caractéristiques sont en base. L'admin les modifie, `GET /api/v2/data` les distribue.
+
+L'API crée les tables au démarrage, mais **ne les remplit jamais d'elle-même**. L'import se lance à la main, et ne supprime rien :
+
+```bash
+# Sur le VPS
+docker exec sts-api dotnet STS.Api.dll import-reference --check   # essai, n'écrit rien
+docker exec sts-api dotnet STS.Api.dll import-reference
+
+# En développement
+cd STS.Api
+dotnet run -- import-reference
+```
+
+Le contenu vient de `STS.Domain/Data/reference.json`. Pour y reprendre les modifications faites dans l'admin : `tools\Update-ReferenceData.ps1`.
+
+Ajouter une migration :
 
 ```bash
 cd STS.Infrastructure

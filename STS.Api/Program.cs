@@ -6,6 +6,7 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using QuestPDF.Infrastructure;
 using Sts.Api.Auth;
+using Sts.Api.Commands;
 using Sts.Api.DataSources;
 using Sts.Api.Endpoints;
 using Sts.Api.Repositories;
@@ -26,6 +27,7 @@ using System.Reflection;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
+if (ImportReferenceCommand.IsRequested(args)) builder.Logging.ClearProviders(); // Seul le compte rendu s'affiche.
 
 // ─── ForwardedHeaders ─────────────────────────────────────────────────────────
 // Derrière Nginx (reverse proxy sur le VPS), lire X-Forwarded-For / X-Forwarded-Proto.
@@ -102,6 +104,8 @@ builder.Services.AddSingleton<DataService>();
 builder.Services.AddDbContext<StsDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("StsDb")));
 
+builder.Services.AddReferenceData();
+
 builder.Services.AddScoped<IRulesDataSource, SqliteRulesDataSource>();
 builder.Services.AddScoped<IRulesRepository, RulesRepository>();
 builder.Services.AddScoped<IGetRulesUseCase, GetRulesUseCase>();
@@ -160,11 +164,9 @@ builder.Services.AddScoped<IUploadCharacterImageUseCase, UploadCharacterImageUse
 
 QuestPDF.Settings.License = LicenseType.Community;
 
-builder.Services.AddSingleton<DataServiceDataSource>();
-
 builder.Services.AddScoped<IExportCharacterDiscordUseCase>(sp =>
 {
-    var ds = sp.GetRequiredService<DataServiceDataSource>();
+    var ds = sp.GetRequiredService<IReferenceDataSource>();
     return new ExportCharacterDiscordUseCase(
         new DefaultTraitRepository(ds),
         new DefaultJobRepository(ds),
@@ -173,7 +175,7 @@ builder.Services.AddScoped<IExportCharacterDiscordUseCase>(sp =>
 
 builder.Services.AddScoped<IExportCharacterPdfUseCase>(sp =>
 {
-    var ds = sp.GetRequiredService<DataServiceDataSource>();
+    var ds = sp.GetRequiredService<IReferenceDataSource>();
     return new ExportCharacterPdfUseCase(
         new DefaultTraitRepository(ds),
         new DefaultJobRepository(ds),
@@ -189,7 +191,7 @@ if (!Path.IsPathRooted(imageStoragePath))
 
 builder.Services.AddScoped<IExportJobSheetPdfUseCase>(sp =>
 {
-    var ds = sp.GetRequiredService<DataServiceDataSource>();
+    var ds = sp.GetRequiredService<IReferenceDataSource>();
     return new ExportJobSheetPdfUseCase(
         new DefaultTraitRepository(ds),
         new DefaultJobRepository(ds),
@@ -200,7 +202,7 @@ builder.Services.AddScoped<IExportJobSheetPdfUseCase>(sp =>
 
 builder.Services.AddScoped<IExportDmSheetPdfUseCase>(sp =>
 {
-    var ds = sp.GetRequiredService<DataServiceDataSource>();
+    var ds = sp.GetRequiredService<IReferenceDataSource>();
     return new ExportDmSheetPdfUseCase(
         new DefaultTraitRepository(ds),
         new DefaultJobRepository(ds),
@@ -341,16 +343,23 @@ var app = builder.Build();
 app.UseForwardedHeaders();
 app.UseRateLimiter();
 
-// Forcer l'instanciation de DataService au démarrage :
-// si data.json est mal formé, l'API refuse de démarrer immédiatement.
-app.Services.GetRequiredService<DataService>();
-
 // Appliquer les migrations automatiquement au démarrage
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<StsDbContext>();
     db.Database.Migrate();
 }
+
+// Commande lancée à la main (docker exec) : elle s'arrête ici, sans démarrer l'API.
+if (ImportReferenceCommand.IsRequested(args))
+{
+    Console.OutputEncoding = Encoding.UTF8;
+    return await ImportReferenceCommand.RunAsync(app.Services, args, Console.Out);
+}
+
+// Forcer l'instanciation de DataService au démarrage :
+// si data.json est mal formé, l'API refuse de démarrer immédiatement.
+app.Services.GetRequiredService<DataService>();
 
 if (app.Environment.IsDevelopment())
 {
@@ -401,3 +410,4 @@ app.MapStsEndpoints();
 app.MapFallbackToFile("index.html");
 
 app.Run();
+return 0;

@@ -46,6 +46,14 @@ public class JobData : IHasId
     /// </summary>
     [JsonPropertyName("iconUrl")]
     public string? IconUrl { get; set; } = null;
+
+    /// <summary>Identifiant de la compétence d'arme du job, ou null.</summary>
+    [JsonPropertyName("primaryWeaponId")]
+    public string? PrimaryWeaponId { get; set; } = null;
+
+    /// <summary>Job restreint, soumis à l'accord des officiers.</summary>
+    [JsonPropertyName("isLimited")]
+    public bool IsLimited { get; set; } = false;
 }
 
 /// <summary>Modèle JSON d'un trait.</summary>

@@ -28,5 +28,7 @@ public sealed class StsDbContext(DbContextOptions<StsDbContext> options) : DbCon
             e.Property(p => p.Title).IsRequired();
             e.Property(p => p.Content).IsRequired();
         });
+
+        modelBuilder.AddReferenceData();
     }
 }

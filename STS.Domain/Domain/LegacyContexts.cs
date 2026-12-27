@@ -40,6 +40,9 @@ public static class LegacyContexts
         ["deguisement"] = Roll("representation"),
     };
 
+    /// <summary>Tous les contextes qui se traduisent.</summary>
+    public static IReadOnlyCollection<string> Names { get; } = [.. Known.Keys];
+
     /// <summary>
     /// Traduit les contextes d'une action. Les contextes d'un même type décrivent un seul jet ;
     /// deux valeurs pour une même caractéristique donnent un jet par valeur.

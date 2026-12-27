@@ -23,6 +23,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Content Include="..\STS.Domain\Data\reference.json" Link="reference.json" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <ItemGroup>
         <PackageReference Include="BCrypt.Net-Next" Version="4.*" />
         <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
         <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />

@@ -6,7 +6,7 @@ namespace STS.Web.DataSource;
 
 /// <summary>
 /// Implémentation de <see cref="IDataSource"/> pour STS.Web.
-/// Charge les données de référence depuis <c>GET /api/data</c> une fois au démarrage,
+/// Charge les données de référence depuis <c>GET /api/v2/data</c> une fois au démarrage,
 /// puis sert le cache mémoire de façon synchrone.
 ///
 /// Usage dans Program.cs :
@@ -32,7 +32,7 @@ public class HttpDataSource : IDataSource
     public DataModel Load() => _cache ?? new DataModel();
 
     /// <summary>
-    /// Charge les données depuis <c>/api/data</c> et remplit le cache.
+    /// Charge les données depuis <c>/api/v2/data</c> et remplit le cache.
     /// Idempotent — les appels successifs retournent le cache sans I/O réseau.
     /// </summary>
     public async Task<DataModel> LoadAsync()
@@ -41,7 +41,7 @@ public class HttpDataSource : IDataSource
 
         try
         {
-            _cache = await _http.GetFromJsonAsync<DataModel>("/api/data", JsonOptions)
+            _cache = await _http.GetFromJsonAsync<DataModel>("/api/v2/data", JsonOptions)
                      ?? new DataModel();
         }
         catch
