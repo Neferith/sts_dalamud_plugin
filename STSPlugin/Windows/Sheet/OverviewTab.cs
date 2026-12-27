@@ -87,8 +87,8 @@ internal sealed class OverviewTab
             Widgets.WrappedText(character.Histoire, UiColors.Text, width);
         SheetSection.DrawSeparator();
 
-        SheetSection.DrawTitle(Widgets, "Trait d'origine");
-        DrawOriginTrait(character);
+        SheetSection.DrawTitle(Widgets, "Passifs");
+        DrawPassives(character);
         SheetSection.DrawSeparator();
 
         SheetSection.DrawTitle(Widgets, "Certifications");
@@ -103,19 +103,23 @@ internal sealed class OverviewTab
         DrawHand(character, "Main secondaire", character.OffHandItemId);
     }
 
-    private void DrawOriginTrait(Character character)
+    private void DrawPassives(Character character)
     {
-        if (character.OriginTraitId is not { } traitId)
+        var passives = character.GetPassiveTraitIds();
+        if (passives.Count == 0)
+            Widgets.ColoredText("Aucun passif.", UiColors.MutedText);
+        for (var i = 0; i < passives.Count; i++)
         {
-            Widgets.ColoredText("Aucun trait d'origine.", UiColors.MutedText);
-            return;
+            var traitId = passives[i];
+            var trait = _plugin.TraitRepository.GetById(traitId);
+            Widgets.ItemRow(
+                "passive_" + traitId,
+                new ItemRowContent(trait?.Name ?? traitId, trait?.Description.Trim() ?? string.Empty)
+                {
+                    Tags = character.HasCertificationForOriginTrait(traitId) ? [ItemRowTag.Certified] : [],
+                },
+                separated: i > 0);
         }
-
-        var trait = _plugin.TraitRepository.GetById(traitId);
-        Widgets.ItemRow("origin", new ItemRowContent(trait?.Name ?? traitId, trait?.Description.Trim() ?? string.Empty)
-        {
-            Tags = character.HasCertificationForOriginTrait(traitId) ? [ItemRowTag.Certified] : [],
-        });
     }
 
     private void DrawCertification(Certification certification)

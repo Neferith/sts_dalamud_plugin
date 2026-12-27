@@ -67,6 +67,8 @@ public static class ReferenceDataRules
             var characteristic = catalog.Characteristics.FirstOrDefault(known => known.Id == used.Id);
             if (characteristic is null)
                 yield return $"caractéristique inconnue « {used.Id} »";
+            else if (characteristic.PerEvent)
+                yield return ChosenPerEvent(characteristic);
             else if (used.DefaultValue is not null && characteristic.Values.All(value => value.Id != used.DefaultValue))
                 yield return $"« {characteristic.Name} » n'a pas de valeur « {used.DefaultValue} »";
         }
@@ -80,10 +82,16 @@ public static class ReferenceDataRules
         {
             if (item.Details.Type is null) yield return "type d'action absent";
             else if (catalog.FindProblem(item.Details) is { } problem) yield return problem;
+            else if (catalog.EventCharacteristics.FirstOrDefault(
+                known => item.Details.Values?.ContainsKey(known.Id) == true) is { } misplaced)
+                yield return ChosenPerEvent(misplaced);
         }
 
         foreach (var problem in CheckRequirements(item.Requirements)) yield return problem;
     }
+
+    private static string ChosenPerEvent(ActionCharacteristic characteristic)
+        => $"« {characteristic.Name} » se choisit au début de l'event";
 
     private static IEnumerable<string> CheckTrait(TraitData item, ActionCatalog catalog, HashSet<string> jobIds)
     {

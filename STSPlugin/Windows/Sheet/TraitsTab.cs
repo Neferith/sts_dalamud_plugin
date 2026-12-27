@@ -35,8 +35,8 @@ internal sealed class TraitsTab
     /// <param name="isEditing">Indique si la fiche est en modification.</param>
     internal void Draw(Character character, bool isEditing)
     {
-        SheetSection.DrawTitle(Widgets, "Trait d'origine");
-        DrawOrigin(character, isEditing);
+        SheetSection.DrawTitle(Widgets, "Passifs");
+        DrawPassives(character, isEditing);
         SheetSection.DrawSeparator();
 
         DrawEquipped(character, isEditing);
@@ -47,20 +47,25 @@ internal sealed class TraitsTab
         DrawCatalog(character);
     }
 
-    private void DrawOrigin(Character character, bool isEditing)
+    private void DrawPassives(Character character, bool isEditing)
     {
-        if (character.OriginTraitId is { } traitId)
-        {
-            DrawOwnedTrait(character, traitId, isEditing, () => SetOrigin(character.Id, null));
-            return;
-        }
+        var passives = character.GetPassiveTraitIds();
+        for (var i = 0; i < passives.Count; i++)
+            DrawOwnedTrait(
+                character,
+                passives[i],
+                // Un trait certifié s'enlève avec sa certification.
+                isEditing && !character.HasCertificationForOriginTrait(passives[i]),
+                () => SetOrigin(character.Id, null),
+                separated: i > 0);
+        if (passives.Count == 0)
+            Widgets.ColoredText("Aucun passif.", UiColors.MutedText);
+        if (isEditing && character.CanChooseOriginTrait())
+            DrawOriginChoice(character);
+    }
 
-        if (!isEditing)
-        {
-            Widgets.ColoredText("Aucun trait d'origine.", UiColors.MutedText);
-            return;
-        }
-
+    private void DrawOriginChoice(Character character)
+    {
         if (IsBusy)
         {
             Widgets.RowText("Enregistrement en cours.", UiColors.MutedText);
@@ -71,9 +76,9 @@ internal sealed class TraitsTab
         var options = SheetCatalog.OriginTraits(character, _plugin.TraitRepository);
         if (Widgets.Select(
                 "origin",
-                "Choisir…",
+                "Choisir un trait d'origine…",
                 UiTheme.Scale(280f),
-                options.Select(option => ((string?)option.Trait.Id, option.Label)),
+                options.Select(trait => ((string?)trait.Id, trait.Name)),
                 ref chosenId,
                 id => id is null ? null : _plugin.TraitRepository.GetById(id)?.Description))
             SetOrigin(character.Id, chosenId);

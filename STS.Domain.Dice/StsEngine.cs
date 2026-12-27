@@ -22,6 +22,10 @@ public class StsEngine
     private DiceSet? _pendingRejected;
     private RollAction? _pendingAction;
     private bool _isPendingReroll;
+
+    /// <summary>Clé du reroll d'action dépensé par l'attente en cours, ou null s'il vient des rerolls de l'event.</summary>
+    private string? _pendingActionReroll;
+
     private (RollMode Mode, bool Cancelled) _pendingMode;
 
     /// <summary>Palier imposé au dernier jet : il vaut aussi pour ses rerolls.</summary>
@@ -72,6 +76,15 @@ public class StsEngine
                 _session.Rank, _equippedTraits, _session.RerollsUsed, _checkReroll).Remaining;
         }
     }
+
+    /// <summary>Rerolls restants qui ne valent que pour l'action du jet affiché. Dépensés avant ceux de l'event.</summary>
+    public IReadOnlyList<ActionReroll> ActionRerolls
+        => AvailableActionRerolls()
+            .Select(reroll => new ActionReroll(reroll.TraitName, reroll.Left))
+            .ToList();
+
+    /// <summary>Indique si le jet affiché peut être relancé.</summary>
+    public bool CanReroll => HasRolled && (RerollsLeft > 0 || AvailableActionRerolls().Any());
 
     public EngineState State { get; private set; } = EngineState.Idle;
 
@@ -130,11 +143,9 @@ public class StsEngine
     /// <summary>[Mode Internal] Relance les 3 dés si un reroll est disponible.</summary>
     public bool Reroll()
     {
-        var check = RerollRules.Remaining(
-            _session.Rank, _equippedTraits, _session.RerollsUsed, _checkReroll);
-        if (!HasRolled || !check.Allowed) return false;
+        if (!CanReroll) return false;
 
-        _session.RerollsUsed++;
+        SpendReroll();
         var action = _session.LastResult?.Action;
         var result = ResolveInternal(_session.LastResult?.Rejected, action, isReroll: true);
 
@@ -154,11 +165,9 @@ public class StsEngine
     /// <summary>[Mode GameRandom] Prépare l'engine pour un reroll.</summary>
     public bool BeginReroll()
     {
-        var check = RerollRules.Remaining(
-            _session.Rank, _equippedTraits, _session.RerollsUsed, _checkReroll);
-        if (!HasRolled || !check.Allowed) return false;
+        if (!CanReroll) return false;
 
-        _session.RerollsUsed++;
+        _pendingActionReroll = SpendReroll();
         _pendingRejected = _session.LastResult?.Rejected;
         _pendingAction = _session.LastResult?.Action;
         _isPendingReroll = true;
@@ -202,7 +211,9 @@ public class StsEngine
     public void CancelPendingRoll()
     {
         if (State != EngineState.WaitingDice) return;
-        if (_isPendingReroll)
+        if (_isPendingReroll && _pendingActionReroll is { } key)
+            _session.ActionRerollsUsed[key]--;
+        else if (_isPendingReroll)
             _session.RerollsUsed--;
         else
             PalierOverride = null;
@@ -242,6 +253,30 @@ public class StsEngine
         _pendingRejected = null;
         _pendingAction = null;
         _isPendingReroll = false;
+        _pendingActionReroll = null;
+    }
+
+    private IEnumerable<(string Key, string TraitName, int Left)> AvailableActionRerolls()
+    {
+        var action = State == EngineState.WaitingDice ? _pendingAction : LastResult?.Action;
+        return RerollRules.ForAction(_equippedTraits, action)
+            .Select(reroll => (
+                reroll.Key,
+                reroll.TraitName,
+                Left: reroll.Total - _session.ActionRerollsUsed.GetValueOrDefault(reroll.Key)))
+            .Where(reroll => reroll.Left > 0);
+    }
+
+    /// <summary>Dépense un reroll, d'abord parmi ceux de l'action.</summary>
+    /// <returns>La clé du reroll d'action dépensé, ou null s'il vient des rerolls de l'event.</returns>
+    private string? SpendReroll()
+    {
+        var key = AvailableActionRerolls().Select(reroll => reroll.Key).FirstOrDefault();
+        if (key is null)
+            _session.RerollsUsed++;
+        else
+            _session.ActionRerollsUsed[key] = _session.ActionRerollsUsed.GetValueOrDefault(key) + 1;
+        return key;
     }
 
     /// <summary>Combine le mode choisi et ceux des traits.</summary>

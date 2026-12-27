@@ -15,6 +15,7 @@ namespace STSPlugin.Presentation;
 /// <param name="EffectivePalier">Palier du prochain jet, donné par le moteur.</param>
 /// <param name="RerollsLeft">Rerolls restants.</param>
 /// <param name="RerollsTotal">Rerolls de l'event.</param>
+/// <param name="ActionRerolls">Rerolls restants pour l'action de ce jet seulement, ou null.</param>
 /// <param name="FirstSet">Premier set déjà reçu pendant l'attente du second /random, ou null.</param>
 public sealed record DiceCardInput(
     EngineState State,
@@ -25,6 +26,7 @@ public sealed record DiceCardInput(
     int EffectivePalier,
     int RerollsLeft,
     int RerollsTotal,
+    IReadOnlyList<ActionReroll>? ActionRerolls = null,
     DiceSet? FirstSet = null);
 
 /// <summary>Texte accompagné de son rôle de couleur.</summary>
@@ -86,7 +88,7 @@ public sealed record DiceCardModel(
         return CreateContent(input) with
         {
             RerollLabel = FormattableString.Invariant(
-                $"Reroll des 3 dés ({input.RerollsLeft} sur {input.RerollsTotal})"),
+                $"Reroll des 3 dés ({input.RerollsLeft} sur {input.RerollsTotal}{RollDisplay.ActionRerolls(input.ActionRerolls ?? [])})"),
             CanReroll = input.Result is not null && obstacle is null,
             RerollDisabledReason = obstacle,
             IsWaiting = input.State == EngineState.WaitingDice,
@@ -176,7 +178,7 @@ public sealed record DiceCardModel(
             return "En attente du /random.";
         if (input.IsRerollBlocked)
             return "Relancez d'abord l'action.";
-        return input.RerollsLeft <= 0 ? "Plus de rerolls pour cet event." : null;
+        return input.RerollsLeft <= 0 && input.ActionRerolls is not { Count: > 0 } ? "Plus de rerolls pour cet event." : null;
     }
 
     private static bool IsSuccess(int value, RollResult result) => value >= result.Palier;

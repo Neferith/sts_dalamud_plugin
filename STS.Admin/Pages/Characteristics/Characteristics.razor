@@ -42,7 +42,13 @@
                     {
                         <tr @key="item.Id">
                             <td>
-                                <div class="fw-medium">@item.Name</div>
+                                <div class="fw-medium">
+                                    @item.Name
+                                    @if (item.PerEvent)
+                                    {
+                                        <span class="badge bg-info text-dark ms-1">Par event</span>
+                                    }
+                                </div>
                                 <small class="text-muted font-monospace">@item.Id</small>
                             </td>
                             <td>
@@ -75,6 +81,11 @@
         <div class="mb-3">
             <label class="form-label">Identifiant <small class="text-muted">(définitif, tiré du nom si vide)</small></label>
             <input class="form-control font-monospace" @bind="form.Id" disabled="@(!ViewModel.IsNew)" />
+        </div>
+        <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="per-event" @bind="form.PerEvent" />
+            <label class="form-check-label" for="per-event">Choisie au début de l'event</label>
+            <div class="form-text">Le joueur la choisit une fois, dans « Nouvel event… ». Elle vaut pour tous les jets, et ne s'ajoute à aucun type d'action.</div>
         </div>
         <div class="d-flex justify-content-between align-items-center mb-2">
             <label class="form-label mb-0 fw-medium">Valeurs <small class="text-muted">(dans l'ordre montré aux joueurs)</small></label>

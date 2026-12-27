@@ -177,9 +177,12 @@ Les **types d'action** (« Attaque ») et leurs **caractéristiques** (« Type d
 - Un effet de trait choisit ses jets par `When` et `Unless` (`ActionCondition`). Passer par `TraitEffect.AppliesTo(action)`, jamais par une comparaison de contextes.
 - **Une valeur absente est demandée au joueur.** `ActionCatalog.PossibleRolls` donne les jets possibles ; à partir de deux, `RollChoice` prépare la question et `RollChoicePopup` la pose. Une caractéristique qui a une valeur par défaut n'est pas demandée : elle s'affiche au-dessus, déjà choisie (`RollSetting`). Un bouton d'action passe toujours par `Plugin.RequestRoll`, jamais directement par `StartRoll`.
 - **En `/random`, tous les dés viennent du jeu.** Avantage ou désavantage : le mode est décidé au lancement, et le second `/random` part une seconde après la réception du premier, puis est renvoyé chaque seconde jusqu'à la réponse : le jeu ignore sans rien dire un `/random` trop rapproché (`Engine.PendingFirstSet`, `Plugin.SecondRandomDelay`). Un reroll n'en lance qu'un, comparé au set écarté, ou deux si le jet n'en avait pas.
+- **Le milieu se choisit au début de l'event** : caractéristique marquée `PerEvent`, posée dans « Nouvel event… ». `EventConditions.Apply` retire des traits ce qui ne vaut pas pour cet event ; le moteur et les vues ne voient que le résultat (`Plugin.EquippedTraits`).
+- **Un reroll lié à une action** (`BonusRerolls` avec condition) est compté à part (`RerollRules.ForAction`, `StsEngine.ActionRerolls`) et dépensé avant ceux de l'event.
+- **Passifs d'une fiche** : toujours `Character.GetPassiveTraitIds()` (trait d'origine choisi et traits certifiés), jamais `OriginTraitId` seul.
 - **Une action personnalisée est enregistrée aux deux formats**, `Details` et `Contexts` (`LegacyContexts.From`) : la 25.5 ne garde que les contextes quand elle enregistre une fiche.
 - « Magique » veut dire lancer un sort, de près ou de loin. Une épée magique reste une attaque en mêlée.
-- Dans `reference.json`, un effet n'a plus de `context`, sauf les milieux et les traits des jobs en attente (`ReferenceFileTests.WaitingContexts`).
+- Dans `reference.json`, un effet n'a plus de `context`, sauf les traits des jobs en attente (`ReferenceFileTests.WaitingContexts`).
 - Une condition illisible, ou avec un champ inconnu, **désactive son effet** et l'écrit dans le log : l'ignorer ferait toucher tous les jets.
 
 ### Données de référence en base (`/api/v2/data`)

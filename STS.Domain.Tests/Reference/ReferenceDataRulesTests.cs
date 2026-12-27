@@ -13,6 +13,19 @@ public class ReferenceDataRulesTests
     public void FindProblems_DonneesCoherentes_Aucun()
         => ReferenceDataRules.FindProblems(ReferenceTestData.Build()).Should().BeEmpty();
 
+    /// <summary>Un trait peut viser un milieu, seul ou avec un type d'action.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("attaque")]
+    public void FindProblems_TraitSurUnMilieu_Aucun(string? typeId)
+    {
+        var data = ReferenceTestData.Build();
+        data.Characteristics.Add(new() { Id = "milieu", Name = "Milieu", PerEvent = true, Values = [new() { Id = "mer", Name = "Mer" }] });
+        data.Traits[0].Effects[0].When = new() { Type = typeId, Values = new() { ["milieu"] = "mer" } };
+
+        ReferenceDataRules.FindProblems(data).Should().BeEmpty();
+    }
+
     /// <summary>Une erreur à la fois, avec l'élément et le motif attendus.</summary>
     public static TheoryData<string, Action<DataModel>> Errors => new()
     {
@@ -43,6 +56,8 @@ public class ReferenceDataRulesTests
         { "type d'action « Attaque » : caractéristique « distance » en double", data => data.ActionTypes[0].Characteristics.Add(new() { Id = "distance" }) },
         { "type d'action « Attaque » : « Distance » n'a pas de valeur « lune »", data => data.ActionTypes[0].Characteristics[0].DefaultValue = "lune" },
         { "type d'action « Attaque » : prérequis inconnu « Bouclier »", data => data.ActionTypes[0].Requirements = ["Bouclier"] },
+        { "type d'action « Attaque » : « Distance » se choisit au début de l'event", data => { data.Characteristics[0].PerEvent = true; data.Actions.Clear(); } },
+        { "action « Attaque mêlée » : « Milieu » se choisit au début de l'event", data => { data.Characteristics.Add(new() { Id = "milieu", Name = "Milieu", PerEvent = true, Values = [new() { Id = "mer", Name = "Mer" }] }); data.Actions[0].Details!.Values!["milieu"] = "mer"; } },
         { "job « barde » : nom absent", data => data.Jobs[0].Name = " " },
         { "job « Nouveau » : identifiant absent", data => data.Jobs.Add(new() { Name = "Nouveau" }) },
         { "job « Bis » : identifiant « barde » en double", data => data.Jobs.Add(new() { Id = "barde", Name = "Bis" }) },

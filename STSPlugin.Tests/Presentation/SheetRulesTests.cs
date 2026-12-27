@@ -158,6 +158,24 @@ public sealed class SheetRulesTests
                 SheetFakes.Traits)
             .Select(trait => trait.Id).Should().Equal("polyvalence", "garlemaldais");
 
+    /// <summary>Un trait certifié est actif sans être choisi, et une seule fois s'il l'est aussi.</summary>
+    [Fact]
+    public void Resolve_TraitsCertifies_SansDoublon()
+        => CharacterTraits.Resolve(
+                new Character
+                {
+                    EquippedTraitIds = ["polyvalence"],
+                    OriginTraitId = "garlemaldais",
+                    Certifications =
+                    [
+                        new Certification { LinkedOriginTraitId = "garlemaldais" },
+                        new Certification { LinkedOriginTraitId = "polyvalence" },
+                        new Certification { LinkedOriginTraitId = "disparu" },
+                    ],
+                },
+                SheetFakes.Traits)
+            .Select(trait => trait.Id).Should().Equal("polyvalence", "garlemaldais");
+
     private static string? Describe(Character character, string? jobId)
         => JobCompatibility.Describe(character, jobId, SheetFakes.Traits, SheetFakes.Abilities);
 }

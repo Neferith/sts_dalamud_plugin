@@ -14,7 +14,9 @@ public sealed record CharacteristicValue(string Id, string Name);
 /// <param name="Id">Identifiant, inchangé si la caractéristique est renommée.</param>
 /// <param name="Name">Nom affiché.</param>
 /// <param name="Values">Valeurs possibles.</param>
-public sealed record ActionCharacteristic(string Id, string Name, IReadOnlyList<CharacteristicValue> Values);
+/// <param name="PerEvent">Vrai si elle se choisit au début de l'event, pour tous ses jets (ex : « Milieu »).</param>
+public sealed record ActionCharacteristic(
+    string Id, string Name, IReadOnlyList<CharacteristicValue> Values, bool PerEvent = false);
 
 /// <summary>Caractéristique utilisée par un type d'action.</summary>
 /// <param name="CharacteristicId">Identifiant de la caractéristique.</param>
@@ -42,6 +44,10 @@ public sealed record ActionCatalog(
     IReadOnlyList<ActionCharacteristic> Characteristics,
     IReadOnlyList<ActionType> Types)
 {
+    /// <summary>Caractéristiques à choisir au début de l'event.</summary>
+    public IEnumerable<ActionCharacteristic> EventCharacteristics
+        => Characteristics.Where(characteristic => characteristic.PerEvent);
+
     /// <summary>Lit les types et les caractéristiques déclarés dans les données.</summary>
     /// <param name="data">Données de référence.</param>
     /// <returns>Le catalogue.</returns>
@@ -51,7 +57,8 @@ public sealed record ActionCatalog(
                 .Select(item => new ActionCharacteristic(
                     item.Id,
                     item.Name,
-                    item.Values.Select(value => new CharacteristicValue(value.Id, value.Name)).ToList()))
+                    item.Values.Select(value => new CharacteristicValue(value.Id, value.Name)).ToList(),
+                    item.PerEvent))
                 .ToList(),
             data.ActionTypes
                 .Select(type => new ActionType(
@@ -150,7 +157,9 @@ public sealed record ActionCatalog(
             var characteristic = FindCharacteristic(characteristicId);
             if (characteristic is null)
                 return $"caractéristique inconnue « {characteristicId} »";
-            if (type is not null && type.Characteristics.All(used => used.CharacteristicId != characteristicId))
+            if (type is not null
+                && !characteristic.PerEvent
+                && type.Characteristics.All(used => used.CharacteristicId != characteristicId))
                 return $"« {type.Name} » n'a pas de caractéristique « {characteristic.Name} »";
             if (characteristic.Values.All(value => value.Id != valueId))
                 return $"« {characteristic.Name} » n'a pas de valeur « {valueId} »";

@@ -155,137 +155,177 @@
     {
       "id": "forestier",
       "name": "Forestier",
-      "description": "Reroll supplémentaire en environnement forestier.",
+      "description": "Reroll supplémentaire en environnement forestier.\nDéblocage : trois events en environnement Forestier, et une leçon sur ce type d'environnement.",
       "category": "Origine",
       "effects": [
         {
           "type": "BonusRerolls",
           "value": 1,
-          "context": "forestier"
+          "when": {
+            "values": {
+              "milieu": "forestier"
+            }
+          }
         }
       ]
     },
     {
       "id": "urbain",
       "name": "Urbain",
-      "description": "Reroll supplémentaire en environnement urbain.",
+      "description": "Reroll supplémentaire en environnement urbain.\nDéblocage : trois events en environnement Urbain, et une leçon sur ce type d'environnement.",
       "category": "Origine",
       "effects": [
         {
           "type": "BonusRerolls",
           "value": 1,
-          "context": "urbain"
+          "when": {
+            "values": {
+              "milieu": "urbain"
+            }
+          }
         }
       ]
     },
     {
       "id": "maritime",
       "name": "Maritime",
-      "description": "Reroll supplémentaire en environnement maritime.",
+      "description": "Reroll supplémentaire en environnement maritime.\nDéblocage : trois events en environnement Maritime, et une leçon sur ce type d'environnement.",
       "category": "Origine",
       "effects": [
         {
           "type": "BonusRerolls",
           "value": 1,
-          "context": "maritime"
+          "when": {
+            "values": {
+              "milieu": "maritime"
+            }
+          }
         }
       ]
     },
     {
       "id": "aride",
       "name": "Aride",
-      "description": "Reroll supplémentaire en environnement aride.",
+      "description": "Reroll supplémentaire en environnement aride.\nDéblocage : trois events en environnement Aride, et une leçon sur ce type d'environnement.",
       "category": "Origine",
       "effects": [
         {
           "type": "BonusRerolls",
           "value": 1,
-          "context": "aride"
+          "when": {
+            "values": {
+              "milieu": "aride"
+            }
+          }
         }
       ]
     },
     {
       "id": "campagnard",
       "name": "Campagnard",
-      "description": "Reroll supplémentaire en environnement campagnard.",
+      "description": "Reroll supplémentaire en environnement campagnard.\nDéblocage : trois events en environnement Campagnard, et une leçon sur ce type d'environnement.",
       "category": "Origine",
       "effects": [
         {
           "type": "BonusRerolls",
           "value": 1,
-          "context": "campagnard"
+          "when": {
+            "values": {
+              "milieu": "campagnard"
+            }
+          }
         }
       ]
     },
     {
       "id": "glacial",
       "name": "Glacial",
-      "description": "Reroll supplémentaire en environnement glacial.",
+      "description": "Reroll supplémentaire en environnement glacial.\nDéblocage : trois events en environnement Glacial, et une leçon sur ce type d'environnement.",
       "category": "Origine",
       "effects": [
         {
           "type": "BonusRerolls",
           "value": 1,
-          "context": "glacial"
+          "when": {
+            "values": {
+              "milieu": "glacial"
+            }
+          }
         }
       ]
     },
     {
       "id": "montagnard",
       "name": "Montagnard",
-      "description": "Reroll supplémentaire en environnement montagnard.",
+      "description": "Reroll supplémentaire en environnement montagnard.\nDéblocage : trois events en environnement Montagnard, et une leçon sur ce type d'environnement.",
       "category": "Origine",
       "effects": [
         {
           "type": "BonusRerolls",
           "value": 1,
-          "context": "montagnard"
+          "when": {
+            "values": {
+              "milieu": "montagnard"
+            }
+          }
         }
       ]
     },
     {
       "id": "souterrain",
       "name": "Souterrain",
-      "description": "Reroll supplémentaire en environnement souterrain.",
+      "description": "Reroll supplémentaire en environnement souterrain.\nDéblocage : trois events en environnement Souterrain, et une leçon sur ce type d'environnement.",
       "category": "Origine",
       "effects": [
         {
           "type": "BonusRerolls",
           "value": 1,
-          "context": "souterrain"
+          "when": {
+            "values": {
+              "milieu": "souterrain"
+            }
+          }
         }
       ]
     },
     {
       "id": "noble",
       "name": "Noble",
-      "description": "Reroll supplémentaire en environnement aisé.",
+      "description": "Reroll supplémentaire en environnement aisé.\nDéblocage : trois events en environnement Noble, et une leçon sur comment se tenir en société.",
       "category": "Origine",
       "effects": [
         {
           "type": "BonusRerolls",
           "value": 1,
-          "context": "noble"
+          "when": {
+            "values": {
+              "milieu": "noble"
+            }
+          }
         }
       ]
     },
     {
       "id": "pauvre",
       "name": "Pauvre",
-      "description": "Reroll supplémentaire en environnement démuni (camps de réfugiés, bas-fonds...).",
+      "description": "Reroll supplémentaire en environnement démuni (camps de réfugiés, bas-fonds...).\nDéblocage : trois events en environnement démuni, et une leçon sur ce type d'environnement.",
       "category": "Origine",
       "effects": [
         {
           "type": "BonusRerolls",
           "value": 1,
-          "context": "pauvre"
+          "when": {
+            "values": {
+              "milieu": "pauvre"
+            }
+          }
         }
       ]
     },
     {
       "id": "parieur",
       "name": "Parieur",
-      "description": "Une fois par event en cas d'échec, relancez un dé 3. Le résultat devient votre nombre de réussites.",
+      "description": "Une fois par event en cas d'échec, relancez un dé 3. Le résultat devient votre nombre de réussites.\nDéblocage : trois events impliquant des jeux de hasard et des jeux d'argent.",
       "category": "Origine",
       "effects": [
         {
@@ -297,7 +337,7 @@
     {
       "id": "vagabond",
       "name": "Vagabond",
-      "description": "Quand vous utilisez un reroll, diminuez votre palier de réussite de 1 pour ce reroll. Non cumulable.",
+      "description": "Quand vous utilisez un reroll, diminuez votre palier de réussite de 1 pour ce reroll. Non cumulable.\nDéblocage : deux events dans six environnements différents.",
       "category": "Origine",
       "effects": [
         {
@@ -309,7 +349,7 @@
     {
       "id": "uldien",
       "name": "Ul'dien",
-      "description": "Reroll supplémentaire sur les jets liés au marchandage.",
+      "description": "Reroll supplémentaire sur les jets liés au marchandage.\nDéblocage : une leçon sur l'art de commercer.",
       "category": "Origine",
       "effects": [
         {
@@ -324,7 +364,7 @@
     {
       "id": "sharlayanais",
       "name": "Sharlayanais",
-      "description": "Reroll supplémentaire sur les jets liés à l'éthérologie.",
+      "description": "Reroll supplémentaire sur les jets liés à l'éthérologie.\nDéblocage : trois events impliquant des phénomènes magiques, et une leçon d'éthérologie.",
       "category": "Origine",
       "effects": [
         {
@@ -342,7 +382,7 @@
     {
       "id": "thavnairois",
       "name": "Thavnairois",
-      "description": "Reroll supplémentaire sur les jets liés à l'alchimie.",
+      "description": "Reroll supplémentaire sur les jets liés à l'alchimie.\nDéblocage : trois events impliquant de l'alchimie, et une leçon d'alchimie.",
       "category": "Origine",
       "effects": [
         {
@@ -357,7 +397,7 @@
     {
       "id": "garlemaldais",
       "name": "Garlemaldais",
-      "description": "Reroll supplémentaire sur les jets liés à l'ingénierie magitek.",
+      "description": "Reroll supplémentaire sur les jets liés à l'ingénierie magitek.\nDéblocage : trois events impliquant du magitek, et une leçon en technologie.",
       "category": "Origine",
       "effects": [
         {
@@ -372,7 +412,7 @@
     {
       "id": "saltimbanque",
       "name": "Saltimbanque",
-      "description": "Reroll supplémentaire sur les jets liés au déguisement ou à la tromperie.",
+      "description": "Reroll supplémentaire sur les jets liés au déguisement, à la représentation et au spectacle.\nDéblocage : plusieurs représentations, spectacles ou concerts donnés en RP devant d'autres joueurs.",
       "category": "Origine",
       "effects": [
         {
@@ -381,6 +421,18 @@
           "when": {
             "type": "representation"
           }
+        }
+      ]
+    },
+    {
+      "id": "veteran_de_guerre",
+      "name": "Vétéran de Guerre",
+      "description": "Une fois par event, vous pouvez obtenir l'avantage sur un jet d'attaque ou de défense. À déclarer avant de lancer vos dés.\nDéblocage : plusieurs events de type « Bataille » impliquant d'autres joueurs.",
+      "category": "Origine",
+      "effects": [
+        {
+          "type": "Manual",
+          "value": 0
         }
       ]
     },
@@ -1891,6 +1943,53 @@
           "name": "Éthérologie"
         }
       ]
+    },
+    {
+      "id": "milieu",
+      "name": "Milieu",
+      "perEvent": true,
+      "values": [
+        {
+          "id": "forestier",
+          "name": "Forestier"
+        },
+        {
+          "id": "urbain",
+          "name": "Urbain"
+        },
+        {
+          "id": "maritime",
+          "name": "Maritime"
+        },
+        {
+          "id": "aride",
+          "name": "Aride"
+        },
+        {
+          "id": "campagnard",
+          "name": "Campagnard"
+        },
+        {
+          "id": "glacial",
+          "name": "Glacial"
+        },
+        {
+          "id": "montagnard",
+          "name": "Montagnard"
+        },
+        {
+          "id": "souterrain",
+          "name": "Souterrain"
+        },
+        {
+          "id": "noble",
+          "name": "Noble"
+        },
+        {
+          "id": "pauvre",
+          "name": "Pauvre"
+        }
+      ]
     }
   ],
   "actionTypes": [
@@ -2162,6 +2261,15 @@
       "contexts": [],
       "details": {
         "type": "magitek"
+      },
+      "requirements": []
+    },
+    {
+      "id": "representation",
+      "name": "Représentation",
+      "contexts": [],
+      "details": {
+        "type": "representation"
       },
       "requirements": []
     }

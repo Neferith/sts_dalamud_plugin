@@ -29,6 +29,9 @@ public sealed class DiscordSheetFormatterTests
             ## Capacités :
             - Aucune
 
+            ## Passifs :
+            - Aucun
+
             ## Traits :
             - Aucun
 
@@ -94,9 +97,11 @@ public sealed class DiscordSheetFormatterTests
             > ⏱ 1× par combat
             > Rang 1 : Dissipe une blessure.
 
-            ## Traits :
+            ## Passifs :
             - **Garlemaldais** *(★ Enfant de Garlemald — gratuit)* :
             > Reroll sur le magitek.
+
+            ## Traits :
             - **Pistolero** :
             > +1 réussite.
             - **disparu**

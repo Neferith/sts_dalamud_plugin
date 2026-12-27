@@ -142,6 +142,8 @@ public sealed class Plugin : IDalamudPlugin
     private static readonly TimeSpan SecondRandomDelay = TimeSpan.FromSeconds(1);
 
     private readonly LastRollChoices _lastRollChoices = new();
+    private IReadOnlyList<Trait> _ownedTraits = [];
+    private IReadOnlyDictionary<string, string> _eventValues = new Dictionary<string, string>();
     private readonly RollTimeout _rollTimeout = new(TimeProvider.System);
     private readonly SessionResetGuard _sessionResetGuard = new();
     private readonly CharacterImageUrlTracker _imageUrlTracker = new();
@@ -155,7 +157,7 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>Nom de l'action du dernier jet demandé, ou null pour un jet libre.</summary>
     public string? RequestedActionName { get; private set; }
 
-    /// <summary>Traits actifs du personnage, trait d'origine compris.</summary>
+    /// <summary>Traits actifs du personnage, passifs compris, avec les seuls effets qui valent pour l'event en cours.</summary>
     public IReadOnlyList<Trait> EquippedTraits { get; private set; } = [];
 
     /// <summary>État du jet, lu par la zone de résultat et la barre de raccourcis.</summary>
@@ -168,6 +170,7 @@ public sealed class Plugin : IDalamudPlugin
         Engine.EffectivePalier,
         Engine.RerollsLeft,
         Engine.RerollsTotal,
+        Engine.ActionRerolls,
         Engine.PendingFirstSet);
 
     public Plugin()
@@ -581,8 +584,9 @@ public sealed class Plugin : IDalamudPlugin
 
     private void SetEquippedTraits(IReadOnlyList<Trait> traits)
     {
-        EquippedTraits = traits;
-        Engine.SetEquippedTraits(traits);
+        _ownedTraits = traits;
+        EquippedTraits = EventConditions.Apply(traits, ActionRepository.Catalog, _eventValues);
+        Engine.SetEquippedTraits(EquippedTraits);
     }
 
     // ------------------------------------------------------------------ Roll
@@ -648,7 +652,7 @@ public sealed class Plugin : IDalamudPlugin
         if (Engine.State == EngineState.WaitingDice) return;
         if (_rollTimeout.IsRerollBlocked) { PrintInfo("Relancez d'abord l'action."); return; }
         if (!Engine.HasRolled) { PrintInfo("Aucun jet en cours."); return; }
-        if (Engine.RerollsLeft <= 0) { PrintInfo("Plus de rerolls disponibles."); return; }
+        if (!Engine.CanReroll) { PrintInfo("Plus de rerolls disponibles."); return; }
 
         RequestedActionName = Engine.LastResult?.Action?.Name;
 
@@ -665,9 +669,20 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
+    /// <summary>Ce qui a été choisi au début de l'event (ex : « Forestier »), ou un texte vide.</summary>
+    public string EventDescription
+        => string.Join(", ", _eventValues.Select(chosen => ActionRepository.Catalog.ValueName(chosen.Key, chosen.Value)));
+
+    /// <summary>Prépare un nouvel event pour le personnage actif.</summary>
+    /// <returns>Les choix à faire et leurs conséquences.</returns>
+    public NewEventDraft CreateNewEvent() => new(ActionRepository.Catalog, Engine.CurrentRank, _ownedTraits);
+
     /// <summary>Commence un nouvel event et réinitialise le délai de /random.</summary>
-    public void ResetEvent()
+    /// <param name="draft">Event préparé.</param>
+    public void StartEvent(NewEventDraft draft)
     {
+        _eventValues = new Dictionary<string, string>(draft.Values);
+        SetEquippedTraits(_ownedTraits);
         Engine.ResetEvent();
         _rollTimeout.Reset();
     }
@@ -792,10 +807,10 @@ public sealed class Plugin : IDalamudPlugin
         sb.AddUiForegroundOff();
 
         var rrLeft = Engine.RerollsLeft;
-        if (rrLeft > 0)
+        if (Engine.CanReroll)
         {
             sb.AddUiForeground(ColGrey);
-            sb.AddText($"  ({rrLeft} reroll{(rrLeft > 1 ? "s" : "")} restant{(rrLeft > 1 ? "s" : "")})");
+            sb.AddText($"  ({rrLeft} reroll{(rrLeft > 1 ? "s" : "")} restant{(rrLeft > 1 ? "s" : "")}{RollDisplay.ActionRerolls(Engine.ActionRerolls)})");
             sb.AddUiForegroundOff();
         }
 

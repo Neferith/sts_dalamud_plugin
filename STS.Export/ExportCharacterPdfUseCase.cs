@@ -40,12 +40,11 @@ public sealed class ExportCharacterPdfUseCase(
         var rank = Rank.Get(character.RankKey);
         var job = character.JobId != null ? jobs.GetById(character.JobId) : null;
 
-        var certByTrait = character.Certifications
-            .Where(c => c.LinkedOriginTraitId != null)
-            .ToDictionary(c => c.LinkedOriginTraitId!, c => c);
+        // Rien n'interdit deux certifications sur la même arme : la première est affichée.
         var certByAbility = character.Certifications
             .Where(c => c.LinkedAbilityId != null)
-            .ToDictionary(c => c.LinkedAbilityId!, c => c);
+            .GroupBy(c => c.LinkedAbilityId!)
+            .ToDictionary(group => group.Key, group => group.First());
 
         byte[]? imageBytes = null;
         var image = await imageStorage.OpenReadAsync(character.Id);
@@ -256,18 +255,18 @@ public sealed class ExportCharacterPdfUseCase(
 
                         mainRow.ConstantItem(12);
 
-                        // ── Colonne droite : trait d'origine + traits ──────
+                        // ── Colonne droite : passifs + traits ──────────────
                         mainRow.RelativeItem().Column(right =>
                         {
                             right.Spacing(6);
 
-                            // Trait d'origine
-                            if (character.OriginTraitId != null)
+                            // Passifs : trait d'origine choisi et traits certifiés
+                            var passives = character.GetPassiveTraitIds();
+                            if (passives.Count > 0)
+                                right.Item().Element(e => SectionTitle(e, "Passifs"));
+                            foreach (var passiveId in passives)
                             {
-                                var originTrait = traits.GetById(character.OriginTraitId);
-                                var hasCert = certByTrait.ContainsKey(character.OriginTraitId);
-
-                                right.Item().Element(e => SectionTitle(e, "Trait d'origine"));
+                                var passive = traits.GetById(passiveId);
                                 right.Item().ShowEntire()
                                     .Background(ColorAmberLight)
                                     .BorderLeft(2).BorderColor(ColorAmber)
@@ -276,13 +275,13 @@ public sealed class ExportCharacterPdfUseCase(
                                     {
                                         card.Item().Text(txt =>
                                         {
-                                            txt.Span(originTrait?.Name ?? character.OriginTraitId).Bold().FontSize(9.5f);
-                                            if (hasCert)
+                                            txt.Span(passive?.Name ?? passiveId).Bold().FontSize(9.5f);
+                                            if (character.HasCertificationForOriginTrait(passiveId))
                                                 txt.Span("  ★ Certifié").FontSize(7.5f).FontColor(ColorAmber);
                                         });
-                                        if (!string.IsNullOrWhiteSpace(originTrait?.Description))
+                                        if (!string.IsNullOrWhiteSpace(passive?.Description))
                                             card.Item().PaddingTop(2)
-                                                .Text(originTrait.Description.Trim())
+                                                .Text(passive.Description.Trim())
                                                 .FontSize(8.5f).FontColor(ColorTextSecond);
                                     });
                             }

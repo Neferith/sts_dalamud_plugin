@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using Sts.Domain.Dice;
 
 namespace STSPlugin.Presentation;
 
@@ -39,6 +42,12 @@ public static class RollDisplay
         < 0 => FormattableString.Invariant($"−{Math.Abs(value)}"),
         _ => "0",
     };
+
+    /// <summary>Écrit les rerolls qui ne valent que pour l'action en cours.</summary>
+    /// <param name="rerolls">Rerolls restants, par trait.</param>
+    /// <returns>« , +1 Ul'dien », ou un texte vide.</returns>
+    public static string ActionRerolls(IReadOnlyList<ActionReroll> rerolls)
+        => string.Concat(rerolls.Select(reroll => FormattableString.Invariant($", +{reroll.Left} {reroll.TraitName}")));
 
     /// <summary>Explique l'effet du modificateur du MJ sur le palier.</summary>
     /// <param name="modifier">Modificateur du MJ.</param>

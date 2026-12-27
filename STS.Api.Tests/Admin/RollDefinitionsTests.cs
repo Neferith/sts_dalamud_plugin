@@ -24,6 +24,24 @@ public class RollDefinitionsTests
     public void CharacteristicsOf_SansType_Toutes()
         => Definitions.CharacteristicsOf(null).Should().HaveCount(3);
 
+    /// <summary>Un effet peut viser un milieu avec n'importe quel type ; une action, jamais.</summary>
+    [Fact]
+    public void CriteriaOf_AjouteLesCaracteristiquesDEvent()
+    {
+        var definitions = Definitions with
+        {
+            Characteristics = [new() { Id = "milieu", Name = "Milieu", PerEvent = true }, .. Definitions.Characteristics],
+        };
+
+        definitions.CriteriaOf("attaque").Select(item => item.Id).Should().Equal("degats", "distance", "milieu");
+        definitions.CriteriaOf(null).Select(item => item.Id).Should().Equal("distance", "degats", "sujet", "milieu");
+        definitions.CharacteristicsOf("attaque").Select(item => item.Id).Should().Equal("degats", "distance");
+
+        var criteria = Criteria("attaque", ("milieu", "mer"), ("degats", "magique"));
+        definitions.ChangeType(criteria, "discretion");
+        criteria.Should().BeEquivalentTo(Criteria("discretion", ("milieu", "mer")));
+    }
+
     /// <summary>Changer de type garde les valeurs qui existent encore et retire les autres.</summary>
     [Fact]
     public void ChangeType_RetireLesValeursQuiNExistentPlus()

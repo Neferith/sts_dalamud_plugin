@@ -24,7 +24,7 @@ internal sealed class DiceTab
 
     private readonly Plugin _plugin;
     private readonly Action _showCharacters;
-    private readonly ConfirmPopup _newEventPopup = new("Nouvel event", "sts_new_event");
+    private readonly NewEventPopup _newEventPopup = new();
     private readonly RollChoicePopup _choicePopup = new();
 
     /// <summary>Crée l'onglet.</summary>
@@ -68,18 +68,8 @@ internal sealed class DiceTab
         if (_choicePopup.Draw(Widgets, !IsWaiting, WaitingReason) is { } option)
             _plugin.StartChosenRoll(option);
 
-        var confirmed = _newEventPopup.Draw(Widgets, new ConfirmPopupContent(
-            "Commencer un nouvel event ?",
-            $"Vos rerolls repassent à {Engine.RerollsTotal} et le jet affiché s'efface. L'historique reste.",
-            "Commencer",
-            ButtonKind.Primary,
-            CanConfirm: !IsWaiting,
-            DisabledReason: WaitingReason));
-        if (!confirmed)
-            return;
-
-        _plugin.ResetEvent();
-        _newEventPopup.Close();
+        if (_newEventPopup.Draw(Widgets, !IsWaiting, WaitingReason) is { } newEvent)
+            _plugin.StartEvent(newEvent);
     }
 
     private void DrawNoCharacter()
@@ -275,10 +265,14 @@ internal sealed class DiceTab
     {
         const string newEventLabel = "Nouvel event…";
         var right = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X;
-        Widgets.RowText($"Rerolls : {Engine.RerollsLeft} sur {Engine.RerollsTotal}", UiColors.MutedText);
+        var description = _plugin.EventDescription;
+        Widgets.RowText(
+            $"Rerolls : {Engine.RerollsLeft} sur {Engine.RerollsTotal}"
+                + (description.Length == 0 ? string.Empty : $" · {description}"),
+            UiColors.MutedText);
         ImGui.SameLine();
         ImGui.SetCursorPosX(right - Widgets.ButtonWidth(newEventLabel));
         if (Widgets.Button(newEventLabel, enabled: !IsWaiting, disabledReason: WaitingReason))
-            _newEventPopup.Open();
+            _newEventPopup.Open(_plugin.CreateNewEvent());
     }
 }

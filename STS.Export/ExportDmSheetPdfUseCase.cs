@@ -30,7 +30,7 @@ public sealed class ExportDmSheetPdfUseCase(
     private sealed record DmContext(
         Job? Job,
         Character Character,
-        Trait? OriginTrait,
+        List<Trait> Passives,
         List<Trait> EquippedRoleDpsTraits,
         List<Trait> EquippedRoleTankTraits,
         List<Trait> EquippedRoleSoigneurTraits,
@@ -90,9 +90,7 @@ public sealed class ExportDmSheetPdfUseCase(
         return new DmContext(
             Job: job,
             Character: character,
-            OriginTrait: character.OriginTraitId != null
-                ? traits.GetById(character.OriginTraitId)
-                : null,
+            Passives: character.GetPassiveTraitIds().Select(traits.GetById).OfType<Trait>().ToList(),
             EquippedRoleDpsTraits: FilterTraits(TraitCategory.RoleDps),
             EquippedRoleTankTraits: FilterTraits(TraitCategory.RoleTank),
             EquippedRoleSoigneurTraits: FilterTraits(TraitCategory.RoleSoigneur),
@@ -360,7 +358,7 @@ public sealed class ExportDmSheetPdfUseCase(
             .Concat(ctx.EquippedJobTraits)
             .ToList();
 
-        bool hasAny = ctx.OriginTrait is not null
+        bool hasAny = ctx.Passives.Count > 0
                    || roleTraits.Count > 0
                    || connMetierTraits.Count > 0;
         if (!hasAny) return;
@@ -369,8 +367,8 @@ public sealed class ExportDmSheetPdfUseCase(
         {
             col.Item().Element(e => SectionBanner(e, "Traits", topBorder: true));
 
-            if (ctx.OriginTrait is not null)
-                TraitDmRow(col.Item(), ctx.OriginTrait, isOrigin: true);
+            foreach (var passive in ctx.Passives)
+                TraitDmRow(col.Item(), passive, isPassive: true);
 
             if (roleTraits.Count > 0)
             {
@@ -519,7 +517,7 @@ public sealed class ExportDmSheetPdfUseCase(
     // ══════════════════════════════════════════════════════════════════════
 
     /// <summary>Ligne de trait : nom + badge usageLimit + description.</summary>
-    private static void TraitDmRow(IContainer container, Trait trait, bool isOrigin = false) =>
+    private static void TraitDmRow(IContainer container, Trait trait, bool isPassive = false) =>
         container
             .BorderBottom(0.5f).BorderColor(LineColor)
             .PaddingHorizontal(12).PaddingVertical(5)
@@ -529,7 +527,7 @@ public sealed class ExportDmSheetPdfUseCase(
                 {
                     row.RelativeItem().Text(txt =>
                     {
-                        if (isOrigin) txt.Span("✦ ").FontSize(9).FontColor(AmberInk);
+                        if (isPassive) txt.Span("✦ ").FontSize(9).FontColor(AmberInk);
                         txt.Span(trait.Name).FontSize(10).Bold();
                     });
                     if (trait.UsageLimit != UsageLimit.None)

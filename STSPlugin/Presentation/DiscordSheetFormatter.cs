@@ -66,22 +66,9 @@ public static class DiscordSheetFormatter
         }
 
         sb.AppendLine();
-        sb.AppendLine("## Traits :");
-        var allTraits = character.EquippedTraitIds.ToList();
-        if (character.OriginTraitId != null) allTraits.Insert(0, character.OriginTraitId);
-        if (allTraits.Count == 0) { sb.AppendLine("- Aucun"); }
-        else
-        {
-            foreach (var tid in allTraits)
-            {
-                var t = traits.GetById(tid);
-                if (t is null) { sb.AppendLine($"- **{tid}**"); continue; }
-                sb.Append($"- **{t.Name}**");
-                if (certByTrait.TryGetValue(tid, out var traitCert)) sb.Append($" *(★ {traitCert.Name} — gratuit)*");
-                sb.AppendLine(" :");
-                if (!string.IsNullOrWhiteSpace(t.Description)) sb.AppendLine($"> {t.Description.Trim()}");
-            }
-        }
+        AppendTraits(sb, "Passifs", character.GetPassiveTraitIds(), certByTrait, traits);
+        sb.AppendLine();
+        AppendTraits(sb, "Traits", character.EquippedTraitIds, certByTrait, traits);
 
         sb.AppendLine();
         sb.AppendLine("## Certifications :");
@@ -132,6 +119,26 @@ public static class DiscordSheetFormatter
         }
 
         return sb.ToString().TrimEnd();
+    }
+
+    private static void AppendTraits(
+        StringBuilder sb, string title, IReadOnlyList<string> traitIds,
+        Dictionary<string, Certification> certByTrait, TraitRepository traits)
+    {
+        sb.AppendLine($"## {title} :");
+        if (traitIds.Count == 0) sb.AppendLine("- Aucun");
+        foreach (var traitId in traitIds)
+        {
+            var trait = traits.GetById(traitId);
+            if (trait is null) { sb.AppendLine($"- **{traitId}**"); continue; }
+
+            sb.Append($"- **{trait.Name}**");
+            if (certByTrait.TryGetValue(traitId, out var certification))
+                sb.Append($" *(★ {certification.Name} — gratuit)*");
+            sb.AppendLine(" :");
+            if (!string.IsNullOrWhiteSpace(trait.Description))
+                sb.AppendLine($"> {trait.Description.Trim().ReplaceLineEndings("\n> ")}");
+        }
     }
 
     // Rien n'interdit deux certifications sur le même élément : la première est affichée.

@@ -12,7 +12,7 @@
     </div>
     @if (Criteria.Type is not null || AllowsAnyType)
     {
-        @foreach (var characteristic in Definitions.CharacteristicsOf(Criteria.Type))
+        @foreach (var characteristic in (AllowsAnyType ? Definitions.CriteriaOf(Criteria.Type) : Definitions.CharacteristicsOf(Criteria.Type)))
         {
             <div class="col-sm-6 col-lg-4" @key="characteristic.Id">
                 <label class="form-label small mb-1">@characteristic.Name</label>

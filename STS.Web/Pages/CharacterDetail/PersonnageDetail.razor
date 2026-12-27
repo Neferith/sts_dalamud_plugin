@@ -224,26 +224,28 @@ else if (VM.Character is { } c)
                 }
             </div>
 
-            <!-- Colonne droite : trait d'origine + traits -->
+            <!-- Colonne droite : passifs + traits -->
             <div>
-                @if (c.OriginTraitId is not null)
+                @if (c.GetPassiveTraitIds().Count > 0)
                 {
-                    var originTrait = VM.GetTrait(c.OriginTraitId);
-                    var hasCert     = c.HasCertificationForOriginTrait(c.OriginTraitId);
-                    <h2 class="sts-section-title">Trait d'origine</h2>
-                    <div class="sts-trait-item" style="border-left:2px solid var(--amber);border-radius:0 6px 6px 0;">
+                    <h2 class="sts-section-title">Passifs</h2>
+                }
+                @foreach (var passiveId in c.GetPassiveTraitIds())
+                {
+                    var passive = VM.GetTrait(passiveId);
+                    <div class="sts-trait-item" style="border-left:2px solid var(--amber);border-radius:0 6px 6px 0;margin-bottom:0.4rem;">
                         <div class="sts-trait-dot" style="background:var(--amber);"></div>
                         <div>
                             <div class="sts-trait-name">
-                                @(originTrait?.Name ?? c.OriginTraitId)
-                                @if (hasCert)
+                                @(passive?.Name ?? passiveId)
+                                @if (c.HasCertificationForOriginTrait(passiveId))
                                 {
                                     <span class="sts-badge sts-badge-passive" style="margin-left:6px;">Certifié — gratuit</span>
                                 }
                             </div>
-                            @if (!string.IsNullOrWhiteSpace(originTrait?.Description))
+                            @if (!string.IsNullOrWhiteSpace(passive?.Description))
                             {
-                                <div class="sts-trait-desc">@originTrait.Description</div>
+                                <div class="sts-trait-desc" style="white-space:pre-line;">@passive.Description</div>
                             }
                         </div>
                     </div>

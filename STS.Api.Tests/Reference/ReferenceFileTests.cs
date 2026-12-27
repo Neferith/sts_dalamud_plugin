@@ -12,13 +12,11 @@ namespace Sts.Api.Tests.Reference;
 public class ReferenceFileTests
 {
     /// <summary>
-    /// Contextes texte qui restent dans les traits. Les milieux attendent les environnements ;
-    /// les autres, les règles des jobs : aucune action ne décrit encore leurs jets.
+    /// Contextes texte qui restent dans les traits. Ils attendent les règles des jobs :
+    /// aucune action ne décrit encore leurs jets.
     /// </summary>
     private static readonly string[] WaitingContexts =
     [
-        "forestier", "urbain", "maritime", "aride", "campagnard",
-        "glacial", "montagnard", "souterrain", "noble", "pauvre",
         "attaque_mentale", "connaissance_avantage", "creature_neant", "mort_vivant", "primordial",
     ];
 
@@ -75,14 +73,49 @@ public class ReferenceFileTests
         Actions.Should().OnlyContain(action => action.Details != null);
     }
 
-    /// <summary>Une caractéristique qu'aucun type n'utilise ne servirait jamais.</summary>
+    /// <summary>Une caractéristique de jet qu'aucun type n'utilise ne servirait jamais.</summary>
     [Fact]
     public void Caracteristiques_ToutesUtilisees()
     {
         var data = TemporaryDatabase.ReferenceData;
 
-        data.Characteristics.Select(item => item.Id).Should().BeEquivalentTo(
+        data.Characteristics.Where(item => !item.PerEvent).Select(item => item.Id).Should().BeEquivalentTo(
             data.ActionTypes.SelectMany(type => type.Characteristics).Select(used => used.Id).Distinct());
+    }
+
+    /// <summary>Chaque milieu donne un reroll à son trait d'origine, et à lui seul.</summary>
+    [Fact]
+    public void Milieux_UnTraitDOrigineChacun()
+    {
+        var catalog = ActionCatalog.From(TemporaryDatabase.ReferenceData);
+        var environments = catalog.EventCharacteristics.Should().ContainSingle().Subject;
+
+        environments.Values.Should().HaveCount(10);
+        foreach (var environment in environments.Values)
+        {
+            var traits = EventConditions.Apply(
+                Traits, catalog, new Dictionary<string, string> { [environments.Id] = environment.Id });
+
+            traits.Where(trait => trait.Category == TraitCategory.Origine)
+                .Where(trait => trait.Effects!.Any(effect => effect.Type == TraitEffectType.BonusRerolls && effect.IsPermanent))
+                .Select(trait => trait.Name).Should().Equal(environment.Name);
+        }
+    }
+
+    /// <summary>Un reroll lié à une action vise une action que le joueur peut lancer.</summary>
+    [Theory]
+    [InlineData("uldien", "marchandage")]
+    [InlineData("thavnairois", "alchimie")]
+    [InlineData("garlemaldais", "magitek")]
+    [InlineData("saltimbanque", "representation")]
+    [InlineData("xaela_des_steppes", "intimidation")]
+    public void RerollsDAction_ActionExistante(string traitId, string actionId)
+    {
+        var effect = Traits.Single(trait => trait.Id == traitId).Effects!.Single();
+
+        effect.Type.Should().Be(TraitEffectType.BonusRerolls);
+        effect.AppliesTo(Actions.Single(action => action.Id == actionId)).Should().BeTrue();
+        effect.AppliesTo(null).Should().BeFalse();
     }
 
     /// <summary>Chaque Spécialiste a son type d'attaque : une réussite de plus, et un malus contre les deux autres.</summary>

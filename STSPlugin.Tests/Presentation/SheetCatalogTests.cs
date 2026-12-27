@@ -52,9 +52,9 @@ public sealed class SheetCatalogTests
         Abilities(character, AbilityCategory.Job, "tres bien").Should().BeEmpty();
     }
 
-    /// <summary>Les traits d'origine certifiés passent devant et le disent.</summary>
+    /// <summary>Les traits d'origine certifiés sont déjà actifs : il n'y a pas à les choisir.</summary>
     [Fact]
-    public void OriginTraits_CertifiesDAbord()
+    public void OriginTraits_SansLesCertifies()
     {
         var noble = new Trait("noble", "Noble", "", TraitCategory.Origine);
         var pauvre = new Trait("pauvre", "Pauvre", "", TraitCategory.Origine);
@@ -64,7 +64,7 @@ public sealed class SheetCatalogTests
         };
 
         SheetCatalog.OriginTraits(character, SheetFakes.TraitsWith(noble, pauvre))
-            .Select(option => option.Label).Should().Equal("Pauvre (certifié)", "Noble");
+            .Select(trait => trait.Id).Should().Equal("noble");
     }
 
     private static string[] Traits(Character character, TraitCategory? category = null, string query = "")

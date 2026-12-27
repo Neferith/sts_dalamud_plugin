@@ -96,12 +96,17 @@ public class RollSession
     public RollMode Mode { get; set; } = RollMode.Normal;
     public int Modifier { get; set; } = 0;
     public int RerollsUsed { get; set; } = 0;
+
+    /// <summary>Rerolls liés à une action déjà dépensés, par clé de <see cref="RerollRules.ForAction"/>.</summary>
+    public Dictionary<string, int> ActionRerollsUsed { get; } = [];
+
     public RollResult? LastResult { get; set; } = null;
     public bool HasRolled => LastResult != null;
 
     public void Reset()
     {
         RerollsUsed = 0;
+        ActionRerollsUsed.Clear();
         LastResult = null;
     }
 }

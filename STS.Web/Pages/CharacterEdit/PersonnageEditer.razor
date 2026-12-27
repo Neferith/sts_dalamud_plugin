@@ -190,35 +190,38 @@ else if (VM.Character is { } c)
         }
     </div>
 
-    <!-- ══ Trait d'origine ═══════════════════════════════════════════════ -->
+    <!-- ══ Passifs ═══════════════════════════════════════════════════════ -->
     <div class="sts-edit-section">
-        <h2 class="sts-section-title">Trait d'origine</h2>
-        @if (c.OriginTraitId is { } oid)
+        <h2 class="sts-section-title">Passifs</h2>
+        @foreach (var passiveId in c.GetPassiveTraitIds())
         {
-            var ot = VM.GetTrait(oid);
-            var hc = c.HasCertificationForOriginTrait(oid);
-            <div class="sts-card sts-card-accent-amber">
+            var passive = VM.GetTrait(passiveId);
+            var isCertified = c.HasCertificationForOriginTrait(passiveId);
+            <div class="sts-card sts-card-accent-amber" style="margin-bottom:0.5rem;">
                 <div class="sts-card-header">
-                    <span class="sts-card-title">@(ot?.Name ?? oid)</span>
-                    @if (hc) { <span class="sts-badge sts-badge-passive">Certifié</span> }
-                    <button class="sts-btn-icon sts-btn-danger" style="margin-left:auto;"
-                            @onclick="() => VM.SetOriginTraitAsync(null)" type="button">✕</button>
+                    <span class="sts-card-title">@(passive?.Name ?? passiveId)</span>
+                    @if (isCertified)
+                    {
+                        <span class="sts-badge sts-badge-passive">Certifié</span>
+                    }
+                    else
+                    {
+                        <button class="sts-btn-icon sts-btn-danger" style="margin-left:auto;"
+                                @onclick="() => VM.SetOriginTraitAsync(null)" type="button">✕</button>
+                    }
                 </div>
-                @if (!string.IsNullOrWhiteSpace(ot?.Description))
-                { <div class="sts-card-desc">@ot.Description</div> }
+                @if (!string.IsNullOrWhiteSpace(passive?.Description))
+                { <div class="sts-card-desc" style="white-space:pre-line;">@passive.Description</div> }
             </div>
         }
-        else
+        @if (c.CanChooseOriginTrait())
         {
+            <div class="sts-label">Choisir un trait d'origine</div>
             <div class="sts-rank-buttons">
-                @foreach (var t in VM.OriginTraits)
+                @foreach (var t in VM.OriginTraits.Where(t => !c.HasCertificationForOriginTrait(t.Id)))
                 {
-                    var hc = c.HasCertificationForOriginTrait(t.Id);
-                    <button class="sts-rank-btn @(hc ? "active" : "")" title="@t.Description"
-                            @onclick="() => VM.SetOriginTraitAsync(t.Id)" type="button">
-                        @if (hc) { <span>★ </span> }
-                        @t.Name
-                    </button>
+                    <button class="sts-rank-btn" title="@t.Description"
+                            @onclick="() => VM.SetOriginTraitAsync(t.Id)" type="button">@t.Name</button>
                 }
             </div>
         }

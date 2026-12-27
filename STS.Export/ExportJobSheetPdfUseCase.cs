@@ -71,8 +71,7 @@ public sealed class ExportJobSheetPdfUseCase(
         List<Ability> RoleTankAbilities,
         List<Ability> RoleSoigneurAbilities,
         HashSet<string> EquippedTraitSet,
-        string? OriginTraitId,
-        string? OriginTraitName,
+        string PassiveNames,
         Dictionary<string, int> EquippedAbilityMap,
         byte[]? ImageBytes,
         string? JobIconPath
@@ -103,9 +102,8 @@ public sealed class ExportJobSheetPdfUseCase(
     {
         var jobId = job?.Id ?? character?.JobId ?? "";
 
-        var originTraitName = character?.OriginTraitId != null
-            ? traits.GetById(character.OriginTraitId)?.Name ?? character.OriginTraitId
-            : null;
+        var passiveNames = string.Join(", ",
+            (character?.GetPassiveTraitIds() ?? []).Select(id => traits.GetById(id)?.Name ?? id));
 
         byte[]? imageBytes = null;
         if (character is not null)
@@ -140,8 +138,7 @@ public sealed class ExportJobSheetPdfUseCase(
             RoleTankAbilities: [.. abilities.GetByCategory(AbilityCategory.RoleTank)],
             RoleSoigneurAbilities: [.. abilities.GetByCategory(AbilityCategory.RoleSoigneur)],
             EquippedTraitSet: character?.EquippedTraitIds?.ToHashSet() ?? [],
-            OriginTraitId: character?.OriginTraitId,
-            OriginTraitName: originTraitName,
+            PassiveNames: passiveNames,
             EquippedAbilityMap: character?.EquippedAbilities
                                     .ToDictionary(e => e.AbilityId, e => e.Level) ?? [],
             ImageBytes: imageBytes,
@@ -445,20 +442,20 @@ public sealed class ExportJobSheetPdfUseCase(
         {
             col.Item().Element(e => SectionBanner(e, "Traits", topBorder: true));
 
-            // Trait d'origine — pleine largeur
+            // Passifs — pleine largeur
             col.Item()
                 .BorderBottom(1).BorderColor(LineColor)
                 .PaddingHorizontal(12).PaddingVertical(5)
                 .Row(row =>
                 {
                     row.AutoItem()
-                        .Text("TRAIT D'ORIGINE")
+                        .Text("PASSIFS")
                         .FontSize(7.5f).Bold().FontColor(InkLight).LetterSpacing(0.13f);
                     row.ConstantItem(12);
                     row.RelativeItem()
                         .BorderBottom(0.5f).BorderColor(Ink)
                         .PaddingBottom(1)
-                        .Text(ctx.OriginTraitName ?? string.Empty)
+                        .Text(ctx.PassiveNames)
                         .FontSize(10).FontColor(Ink);
                 });
 

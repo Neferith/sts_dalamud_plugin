@@ -64,14 +64,12 @@ public static class SheetCatalog
             .OrderBy(ability => ability.Category)
             .ToList();
 
-    /// <summary>Donne les traits d'origine, certifiés d'abord.</summary>
+    /// <summary>Donne les traits d'origine à choisir. Ceux qui sont certifiés sont déjà actifs.</summary>
     /// <param name="character">Personnage.</param>
     /// <param name="traits">Traits des règles.</param>
-    /// <returns>Les traits et leurs libellés.</returns>
-    public static IReadOnlyList<(Trait Trait, string Label)> OriginTraits(Character character, TraitRepository traits)
+    /// <returns>Les traits, dans l'ordre des règles.</returns>
+    public static IReadOnlyList<Trait> OriginTraits(Character character, TraitRepository traits)
         => traits.GetByCategory(TraitCategory.Origine)
-            .Select(trait => (Trait: trait, IsCertified: character.HasCertificationForOriginTrait(trait.Id)))
-            .OrderByDescending(option => option.IsCertified)
-            .Select(option => (option.Trait, option.IsCertified ? $"{option.Trait.Name} (certifié)" : option.Trait.Name))
+            .Where(trait => !character.HasCertificationForOriginTrait(trait.Id))
             .ToList();
 }

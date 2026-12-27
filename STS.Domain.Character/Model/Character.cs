@@ -102,6 +102,23 @@ public class Character
     public bool HasCertificationForOriginTrait(string traitId)
         => Certifications.Any(c => c.LinkedOriginTraitId == traitId);
 
+    /// <summary>
+    /// Donne les passifs actifs : le trait d'origine choisi, puis tous ceux que débloquent les certifications.
+    /// </summary>
+    /// <returns>Identifiants des traits, sans doublon.</returns>
+    public IReadOnlyList<string> GetPassiveTraitIds()
+        => Certifications
+            .Select(c => c.LinkedOriginTraitId)
+            .Prepend(OriginTraitId)
+            .OfType<string>()
+            .Distinct()
+            .ToList();
+
+    /// <summary>Indique si un trait d'origine peut être choisi : aucun ne l'est, ou une certification donne déjà ce choix.</summary>
+    /// <returns>Vrai si le choix est libre.</returns>
+    public bool CanChooseOriginTrait()
+        => OriginTraitId is null || HasCertificationForOriginTrait(OriginTraitId);
+
     // ── Helpers compétences ───────────────────────────────────────────────────
 
     /// <summary>Points gratuits accordés par les certifications pour une compétence.</summary>

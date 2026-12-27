@@ -126,6 +126,11 @@ public class CharacteristicData : IHasId
     [JsonPropertyName("name")]
     public string Name { get; set; } = string.Empty;
 
+    /// <summary>Se choisit au début de l'event, pour tous ses jets (ex : « Milieu »).</summary>
+    [JsonPropertyName("perEvent")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PerEvent { get; set; } = false;
+
     /// <summary>Valeurs possibles.</summary>
     [JsonPropertyName("values")]
     public List<CharacteristicValueData> Values { get; set; } = [];

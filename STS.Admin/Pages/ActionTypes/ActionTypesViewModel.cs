@@ -10,7 +10,7 @@ namespace STS.Admin.ViewModels;
 public sealed class ActionTypesViewModel(ApiClient api)
     : ReferenceItemsViewModel<ActionTypeData>(api, "/api/action-types")
 {
-    /// <summary>Toutes les caractéristiques, pour les cocher.</summary>
+    /// <summary>Caractéristiques d'un jet, pour les cocher. Celles de l'event valent pour tous les types.</summary>
     public IReadOnlyList<CharacteristicData> Characteristics { get; private set; } = [];
 
     /// <summary>Le type du formulaire demande une arme.</summary>
@@ -68,5 +68,6 @@ public sealed class ActionTypesViewModel(ApiClient api)
 
     /// <inheritdoc/>
     protected override async Task LoadDefinitionsAsync()
-        => Characteristics = await Api.GetAsync<List<CharacteristicData>>("/api/characteristics") ?? [];
+        => Characteristics = (await Api.GetAsync<List<CharacteristicData>>("/api/characteristics") ?? [])
+            .Where(item => !item.PerEvent).ToList();
 }

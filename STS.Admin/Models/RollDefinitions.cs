@@ -37,13 +37,19 @@ public sealed record RollDefinitions(
             ? ValueName(characteristicId, valueId)
             : null;
 
+    /// <summary>Rend les caractéristiques à proposer pour choisir les jets d'un effet : celles du type, et celles de l'event.</summary>
+    /// <param name="typeId">Type choisi, ou null pour tous.</param>
+    /// <returns>Les caractéristiques, celles de l'event à la fin.</returns>
+    public IReadOnlyList<CharacteristicData> CriteriaOf(string? typeId)
+        => [.. CharacteristicsOf(typeId).Where(item => !item.PerEvent), .. Characteristics.Where(item => item.PerEvent)];
+
     /// <summary>Change le type, et retire les valeurs que le nouveau n'a pas.</summary>
     /// <param name="criteria">Description à modifier.</param>
     /// <param name="typeId">Nouveau type. Vide pour aucun.</param>
     public void ChangeType(ActionDetailsData criteria, string? typeId)
     {
         criteria.Type = string.IsNullOrEmpty(typeId) ? null : typeId;
-        var known = CharacteristicsOf(criteria.Type).Select(item => item.Id).ToHashSet();
+        var known = CriteriaOf(criteria.Type).Select(item => item.Id).ToHashSet();
         criteria.Values = (criteria.Values ?? [])
             .Where(value => known.Contains(value.Key))
             .ToDictionary(value => value.Key, value => value.Value);

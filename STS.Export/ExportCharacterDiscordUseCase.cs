@@ -33,8 +33,8 @@ public sealed class ExportCharacterDiscordUseCase(
         sb.AppendLine("```");
         sb.AppendLine();
 
-        var certByTrait   = character.Certifications.Where(c => c.LinkedOriginTraitId != null).ToDictionary(c => c.LinkedOriginTraitId!, c => c);
-        var certByAbility = character.Certifications.Where(c => c.LinkedAbilityId    != null).ToDictionary(c => c.LinkedAbilityId!,    c => c);
+        var certByTrait   = FirstByLink(character, c => c.LinkedOriginTraitId);
+        var certByAbility = FirstByLink(character, c => c.LinkedAbilityId);
 
         sb.AppendLine("## Capacités :");
         if (character.EquippedAbilities.Count == 0)
@@ -65,28 +65,9 @@ public sealed class ExportCharacterDiscordUseCase(
         }
 
         sb.AppendLine();
-        sb.AppendLine("## Traits :");
-        var allTraits = character.EquippedTraitIds.ToList();
-        if (character.OriginTraitId != null) allTraits.Insert(0, character.OriginTraitId);
-        if (allTraits.Count == 0)
-        {
-            sb.AppendLine("- Aucun");
-        }
-        else
-        {
-            foreach (var tid in allTraits)
-            {
-                var t = traits.GetById(tid);
-                if (t is null) { sb.AppendLine($"- **{tid}**"); continue; }
-
-                sb.Append($"- **{t.Name}**");
-                if (certByTrait.TryGetValue(tid, out var traitCert))
-                    sb.Append($" *(★ {traitCert.Name} — gratuit)*");
-                sb.AppendLine(" :");
-                if (!string.IsNullOrWhiteSpace(t.Description))
-                    sb.AppendLine($"> {t.Description.Trim()}");
-            }
-        }
+        AppendTraits(sb, "Passifs", character.GetPassiveTraitIds(), certByTrait);
+        sb.AppendLine();
+        AppendTraits(sb, "Traits", character.EquippedTraitIds, certByTrait);
 
         sb.AppendLine();
         sb.AppendLine("## Certifications :");
@@ -157,6 +138,33 @@ public sealed class ExportCharacterDiscordUseCase(
 
         return sb.ToString().TrimEnd();
     }
+
+    private void AppendTraits(
+        StringBuilder sb, string title, IReadOnlyList<string> traitIds, Dictionary<string, Certification> certByTrait)
+    {
+        sb.AppendLine($"## {title} :");
+        if (traitIds.Count == 0) sb.AppendLine("- Aucun");
+        foreach (var traitId in traitIds)
+        {
+            var trait = traits.GetById(traitId);
+            if (trait is null) { sb.AppendLine($"- **{traitId}**"); continue; }
+
+            sb.Append($"- **{trait.Name}**");
+            if (certByTrait.TryGetValue(traitId, out var certification))
+                sb.Append($" *(★ {certification.Name} — gratuit)*");
+            sb.AppendLine(" :");
+            if (!string.IsNullOrWhiteSpace(trait.Description))
+                sb.AppendLine($"> {trait.Description.Trim().ReplaceLineEndings("\n> ")}");
+        }
+    }
+
+    // Rien n'interdit deux certifications sur le même élément : la première est affichée.
+    private static Dictionary<string, Certification> FirstByLink(
+        Character character, Func<Certification, string?> getLink)
+        => character.Certifications
+            .Where(certification => getLink(certification) is not null)
+            .GroupBy(certification => getLink(certification)!)
+            .ToDictionary(group => group.Key, group => group.First());
 
     private static string UsageLimitLabel(UsageLimit limit) => limit switch
     {

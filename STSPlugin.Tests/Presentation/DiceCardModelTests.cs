@@ -271,6 +271,30 @@ public sealed class DiceCardModelTests
         => DiceCardModel.Create(Idle with { State = state, RerollsLeft = 2 })
             .RerollLabel.Should().Be("Reroll des 3 dés (2 sur 3)");
 
+    /// <summary>Vérifie que les rerolls liés à l'action sont annoncés à part, avec leur trait.</summary>
+    [Fact]
+    public void Create_RerollsDAction_AjoutesAuLibelle()
+    {
+        var input = Idle with { Result = Result([7, 8, 1]), RerollsLeft = 2, ActionRerolls = [new("Ul'dien", 1)] };
+
+        DiceCardModel.Create(input).RerollLabel.Should().Be("Reroll des 3 dés (2 sur 3, +1 Ul'dien)");
+        DiceCardModel.Create(input with { ActionRerolls = [new("Ul'dien", 1), new("Négociant", 2)] })
+            .RerollLabel.Should().Be("Reroll des 3 dés (2 sur 3, +1 Ul'dien, +2 Négociant)");
+    }
+
+    /// <summary>Vérifie qu'un reroll d'action suffit quand il n'en reste plus d'autre.</summary>
+    [Fact]
+    public void Create_SeulementUnRerollDAction_PermetLeReroll()
+    {
+        var card = DiceCardModel.Create(Idle with
+        {
+            Result = Result([7, 8, 1]), RerollsLeft = 0, ActionRerolls = [new("Ul'dien", 1)],
+        });
+
+        card.CanReroll.Should().BeTrue();
+        card.RerollDisabledReason.Should().BeNull();
+    }
+
     /// <summary>Vérifie que le reroll est possible avec un résultat et un reroll restant.</summary>
     [Fact]
     public void Create_ResultatEtRerollRestant_PermetLeReroll()
