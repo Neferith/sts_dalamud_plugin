@@ -90,9 +90,10 @@ Pièges ImGui propres à SceneLog :
 
 ---
 
-## Publication de SceneLog
+## Publication
 
-- **Tags `v*`, par exemple `v25.5.0`** : publient STSPlugin, l'API et le site comme auparavant. `build.yml` est limité à ces tags et `deploy.yml` reste inchangé.
+- **`verify.yml`** : à chaque push, teste toute la solution, prépare le zip de STSPlugin et contrôle son contenu. `tools/Test-Release.ps1` fait les contrôles et peut se lancer à la main avant un tag.
+- **Tags `v*`, par exemple `v25.5.0`** : publient STSPlugin (`build.yml`), l'API et le site (`deploy.yml`), seulement si `verify.yml` réussit. Le tag, `Directory.Build.props` et `repo.json` doivent porter la même version. Fusionner sur `master` **après** la release : `repo.json` y annonce la version aux joueurs.
 - **Tags `scenelog-*`, par exemple `scenelog-1.0.0`** : publient SceneLog seul via `.github/workflows/scenelog.yml`. Le workflow accepte aussi un essai manuel sans release. La version des deux projets SceneLog est identique et son quatrième chiffre est toujours `0` ; le tag `scenelog-X.Y.Z` doit correspondre à l'`AssemblyVersion` `X.Y.Z.0` du manifeste produit. `make_latest: false` est obligatoire pour ne pas déplacer la release `latest` utilisée par STSPlugin.
 - **`tools/Update-SceneLogRepo.ps1`** : script manuel compatible Windows PowerShell 5.1, à lancer après la release. Il lit la version et les métadonnées SceneLog, vérifie le zip en ligne (sauf `-SkipOnlineCheck`), puis crée ou met à jour l'entrée SceneLog **après STSPlugin** dans `repo.json`, sans changer les valeurs de STSPlugin. `-RepoFile` permet de travailler sur une copie ; l'écriture est en UTF-8 sans BOM.
 

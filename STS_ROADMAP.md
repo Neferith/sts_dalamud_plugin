@@ -64,9 +64,9 @@ Objectif : fiche personnage complète et utilisable en event.
 - [ ] Dockerfile : supprimer `COPY STS.Api/data.json ./data.json` (fichier obsolète, ne sert plus)
 
 ### CI et publication
-- [ ] Lancer tous les tests à chaque push et pull request
-- [ ] Tag `v*` : lancer les tests avant de créer la release et de déployer l'API et le site
-- [ ] Tag `v*` : vérifier que le tag, `Directory.Build.props` et `repo.json` portent la même version, et que le zip contient les DLL attendues (reprendre `scenelog.yml`)
+- [x] Lancer tous les tests à chaque push
+- [x] Tag `v*` : lancer les tests avant de créer la release et de déployer l'API et le site
+- [x] Tag `v*` : vérifier que le tag, `Directory.Build.props` et `repo.json` portent la même version, et que le zip contient les DLL attendues (reprendre `scenelog.yml`)
 - [ ] `repo.json` : n'annoncer la version sur `master` qu'une fois le zip en ligne. Aujourd'hui, l'ordre se respecte à la main : tag, release terminée, puis fusion sur `master`
 - [ ] Ne redéployer l'API et le site que s'ils ont changé
 

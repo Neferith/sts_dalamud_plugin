@@ -1,0 +1,62 @@
+name: Verify
+
+# Teste toute la solution et prépare le zip de STSPlugin.
+# Build et Deploy l'appellent pour un tag v* : rien n'est publié si une étape échoue.
+on:
+  push:
+    branches:
+      - '**'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # En premier : une erreur de version s'affiche tout de suite. Un build Release
+      # réécrit aussi repo.json, le contrôle doit donc passer avant lui.
+      - name: Check release version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: powershell
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: tools/Test-Release.ps1 -Tag $env:RELEASE_TAG
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.x'
+
+      - name: Download Dalamud
+        run: |
+          Invoke-WebRequest -Uri "https://goatcorp.github.io/dalamud-distrib/latest.zip" -OutFile dalamud.zip
+          Expand-Archive -Path dalamud.zip -DestinationPath "$env:AppData\XIVLauncher\addon\Hooks\dev" -Force
+
+      - name: Test solution
+        run: dotnet test STSPlugin.sln -c Debug
+
+      - name: Build STSPlugin
+        run: dotnet build STSPlugin/STSPlugin.csproj -c Release -p:Platform=x64
+
+      - name: Create zip
+        run: Compress-Archive -Path STSPlugin/bin/x64/Release/* -DestinationPath latest.zip
+
+      - name: Check package
+        shell: powershell
+        run: tools/Test-Release.ps1 -Package latest.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stsplugin
+          path: latest.zip
+          if-no-files-found: error
+          retention-days: 7
