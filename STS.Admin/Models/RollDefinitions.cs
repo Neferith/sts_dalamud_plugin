@@ -62,7 +62,7 @@ public sealed record RollDefinitions(
 
     /// <summary>Décrit une action ou une condition.</summary>
     /// <param name="criteria">Description à lire.</param>
-    /// <returns>Le type puis les valeurs (ex : « Attaque · Contact »).</returns>
+    /// <returns>Le type puis les valeurs (ex : « Attaque · Mêlée »).</returns>
     public string Describe(ActionDetailsData criteria)
     {
         var parts = (criteria.Values ?? []).Select(value => ValueName(value.Key, value.Value)).ToList();

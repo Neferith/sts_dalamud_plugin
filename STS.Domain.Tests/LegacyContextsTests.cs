@@ -8,21 +8,14 @@ namespace STS.Domain.Tests;
 /// <summary>Tests de la traduction des contextes de la version 25.5.</summary>
 public class LegacyContextsTests
 {
-    /// <summary>Chaque contexte traduisible donne un jet.</summary>
+    /// <summary>Un contexte précis donne un seul jet.</summary>
     [Theory]
-    [InlineData("attaque_melee", "attaque", "distance", "contact")]
-    [InlineData("attaque_distance", "attaque", "distance", "a_distance")]
-    [InlineData("attaque_non_melee", "attaque", "distance", "a_distance")]
-    [InlineData("attaque_non_distance", "attaque", "distance", "contact")]
-    [InlineData("attaque_magique", "attaque", "degats", "magique")]
-    [InlineData("attaque_non_magique", "attaque", "degats", "physique")]
+    [InlineData("attaque_melee", "attaque", "type_attaque", "melee")]
+    [InlineData("attaque_distance", "attaque", "type_attaque", "a_distance")]
+    [InlineData("attaque_magique", "attaque", "type_attaque", "magique")]
     [InlineData("attaque_surprise", "attaque", "surprise", "oui")]
     [InlineData("attaque", "attaque", "surprise", "non")]
-    [InlineData("defense_physique", "defense", "degats", "physique")]
-    [InlineData("defense_magique", "defense", "degats", "magique")]
-    [InlineData("defense_non_melee", "defense", "distance", "a_distance")]
-    [InlineData("defense_non_distance", "defense", "distance", "contact")]
-    [InlineData("defense_non_magique", "defense", "degats", "physique")]
+    [InlineData("defense_magique", "defense", "type_attaque", "magique")]
     [InlineData("connaissance_vie", "connaissance", "sujet", "vie")]
     [InlineData("connaissance_technologie", "connaissance", "sujet", "technologie")]
     [InlineData("connaissance_monde", "connaissance", "sujet", "monde")]
@@ -60,22 +53,46 @@ public class LegacyContextsTests
     public void Translate_ContexteIntraduisible_Vide(string context)
         => LegacyContexts.Translate([context]).Should().BeEmpty();
 
+    /// <summary>Un contexte « non … » donne un jet par type d'attaque restant.</summary>
+    [Theory]
+    [InlineData("attaque_non_melee", "a_distance", "magique")]
+    [InlineData("attaque_non_distance", "melee", "magique")]
+    [InlineData("attaque_non_magique", "melee", "a_distance")]
+    [InlineData("defense_non_melee", "a_distance", "magique")]
+    [InlineData("defense_non_distance", "melee", "magique")]
+    [InlineData("defense_non_magique", "melee", "a_distance")]
+    [InlineData("defense_physique", "melee", "a_distance")]
+    public void Translate_ContexteNegatif_UnJetParTypeRestant(string context, string first, string second)
+        => AttackTypes(context).Should().BeEquivalentTo(first, second);
+
     /// <summary>Les contextes d'un même type décrivent un seul jet.</summary>
     [Fact]
     public void Translate_MemeType_ReunitLesValeurs()
-        => LegacyContexts.Translate(["attaque", "attaque_magique", "attaque_distance", "attaque_surprise"])
-            .Should().BeEquivalentTo(
-                [Roll("attaque", ("distance", "a_distance"), ("degats", "magique"), ("surprise", "oui"))]);
+        => LegacyContexts.Translate(["attaque", "attaque_distance", "attaque_surprise"])
+            .Should().BeEquivalentTo([Roll("attaque", ("type_attaque", "a_distance"), ("surprise", "oui"))]);
 
-    /// <summary>Une action qui compte pour les deux distances donne un jet par distance.</summary>
+    /// <summary>Une action qui compte pour deux types d'attaque donne un jet pour chacun.</summary>
     [Fact]
-    public void Translate_DeuxValeursPourUneCaracteristique_UnJetParValeur()
-        => LegacyContexts.Translate(["defense_non_distance", "defense_non_melee", "defense_magique"])
-            .Should().BeEquivalentTo(
-            [
-                Roll("defense", ("distance", "contact"), ("degats", "magique")),
-                Roll("defense", ("distance", "a_distance"), ("degats", "magique")),
-            ]);
+    public void Translate_DeuxContextesPrecis_UnJetParValeur()
+        => AttackTypes("attaque_melee", "attaque_distance").Should().BeEquivalentTo("melee", "a_distance");
+
+    /// <summary>Un contexte précis l'emporte : « non à distance » n'ajoute pas la magie à une attaque en mêlée.</summary>
+    [Theory]
+    [InlineData("attaque_melee", "attaque_non_distance", "melee")]
+    [InlineData("defense_non_magique", "defense_magique", "magique")]
+    public void Translate_ContextePrecisEtNegatif_GardeLePrecis(string first, string second, string expected)
+        => AttackTypes(first, second).Should().Equal(expected);
+
+    /// <summary>Deux contextes « non … » ne laissent que leur valeur commune.</summary>
+    [Fact]
+    public void Translate_DeuxContextesNegatifs_GardeLaValeurCommune()
+        => AttackTypes("attaque_non_melee", "attaque_non_distance").Should().Equal("magique");
+
+    /// <summary>Des contextes « non … » qui écartent tout ne disent rien du type d'attaque.</summary>
+    [Fact]
+    public void Translate_ContextesNegatifsContradictoires_TypeInconnu()
+        => LegacyContexts.Translate(["defense_non_melee", "defense_non_distance", "defense_non_magique"])
+            .Should().BeEquivalentTo([Roll("defense")]);
 
     /// <summary>Une action personnalisée peut compter pour plusieurs types.</summary>
     [Fact]
@@ -83,8 +100,11 @@ public class LegacyContextsTests
         => LegacyContexts.Translate(["defense_magique", "primordial", "marchandage", "connaissance_vie"])
             .Should().BeEquivalentTo(
             [
-                Roll("defense", ("degats", "magique")),
+                Roll("defense", ("type_attaque", "magique")),
                 Roll("marchandage"),
                 Roll("connaissance", ("sujet", "vie")),
             ]);
+
+    private static IEnumerable<string> AttackTypes(params string[] contexts)
+        => LegacyContexts.Translate(contexts).Select(roll => roll.Values["type_attaque"]);
 }

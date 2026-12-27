@@ -115,7 +115,7 @@ public class TraitEffectData
     public ActionDetailsData? Unless { get; set; } = null;
 }
 
-/// <summary>Modèle JSON d'une caractéristique de jet (ex : « Distance »).</summary>
+/// <summary>Modèle JSON d'une caractéristique de jet (ex : « Type d'attaque »).</summary>
 public class CharacteristicData : IHasId
 {
     /// <summary>Identifiant, inchangé si la caractéristique est renommée.</summary>
@@ -131,7 +131,7 @@ public class CharacteristicData : IHasId
     public List<CharacteristicValueData> Values { get; set; } = [];
 }
 
-/// <summary>Modèle JSON d'une valeur de caractéristique (ex : « Contact »).</summary>
+/// <summary>Modèle JSON d'une valeur de caractéristique (ex : « Mêlée »).</summary>
 public class CharacteristicValueData
 {
     /// <summary>Identifiant, inchangé si la valeur est renommée.</summary>

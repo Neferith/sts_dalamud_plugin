@@ -315,7 +315,9 @@
         {
           "type": "BonusRerolls",
           "value": 1,
-          "context": "marchandage"
+          "when": {
+            "type": "marchandage"
+          }
         }
       ]
     },
@@ -328,7 +330,12 @@
         {
           "type": "BonusRerolls",
           "value": 1,
-          "context": "etherologie"
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "etherologie"
+            }
+          }
         }
       ]
     },
@@ -341,7 +348,9 @@
         {
           "type": "BonusRerolls",
           "value": 1,
-          "context": "alchimie"
+          "when": {
+            "type": "alchimie"
+          }
         }
       ]
     },
@@ -354,7 +363,9 @@
         {
           "type": "BonusRerolls",
           "value": 1,
-          "context": "magitek"
+          "when": {
+            "type": "magitek"
+          }
         }
       ]
     },
@@ -367,7 +378,9 @@
         {
           "type": "BonusRerolls",
           "value": 1,
-          "context": "deguisement"
+          "when": {
+            "type": "representation"
+          }
         }
       ]
     },
@@ -380,7 +393,9 @@
         {
           "type": "BonusRerolls",
           "value": 1,
-          "context": "intimidation"
+          "when": {
+            "type": "intimidation"
+          }
         }
       ]
     },
@@ -394,7 +409,12 @@
           "type": "ForceRollMode",
           "value": 0,
           "forcedMode": "Avantage",
-          "context": "connaissance_vie"
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "vie"
+            }
+          }
         }
       ]
     },
@@ -408,7 +428,12 @@
           "type": "ForceRollMode",
           "value": 0,
           "forcedMode": "Avantage",
-          "context": "connaissance_technologie"
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "technologie"
+            }
+          }
         }
       ]
     },
@@ -422,7 +447,12 @@
           "type": "ForceRollMode",
           "value": 0,
           "forcedMode": "Avantage",
-          "context": "connaissance_monde"
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "monde"
+            }
+          }
         }
       ]
     },
@@ -436,7 +466,12 @@
           "type": "ForceRollMode",
           "value": 0,
           "forcedMode": "Avantage",
-          "context": "connaissance_arcane"
+          "when": {
+            "type": "connaissance",
+            "values": {
+              "sujet": "arcane"
+            }
+          }
         }
       ]
     },
@@ -450,17 +485,36 @@
         {
           "type": "BonusSuccess",
           "value": 1,
-          "context": "attaque_magique"
+          "when": {
+            "type": "attaque",
+            "values": {
+              "type_attaque": "magique"
+            }
+          }
         },
         {
           "type": "MalusSuccess",
           "value": 1,
-          "context": "attaque_non_magique"
+          "when": {
+            "type": "attaque"
+          },
+          "unless": {
+            "values": {
+              "type_attaque": "magique"
+            }
+          }
         },
         {
           "type": "MalusSuccess",
           "value": 1,
-          "context": "defense_non_magique"
+          "when": {
+            "type": "defense"
+          },
+          "unless": {
+            "values": {
+              "type_attaque": "magique"
+            }
+          }
         }
       ]
     },
@@ -474,17 +528,36 @@
         {
           "type": "BonusSuccess",
           "value": 1,
-          "context": "attaque_melee"
+          "when": {
+            "type": "attaque",
+            "values": {
+              "type_attaque": "melee"
+            }
+          }
         },
         {
           "type": "MalusSuccess",
           "value": 1,
-          "context": "attaque_non_melee"
+          "when": {
+            "type": "attaque"
+          },
+          "unless": {
+            "values": {
+              "type_attaque": "melee"
+            }
+          }
         },
         {
           "type": "MalusSuccess",
           "value": 1,
-          "context": "defense_non_melee"
+          "when": {
+            "type": "defense"
+          },
+          "unless": {
+            "values": {
+              "type_attaque": "melee"
+            }
+          }
         }
       ]
     },
@@ -498,17 +571,36 @@
         {
           "type": "BonusSuccess",
           "value": 1,
-          "context": "attaque_distance"
+          "when": {
+            "type": "attaque",
+            "values": {
+              "type_attaque": "a_distance"
+            }
+          }
         },
         {
           "type": "MalusSuccess",
           "value": 1,
-          "context": "attaque_non_distance"
+          "when": {
+            "type": "attaque"
+          },
+          "unless": {
+            "values": {
+              "type_attaque": "a_distance"
+            }
+          }
         },
         {
           "type": "MalusSuccess",
           "value": 1,
-          "context": "defense_non_distance"
+          "when": {
+            "type": "defense"
+          },
+          "unless": {
+            "values": {
+              "type_attaque": "a_distance"
+            }
+          }
         }
       ]
     },
@@ -521,12 +613,16 @@
         {
           "type": "BonusSuccess",
           "value": 1,
-          "context": "attaque"
+          "when": {
+            "type": "attaque"
+          }
         },
         {
           "type": "MalusSuccess",
           "value": 1,
-          "context": "defense"
+          "when": {
+            "type": "defense"
+          }
         }
       ]
     },
@@ -564,7 +660,9 @@
         {
           "type": "BonusSuccessOnZero",
           "value": 1,
-          "context": "attaque"
+          "when": {
+            "type": "attaque"
+          }
         }
       ]
     },
@@ -590,7 +688,9 @@
           "type": "ForceRollMode",
           "value": 0,
           "forcedMode": "Avantage",
-          "context": "attaque"
+          "when": {
+            "type": "attaque"
+          }
         },
         {
           "type": "Manual",
@@ -632,13 +732,17 @@
           "type": "ForceRollMode",
           "value": 0,
           "forcedMode": "Avantage",
-          "context": "attaque"
+          "when": {
+            "type": "attaque"
+          }
         },
         {
           "type": "ForceRollMode",
           "value": 0,
           "forcedMode": "Desavantage",
-          "context": "defense"
+          "when": {
+            "type": "defense"
+          }
         }
       ]
     },
@@ -664,7 +768,9 @@
         {
           "type": "BonusSuccessOnZero",
           "value": 1,
-          "context": "defense"
+          "when": {
+            "type": "defense"
+          }
         }
       ]
     },
@@ -692,13 +798,20 @@
         {
           "type": "BonusSuccess",
           "value": 1,
-          "context": "attaque_distance"
+          "when": {
+            "type": "attaque",
+            "values": {
+              "type_attaque": "a_distance"
+            }
+          }
         },
         {
           "type": "ForceRollMode",
           "value": 0,
           "forcedMode": "Desavantage",
-          "context": "defense"
+          "when": {
+            "type": "defense"
+          }
         }
       ]
     },
@@ -791,18 +904,27 @@
           "type": "ForceRollMode",
           "value": 0,
           "forcedMode": "Avantage",
-          "context": "discretion"
+          "when": {
+            "type": "discretion"
+          }
         },
         {
           "type": "ForceRollMode",
           "value": 0,
           "forcedMode": "Avantage",
-          "context": "attaque_surprise"
+          "when": {
+            "type": "attaque",
+            "values": {
+              "surprise": "oui"
+            }
+          }
         },
         {
           "type": "MalusSuccess",
           "value": 1,
-          "context": "defense"
+          "when": {
+            "type": "defense"
+          }
         }
       ]
     },
@@ -818,7 +940,9 @@
         {
           "type": "BonusSuccess",
           "value": 1,
-          "context": "intimidation"
+          "when": {
+            "type": "intimidation"
+          }
         }
       ]
     },
@@ -912,7 +1036,9 @@
         {
           "type": "BonusSuccess",
           "value": 1,
-          "context": "defense"
+          "when": {
+            "type": "defense"
+          }
         }
       ]
     },
@@ -976,7 +1102,9 @@
           "type": "ForceRollMode",
           "value": 0,
           "forcedMode": "Avantage",
-          "context": "discretion"
+          "when": {
+            "type": "discretion"
+          }
         }
       ]
     },
@@ -1078,12 +1206,16 @@
         {
           "type": "BonusSuccess",
           "value": 2,
-          "context": "defense"
+          "when": {
+            "type": "defense"
+          }
         },
         {
           "type": "MalusSuccess",
           "value": 2,
-          "context": "attaque"
+          "when": {
+            "type": "attaque"
+          }
         }
       ]
     },
@@ -1100,12 +1232,16 @@
         {
           "type": "BonusSuccess",
           "value": 1,
-          "context": "attaque"
+          "when": {
+            "type": "attaque"
+          }
         },
         {
           "type": "MalusSuccess",
           "value": 1,
-          "context": "defense"
+          "when": {
+            "type": "defense"
+          }
         }
       ]
     },
@@ -1182,13 +1318,25 @@
           "type": "ForceRollMode",
           "value": 0,
           "forcedMode": "Avantage",
-          "context": "defense_physique"
+          "when": {
+            "type": "defense"
+          },
+          "unless": {
+            "values": {
+              "type_attaque": "magique"
+            }
+          }
         },
         {
           "type": "ForceRollMode",
           "value": 0,
           "forcedMode": "Desavantage",
-          "context": "defense_magique"
+          "when": {
+            "type": "defense",
+            "values": {
+              "type_attaque": "magique"
+            }
+          }
         }
       ]
     },
@@ -1496,12 +1644,16 @@
         {
           "type": "BonusSuccess",
           "value": 2,
-          "context": "attaque"
+          "when": {
+            "type": "attaque"
+          }
         },
         {
           "type": "MalusSuccess",
           "value": 2,
-          "context": "defense"
+          "when": {
+            "type": "defense"
+          }
         }
       ]
     },
@@ -1519,7 +1671,12 @@
           "type": "ForceRollMode",
           "value": 0,
           "forcedMode": "Avantage",
-          "context": "defense_magique"
+          "when": {
+            "type": "defense",
+            "values": {
+              "type_attaque": "magique"
+            }
+          }
         }
       ]
     },
@@ -1537,12 +1694,16 @@
           "type": "ForceRollMode",
           "value": 0,
           "forcedMode": "Avantage",
-          "context": "attaque"
+          "when": {
+            "type": "attaque"
+          }
         },
         {
           "type": "MalusSuccess",
           "value": 1,
-          "context": "defense"
+          "when": {
+            "type": "defense"
+          }
         }
       ]
     },
@@ -1632,8 +1793,12 @@
       ],
       "effects": [
         {
-          "type": "Manual",
-          "value": 0
+          "type": "ForceRollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "when": {
+            "type": "representation"
+          }
         }
       ]
     },
@@ -1656,26 +1821,16 @@
   ],
   "characteristics": [
     {
-      "id": "distance",
-      "name": "Distance",
+      "id": "type_attaque",
+      "name": "Type d'attaque",
       "values": [
         {
-          "id": "contact",
-          "name": "Contact"
+          "id": "melee",
+          "name": "Mêlée"
         },
         {
           "id": "a_distance",
           "name": "À distance"
-        }
-      ]
-    },
-    {
-      "id": "degats",
-      "name": "Dégâts",
-      "values": [
-        {
-          "id": "physique",
-          "name": "Physique"
         },
         {
           "id": "magique",
@@ -1689,11 +1844,11 @@
       "values": [
         {
           "id": "non",
-          "name": "Non"
+          "name": "Normale"
         },
         {
           "id": "oui",
-          "name": "Oui"
+          "name": "Par surprise"
         }
       ]
     },
@@ -1730,10 +1885,7 @@
       "name": "Attaque",
       "characteristics": [
         {
-          "id": "distance"
-        },
-        {
-          "id": "degats"
+          "id": "type_attaque"
         },
         {
           "id": "surprise",
@@ -1749,10 +1901,7 @@
       "name": "Défense",
       "characteristics": [
         {
-          "id": "distance"
-        },
-        {
-          "id": "degats"
+          "id": "type_attaque"
         }
       ],
       "requirements": []
@@ -1808,10 +1957,10 @@
     {
       "id": "attaque",
       "name": "Attaque",
-      "contexts": [
-        "attaque",
-        "attaque_non_distance"
-      ],
+      "contexts": [],
+      "details": {
+        "type": "attaque"
+      },
       "requirements": [
         "Weapon"
       ]
@@ -1819,10 +1968,13 @@
     {
       "id": "attaque_magique",
       "name": "Attaque magique",
-      "contexts": [
-        "attaque",
-        "attaque_magique"
-      ],
+      "contexts": [],
+      "details": {
+        "type": "attaque",
+        "values": {
+          "type_attaque": "magique"
+        }
+      },
       "requirements": [
         "Weapon"
       ]
@@ -1830,11 +1982,13 @@
     {
       "id": "attaque_melee",
       "name": "Attaque mêlée",
-      "contexts": [
-        "attaque",
-        "attaque_melee",
-        "attaque_non_distance"
-      ],
+      "contexts": [],
+      "details": {
+        "type": "attaque",
+        "values": {
+          "type_attaque": "melee"
+        }
+      },
       "requirements": [
         "Weapon"
       ]
@@ -1842,10 +1996,13 @@
     {
       "id": "attaque_distance",
       "name": "Attaque à distance",
-      "contexts": [
-        "attaque",
-        "attaque_distance"
-      ],
+      "contexts": [],
+      "details": {
+        "type": "attaque",
+        "values": {
+          "type_attaque": "a_distance"
+        }
+      },
       "requirements": [
         "Weapon"
       ]
@@ -1853,10 +2010,13 @@
     {
       "id": "attaque_surprise",
       "name": "Attaque surprise",
-      "contexts": [
-        "attaque",
-        "attaque_surprise"
-      ],
+      "contexts": [],
+      "details": {
+        "type": "attaque",
+        "values": {
+          "surprise": "oui"
+        }
+      },
       "requirements": [
         "Weapon"
       ]
@@ -1864,90 +2024,115 @@
     {
       "id": "defense",
       "name": "Défense",
-      "contexts": [
-        "defense"
-      ],
+      "contexts": [],
+      "details": {
+        "type": "defense"
+      },
       "requirements": []
     },
     {
       "id": "defense_magique",
       "name": "Défense magique",
-      "contexts": [
-        "defense",
-        "defense_magique"
-      ],
+      "contexts": [],
+      "details": {
+        "type": "defense",
+        "values": {
+          "type_attaque": "magique"
+        }
+      },
       "requirements": []
     },
     {
       "id": "discretion",
       "name": "Discrétion",
-      "contexts": [
-        "discretion"
-      ],
+      "contexts": [],
+      "details": {
+        "type": "discretion"
+      },
       "requirements": []
     },
     {
       "id": "intimidation",
       "name": "Intimidation",
-      "contexts": [
-        "intimidation"
-      ],
+      "contexts": [],
+      "details": {
+        "type": "intimidation"
+      },
       "requirements": []
     },
     {
       "id": "connaissance_vie",
       "name": "Connaissance — Vie",
-      "contexts": [
-        "connaissance_vie"
-      ],
+      "contexts": [],
+      "details": {
+        "type": "connaissance",
+        "values": {
+          "sujet": "vie"
+        }
+      },
       "requirements": []
     },
     {
       "id": "connaissance_technologie",
       "name": "Connaissance — Technologie",
-      "contexts": [
-        "connaissance_technologie"
-      ],
+      "contexts": [],
+      "details": {
+        "type": "connaissance",
+        "values": {
+          "sujet": "technologie"
+        }
+      },
       "requirements": []
     },
     {
       "id": "connaissance_monde",
       "name": "Connaissance — Monde",
-      "contexts": [
-        "connaissance_monde"
-      ],
+      "contexts": [],
+      "details": {
+        "type": "connaissance",
+        "values": {
+          "sujet": "monde"
+        }
+      },
       "requirements": []
     },
     {
       "id": "connaissance_arcane",
       "name": "Connaissance — Arcane",
-      "contexts": [
-        "connaissance_arcane"
-      ],
+      "contexts": [],
+      "details": {
+        "type": "connaissance",
+        "values": {
+          "sujet": "arcane"
+        }
+      },
       "requirements": []
     },
     {
       "id": "marchandage",
       "name": "Marchandage",
-      "contexts": [
-        "marchandage"
-      ],
+      "contexts": [],
+      "details": {
+        "type": "marchandage"
+      },
       "requirements": []
     },
     {
       "id": "alchimie",
       "name": "Alchimie",
-      "contexts": [
-        "alchimie"
-      ],
+      "contexts": [],
+      "details": {
+        "type": "alchimie"
+      },
       "requirements": []
     },
     {
       "id": "magitek",
       "name": "Ingénierie magitek",
-      "contexts": [
-        "magitek"
-      ],
+      "contexts": [],
+      "details": {
+        "type": "magitek"
+      },
       "requirements": []
     }
   ],
@@ -2954,10 +3139,10 @@
       "requiredJobIds": [
         "chevalier_dragon"
       ],
-      "startLevel": 1,
+      "startLevel": 3,
       "levels": [
         {
-          "level": 1,
+          "level": 3,
           "description": "S'élance haut dans les airs pendant un tour, devenant immunisé à toutes les attaques. Retombe ensuite avec fracas pour le tour suivant, infligeant de lourds dégâts de feu à la cible et aux ennemis proches. Extrêmement efficace contre les cibles dans les airs."
         }
       ]
@@ -4699,7 +4884,7 @@
       "requiredJobIds": [
         "invocateur"
       ],
-      "startLevel": 1,
+      "startLevel": 3,
       "levels": [
         {
           "level": 3,
@@ -4828,7 +5013,7 @@
       "requiredJobIds": [
         "invocateur"
       ],
-      "startLevel": 1,
+      "startLevel": 3,
       "levels": [
         {
           "level": 3,
@@ -5457,7 +5642,7 @@
         },
         {
           "level": 2,
-          "description": "Permet de créer un bouclier autour du lanceur absorbant jusqu'à une blessure Modérée. Si la blessure est trop importante, la réduit de un rang."
+          "description": "Le bouclier peut absorber une blessure Majeure. Si la blessure est trop importante, la réduit de un rang."
         },
         {
           "level": 3,

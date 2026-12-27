@@ -5,12 +5,12 @@ using Sts.Domain.Repository;
 
 namespace Sts.Domain;
 
-/// <summary>Valeur possible d'une caractéristique (ex : « Contact »).</summary>
+/// <summary>Valeur possible d'une caractéristique (ex : « Mêlée »).</summary>
 /// <param name="Id">Identifiant, inchangé si la valeur est renommée.</param>
 /// <param name="Name">Nom affiché.</param>
 public sealed record CharacteristicValue(string Id, string Name);
 
-/// <summary>Caractéristique d'un jet et ses valeurs possibles (ex : « Distance »).</summary>
+/// <summary>Caractéristique d'un jet et ses valeurs possibles (ex : « Type d'attaque »).</summary>
 /// <param name="Id">Identifiant, inchangé si la caractéristique est renommée.</param>
 /// <param name="Name">Nom affiché.</param>
 /// <param name="Values">Valeurs possibles.</param>

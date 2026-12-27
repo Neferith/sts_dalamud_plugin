@@ -2,6 +2,8 @@ using FluentAssertions;
 using Sts.Domain;
 using Sts.Domain.Content.Models;
 using Sts.Domain.Content.UseCases;
+using Sts.Domain.DataSource;
+using Sts.Domain.Repository;
 using Xunit;
 
 namespace Sts.Api.Tests.Reference;
@@ -9,6 +11,21 @@ namespace Sts.Api.Tests.Reference;
 /// <summary>Tests du fichier <c>reference.json</c> livré.</summary>
 public class ReferenceFileTests
 {
+    /// <summary>
+    /// Contextes texte qui restent dans les traits. Les milieux attendent les environnements ;
+    /// les autres, les règles des jobs : aucune action ne décrit encore leurs jets.
+    /// </summary>
+    private static readonly string[] WaitingContexts =
+    [
+        "forestier", "urbain", "maritime", "aride", "campagnard",
+        "glacial", "montagnard", "souterrain", "noble", "pauvre",
+        "attaque_mentale", "connaissance_avantage", "creature_neant", "mort_vivant", "primordial",
+    ];
+
+    private static readonly FileDataSource Source = new();
+    private static readonly IReadOnlyList<Trait> Traits = new DefaultTraitRepository(Source).GetAll();
+    private static readonly IReadOnlyList<RollAction> Actions = new DefaultActionRepository(Source).GetAll();
+
     /// <summary>Le fichier peut être importé tel quel.</summary>
     [Fact]
     public void Fichier_CompletEtSansProbleme()
@@ -36,5 +53,124 @@ public class ReferenceFileTests
 
         LegacyContexts.Names.Should().NotBeEmpty();
         problems.Should().BeEmpty();
+    }
+
+    /// <summary>Un effet choisit ses jets par une condition, sauf s'il attend un lot suivant.</summary>
+    [Fact]
+    public void Effets_SansAncienContexte_SaufListeDAttente()
+        => TemporaryDatabase.ReferenceData.Traits
+            .SelectMany(trait => trait.Effects)
+            .Select(effect => effect.Context)
+            .OfType<string>()
+            .Distinct()
+            .Should().BeEquivalentTo(WaitingContexts);
+
+    /// <summary>Chaque action dit ce qu'est son jet.</summary>
+    [Fact]
+    public void Actions_ToutesStructurees()
+    {
+        var data = TemporaryDatabase.ReferenceData;
+
+        data.Actions.Should().OnlyContain(action => action.Details != null && action.Contexts.Count == 0);
+        Actions.Should().OnlyContain(action => action.Details != null);
+    }
+
+    /// <summary>Une caractéristique qu'aucun type n'utilise ne servirait jamais.</summary>
+    [Fact]
+    public void Caracteristiques_ToutesUtilisees()
+    {
+        var data = TemporaryDatabase.ReferenceData;
+
+        data.Characteristics.Select(item => item.Id).Should().BeEquivalentTo(
+            data.ActionTypes.SelectMany(type => type.Characteristics).Select(used => used.Id).Distinct());
+    }
+
+    /// <summary>Chaque Spécialiste a son type d'attaque : une réussite de plus, et un malus contre les deux autres.</summary>
+    [Theory]
+    [InlineData("specialiste_contact", "melee")]
+    [InlineData("specialiste_distance", "a_distance")]
+    [InlineData("specialiste_magie", "magique")]
+    public void Specialistes_UnTypeDAttaqueChacun(string traitId, string speciality)
+    {
+        foreach (var attackType in new[] { "melee", "a_distance", "magique" })
+        {
+            var isSpeciality = attackType == speciality;
+            Successes(traitId, "attaque", attackType).Should().Be((isSpeciality ? 1 : 0, isSpeciality ? 0 : 1), attackType);
+            Successes(traitId, "defense", attackType).Should().Be((0, isSpeciality ? 0 : 1), attackType);
+        }
+
+        Successes(traitId, "discretion", null).Should().Be((0, 0));
+    }
+
+    /// <summary>Les actions déjà précises fixent leur type d'attaque, les autres le demandent.</summary>
+    [Theory]
+    [InlineData("attaque", null)]
+    [InlineData("attaque_surprise", null)]
+    [InlineData("attaque_melee", "melee")]
+    [InlineData("attaque_distance", "a_distance")]
+    [InlineData("attaque_magique", "magique")]
+    [InlineData("defense", null)]
+    [InlineData("defense_magique", "magique")]
+    public void Actions_TypeDAttaque(string actionId, string? expected)
+        => Actions.Single(action => action.Id == actionId).Details!.Values
+            .GetValueOrDefault("type_attaque").Should().Be(expected);
+
+    /// <summary>Un mode imposé ne touche que les jets que décrit le trait.</summary>
+    [Theory]
+    [InlineData("garde_royale", "defense", "melee", RollMode.Avantage)]
+    [InlineData("garde_royale", "defense", "a_distance", RollMode.Avantage)]
+    [InlineData("garde_royale", "defense", "magique", RollMode.Desavantage)]
+    [InlineData("garde_royale", "attaque", "melee", null)]
+    [InlineData("tenacite", "defense", "magique", RollMode.Avantage)]
+    [InlineData("tenacite", "defense", "melee", null)]
+    [InlineData("pistolero", "defense", "a_distance", RollMode.Desavantage)]
+    [InlineData("mage_spectacle", "representation", null, RollMode.Avantage)]
+    [InlineData("mage_spectacle", "discretion", null, null)]
+    public void ModesImposes(string traitId, string typeId, string? attackType, RollMode? expected)
+    {
+        var modes = EffectsOn(traitId, typeId, attackType)
+            .Where(effect => effect.Type == TraitEffectType.ForceRollMode)
+            .Select(effect => effect.ForcedMode);
+
+        modes.Should().Equal(expected is null ? [] : [expected]);
+    }
+
+    /// <summary>Le niveau de départ annoncé est celui du premier niveau, et les suivants se suivent.</summary>
+    [Fact]
+    public void Competences_NiveauDeDepartExact()
+        => TemporaryDatabase.ReferenceData.Abilities
+            .Where(ability => !ability.Levels.Select(level => level.Level)
+                .SequenceEqual(Enumerable.Range(ability.StartLevel, ability.Levels.Count)))
+            .Select(ability => ability.Id)
+            .Should().BeEmpty();
+
+    /// <summary>Deux niveaux d'une compétence au même texte trahissent un copier-coller.</summary>
+    [Fact]
+    public void Competences_TexteDifferentAChaqueNiveau()
+        => TemporaryDatabase.ReferenceData.Abilities
+            .Where(ability => ability.Levels.Select(level => level.Description).Distinct().Count() < ability.Levels.Count)
+            .Select(ability => ability.Id)
+            .Should().BeEmpty();
+
+    private static (int Bonus, int Malus) Successes(string traitId, string typeId, string? attackType)
+    {
+        var effects = EffectsOn(traitId, typeId, attackType);
+        return (Total(TraitEffectType.BonusSuccess), Total(TraitEffectType.MalusSuccess));
+
+        int Total(TraitEffectType type) => effects.Where(effect => effect.Type == type).Sum(effect => effect.Value);
+    }
+
+    private static List<TraitEffect> EffectsOn(string traitId, string typeId, string? attackType)
+    {
+        var values = new Dictionary<string, string>();
+        if (attackType is not null) values["type_attaque"] = attackType;
+        var roll = new RollAction { Details = new ActionDetails(typeId, values) };
+
+        return Traits.Single(trait => trait.Id == traitId).Effects!.Where(effect => effect.AppliesTo(roll)).ToList();
+    }
+
+    private sealed class FileDataSource : IDataSource
+    {
+        public DataModel Load() => TemporaryDatabase.ReferenceData;
     }
 }

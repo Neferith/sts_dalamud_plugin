@@ -170,11 +170,13 @@ Utiliser `<inheritdoc/>` sur les implémentations d'interface.
 
 ### Actions structurées et conditions d'effets
 
-Les **types d'action** (« Attaque ») et leurs **caractéristiques** (« Distance » : Contact, À distance) sont des données, déclarées dans l'admin : pas d'enum, et aucun identifiant de type dans le code. Seule exception, `LegacyContexts`, qui traduit les contextes texte de la 25.5.
+Les **types d'action** (« Attaque ») et leurs **caractéristiques** (« Type d'attaque » : Mêlée, À distance, Magique) sont des données, déclarées dans l'admin : pas d'enum, et aucun identifiant de type dans le code. Seule exception, `LegacyContexts`, qui traduit les contextes texte de la 25.5.
 
 - `ActionCatalog` : types et caractéristiques déclarés. `FindProblem` contrôle un jet ou une condition, `Complete` ajoute les valeurs par défaut.
 - `ActionDetails` : ce qu'est un jet, un type et une valeur par caractéristique.
 - Un effet de trait choisit ses jets par `When` et `Unless` (`ActionCondition`). Passer par `TraitEffect.AppliesTo(action)`, jamais par une comparaison de contextes.
+- « Magique » veut dire lancer un sort, de près ou de loin. Une épée magique reste une attaque en mêlée.
+- Dans `reference.json`, un effet n'a plus de `context`, sauf les milieux et les traits des jobs en attente (`ReferenceFileTests.WaitingContexts`).
 - Une condition illisible, ou avec un champ inconnu, **désactive son effet** et l'écrit dans le log : l'ignorer ferait toucher tous les jets.
 
 ### Données de référence en base (`/api/v2/data`)

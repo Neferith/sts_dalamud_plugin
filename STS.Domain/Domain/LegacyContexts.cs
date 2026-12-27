@@ -11,33 +11,38 @@ namespace Sts.Domain;
 /// </summary>
 public static class LegacyContexts
 {
-    private static readonly IReadOnlyDictionary<string, ActionDetails> Known = new Dictionary<string, ActionDetails>
+    private const string AttackType = "type_attaque";
+    private const string Melee = "melee";
+    private const string Ranged = "a_distance";
+    private const string Magic = "magique";
+
+    private static readonly IReadOnlyDictionary<string, Meaning> Known = new Dictionary<string, Meaning>
     {
-        ["attaque"] = Roll("attaque"),
-        ["attaque_melee"] = Roll("attaque", "distance", "contact"),
-        ["attaque_distance"] = Roll("attaque", "distance", "a_distance"),
-        ["attaque_magique"] = Roll("attaque", "degats", "magique"),
-        ["attaque_surprise"] = Roll("attaque", "surprise", "oui"),
-        ["attaque_non_melee"] = Roll("attaque", "distance", "a_distance"),
-        ["attaque_non_distance"] = Roll("attaque", "distance", "contact"),
-        ["attaque_non_magique"] = Roll("attaque", "degats", "physique"),
-        ["defense"] = Roll("defense"),
-        ["defense_physique"] = Roll("defense", "degats", "physique"),
-        ["defense_magique"] = Roll("defense", "degats", "magique"),
-        ["defense_non_melee"] = Roll("defense", "distance", "a_distance"),
-        ["defense_non_distance"] = Roll("defense", "distance", "contact"),
-        ["defense_non_magique"] = Roll("defense", "degats", "physique"),
-        ["connaissance_vie"] = Roll("connaissance", "sujet", "vie"),
-        ["connaissance_technologie"] = Roll("connaissance", "sujet", "technologie"),
-        ["connaissance_monde"] = Roll("connaissance", "sujet", "monde"),
-        ["connaissance_arcane"] = Roll("connaissance", "sujet", "arcane"),
-        ["etherologie"] = Roll("connaissance", "sujet", "etherologie"),
-        ["discretion"] = Roll("discretion"),
-        ["intimidation"] = Roll("intimidation"),
-        ["marchandage"] = Roll("marchandage"),
-        ["alchimie"] = Roll("alchimie"),
-        ["magitek"] = Roll("magitek"),
-        ["deguisement"] = Roll("representation"),
+        ["attaque"] = new("attaque"),
+        ["attaque_melee"] = new("attaque", AttackType, Melee),
+        ["attaque_distance"] = new("attaque", AttackType, Ranged),
+        ["attaque_magique"] = new("attaque", AttackType, Magic),
+        ["attaque_surprise"] = new("attaque", "surprise", "oui"),
+        ["attaque_non_melee"] = new("attaque", AttackType, Ranged, Magic),
+        ["attaque_non_distance"] = new("attaque", AttackType, Melee, Magic),
+        ["attaque_non_magique"] = new("attaque", AttackType, Melee, Ranged),
+        ["defense"] = new("defense"),
+        ["defense_physique"] = new("defense", AttackType, Melee, Ranged),
+        ["defense_magique"] = new("defense", AttackType, Magic),
+        ["defense_non_melee"] = new("defense", AttackType, Ranged, Magic),
+        ["defense_non_distance"] = new("defense", AttackType, Melee, Magic),
+        ["defense_non_magique"] = new("defense", AttackType, Melee, Ranged),
+        ["connaissance_vie"] = new("connaissance", "sujet", "vie"),
+        ["connaissance_technologie"] = new("connaissance", "sujet", "technologie"),
+        ["connaissance_monde"] = new("connaissance", "sujet", "monde"),
+        ["connaissance_arcane"] = new("connaissance", "sujet", "arcane"),
+        ["etherologie"] = new("connaissance", "sujet", "etherologie"),
+        ["discretion"] = new("discretion"),
+        ["intimidation"] = new("intimidation"),
+        ["marchandage"] = new("marchandage"),
+        ["alchimie"] = new("alchimie"),
+        ["magitek"] = new("magitek"),
+        ["deguisement"] = new("representation"),
     };
 
     /// <summary>Tous les contextes qui se traduisent.</summary>
@@ -45,35 +50,48 @@ public static class LegacyContexts
 
     /// <summary>
     /// Traduit les contextes d'une action. Les contextes d'un même type décrivent un seul jet ;
-    /// deux valeurs pour une même caractéristique donnent un jet par valeur.
+    /// plusieurs valeurs possibles pour une même caractéristique donnent un jet par valeur.
     /// </summary>
     /// <param name="contexts">Contextes de l'action.</param>
     /// <returns>Un élément par jet possible. Vide si aucun contexte ne se traduit.</returns>
     public static IReadOnlyList<ActionDetails> Translate(IReadOnlyCollection<string> contexts)
         => contexts
             .Select(context => Known.GetValueOrDefault(context))
-            .OfType<ActionDetails>()
-            .GroupBy(details => details.TypeId)
+            .OfType<Meaning>()
+            .GroupBy(meaning => meaning.TypeId)
             .SelectMany(Combine)
             .ToList();
 
-    private static IEnumerable<ActionDetails> Combine(IGrouping<string, ActionDetails> sameType)
+    private static IEnumerable<ActionDetails> Combine(IGrouping<string, Meaning> sameType)
     {
         var none = ImmutableDictionary<string, string>.Empty;
         // Une attaque de la 25.5 est une surprise seulement si elle le dit.
         IEnumerable<ImmutableDictionary<string, string>> rolls =
             [sameType.Key == "attaque" ? none.Add("surprise", "non") : none];
 
-        var choices = sameType.SelectMany(details => details.Values).Distinct().GroupBy(value => value.Key);
-        foreach (var choice in choices)
-            rolls = rolls.SelectMany(roll => choice.Select(value => roll.SetItem(value.Key, value.Value)));
+        var described = sameType.Where(meaning => meaning.CharacteristicId is not null);
+        foreach (var characteristic in described.GroupBy(meaning => meaning.CharacteristicId!))
+        {
+            var values = PossibleValues(characteristic.Select(meaning => meaning.ValueIds).ToList());
+            if (values.Count > 0)
+                rolls = rolls.SelectMany(roll => values.Select(value => roll.SetItem(characteristic.Key, value)));
+        }
 
         return rolls.Select(values => new ActionDetails(sameType.Key, values));
     }
 
-    private static ActionDetails Roll(string typeId)
-        => new(typeId, ImmutableDictionary<string, string>.Empty);
+    /// <summary>
+    /// Une valeur précise l'emporte sur les contextes « non … », qui en acceptent plusieurs.
+    /// Sans valeur précise, il reste celles que tous acceptent.
+    /// </summary>
+    private static IReadOnlyList<string> PossibleValues(IReadOnlyList<IReadOnlyList<string>> contexts)
+    {
+        var precise = contexts.Where(values => values.Count == 1).SelectMany(values => values).Distinct().ToList();
+        return precise.Count > 0
+            ? precise
+            : contexts.Aggregate((left, right) => left.Intersect(right).ToList());
+    }
 
-    private static ActionDetails Roll(string typeId, string characteristicId, string valueId)
-        => new(typeId, ImmutableDictionary<string, string>.Empty.Add(characteristicId, valueId));
+    /// <summary>Ce que dit un contexte : un type d'action et, s'il précise une caractéristique, ses valeurs possibles.</summary>
+    private sealed record Meaning(string TypeId, string? CharacteristicId = null, params IReadOnlyList<string> ValueIds);
 }

@@ -11,7 +11,7 @@
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
             <h2 class="mb-0">Caractéristiques</h2>
-            <small class="text-muted">Ce qui précise un jet : la distance, les dégâts… Les types d'action choisissent celles qu'ils utilisent.</small>
+            <small class="text-muted">Ce qui précise un jet : le type d'attaque, le sujet d'une connaissance… Les types d'action choisissent celles qu'ils utilisent.</small>
         </div>
         <button class="btn btn-primary" @onclick="ViewModel.OpenCreate">+ Nouvelle caractéristique</button>
     </div>
@@ -70,7 +70,7 @@
                IsSaving="@ViewModel.IsSaving" OnSave="ViewModel.SaveAsync" OnClose="ViewModel.Close">
         <div class="mb-3">
             <label class="form-label">Nom</label>
-            <input class="form-control" @bind="form.Name" placeholder="ex : Distance" />
+            <input class="form-control" @bind="form.Name" placeholder="ex : Type d'attaque" />
         </div>
         <div class="mb-3">
             <label class="form-label">Identifiant <small class="text-muted">(définitif, tiré du nom si vide)</small></label>
@@ -87,7 +87,7 @@
             <div class="input-group input-group-sm mb-2" @key="value">
                 <button class="btn btn-outline-secondary" disabled="@(index == 0)" title="Monter"
                         @onclick="() => ViewModel.MoveValueUp(index)">↑</button>
-                <input class="form-control" @bind="value.Name" placeholder="ex : Contact" />
+                <input class="form-control" @bind="value.Name" placeholder="ex : Mêlée" />
                 <span class="input-group-text font-monospace text-muted">@(value.Id.Length > 0 ? value.Id : "nouveau")</span>
                 <button class="btn btn-outline-danger" title="Retirer" @onclick="() => ViewModel.RemoveValue(index)">✕</button>
             </div>

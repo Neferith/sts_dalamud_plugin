@@ -90,7 +90,7 @@ public sealed class ReferenceEndpointsTests : IAsyncLifetime
     /// <summary>Créer, lire, modifier puis supprimer, pour chaque sorte d'élément.</summary>
     [Theory]
     [InlineData("characteristics", """{ "id": "essai", "name": "NOM", "values": [{ "id": "a", "name": "A" }] }""")]
-    [InlineData("action-types", """{ "id": "essai", "name": "NOM", "characteristics": [{ "id": "distance" }] }""")]
+    [InlineData("action-types", """{ "id": "essai", "name": "NOM", "characteristics": [{ "id": "type_attaque" }] }""")]
     [InlineData("actions", """{ "id": "essai", "name": "NOM", "details": { "type": "attaque" } }""")]
     [InlineData("traits", """{ "id": "essai", "name": "NOM", "category": "Job", "effects": [{ "type": "Manual" }] }""")]
     [InlineData("jobs", """{ "id": "essai", "name": "NOM" }""")]
@@ -125,11 +125,11 @@ public sealed class ReferenceEndpointsTests : IAsyncLifetime
         await _database.FillAsync();
 
         var response = await SendAsync(HttpMethod.Post, "/api/actions",
-            """{ "id": "ombre", "name": "Se cacher", "details": { "type": "discretion", "values": { "distance": "contact" } } }""");
+            """{ "id": "ombre", "name": "Se cacher", "details": { "type": "discretion", "values": { "type_attaque": "melee" } } }""");
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await response.Content.ReadAsStringAsync())
-            .Should().Be("action « Se cacher » : « Discrétion » n'a pas de caractéristique « Distance »");
+            .Should().Be("action « Se cacher » : « Discrétion » n'a pas de caractéristique « Type d'attaque »");
     }
 
     /// <summary>Un champ inconnu serait perdu en silence, comme l'arme principale des jobs dans la 25.5.</summary>

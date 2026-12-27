@@ -10,8 +10,8 @@ namespace STS.Domain.Tests;
 public class TraitEffectConditionTests
 {
     private static readonly ActionCondition Attack = Condition("attaque");
-    private static readonly ActionCondition RangedPhysical =
-        Condition(null, ("distance", "a_distance"), ("degats", "physique"));
+    private static readonly ActionCondition PlainRanged =
+        Condition(null, ("type_attaque", "a_distance"), ("surprise", "non"));
 
     /// <summary>Sans contexte ni condition, l'effet touche tout, jet libre compris.</summary>
     [Fact]
@@ -51,15 +51,15 @@ public class TraitEffectConditionTests
 
     /// <summary>« unless » retire des jets à « when ».</summary>
     [Theory]
-    [InlineData("attaque", "a_distance", "physique", false)]
-    [InlineData("attaque", "a_distance", "magique", true)]
-    [InlineData("attaque", "contact", "physique", true)]
-    [InlineData("defense", "contact", "physique", false)]
-    public void AppliesTo_WhenEtUnless(string typeId, string range, string damage, bool expected)
+    [InlineData("attaque", "a_distance", "non", false)]
+    [InlineData("attaque", "a_distance", "oui", true)]
+    [InlineData("attaque", "melee", "non", true)]
+    [InlineData("defense", "melee", "non", false)]
+    public void AppliesTo_WhenEtUnless(string typeId, string attackType, string surprise, bool expected)
     {
-        var effect = new TraitEffect(TraitEffectType.MalusSuccess, 1, When: Attack, Unless: RangedPhysical);
+        var effect = new TraitEffect(TraitEffectType.MalusSuccess, 1, When: Attack, Unless: PlainRanged);
 
-        effect.AppliesTo(Action(typeId, ("distance", range), ("degats", damage))).Should().Be(expected);
+        effect.AppliesTo(Action(typeId, ("type_attaque", attackType), ("surprise", surprise))).Should().Be(expected);
     }
 
     /// <summary>« unless » seul touche tout le reste.</summary>
@@ -83,7 +83,7 @@ public class TraitEffectConditionTests
     /// <summary>Une action personnalisée de la 25.5 remplit les nouvelles conditions grâce à la traduction.</summary>
     [Fact]
     public void AppliesTo_ActionAncienne_EstTraduite()
-        => new TraitEffect(TraitEffectType.BonusSuccess, 1, When: Condition("attaque", ("distance", "a_distance")))
+        => new TraitEffect(TraitEffectType.BonusSuccess, 1, When: Condition("attaque", ("type_attaque", "a_distance")))
             .AppliesTo(new RollAction { Contexts = ["attaque_distance"] }).Should().BeTrue();
 
     /// <summary>« when » et « unless » s'examinent sur le même jet, pas chacun sur un jet différent.</summary>
@@ -91,7 +91,7 @@ public class TraitEffectConditionTests
     public void AppliesTo_ActionADeuxJets_ExamineChaqueJet()
     {
         var effect = new TraitEffect(
-            TraitEffectType.MalusSuccess, 1, When: Attack, Unless: Condition(null, ("distance", "a_distance")));
+            TraitEffectType.MalusSuccess, 1, When: Attack, Unless: Condition(null, ("type_attaque", "a_distance")));
 
         effect.AppliesTo(new RollAction { Contexts = ["attaque_melee", "attaque_distance"] }).Should().BeTrue();
         effect.AppliesTo(new RollAction { Contexts = ["attaque_distance", "defense"] }).Should().BeFalse();
