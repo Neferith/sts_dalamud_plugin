@@ -172,7 +172,7 @@ Un seul endpoint `POST /api/auth/login`. Le JWT contient :
 - `ClaimTypes.Name` = `username`
 - `ClaimTypes.Role` = `"admin"` ou `"member"` (minuscules)
 
-Policies ASP.NET Core : `"admin"` et `"member"` déclarées dans `AddAuthorization`.
+Policies ASP.NET Core : `"admin"` et `"member"`, déclarées dans `AuthorizationPolicies` (`STS.Api/Auth`).
 
 `ISeedAdminUseCase` est exécuté au démarrage via `AdminSeedService` (`IHostedService`) — crée le compte admin depuis `appsettings` s'il n'existe pas.
 
@@ -382,6 +382,7 @@ Erreurs déjà rencontrées sur ce projet. À relire avant d'écrire du code.
 
 ### API, sécurité et configuration
 - **Un singleton n'est créé qu'à sa première utilisation** : si sa construction doit bloquer le démarrage (validation), forcer sa résolution juste après `builder.Build()`.
+- **Droits des routes** : `RequireAuthorization()` accepte n'importe quel compte connecté. Utiliser `RequireAuthorization(AuthorizationPolicies.Admin)`, sauf besoin d'un joueur. Toute famille de routes s'ajoute dans `MapStsEndpoints` ; `EndpointAuthorizationTests` échoue si une route ouverte n'est pas dans sa liste.
 - **Secrets** : jamais leur valeur dans un message d'erreur ni un log, seulement le nom de la clé (`SecretValidator`).
 - **Fichiers JSON** : écrire via `AtomicFile` ; ne jamais continuer avec un modèle vide si le fichier est illisible.
 - **Rate limiting** : une seule politique par endpoint (`RequireRateLimiting` ne se cumule pas — chaîner dans un `GlobalLimiter`) ; `RejectionStatusCode = 429` explicite (503 par défaut).

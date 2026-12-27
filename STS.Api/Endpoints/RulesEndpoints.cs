@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Sts.Api.Auth;
 using Sts.Api.Services;
 using Sts.Domain.Content;
 using Sts.Domain.Content.UseCases;
@@ -41,7 +42,7 @@ public static class RulesEndpoints
                 ? Results.Created($"/api/rules/sections/{req.Id}", section)
                 : Results.Conflict($"Une section avec l'ID '{req.Id}' existe déjà.");
         })
-        .RequireAuthorization()
+        .RequireAuthorization(AuthorizationPolicies.Admin)
         .WithName("CreateSection")
         .WithSummary("Crée une nouvelle section de règles.");
 
@@ -54,7 +55,7 @@ public static class RulesEndpoints
                 ? Results.NoContent()
                 : Results.NotFound($"Section '{sectionId}' introuvable.");
         })
-        .RequireAuthorization()
+        .RequireAuthorization(AuthorizationPolicies.Admin)
         .WithName("UpdateSection")
         .WithSummary("Met à jour le titre et l'ordre d'une section.");
 
@@ -66,7 +67,7 @@ public static class RulesEndpoints
                 ? Results.NoContent()
                 : Results.NotFound($"Section '{sectionId}' introuvable.");
         })
-        .RequireAuthorization()
+        .RequireAuthorization(AuthorizationPolicies.Admin)
         .WithName("DeleteSection")
         .WithSummary("Supprime une section et tous ses posts.");
 
@@ -86,7 +87,7 @@ public static class RulesEndpoints
                 null => Results.NotFound($"Section '{sectionId}' introuvable."),
             };
         })
-        .RequireAuthorization()
+        .RequireAuthorization(AuthorizationPolicies.Admin)
         .WithName("CreatePost")
         .WithSummary("Crée un article dans une section.");
 
@@ -100,7 +101,7 @@ public static class RulesEndpoints
                 ? Results.NoContent()
                 : Results.NotFound($"Section '{sectionId}' ou post '{postId}' introuvable.");
         })
-        .RequireAuthorization()
+        .RequireAuthorization(AuthorizationPolicies.Admin)
         .WithName("UpdatePost")
         .WithSummary("Met à jour le titre et le contenu d'un article.");
 
@@ -113,7 +114,7 @@ public static class RulesEndpoints
                 ? Results.NoContent()
                 : Results.NotFound($"Section '{sectionId}' ou post '{postId}' introuvable.");
         })
-        .RequireAuthorization()
+        .RequireAuthorization(AuthorizationPolicies.Admin)
         .WithName("DeletePost")
         .WithSummary("Supprime un article d'une section.");
     }

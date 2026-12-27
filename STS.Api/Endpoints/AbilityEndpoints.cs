@@ -1,3 +1,4 @@
+using Sts.Api.Auth;
 using Sts.Api.Models;
 using Sts.Api.Services;
 using Sts.Domain.DataSource;
@@ -6,7 +7,7 @@ namespace Sts.Api.Endpoints;
 
 /// <summary>
 /// Endpoints CRUD pour les compétences STS.
-/// Tous les endpoints nécessitent une authentification JWT.
+/// Tous les endpoints exigent le rôle admin.
 /// </summary>
 public static class AbilityEndpoints
 {
@@ -14,7 +15,7 @@ public static class AbilityEndpoints
     {
         var group = app.MapGroup("/api/abilities")
             .WithTags("Abilities")
-            .RequireAuthorization();
+            .RequireAuthorization(AuthorizationPolicies.Admin);
 
         group.MapGet("/", GetAll)
             .WithName("GetAllAbilities")

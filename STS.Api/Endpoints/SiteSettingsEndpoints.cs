@@ -1,3 +1,4 @@
+using Sts.Api.Auth;
 using Sts.Domain.Content.Models;
 using Sts.Domain.Content.UseCases;
 
@@ -18,7 +19,7 @@ public static class SiteSettingsEndpoints
             .WithSummary("Retourne les paramètres éditoriaux du site.")
             .AllowAnonymous();
 
-        // ── Admin (JWT requis) ────────────────────────────────────────────────
+        // ── Admin (rôle admin) ────────────────────────────────────────────────
 
         app.MapPut("/api/site-settings", async (
             SiteSettings settings,
@@ -27,6 +28,6 @@ public static class SiteSettingsEndpoints
             .WithName("UpdateSiteSettings")
             .WithTags("SiteSettings")
             .WithSummary("Met à jour les paramètres éditoriaux du site.")
-            .RequireAuthorization();
+            .RequireAuthorization(AuthorizationPolicies.Admin);
     }
 }

@@ -2,6 +2,7 @@ using System;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Sts.Api.Auth;
 using Sts.Domain.User;
 
 namespace Sts.Api.Endpoints;
@@ -30,7 +31,7 @@ public static class UserEndpoints
     {
         var group = app.MapGroup("/api/users")
             .WithTags("Users")
-            .RequireAuthorization("admin");
+            .RequireAuthorization(AuthorizationPolicies.Admin);
 
         // GET /api/users
         group.MapGet("/", async (IGetAllUsersUseCase getAll) =>
