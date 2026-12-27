@@ -81,6 +81,53 @@ public sealed record ActionCatalog(
         return details with { Values = values };
     }
 
+    /// <summary>Donne les jets qu'une action peut décrire. S'il y en a plusieurs, le joueur doit choisir.</summary>
+    /// <param name="action">Action à lancer.</param>
+    /// <returns>Un élément par jet, où plus rien ne manque. Vide si l'action ne décrit aucun jet connu.</returns>
+    public IReadOnlyList<ActionDetails> PossibleRolls(RollAction action)
+        => action.ResolveDetails().SelectMany(details => Expand(Complete(details))).ToList();
+
+    /// <summary>Précise le jet d'une action, sans la modifier.</summary>
+    /// <param name="action">Action d'origine.</param>
+    /// <param name="details">Jet choisi.</param>
+    /// <returns>Une copie de l'action, avec ce jet et les prérequis de son type.</returns>
+    public RollAction Specify(RollAction action, ActionDetails details)
+        => new()
+        {
+            Id = action.Id,
+            Name = action.Name,
+            Contexts = action.Contexts,
+            Details = details,
+            Requirements = action.Requirements.Union(FindType(details.TypeId)?.Requirements ?? []).ToList(),
+            IsPredefined = action.IsPredefined,
+        };
+
+    /// <summary>Décrit un jet, sans répéter les valeurs par défaut.</summary>
+    /// <param name="details">Jet à décrire.</param>
+    /// <returns>Le type puis les valeurs (ex : « Attaque · Mêlée »).</returns>
+    public string Describe(ActionDetails details)
+    {
+        var type = FindType(details.TypeId);
+        var values = (type?.Characteristics ?? [])
+            .Where(used => details.Values.TryGetValue(used.CharacteristicId, out var value) && value != used.DefaultValueId)
+            .Select(used => ValueName(used.CharacteristicId, details.Values[used.CharacteristicId]));
+
+        return string.Join(" · ", values.Prepend(type?.Name ?? details.TypeId));
+    }
+
+    /// <summary>Cherche une caractéristique.</summary>
+    /// <param name="characteristicId">Identifiant de la caractéristique.</param>
+    /// <returns>La caractéristique, ou null si elle n'existe pas.</returns>
+    public ActionCharacteristic? FindCharacteristic(string characteristicId)
+        => Characteristics.FirstOrDefault(known => known.Id == characteristicId);
+
+    /// <summary>Donne le nom d'une valeur.</summary>
+    /// <param name="characteristicId">Identifiant de la caractéristique.</param>
+    /// <param name="valueId">Identifiant de la valeur.</param>
+    /// <returns>Le nom affiché, ou l'identifiant si la valeur n'existe plus.</returns>
+    public string ValueName(string characteristicId, string valueId)
+        => FindCharacteristic(characteristicId)?.Values.FirstOrDefault(value => value.Id == valueId)?.Name ?? valueId;
+
     /// <summary>Contrôle les précisions d'une action ou une condition d'effet, telles qu'écrites dans les données.</summary>
     /// <param name="details">Précisions ou condition à contrôler.</param>
     /// <returns>Le premier problème trouvé, ou null.</returns>
@@ -100,7 +147,7 @@ public sealed record ActionCatalog(
 
         foreach (var (characteristicId, valueId) in values)
         {
-            var characteristic = Characteristics.FirstOrDefault(known => known.Id == characteristicId);
+            var characteristic = FindCharacteristic(characteristicId);
             if (characteristic is null)
                 return $"caractéristique inconnue « {characteristicId} »";
             if (type is not null && type.Characteristics.All(used => used.CharacteristicId != characteristicId))
@@ -111,4 +158,20 @@ public sealed record ActionCatalog(
 
         return null;
     }
+
+    private IEnumerable<ActionDetails> Expand(ActionDetails details)
+    {
+        IEnumerable<ActionDetails> rolls = [details];
+        foreach (var used in FindType(details.TypeId)?.Characteristics ?? [])
+        {
+            var values = FindCharacteristic(used.CharacteristicId)?.Values ?? [];
+            if (values.Count > 0 && !details.Values.ContainsKey(used.CharacteristicId))
+                rolls = rolls.SelectMany(roll => values.Select(value => With(roll, used.CharacteristicId, value.Id)));
+        }
+
+        return rolls;
+    }
+
+    private static ActionDetails With(ActionDetails details, string characteristicId, string valueId)
+        => details with { Values = new Dictionary<string, string>(details.Values) { [characteristicId] = valueId } };
 }

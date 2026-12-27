@@ -19,6 +19,7 @@ public class QuickbarWindow : StsWindow, IDisposable
     private const string WaitingReason = "En attente du /random.";
 
     private readonly Plugin _plugin;
+    private readonly RollChoicePopup _choicePopup = new();
 
     /// <summary>Crée la barre.</summary>
     /// <param name="plugin">Plugin qui porte le moteur et les use cases.</param>
@@ -60,6 +61,9 @@ public class QuickbarWindow : StsWindow, IDisposable
 
         DrawActions(_plugin.GetActionsForCharacter.Execute(active));
         DrawFooter(active);
+
+        if (_choicePopup.Draw(Widgets, _plugin.Engine.State != EngineState.WaitingDice, WaitingReason) is { } option)
+            _plugin.StartChosenRoll(option);
     }
 
     private void DrawActions(IReadOnlyList<RollAction> actions)
@@ -77,7 +81,8 @@ public class QuickbarWindow : StsWindow, IDisposable
         var used = 0f;
         for (var i = 0; i < actions.Count; i++)
         {
-            var width = Math.Min(Widgets.ButtonWidth(actions[i].Name), available);
+            var label = _plugin.GetActionLabel(actions[i]);
+            var width = Math.Min(Widgets.ButtonWidth(label), available);
             if (i > 0 && WidgetLayout.FitsOnLine(used, width, spacing, available))
             {
                 ImGui.SameLine();
@@ -88,8 +93,9 @@ public class QuickbarWindow : StsWindow, IDisposable
                 used = width;
             }
 
-            if (Widgets.ListButton("action_" + actions[i].Id, actions[i].Name, width, !waiting, WaitingReason))
-                _plugin.StartRoll(actions[i]);
+            if (Widgets.ListButton("action_" + actions[i].Id, label, width, !waiting, WaitingReason)
+                && _plugin.RequestRoll(actions[i]) is { } choice)
+                _choicePopup.Open(choice);
         }
     }
 

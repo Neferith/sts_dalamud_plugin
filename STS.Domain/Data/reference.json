@@ -1853,6 +1853,20 @@
       ]
     },
     {
+      "id": "creature",
+      "name": "Créature",
+      "values": [
+        {
+          "id": "ordinaire",
+          "name": "Ordinaire"
+        },
+        {
+          "id": "aerienne",
+          "name": "Aérienne"
+        }
+      ]
+    },
+    {
       "id": "sujet",
       "name": "Sujet",
       "values": [
@@ -1902,6 +1916,10 @@
       "characteristics": [
         {
           "id": "type_attaque"
+        },
+        {
+          "id": "creature",
+          "defaultValue": "ordinaire"
         }
       ],
       "requirements": []
@@ -2038,6 +2056,18 @@
         "type": "defense",
         "values": {
           "type_attaque": "magique"
+        }
+      },
+      "requirements": []
+    },
+    {
+      "id": "defense_aerienne",
+      "name": "Défense contre créature aérienne",
+      "contexts": [],
+      "details": {
+        "type": "defense",
+        "values": {
+          "creature": "aerienne"
         }
       },
       "requirements": []

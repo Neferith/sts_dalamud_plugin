@@ -138,6 +138,7 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>Composants graphiques partagés par les fenêtres.</summary>
     public Widgets Widgets { get; }
 
+    private readonly LastRollChoices _lastRollChoices = new();
     private readonly RollTimeout _rollTimeout = new(TimeProvider.System);
     private readonly SessionResetGuard _sessionResetGuard = new();
     private readonly CharacterImageUrlTracker _imageUrlTracker = new();
@@ -150,6 +151,9 @@ public sealed class Plugin : IDalamudPlugin
 
     /// <summary>Nom de l'action du dernier jet demandé, ou null pour un jet libre.</summary>
     public string? RequestedActionName { get; private set; }
+
+    /// <summary>Traits actifs du personnage, trait d'origine compris.</summary>
+    public IReadOnlyList<Trait> EquippedTraits { get; private set; } = [];
 
     /// <summary>État du jet, lu par la zone de résultat et la barre de raccourcis.</summary>
     internal DiceCardInput DiceCardInput => new(
@@ -281,7 +285,7 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(CmdMain, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Ouvre/ferme l'interface STS. \"/sts roll\" lance les dés. \"/sts roll <id>\" lance une action. \"/sts quickbar\" ouvre la barre."
+            HelpMessage = "Ouvre/ferme l'interface STS. \"/sts roll\" lance les dés. \"/sts roll <id>\" lance une action, \"/sts roll attaque magique\" la précise. \"/sts quickbar\" ouvre la barre."
         });
 
         ChatGui.ChatMessage += OnChatMessage;
@@ -467,18 +471,7 @@ public sealed class Plugin : IDalamudPlugin
                 break;
             case string s when s.StartsWith("roll ") || s.StartsWith("r "):
                 {
-                    var actionId = args.Trim().Split(' ', 2)[1].Trim();
-                    var active = GetActiveCharacter.Execute();
-                    var action = active != null
-                        ? GetActionsForCharacter.GetAll(active).FirstOrDefault(a => a.Id == actionId)
-                        : null;
-
-                    if (action is null) PrintInfo($"Action inconnue : {actionId}");
-                    else
-                    {
-                        mainWindow.IsOpen = true;
-                        StartRoll(action);
-                    }
+                    RollFromCommand(args.Trim().Split(' ', 2)[1].Trim());
                     break;
                 }
             case "reroll":
@@ -496,6 +489,29 @@ public sealed class Plugin : IDalamudPlugin
                 ToggleMainUi();
                 break;
         }
+    }
+
+    private void RollFromCommand(string arguments)
+    {
+        var active = GetActiveCharacter.Execute();
+        var command = RollCommand.Parse(arguments, active is null ? [] : GetActionsForCharacter.GetAll(active));
+        if (command.Action is not { } action)
+        {
+            PrintInfo($"Action inconnue : {arguments}");
+            return;
+        }
+
+        var choice = RollChoice.Create(action, ActionRepository.Catalog, EquippedTraits, lastLabel: null);
+        var option = choice is null ? null : RollCommand.FindOption(choice, command.Precision);
+        if (choice is not null && option is null)
+        {
+            PrintInfo(RollCommand.AskMessage(action, choice));
+            return;
+        }
+
+        mainWindow.IsOpen = true;
+        if (option is not null) StartChosenRoll(option);
+        else StartRoll(RollChoice.Ready(action, ActionRepository.Catalog));
     }
 
     /// <summary>Ouvre la fiche d'un personnage, ou la ramène avec son brouillon.</summary>
@@ -529,7 +545,7 @@ public sealed class Plugin : IDalamudPlugin
         if (active is null)
         {
             Log.Debug("[STS] RefreshEquippedTraits — aucun personnage actif, reset traits");
-            Engine.SetEquippedTraits([]);
+            SetEquippedTraits([]);
             return;
         }
 
@@ -552,15 +568,49 @@ public sealed class Plugin : IDalamudPlugin
             traits.Count,
             string.Join(", ", traits.Select(t => t.Name)));
 
-        Engine.SetEquippedTraits(traits);
+        SetEquippedTraits(traits);
 
         Log.Debug("[STS] RefreshEquippedTraits — terminé, rang engine: {0}, palier: {1}",
             Engine.CurrentRank.Label,
             Engine.EffectivePalier);
     }
 
+    private void SetEquippedTraits(IReadOnlyList<Trait> traits)
+    {
+        EquippedTraits = traits;
+        Engine.SetEquippedTraits(traits);
+    }
+
     // ------------------------------------------------------------------ Roll
 
+    /// <summary>Écrit le libellé du bouton d'une action.</summary>
+    /// <param name="action">Action affichée.</param>
+    /// <returns>Le nom, suivi de trois points si l'action pose une question.</returns>
+    public string GetActionLabel(RollAction action) => RollChoice.ButtonLabel(action, ActionRepository.Catalog);
+
+    /// <summary>Lance une action, ou rend la question à poser si elle ne dit pas tout.</summary>
+    /// <param name="action">Action cliquée.</param>
+    /// <returns>La question, ou null si le jet est parti.</returns>
+    public RollChoice? RequestRoll(RollAction action)
+    {
+        var last = GetActiveCharacter.Execute() is { } active ? _lastRollChoices.Find(active.Id, action.Id) : null;
+        var choice = RollChoice.Create(action, ActionRepository.Catalog, EquippedTraits, last);
+        if (choice is null)
+            StartRoll(RollChoice.Ready(action, ActionRepository.Catalog));
+        return choice;
+    }
+
+    /// <summary>Lance le jet choisi et le retient pour la prochaine fois.</summary>
+    /// <param name="option">Jet choisi.</param>
+    public void StartChosenRoll(RollChoiceOption option)
+    {
+        if (GetActiveCharacter.Execute() is { } active)
+            _lastRollChoices.Remember(active.Id, option.Action.Id, option.Label);
+        StartRoll(option.Action);
+    }
+
+    /// <summary>Lance une action déjà précise, ou un jet libre.</summary>
+    /// <param name="action">Action à lancer, ou null.</param>
     public void StartRoll(RollAction? action)
     {
         if (Engine.State == EngineState.WaitingDice) return;

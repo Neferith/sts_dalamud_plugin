@@ -111,9 +111,20 @@ public class ReferenceFileTests
     [InlineData("attaque_magique", "magique")]
     [InlineData("defense", null)]
     [InlineData("defense_magique", "magique")]
+    [InlineData("defense_aerienne", null)]
     public void Actions_TypeDAttaque(string actionId, string? expected)
         => Actions.Single(action => action.Id == actionId).Details!.Values
             .GetValueOrDefault("type_attaque").Should().Be(expected);
+
+    /// <summary>La créature n'est jamais demandée : ordinaire, sauf pour l'action qui la précise.</summary>
+    [Theory]
+    [InlineData("defense", "ordinaire")]
+    [InlineData("defense_magique", "ordinaire")]
+    [InlineData("defense_aerienne", "aerienne")]
+    [InlineData("attaque", null)]
+    public void Actions_Creature(string actionId, string? expected)
+        => Actions.Single(action => action.Id == actionId).Details!.Values
+            .GetValueOrDefault("creature").Should().Be(expected);
 
     /// <summary>Un mode imposé ne touche que les jets que décrit le trait.</summary>
     [Theory]

@@ -11,6 +11,9 @@ namespace Sts.Domain.Repository;
 /// </summary>
 public interface ActionRepository
 {
+    /// <summary>Types d'action et caractéristiques déclarés dans les règles.</summary>
+    ActionCatalog Catalog { get; }
+
     /// <summary>Retourne toutes les actions prédéfinies.</summary>
     IReadOnlyList<RollAction> GetAll();
 
@@ -20,7 +23,7 @@ public interface ActionRepository
 
 /// <summary>
 /// Implémentation par défaut de <see cref="ActionRepository"/>.
-/// Charge les actions prédéfinies depuis data.json et les conserve en cache mémoire.
+/// Charge les actions prédéfinies depuis les règles et les conserve en cache mémoire.
 /// </summary>
 public class DefaultActionRepository : ActionRepository
 {
@@ -33,10 +36,14 @@ public class DefaultActionRepository : ActionRepository
     {
         var data = dataSource.Load();
         var reader = new ActionDetailsReader(data);
+        Catalog = reader.Catalog;
         _cache = data.Actions
             .Select(action => MapAction(action, reader, logger ?? NullStsLogger.Instance))
             .ToList();
     }
+
+    /// <inheritdoc/>
+    public ActionCatalog Catalog { get; }
 
     /// <inheritdoc/>
     public IReadOnlyList<RollAction> GetAll() => _cache;

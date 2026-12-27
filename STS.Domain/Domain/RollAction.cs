@@ -29,15 +29,15 @@ public class RollAction
 
     /// <summary>
     /// Contextes du jet, au format de la version 25.5. Traduits par <see cref="LegacyContexts"/>
-    /// quand <see cref="Details"/> est absent.
+    /// quand <see cref="Details"/> est absent, et toujours écrits dans les fiches pour cette version.
     /// </summary>
     public List<string> Contexts { get; set; } = [];
 
     /// <summary>
     /// Ce qu'est le jet, ou null si l'action n'a que des contextes.
-    /// Pas encore enregistré dans les fiches : les actions personnalisées gardent leurs contextes.
+    /// Une caractéristique sans valeur est demandée au joueur quand il lance l'action.
     /// </summary>
-    [JsonIgnore]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public ActionDetails? Details { get; set; } = null;
 
     /// <summary>
@@ -46,7 +46,7 @@ public class RollAction
     /// </summary>
     public List<ActionRequirementType> Requirements { get; set; } = [];
 
-    /// <summary>Action prédéfinie (data.json) — non supprimable par le joueur.</summary>
+    /// <summary>Action prédéfinie (règles) — non supprimable par le joueur.</summary>
     public bool IsPredefined { get; set; } = false;
 
     /// <summary>Jets décrits par l'action : ses précisions, ou la traduction de ses contextes.</summary>

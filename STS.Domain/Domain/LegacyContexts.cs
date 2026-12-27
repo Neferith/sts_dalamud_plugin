@@ -62,6 +62,24 @@ public static class LegacyContexts
             .SelectMany(Combine)
             .ToList();
 
+    /// <summary>
+    /// Écrit un jet au format de la 25.5. Une fiche enregistrée par cette version perd les précisions,
+    /// mais garde ces contextes, que <see cref="Translate"/> relit.
+    /// </summary>
+    /// <param name="details">Jet à écrire.</param>
+    /// <returns>Les contextes. Vide si la 25.5 ne connaît pas ce type d'action.</returns>
+    public static IReadOnlyList<string> From(ActionDetails details)
+        => Known
+            .Where(context => context.Value.TypeId == details.TypeId && IsExact(context.Value, details))
+            .Select(context => context.Key)
+            .ToList();
+
+    private static bool IsExact(Meaning meaning, ActionDetails details)
+        => meaning.CharacteristicId is null
+        || (meaning.ValueIds.Count == 1
+            && details.Values.TryGetValue(meaning.CharacteristicId, out var value)
+            && value == meaning.ValueIds[0]);
+
     private static IEnumerable<ActionDetails> Combine(IGrouping<string, Meaning> sameType)
     {
         var none = ImmutableDictionary<string, string>.Empty;

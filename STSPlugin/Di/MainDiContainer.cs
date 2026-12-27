@@ -116,14 +116,15 @@ public class MainDiContainer : IPluginFactory
     /// </summary>
     public IDataSource CreateDataSource()
     {
-        var local = new LocalJsonDataSource(Path.Combine(_assemblyDir, "data.json"));
+        var local = new LocalJsonDataSource(Path.Combine(_assemblyDir, "reference.json"));
         if (_config.DataSourceMode == ConfigDomain.DataSourceMode.Local)
             return local;
 
         return new CachedDataSource(
             new RemoteJsonDataSource(_config.DataUrl),
             local,
-            Path.Combine(_configDir, "data_cache.json"),
+            // Nouveau nom : la copie laissée par la 25.5 est à l'ancien format.
+            Path.Combine(_configDir, "reference_cache.json"),
             new DalamudStsLogger(_log));
     }
 

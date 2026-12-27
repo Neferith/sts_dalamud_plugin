@@ -25,6 +25,7 @@ internal sealed class DiceTab
     private readonly Plugin _plugin;
     private readonly Action _showCharacters;
     private readonly ConfirmPopup _newEventPopup = new("Nouvel event", "sts_new_event");
+    private readonly RollChoicePopup _choicePopup = new();
 
     /// <summary>Crée l'onglet.</summary>
     /// <param name="plugin">Plugin qui porte le moteur et les use cases.</param>
@@ -61,9 +62,12 @@ internal sealed class DiceTab
         DrawFooter();
     }
 
-    /// <summary>Dessine la confirmation. À appeler en fin de fenêtre, hors de tout identifiant ImGui.</summary>
+    /// <summary>Dessine le choix du jet et la confirmation. À appeler en fin de fenêtre, hors de tout identifiant ImGui.</summary>
     internal void DrawPopups()
     {
+        if (_choicePopup.Draw(Widgets, !IsWaiting, WaitingReason) is { } option)
+            _plugin.StartChosenRoll(option);
+
         var confirmed = _newEventPopup.Draw(Widgets, new ConfirmPopupContent(
             "Commencer un nouvel event ?",
             $"Vos rerolls repassent à {Engine.RerollsTotal} et le jet affiché s'efface. L'historique reste.",
@@ -242,8 +246,14 @@ internal sealed class DiceTab
         {
             if (i % ActionColumns != 0)
                 ImGui.SameLine();
-            if (Widgets.ListButton("action_" + actions[i].Id, actions[i].Name, width, !waiting, WaitingReason))
-                _plugin.StartRoll(actions[i]);
+            if (Widgets.ListButton(
+                    "action_" + actions[i].Id,
+                    _plugin.GetActionLabel(actions[i]),
+                    width,
+                    !waiting,
+                    WaitingReason)
+                && _plugin.RequestRoll(actions[i]) is { } choice)
+                _choicePopup.Open(choice);
         }
     }
 

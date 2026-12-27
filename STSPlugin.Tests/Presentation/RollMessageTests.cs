@@ -38,6 +38,12 @@ public sealed class RollMessageTests
             "[STS] Novice [Défense] modif +1 · (7 · 3 · 1) · palier 5+ · +1 (Pistolero) -1 (Polyviolence) → 1 succès");
     }
 
+    /// <summary>Le type choisi suit le nom de l'action ; le début, que SceneLog reconnaît, ne change pas.</summary>
+    [Fact]
+    public void Build_TypeDAttaqueChoisi()
+        => RollMessage.Build("Vétéran", 0, Result([7, 3, 1], action: "Attaque · À distance"))
+            .Should().Be("[STS] Vétéran [Attaque · À distance] · (7 · 3 · 1) · palier 5+ → 1 succès");
+
     /// <summary>L'aperçu montre le dernier jet, sinon un exemple fixe.</summary>
     [Fact]
     public void Preview_DernierJetOuExemple()

@@ -154,9 +154,9 @@ Utiliser `<inheritdoc/>` sur les implémentations d'interface.
 - `LoadAsync()` — async, charge la source et remplit le cache
 
 **Implémentations :**
-- `LocalJsonDataSource` — lit `data.json` sur disque (plugin mode local)
+- `LocalJsonDataSource` — lit un fichier de règles sur disque (plugin : `reference.json`, livré avec lui)
 - `RemoteJsonDataSource` — GET HTTP sync avec timeout (plugin mode remote)
-- `CachedDataSource` — décorateur remote → cache disque → local (plugin)
+- `CachedDataSource` — décorateur `/api/v2/data` → `reference_cache.json` → fichier livré (plugin)
 - `SqliteReferenceDataSource` — base SQLite (API et exports)
 - `HttpDataSource` — GET `/api/v2/data` async avec cache mémoire (STS.Web)
 
@@ -175,6 +175,8 @@ Les **types d'action** (« Attaque ») et leurs **caractéristiques** (« Type d
 - `ActionCatalog` : types et caractéristiques déclarés. `FindProblem` contrôle un jet ou une condition, `Complete` ajoute les valeurs par défaut.
 - `ActionDetails` : ce qu'est un jet, un type et une valeur par caractéristique.
 - Un effet de trait choisit ses jets par `When` et `Unless` (`ActionCondition`). Passer par `TraitEffect.AppliesTo(action)`, jamais par une comparaison de contextes.
+- **Une valeur absente est demandée au joueur.** `ActionCatalog.PossibleRolls` donne les jets possibles ; à partir de deux, `RollChoice` prépare la question et `RollChoicePopup` la pose. Un bouton d'action passe toujours par `Plugin.RequestRoll`, jamais directement par `StartRoll`.
+- **Une action personnalisée est enregistrée aux deux formats**, `Details` et `Contexts` (`LegacyContexts.From`) : la 25.5 ne garde que les contextes quand elle enregistre une fiche.
 - « Magique » veut dire lancer un sort, de près ou de loin. Une épée magique reste une attaque en mêlée.
 - Dans `reference.json`, un effet n'a plus de `context`, sauf les milieux et les traits des jobs en attente (`ReferenceFileTests.WaitingContexts`).
 - Une condition illisible, ou avec un champ inconnu, **désactive son effet** et l'écrit dans le log : l'ignorer ferait toucher tous les jets.

@@ -46,7 +46,7 @@ if ($PSBoundParameters.ContainsKey('Package')) {
     try {
         $names = @($archive.Entries | ForEach-Object { $_.FullName })
         $required = @(
-            'STSPlugin.dll', 'STSPlugin.json', 'data.json',
+            'STSPlugin.dll', 'STSPlugin.json', 'reference.json',
             'STS.Domain.dll', 'STS.Domain.Character.dll', 'STS.Domain.Dice.dll', 'STS.Domain.User.dll'
         )
         $missing = @($required | Where-Object { $names -cnotcontains $_ })

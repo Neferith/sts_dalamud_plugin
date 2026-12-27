@@ -17,6 +17,7 @@
     ],
     "customActions": [],
     "quickbarActionIds": [
+      "attaque",
       "attaque_melee",
       "attaque_distance",
       "connaissance_technologie"

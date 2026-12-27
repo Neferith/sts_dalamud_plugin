@@ -11,11 +11,11 @@
 - [x] `Plugin.cs`, `OnChatMessage` : le log Debug contient l'expéditeur et le texte de chaque message, tells compris → ne garder que le `logKind` (non urgent)
 
 ### Règles du jeu (plugin) — à revoir ensemble
-- [ ] Malus des trois Spécialistes jamais appliqués (contextes comme `attaque_non_distance` absents des actions)
+- [x] Malus des trois Spécialistes jamais appliqués (contextes comme `attaque_non_distance` absents des actions)
 - [ ] Rerolls contextuels des traits d'origine calculés mais jamais accordés
 - [ ] Reroll en mode interne : perd le palier 8 d'une arme non maîtrisée
 - [ ] Trait Vagabond sans effet : le moteur ignore `BonusPalier`
-- [ ] `data.json` : Briseur des Cieux, Flamme de la Vie et Transe-Primordiale n'ont qu'un niveau 3 mais s'apprennent au niveau 1 (`startLevel` manquant ?)
+- [x] `data.json` : Briseur des Cieux, Flamme de la Vie et Transe-Primordiale n'ont qu'un niveau 3 mais s'apprennent au niveau 1 (`startLevel` manquant ?)
 
 ### API
 - [ ] `UserRepository.CreateAsync` : `catch { return null; }` avale les exceptions sans log

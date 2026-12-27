@@ -244,6 +244,51 @@ public sealed class Widgets : IDisposable
         }
     }
 
+    /// <summary>Dessine un bouton avec son libellé à gauche et une précision en couleur à droite.</summary>
+    /// <param name="id">Identifiant stable du bouton.</param>
+    /// <param name="label">Libellé.</param>
+    /// <param name="hint">Précision, ou vide.</param>
+    /// <param name="hintColor">Couleur de la précision. Sur un bouton principal, elle reste blanche.</param>
+    /// <param name="size">Taille du bouton, déjà mise à l'échelle.</param>
+    /// <param name="kind">Style du bouton.</param>
+    /// <param name="enabled">Indique si le bouton accepte les clics.</param>
+    /// <param name="disabledReason">Raison affichée en infobulle lorsque le bouton est désactivé.</param>
+    /// <returns>Vrai uniquement si le bouton activé a été cliqué.</returns>
+    public bool HintButton(
+        int id,
+        string label,
+        string hint,
+        Vector4 hintColor,
+        Vector2 size,
+        ButtonKind kind,
+        bool enabled,
+        string? disabledReason = null)
+    {
+        ImGui.PushID(id);
+        try
+        {
+            var position = ImGui.GetCursorScreenPos();
+            var clicked = Button("##button", kind, size, enabled, disabledReason);
+
+            var padding = ImGui.GetStyle().FramePadding.X;
+            var isPrimary = kind == ButtonKind.Primary;
+            var labelColor = !enabled ? UiColors.MutedText : isPrimary ? UiColors.White : UiColors.Text;
+            var labelOffset = WidgetMetrics.CenteredOffset(size, ImGui.CalcTextSize(label));
+            var hintSize = ImGui.CalcTextSize(hint);
+            var drawList = ImGui.GetWindowDrawList();
+            drawList.AddText(position + new Vector2(padding, labelOffset.Y), ImGui.GetColorU32(labelColor), label);
+            drawList.AddText(
+                position + new Vector2(size.X - padding - hintSize.X, labelOffset.Y),
+                ImGui.GetColorU32(!enabled || isPrimary ? labelColor : hintColor),
+                hint);
+            return clicked;
+        }
+        finally
+        {
+            ImGui.PopID();
+        }
+    }
+
     /// <summary>Écrit un texte sur une ligne, coupé avec le texte complet en infobulle.</summary>
     /// <param name="text">Texte complet.</param>
     /// <param name="color">Couleur du texte.</param>

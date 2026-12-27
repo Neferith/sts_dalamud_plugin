@@ -105,6 +105,40 @@ public class LegacyContextsTests
                 Roll("connaissance", ("sujet", "vie")),
             ]);
 
+    /// <summary>Un jet s'écrit aussi au format de la 25.5, avec les mêmes contextes que les actions des règles d'alors.</summary>
+    [Fact]
+    public void From_EcritLesContextes()
+    {
+        LegacyContexts.From(Roll("attaque")).Should().Equal("attaque");
+        LegacyContexts.From(Roll("attaque", ("type_attaque", "magique"), ("surprise", "oui")))
+            .Should().BeEquivalentTo("attaque", "attaque_magique", "attaque_surprise");
+        LegacyContexts.From(Roll("attaque", ("type_attaque", "melee"), ("surprise", "non")))
+            .Should().BeEquivalentTo("attaque", "attaque_melee");
+        LegacyContexts.From(Roll("connaissance", ("sujet", "vie"))).Should().Equal("connaissance_vie");
+        LegacyContexts.From(Roll("danse", ("lune", "pleine"))).Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// Une fiche enregistrée par la 25.5 perd le nouveau format, mais garde les contextes :
+    /// l'action doit redevenir la même.
+    /// </summary>
+    [Theory]
+    [InlineData("attaque", "type_attaque", "melee")]
+    [InlineData("attaque", "type_attaque", "a_distance")]
+    [InlineData("attaque", "type_attaque", "magique")]
+    [InlineData("defense", "type_attaque", "magique")]
+    [InlineData("connaissance", "sujet", "etherologie")]
+    [InlineData("discretion", null, null)]
+    [InlineData("representation", null, null)]
+    public void From_PuisTranslate_RedonneLeMemeJet(string typeId, string? characteristic, string? value)
+    {
+        var values = characteristic is null ? [] : new[] { (characteristic, value!) };
+        (string, string)[] defaults = typeId == "attaque" ? [("surprise", "non")] : [];
+
+        LegacyContexts.Translate(LegacyContexts.From(Roll(typeId, values)))
+            .Should().BeEquivalentTo([Roll(typeId, [.. values, .. defaults])]);
+    }
+
     private static IEnumerable<string> AttackTypes(params string[] contexts)
         => LegacyContexts.Translate(contexts).Select(roll => roll.Values["type_attaque"]);
 }
