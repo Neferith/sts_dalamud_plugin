@@ -6,23 +6,6 @@ using Sts.Domain.Repository;
 
 namespace STSPlugin.CharacterUseCases;
 
-/// <summary>Résultat de la tentative d'équipement d'un trait.</summary>
-public enum EquipTraitResult
-{
-    /// <summary>Le trait a été équipé avec succès.</summary>
-    Success,
-    /// <summary>Le trait est introuvable dans le repository.</summary>
-    TraitNotFound,
-    /// <summary>Le trait est déjà équipé.</summary>
-    AlreadyEquipped,
-    /// <summary>Plus de slots de traits disponibles.</summary>
-    NoSlotAvailable,
-    /// <summary>Le job requis pour ce trait n'est pas celui du personnage.</summary>
-    JobMismatch,
-    /// <summary>Un trait du même groupe d'exclusivité est déjà équipé.</summary>
-    ExclusivityConflict,
-}
-
 /// <summary>
 /// Cas d'usage : équiper un trait sur un personnage.
 /// Valide toutes les règles d'équipement avant de persister.

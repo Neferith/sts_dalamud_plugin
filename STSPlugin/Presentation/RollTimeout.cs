@@ -10,6 +10,9 @@ public enum RollTimeoutKind
 
     /// <summary>Relance des dés.</summary>
     Reroll,
+
+    /// <summary>Dé à la place d'un jet raté.</summary>
+    Replacement,
 }
 
 /// <summary>Mesure le délai de réponse à un /random et retient son expiration.</summary>
@@ -43,6 +46,9 @@ public sealed class RollTimeout
         _expiredKind = null;
         _startedAt = _timeProvider.GetUtcNow();
     }
+
+    /// <summary>Repart pour un délai entier, si un jet est encore attendu.</summary>
+    public void Restart() => _startedAt = _timeProvider.GetUtcNow();
 
     /// <summary>Vérifie si le délai est expiré.</summary>
     /// <returns>True une seule fois lorsque le délai expire, false sinon.</returns>

@@ -7,12 +7,14 @@ namespace STSPlugin.Windows.Ui;
 /// <summary>Fenêtre modale, ouverte et fermée depuis n'importe quel niveau d'identifiants.</summary>
 internal sealed class ModalPopup
 {
-    /// <summary>Largeur du contenu, avant mise à l'échelle.</summary>
+    /// <summary>Largeur habituelle du contenu, avant mise à l'échelle.</summary>
     internal const float ContentWidth = 408f;
 
     private const string CancelLabel = "Annuler";
 
-    private readonly string _name;
+    private readonly string _id;
+    private readonly float _width;
+    private string _name;
     private bool _openRequested;
     private bool _closeRequested;
     private bool _isOpen;
@@ -20,13 +22,24 @@ internal sealed class ModalPopup
     /// <summary>Crée la fenêtre.</summary>
     /// <param name="title">Titre affiché.</param>
     /// <param name="id">Identifiant ImGui stable.</param>
-    internal ModalPopup(string title, string id)
+    /// <param name="width">Largeur du contenu, avant mise à l'échelle.</param>
+    internal ModalPopup(string title, string id, float width = ContentWidth)
     {
-        _name = $"{title}###{id}";
+        _id = id;
+        _width = width;
+        _name = Name(title);
     }
 
     /// <summary>Demande l'ouverture au prochain dessin.</summary>
     internal void Open() => _openRequested = true;
+
+    /// <summary>Demande l'ouverture au prochain dessin, sous un autre titre.</summary>
+    /// <param name="title">Titre affiché.</param>
+    internal void Open(string title)
+    {
+        _name = Name(title);
+        Open();
+    }
 
     /// <summary>Demande la fermeture au prochain dessin.</summary>
     internal void Close() => _closeRequested = true;
@@ -96,7 +109,7 @@ internal sealed class ModalPopup
         var buttonsWidth = Widgets.ButtonWidth(CancelLabel)
             + ImGui.GetStyle().ItemSpacing.X
             + Widgets.ButtonWidth(confirmLabel);
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + UiTheme.Scale(ContentWidth) - buttonsWidth);
+        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + UiTheme.Scale(_width) - buttonsWidth);
         if (widgets.Button(CancelLabel, enabled: !isBusy))
             CloseNow();
         ImGui.SameLine();
@@ -106,6 +119,9 @@ internal sealed class ModalPopup
             enabled: canConfirm && !isBusy,
             disabledReason: disabledReason);
     }
+
+    /// <summary>Le titre peut changer : ImGui ne retient que ce qui suit les dièses.</summary>
+    private string Name(string title) => $"{title}###{_id}";
 
     private void CloseNow()
     {

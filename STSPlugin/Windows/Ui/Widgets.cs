@@ -244,6 +244,51 @@ public sealed class Widgets : IDisposable
         }
     }
 
+    /// <summary>Dessine un bouton avec son libellé à gauche et une précision en couleur à droite.</summary>
+    /// <param name="id">Identifiant stable du bouton.</param>
+    /// <param name="label">Libellé.</param>
+    /// <param name="hint">Précision, ou vide.</param>
+    /// <param name="hintColor">Couleur de la précision. Sur un bouton principal, elle reste blanche.</param>
+    /// <param name="size">Taille du bouton, déjà mise à l'échelle.</param>
+    /// <param name="kind">Style du bouton.</param>
+    /// <param name="enabled">Indique si le bouton accepte les clics.</param>
+    /// <param name="disabledReason">Raison affichée en infobulle lorsque le bouton est désactivé.</param>
+    /// <returns>Vrai uniquement si le bouton activé a été cliqué.</returns>
+    public bool HintButton(
+        int id,
+        string label,
+        string hint,
+        Vector4 hintColor,
+        Vector2 size,
+        ButtonKind kind,
+        bool enabled,
+        string? disabledReason = null)
+    {
+        ImGui.PushID(id);
+        try
+        {
+            var position = ImGui.GetCursorScreenPos();
+            var clicked = Button("##button", kind, size, enabled, disabledReason);
+
+            var padding = ImGui.GetStyle().FramePadding.X;
+            var isPrimary = kind == ButtonKind.Primary;
+            var labelColor = !enabled ? UiColors.MutedText : isPrimary ? UiColors.White : UiColors.Text;
+            var labelOffset = WidgetMetrics.CenteredOffset(size, ImGui.CalcTextSize(label));
+            var hintSize = ImGui.CalcTextSize(hint);
+            var drawList = ImGui.GetWindowDrawList();
+            drawList.AddText(position + new Vector2(padding, labelOffset.Y), ImGui.GetColorU32(labelColor), label);
+            drawList.AddText(
+                position + new Vector2(size.X - padding - hintSize.X, labelOffset.Y),
+                ImGui.GetColorU32(!enabled || isPrimary ? labelColor : hintColor),
+                hint);
+            return clicked;
+        }
+        finally
+        {
+            ImGui.PopID();
+        }
+    }
+
     /// <summary>Écrit un texte sur une ligne, coupé avec le texte complet en infobulle.</summary>
     /// <param name="text">Texte complet.</param>
     /// <param name="color">Couleur du texte.</param>
@@ -545,8 +590,9 @@ public sealed class Widgets : IDisposable
     /// <param name="id">Identifiant stable du groupe.</param>
     /// <param name="labels">Libellés des choix.</param>
     /// <param name="selected">Index sélectionné, mis à jour par référence.</param>
+    /// <param name="totalWidth">Largeur du groupe, déjà mise à l'échelle, ou null pour toute la place libre.</param>
     /// <returns>Vrai si la sélection a changé.</returns>
-    public bool SegmentedChoice(string id, IReadOnlyList<string> labels, ref int selected)
+    public bool SegmentedChoice(string id, IReadOnlyList<string> labels, ref int selected, float? totalWidth = null)
     {
         ArgumentNullException.ThrowIfNull(labels);
         if (labels.Count == 0)
@@ -560,7 +606,7 @@ public sealed class Widgets : IDisposable
             var previous = selected;
             var spacing = ImGui.GetStyle().ItemSpacing.X;
             var width = WidgetLayout.SegmentedButtonWidth(
-                ImGui.GetContentRegionAvail().X,
+                totalWidth ?? ImGui.GetContentRegionAvail().X,
                 labels.Count,
                 spacing);
 
@@ -607,7 +653,7 @@ public sealed class Widgets : IDisposable
         {
             var changed = false;
             var buttonSize = new Vector2(Scale(32f));
-            if (Button("−", size: buttonSize, enabled: CounterRules.CanDecrement(value, minimum)))
+            if (Button("-", size: buttonSize, enabled: CounterRules.CanDecrement(value, minimum)))
             {
                 value = CounterRules.Clamp(value - 1, minimum, maximum);
                 changed = true;
@@ -689,10 +735,13 @@ public sealed class Widgets : IDisposable
     /// <summary>Dessine un dé carré de 56 px avec son chiffre centré dans la police dédiée.</summary>
     /// <param name="text">Chiffre déjà formaté selon les règles du jet.</param>
     /// <param name="succeeded">Indique si le dé est réussi.</param>
-    public void Die(string text, bool succeeded)
+    /// <param name="highlight">Mise en avant pendant l'attente, de 0 à 1 : le dé se soulève et s'éclaire.</param>
+    public void Die(string text, bool succeeded, float highlight = 0f)
     {
         var size = new Vector2(Scale(56f));
-        var position = ImGui.GetCursorScreenPos();
+        var position = ImGui.GetCursorScreenPos() - new Vector2(0f, Scale(4f) * highlight);
+        var border = succeeded ? UiColors.Success : Vector4.Lerp(UiColors.FieldBorder, UiColors.Accent, highlight);
+        var textColor = succeeded ? UiColors.White : Vector4.Lerp(UiColors.MutedText, UiColors.White, highlight);
         var drawList = ImGui.GetWindowDrawList();
         drawList.AddRectFilled(
             position,
@@ -702,7 +751,7 @@ public sealed class Widgets : IDisposable
         drawList.AddRect(
             position,
             position + size,
-            ImGui.GetColorU32(succeeded ? UiColors.Success : UiColors.FieldBorder),
+            ImGui.GetColorU32(border),
             Rounding);
         ImGui.Dummy(size);
 
@@ -711,7 +760,7 @@ public sealed class Widgets : IDisposable
             var textSize = ImGui.CalcTextSize(text);
             drawList.AddText(
                 position + WidgetMetrics.CenteredOffset(size, textSize),
-                ImGui.GetColorU32(succeeded ? UiColors.White : UiColors.MutedText),
+                ImGui.GetColorU32(textColor),
                 text);
         }
     }
@@ -776,6 +825,12 @@ public sealed class Widgets : IDisposable
             DrawItemTitle(content, textWidth);
             // Description collée à son nom : l'écart normal sépare deux éléments.
             ImGui.SetCursorPosY(ImGui.GetCursorPosY() - style.ItemSpacing.Y + Scale(2f));
+            if (content.Highlight is var (highlight, highlightColor))
+            {
+                WrappedText(highlight, highlightColor, textWidth);
+                ImGui.SetCursorPosY(ImGui.GetCursorPosY() - style.ItemSpacing.Y + Scale(2f));
+            }
+
             if (content.Refusal is { } refusal)
             {
                 WrappedText(refusal, UiColors.MutedText, textWidth);

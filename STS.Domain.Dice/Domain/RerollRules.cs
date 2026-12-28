@@ -4,6 +4,11 @@ using Sts.Domain;
 
 namespace Sts.Domain.Dice;
 
+/// <summary>Rerolls qu'un trait donne sur certains jets seulement.</summary>
+/// <param name="TraitName">Nom du trait.</param>
+/// <param name="Left">Rerolls restants pour cet event.</param>
+public sealed record ActionReroll(string TraitName, int Left);
+
 /// <summary>Calcule les rerolls disponibles à partir du rang et des traits équipés.</summary>
 public static class RerollRules
 {
@@ -15,8 +20,21 @@ public static class RerollRules
         => rank.Rerolls + traits
             .Where(t => t.Effects != null)
             .SelectMany(t => t.Effects!)
-            .Where(e => e.Type == TraitEffectType.BonusRerolls && e.Context == null)
+            .Where(e => e.Type == TraitEffectType.Rerolls && e.IsPermanent)
             .Sum(e => e.Value);
+
+    /// <summary>Donne les rerolls qui ne valent que pour une action, avec de quoi les compter.</summary>
+    /// <param name="traits">Traits équipés du personnage.</param>
+    /// <param name="action">Action lancée, ou null pour un jet libre.</param>
+    /// <returns>Une clé stable, le nom du trait et les rerolls par event, pour chaque effet concerné.</returns>
+    public static IEnumerable<(string Key, string TraitName, int Total)> ForAction(
+        IEnumerable<Trait> traits, RollAction? action)
+        => from trait in traits
+           from indexed in (trait.Effects ?? []).Select((effect, index) => (effect, index))
+           where indexed.effect.Type == TraitEffectType.Rerolls
+               && !indexed.effect.IsPermanent
+               && indexed.effect.AppliesTo(action)
+           select ($"{trait.Id}#{indexed.index}", trait.Name, indexed.effect.Value);
 
     /// <summary>Calcule la disponibilité et le nombre de rerolls restants.</summary>
     /// <param name="rank">Rang courant du personnage.</param>

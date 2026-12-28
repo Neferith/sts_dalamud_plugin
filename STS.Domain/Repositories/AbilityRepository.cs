@@ -74,31 +74,12 @@ public class DefaultAbilityRepository : AbilityRepository
             Id: data.Id,
             Name: data.Name,
             Description: data.Description,
-            Category: ParseCategory(data.Category),
-            Levels: data.Levels.Select(l => new AbilityLevel(l.Level, l.Description)).ToList(),
+            Category: EnumNames.Read<AbilityCategory>(data.Category),
+            Levels: data.Levels.Select(l => new AbilityLevel(
+                l.Level, l.Description, UsageLimit.Read(l.UsageLimit))).ToList(),
             RequiredJobIds: jobIds,
-            UsageLimit: ParseUsageLimit(data.UsageLimit),
+            UsageLimit: UsageLimit.Read(data.UsageLimit),
             StartLevel: data.StartLevel
         );
     }
-
-    private static AbilityCategory ParseCategory(string value) => value switch
-    {
-        "Weapon" => AbilityCategory.Weapon,
-        "RoleDps" => AbilityCategory.RoleDps,
-        "RoleSoigneur" => AbilityCategory.RoleSoigneur,
-        "RoleTank" => AbilityCategory.RoleTank,
-        "Job" => AbilityCategory.Job,
-        _ => AbilityCategory.RoleDps,
-    };
-
-    private static UsageLimit ParseUsageLimit(string? value) => value switch
-    {
-        "OncePerCombat" => UsageLimit.OncePerCombat,
-        "TwicePerCombat" => UsageLimit.TwicePerCombat,
-        "OncePerEvent" => UsageLimit.OncePerEvent,
-        "TwicePerEvent" => UsageLimit.TwicePerEvent,
-        "ThreeTimesPerEvent" => UsageLimit.ThreeTimesPerEvent,
-        _ => UsageLimit.None,
-    };
 }

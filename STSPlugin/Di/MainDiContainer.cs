@@ -78,8 +78,9 @@ public class MainDiContainer : IPluginFactory
     private RemoveCertificationUseCase? _removeCertification;
 
     // --- Use cases inventaire ---
-    private AddInventoryItemUseCase? _addInventoryItem;
+    private SaveInventoryItemUseCase? _saveInventoryItem;
     private RemoveInventoryItemUseCase? _removeInventoryItem;
+    private ChangeItemQuantityUseCase? _changeItemQuantity;
     private SetItemSlotUseCase? _setItemSlot;
     private ReorderInventoryUseCase? _reorderInventory;
     private SetItemIconUseCase? _setItemIcon;
@@ -116,14 +117,15 @@ public class MainDiContainer : IPluginFactory
     /// </summary>
     public IDataSource CreateDataSource()
     {
-        var local = new LocalJsonDataSource(Path.Combine(_assemblyDir, "data.json"));
+        var local = new LocalJsonDataSource(Path.Combine(_assemblyDir, "reference.json"));
         if (_config.DataSourceMode == ConfigDomain.DataSourceMode.Local)
             return local;
 
         return new CachedDataSource(
             new RemoteJsonDataSource(_config.DataUrl),
             local,
-            Path.Combine(_configDir, "data_cache.json"),
+            // Nouveau nom : la copie laissée par la 25.5 est à l'ancien format.
+            Path.Combine(_configDir, "reference_cache.json"),
             new DalamudStsLogger(_log));
     }
 
@@ -238,8 +240,9 @@ public class MainDiContainer : IPluginFactory
         _unequipAbility = null;
         _addCertification = null;
         _removeCertification = null;
-        _addInventoryItem = null;
+        _saveInventoryItem = null;
         _removeInventoryItem = null;
+        _changeItemQuantity = null;
         _setItemSlot = null;
         _reorderInventory = null;
         _setItemIcon = null;
@@ -248,13 +251,13 @@ public class MainDiContainer : IPluginFactory
     // ── Repositories données de référence ─────────────────────────────────────
 
     public TraitRepository MakeTraitRepository()
-        => _traitRepository ??= new DefaultTraitRepository(MakeDataSource());
+        => _traitRepository ??= new DefaultTraitRepository(MakeDataSource(), new DalamudStsLogger(_log));
 
     public JobRepository MakeJobRepository()
         => _jobRepository ??= new DefaultJobRepository(MakeDataSource());
 
     public ActionRepository MakeActionRepository()
-        => _actionRepository ??= new DefaultActionRepository(MakeDataSource());
+        => _actionRepository ??= new DefaultActionRepository(MakeDataSource(), new DalamudStsLogger(_log));
 
     public AbilityRepository MakeAbilityRepository()
         => _abilityRepository ??= new DefaultAbilityRepository(MakeDataSource());
@@ -310,7 +313,8 @@ public class MainDiContainer : IPluginFactory
     // ── Use cases compétences ─────────────────────────────────────────────────
 
     public EquipAbilityUseCase MakeEquipAbility()
-        => _equipAbility ??= new DefaultEquipAbilityUseCase(MakeCharacterRepository(), MakeAbilityRepository());
+        => _equipAbility ??= new DefaultEquipAbilityUseCase(
+            MakeCharacterRepository(), MakeAbilityRepository(), MakeJobRepository());
 
     public UnequipAbilityUseCase MakeUnequipAbility()
         => _unequipAbility ??= new DefaultUnequipAbilityUseCase(MakeCharacterRepository());
@@ -325,11 +329,14 @@ public class MainDiContainer : IPluginFactory
 
     // ── Use cases inventaire ──────────────────────────────────────────────────
 
-    public AddInventoryItemUseCase MakeAddInventoryItem()
-        => _addInventoryItem ??= new DefaultAddInventoryItemUseCase(MakeCharacterRepository());
+    public SaveInventoryItemUseCase MakeSaveInventoryItem()
+        => _saveInventoryItem ??= new DefaultSaveInventoryItemUseCase(MakeCharacterRepository());
 
     public RemoveInventoryItemUseCase MakeRemoveInventoryItem()
         => _removeInventoryItem ??= new DefaultRemoveInventoryItemUseCase(MakeCharacterRepository());
+
+    public ChangeItemQuantityUseCase MakeChangeItemQuantity()
+        => _changeItemQuantity ??= new DefaultChangeItemQuantityUseCase(MakeCharacterRepository());
 
     public SetItemSlotUseCase MakeSetItemSlot()
         => _setItemSlot ??= new DefaultSetItemSlotUseCase(MakeCharacterRepository());

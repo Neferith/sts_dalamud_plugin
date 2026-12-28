@@ -29,7 +29,7 @@ public class DefaultJobRepository : JobRepository
     {
         var data = dataSource.Load();
         _cache = data.Jobs
-            .Select(j => new Job(j.Id, j.Name, j.Description, j.IconUrl))
+            .Select(j => new Job(j.Id, j.Name, j.Description, j.IconUrl, j.PrimaryWeaponId))
             .ToDictionary(j => j.Id);
     }
 

@@ -77,7 +77,7 @@ else if (VM.Character is { } c)
             <div class="sts-stat-grid sts-stats-row" style="margin-top:0.75rem;">
                 <div class="sts-stat-box">
                     <div class="sts-stat-label">Points de compétence</div>
-                    <div class="sts-stat-value">@c.SpentSkillPoints <span style="font-size:12px;color:var(--text-muted);">/ @c.SkillPoints pts</span></div>
+                    <div class="sts-stat-value">@VM.Skills.SpentPoints <span style="font-size:12px;color:var(--text-muted);">/ @c.SkillPoints pts</span></div>
                 </div>
                 <div class="sts-stat-box">
                     <div class="sts-stat-label">Réputation</div>
@@ -85,6 +85,10 @@ else if (VM.Character is { } c)
                         @Reputation.GetLabel(c.ReputationLevel)
                         <small style="font-size:11px;color:var(--text-muted);">(@(c.ReputationLevel >= 0 ? "+" : "")@c.ReputationLevel)</small>
                     </div>
+                </div>
+                <div class="sts-stat-box">
+                    <div class="sts-stat-label">Avoirs</div>
+                    <div class="sts-stat-value">@c.Credits</div>
                 </div>
                 @if (c.Inventory.Count > 0)
                 {
@@ -128,10 +132,10 @@ else if (VM.Character is { } c)
 
             <!-- Colonne gauche : certifications + compétences -->
             <div>
-                @if (c.Certifications.Count > 0)
+                @if (VM.OtherCertifications.Count > 0)
                 {
                     <div class="sts-collapse-hdr" @onclick="() => _certOpen = !_certOpen">
-                        <span class="sts-section-title" style="margin:0;">Certifications (@c.Certifications.Count)</span>
+                        <span class="sts-section-title" style="margin:0;">Certifications (@VM.OtherCertifications.Count)</span>
                         <svg class="sts-chevron @(_certOpen ? "" : "collapsed")" viewBox="0 0 16 16" fill="none">
                             <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                         </svg>
@@ -139,7 +143,7 @@ else if (VM.Character is { } c)
                     @if (_certOpen)
                     {
                         <div class="sts-cert-grid" style="margin-top:0.4rem;margin-bottom:0.5rem;">
-                            @foreach (var cert in c.Certifications)
+                            @foreach (var cert in VM.OtherCertifications)
                             {
                                 <div class="sts-cert-item">
                                     <div class="sts-cert-name">★ @cert.Name</div>
@@ -160,7 +164,7 @@ else if (VM.Character is { } c)
                 }
 
                 <div class="sts-collapse-hdr" style="margin-top:1.25rem;" @onclick="() => _compOpen = !_compOpen">
-                    <span class="sts-section-title" style="margin:0;">Compétences (@c.SpentSkillPoints / @c.SkillPoints pts)</span>
+                    <span class="sts-section-title" style="margin:0;">Compétences (@VM.Skills.SpentPoints / @c.SkillPoints pts)</span>
                     <svg class="sts-chevron @(_compOpen ? "" : "collapsed")" viewBox="0 0 16 16" fill="none">
                         <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
@@ -185,7 +189,7 @@ else if (VM.Character is { } c)
                             @foreach (var eq in groupe)
                             {
                                 var ability     = VM.GetAbility(eq.AbilityId);
-                                var fp          = c.GetFreePointsForAbility(eq.AbilityId);
+                                var fp          = VM.Skills.FreePoints(eq.AbilityId);
                                 var levelDesc   = ability?.Levels
                                     .Where(l => l.Level <= eq.Level)
                                     .OrderBy(l => l.Level)
@@ -195,13 +199,17 @@ else if (VM.Character is { } c)
                                 <div class="sts-ability-card @accentClass">
                                     <div class="sts-card-header">
                                         <span class="sts-card-title">@(ability?.Name ?? eq.AbilityId)</span>
+                                        @if (VM.Skills.IsJobWeapon(eq.AbilityId))
+                                        {
+                                            <span class="sts-badge sts-badge-passive">Arme du job</span>
+                                        }
                                         @if (fp > 0)
                                         {
-                                            <span class="sts-badge sts-badge-passive">@fp pt(s) certif.</span>
+                                            <span class="sts-badge sts-badge-passive">@fp pt(s) offert(s)</span>
                                         }
-                                        @if (ability?.UsageLimit is UsageLimit ul && ul != UsageLimit.None)
+                                        @if (ability?.LimitAt(eq.Level) is { } limit)
                                         {
-                                            <span class="sts-badge sts-badge-job">@VM.UsageLimitLabel(ul)</span>
+                                            <span class="sts-badge sts-badge-job">⏱ @limit.ShortLabel</span>
                                         }
                                     </div>
                                     @foreach (var ld in levelDesc)
@@ -224,29 +232,37 @@ else if (VM.Character is { } c)
                 }
             </div>
 
-            <!-- Colonne droite : trait d'origine + traits -->
+            <!-- Colonne droite : passifs + traits -->
             <div>
-                @if (c.OriginTraitId is not null)
+                @if (VM.Passives.Count > 0)
                 {
-                    var originTrait = VM.GetTrait(c.OriginTraitId);
-                    var hasCert     = c.HasCertificationForOriginTrait(c.OriginTraitId);
-                    <h2 class="sts-section-title">Trait d'origine</h2>
-                    <div class="sts-trait-item" style="border-left:2px solid var(--amber);border-radius:0 6px 6px 0;">
+                    <h2 class="sts-section-title">Passifs</h2>
+                }
+                @foreach (var passiveId in VM.Passives)
+                {
+                    var passive = VM.GetTrait(passiveId);
+                    <div class="sts-trait-item" style="border-left:2px solid var(--amber);border-radius:0 6px 6px 0;margin-bottom:0.4rem;">
                         <div class="sts-trait-dot" style="background:var(--amber);"></div>
                         <div>
                             <div class="sts-trait-name">
-                                @(originTrait?.Name ?? c.OriginTraitId)
-                                @if (hasCert)
+                                @(passive?.Name ?? passiveId)
+                                @if (c.HasCertificationForOriginTrait(passiveId))
                                 {
                                     <span class="sts-badge sts-badge-passive" style="margin-left:6px;">Certifié — gratuit</span>
                                 }
                             </div>
-                            @if (!string.IsNullOrWhiteSpace(originTrait?.Description))
+                            @if (!string.IsNullOrWhiteSpace(passive?.Description))
                             {
-                                <div class="sts-trait-desc">@originTrait.Description</div>
+                                <div class="sts-trait-desc" style="white-space:pre-line;">@passive.Description</div>
                             }
                         </div>
                     </div>
+                }
+
+                @if (VM.Knowledge.Count > 0)
+                {
+                    <h2 class="sts-section-title" style="margin-top:1.25rem;">Connaissances</h2>
+                    <p class="sts-trait-desc">Avantage sur : @string.Join(", ", VM.Knowledge)</p>
                 }
 
                 @if (c.EquippedTraitIds.Count > 0)
@@ -307,12 +323,16 @@ else if (VM.Character is { } c)
                 {
                     var isMain     = c.MainHandItemId == item.Id;
                     var isOff      = c.OffHandItemId  == item.Id;
-                    var unmastered = c.IsWeaponUnmastered(item);
+                    var unmastered = VM.Skills.IsUnmastered(item);
 
                     <div class="sts-inv-card @(isMain || isOff ? "sts-inv-card-equipped" : "")"
                          @onclick="() => OpenItemModal(item, isMain, isOff, unmastered)">
                         <span class="sts-inv-icon">⚔</span>
                         <div class="sts-inv-name">@item.Name</div>
+                        @if (VM.ItemEffect(item) is { } itemEffect)
+                        {
+                            <div style="font-size:11px;text-align:center;color:var(@(itemEffect.IsActive ? "--teal" : "--text-muted"));">@itemEffect.Text</div>
+                        }
                         @if (isMain)
                         {
                             <svg class="sts-inv-hand sts-inv-hand-main" viewBox="0 0 14 14" fill="none">
@@ -344,7 +364,11 @@ else if (VM.Character is { } c)
                 {
                     <div class="sts-inv-card" @onclick="() => OpenItemModal(item, false, false, false)">
                         <span class="sts-inv-icon">◈</span>
-                        <div class="sts-inv-name">@item.Name</div>
+                        <div class="sts-inv-name">@item.NameWithQuantity</div>
+                        @if (VM.ItemEffect(item) is { } itemEffect)
+                        {
+                            <div style="font-size:11px;text-align:center;color:var(@(itemEffect.IsActive ? "--teal" : "--text-muted"));">@itemEffect.Text</div>
+                        }
                         <span class="sts-inv-hand-placeholder"></span>
                     </div>
                 }
@@ -388,7 +412,7 @@ else if (VM.Character is { } c)
     <div class="sts-modal">
         <div class="sts-modal-header">
             <h2 class="sts-modal-title">
-                @_selectedItem.Name
+                @_selectedItem.NameWithQuantity
                 <span class="sts-badge @(_selectedItem.Category == ItemCategory.Weapon ? "sts-badge-weapon" : "sts-badge-passive")"
                       style="margin-left:8px;font-size:10px;">
                     @(_selectedItem.Category == ItemCategory.Weapon ? "Arme" : "Objet")
@@ -405,6 +429,10 @@ else if (VM.Character is { } c)
                 <div class="sts-card-meta">
                     <span>Compétence liée : @VM.AbilityName(_selectedItem.LinkedAbilityId)</span>
                 </div>
+            }
+            @if (VM.ItemEffect(_selectedItem) is { } effect)
+            {
+                <div style="font-size:13px;color:var(@(effect.IsActive ? "--teal" : "--text-muted"));">@effect.Text</div>
             }
             @if (!string.IsNullOrWhiteSpace(_selectedItem.Description))
             {

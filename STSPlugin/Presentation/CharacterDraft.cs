@@ -16,13 +16,14 @@ public sealed class CharacterDraft
     private readonly Field<RankKey> _rankKey = new(c => c.RankKey, (c, value) => c.RankKey = value);
     private readonly Field<int> _reputationLevel = new(c => c.ReputationLevel, (c, value) => c.ReputationLevel = value);
     private readonly Field<int> _skillPoints = new(c => c.SkillPoints, (c, value) => c.SkillPoints = value);
+    private readonly Field<int> _credits = new(c => c.Credits, (c, value) => c.Credits = value);
     private readonly IReadOnlyList<IField> _fields;
 
     /// <summary>Crée un brouillon identique à la fiche.</summary>
     /// <param name="character">Fiche affichée.</param>
     public CharacterDraft(Character character)
     {
-        _fields = [_name, _histoire, _race, _jobId, _rankKey, _reputationLevel, _skillPoints];
+        _fields = [_name, _histoire, _race, _jobId, _rankKey, _reputationLevel, _skillPoints, _credits];
         foreach (var field in _fields)
             field.Load(character);
     }
@@ -47,6 +48,9 @@ public sealed class CharacterDraft
 
     /// <summary>Points accordés par le MJ.</summary>
     public int SkillPoints { get => _skillPoints.Value; set => _skillPoints.Value = value; }
+
+    /// <summary>Avoirs de compagnie.</summary>
+    public int Credits { get => _credits.Value; set => _credits.Value = value; }
 
     /// <summary>Indique qu'au moins un champ diffère de la fiche.</summary>
     public bool IsModified => _fields.Any(item => item.IsModified);

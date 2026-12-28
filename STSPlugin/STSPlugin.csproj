@@ -9,7 +9,7 @@
         <ProjectReference Include="..\STS.Domain\STS.Domain.csproj" />
         <ProjectReference Include="..\STS.Domain.Dice\STS.Domain.Dice.csproj" />
         <ProjectReference Include="..\STS.Domain.Character\STS.Domain.Character.csproj" />
-        <Content Include="data.json">
+        <Content Include="..\STS.Domain\Data\reference.json" Link="reference.json">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
         <Content Include="MoonLogo_sharpened.png" />

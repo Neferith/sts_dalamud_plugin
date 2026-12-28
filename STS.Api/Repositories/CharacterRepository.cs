@@ -20,6 +20,7 @@ public class CharacterRepository : ICharacterRepository
     private readonly string           _filePath;
     private readonly SemaphoreSlim    _lock = new(1, 1);
     private          List<Character>? _cache;
+    private          DateTime         _cacheDate;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -74,8 +75,17 @@ public class CharacterRepository : ICharacterRepository
         {
             await EnsureLoadedAsync();
             var idx = _cache!.FindIndex(c => c.Id == character.Id);
-            if (idx >= 0) _cache[idx] = character;
-            else          _cache.Add(character);
+            if (idx >= 0)
+            {
+                // Sous le verrou : deux enregistrements simultanés ne doivent pas perdre un champ non plus.
+                CharacterMerge.KeepUnknown(_cache[idx], character);
+                _cache[idx] = character;
+            }
+            else
+            {
+                _cache.Add(character);
+            }
+
             await PersistAsync();
         }
         finally { _lock.Release(); }
@@ -98,8 +108,11 @@ public class CharacterRepository : ICharacterRepository
 
     private async Task EnsureLoadedAsync()
     {
-        if (_cache is not null) return;
+        // La commande convert-characters écrit ce fichier pendant que l'API tourne : le relire évite d'écraser son travail.
+        var fileDate = File.GetLastWriteTimeUtc(_filePath);
+        if (_cache is not null && fileDate == _cacheDate) return;
 
+        _cacheDate = fileDate;
         if (!File.Exists(_filePath))
         {
             _cache = [];
@@ -114,5 +127,6 @@ public class CharacterRepository : ICharacterRepository
     {
         var json = JsonSerializer.Serialize(_cache, JsonOptions);
         await AtomicFile.WriteAllTextAsync(_filePath, json);
+        _cacheDate = File.GetLastWriteTimeUtc(_filePath);
     }
 }

@@ -11,7 +11,8 @@ public sealed class CharacterDetailViewModel(
     AuthService auth,
     TraitRepository traits,
     JobRepository jobs,
-    AbilityRepository abilities)
+    AbilityRepository abilities,
+    ActionRepository actions)
 {
     public Character? Character { get; private set; }
     public bool IsLoading { get; private set; }
@@ -50,18 +51,25 @@ public sealed class CharacterDetailViewModel(
     public string AbilityName(string abilityId)
         => abilities.GetById(abilityId)?.Name ?? abilityId;
 
+    /// <summary>Décrit l'effet d'un objet de la fiche.</summary>
+    /// <param name="item">Objet de la fiche.</param>
+    /// <returns>L'effet, ou null si l'objet n'en a pas.</returns>
+    public ItemEffectText? ItemEffect(CharacterItem item) => Character?.DescribeEffect(item, actions.Catalog);
+
+    /// <summary>Points et armes de la fiche.</summary>
+    public CharacterSkills Skills => CharacterSkills.For(Character ?? new Character(), jobs);
+
+    /// <summary>Passifs de la fiche, sans les connaissances.</summary>
+    public IReadOnlyList<string> Passives => Character?.GetPassives(traits) ?? [];
+
+    /// <summary>Connaissances de la fiche, sous le nom de leur certification.</summary>
+    public IReadOnlyList<string> Knowledge => Character?.GetKnowledge(traits) ?? [];
+
+    /// <summary>Certifications de la fiche, sans les connaissances.</summary>
+    public IReadOnlyList<Certification> OtherCertifications => Character?.GetOtherCertifications(traits) ?? [];
+
     public string TraitName(string traitId)
         => traits.GetById(traitId)?.Name ?? traitId;
-
-    public string UsageLimitLabel(UsageLimit limit) => limit switch
-    {
-        UsageLimit.OncePerCombat => "⏱ 1× par combat",
-        UsageLimit.TwicePerCombat => "⏱ 2× par combat",
-        UsageLimit.OncePerEvent => "⏱ 1× par event",
-        UsageLimit.TwicePerEvent => "⏱ 2× par event",
-        UsageLimit.ThreeTimesPerEvent => "⏱ 3× par event",
-        _ => string.Empty,
-    };
 
     // ── Chargement ────────────────────────────────────────────────────────────
 

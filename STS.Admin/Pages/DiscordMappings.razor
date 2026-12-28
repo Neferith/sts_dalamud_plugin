@@ -18,7 +18,7 @@
         </div>
     </div>
 
-    <Alert Message="_message" IsError="_isError" OnDismiss="() => _message = null" />
+    <Alert Message="@_message" IsError="_isError" OnDismiss="() => _message = null" />
 
     @if (_loading)
     {

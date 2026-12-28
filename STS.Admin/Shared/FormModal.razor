@@ -1,0 +1,50 @@
+@* Fenêtre de formulaire : titre, contenu, erreur, puis « Annuler » et « Sauvegarder ». *@
+<div class="modal-backdrop fade show"></div>
+<div class="modal fade show d-block" tabindex="-1">
+    <div class="modal-dialog modal-dialog-scrollable @(IsLarge ? "modal-lg" : "")">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">@Title</h5>
+                <button type="button" class="btn-close" @onclick="OnClose"></button>
+            </div>
+            <div class="modal-body">
+                @ChildContent
+            </div>
+            <div class="px-3 pt-2">
+                <Alert Message="@Error" IsError="true" OnDismiss="OnDismissError" />
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" @onclick="OnClose">Annuler</button>
+                <button class="btn btn-primary" @onclick="OnSave" disabled="@IsSaving">
+                    @(IsSaving ? "Sauvegarde…" : "Sauvegarder")
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    /// <summary>Titre de la fenêtre.</summary>
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>Erreur à afficher au-dessus des boutons, ou null.</summary>
+    [Parameter] public string? Error { get; set; }
+
+    /// <summary>Fenêtre large.</summary>
+    [Parameter] public bool IsLarge { get; set; }
+
+    /// <summary>Enregistrement en cours : bloque le bouton.</summary>
+    [Parameter] public bool IsSaving { get; set; }
+
+    /// <summary>Appelé par « Sauvegarder ».</summary>
+    [Parameter] public EventCallback OnSave { get; set; }
+
+    /// <summary>Appelé par « Annuler » et la croix.</summary>
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    /// <summary>Appelé quand l'erreur est fermée.</summary>
+    [Parameter] public EventCallback OnDismissError { get; set; }
+
+    /// <summary>Champs du formulaire.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

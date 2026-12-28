@@ -6,7 +6,11 @@ on:
       - 'v*'
 
 jobs:
+  verify:
+    uses: ./.github/workflows/verify.yml
+
   deploy-api:
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -47,6 +51,7 @@ jobs:
             docker image prune -f
 
   deploy-web:
+    needs: verify
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

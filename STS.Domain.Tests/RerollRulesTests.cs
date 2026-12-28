@@ -25,7 +25,7 @@ public class RerollRulesTests
         var traits = new[]
         {
             new Trait("t1", "Test", "desc", TraitCategory.Connaissance,
-                Effects: [new TraitEffect(TraitEffectType.BonusRerolls, Value: 1, Context: null)])
+                Effects: [new TraitEffect(TraitEffectType.Rerolls, Value: 1, Context: null)])
         };
 
         RerollRules.Total(rank, traits).Should().Be(3);
@@ -39,7 +39,7 @@ public class RerollRulesTests
         var traits = new[]
         {
             new Trait("t1", "Test", "desc", TraitCategory.Connaissance,
-                Effects: [new TraitEffect(TraitEffectType.BonusRerolls, Value: 1, Context: "combat")])
+                Effects: [new TraitEffect(TraitEffectType.Rerolls, Value: 1, Context: "combat")])
         };
 
         RerollRules.Total(rank, traits).Should().Be(2);

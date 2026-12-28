@@ -15,6 +15,7 @@ public sealed class ExportJobSheetPdfUseCase(
     TraitRepository traits,
     JobRepository jobs,
     AbilityRepository abilities,
+    ActionRepository actions,
     ICharacterImageStorage imageStorage,
     string imageStoragePath) : IExportJobSheetPdfUseCase
 {
@@ -60,6 +61,7 @@ public sealed class ExportJobSheetPdfUseCase(
     private sealed record SheetContext(
         Job? Job,
         Character? Character,
+        CharacterSkills? Skills,
         List<Trait> JobTraits,
         List<Trait> ConnaissanceTraits,
         List<Trait> RoleDpsTraits,
@@ -71,8 +73,7 @@ public sealed class ExportJobSheetPdfUseCase(
         List<Ability> RoleTankAbilities,
         List<Ability> RoleSoigneurAbilities,
         HashSet<string> EquippedTraitSet,
-        string? OriginTraitId,
-        string? OriginTraitName,
+        string PassiveNames,
         Dictionary<string, int> EquippedAbilityMap,
         byte[]? ImageBytes,
         string? JobIconPath
@@ -103,9 +104,8 @@ public sealed class ExportJobSheetPdfUseCase(
     {
         var jobId = job?.Id ?? character?.JobId ?? "";
 
-        var originTraitName = character?.OriginTraitId != null
-            ? traits.GetById(character.OriginTraitId)?.Name ?? character.OriginTraitId
-            : null;
+        var passiveNames = string.Join(", ",
+            (character?.GetPassives(traits) ?? []).Select(id => traits.GetById(id)?.Name ?? id));
 
         byte[]? imageBytes = null;
         if (character is not null)
@@ -126,6 +126,7 @@ public sealed class ExportJobSheetPdfUseCase(
         return new SheetContext(
             Job: job,
             Character: character,
+            Skills: character is null ? null : CharacterSkills.For(character, jobs),
             JobTraits: [.. traits.GetByCategory(TraitCategory.Job)
                                     .Where(t => t.RequiredJobIds?.Contains(jobId) == true)],
             ConnaissanceTraits: [.. traits.GetByCategory(TraitCategory.Connaissance)],
@@ -140,8 +141,7 @@ public sealed class ExportJobSheetPdfUseCase(
             RoleTankAbilities: [.. abilities.GetByCategory(AbilityCategory.RoleTank)],
             RoleSoigneurAbilities: [.. abilities.GetByCategory(AbilityCategory.RoleSoigneur)],
             EquippedTraitSet: character?.EquippedTraitIds?.ToHashSet() ?? [],
-            OriginTraitId: character?.OriginTraitId,
-            OriginTraitName: originTraitName,
+            PassiveNames: passiveNames,
             EquippedAbilityMap: character?.EquippedAbilities
                                     .ToDictionary(e => e.AbilityId, e => e.Level) ?? [],
             ImageBytes: imageBytes,
@@ -389,8 +389,9 @@ public sealed class ExportJobSheetPdfUseCase(
         string PalierVal() => rank?.Palier.ToString() ?? "—";
         string RerollVal() => rank?.Rerolls.ToString() ?? "—";
         string RepVal() => c != null ? c.ReputationLevel.ToString("+#;-#;0") : "—";
-        string PtsVal() => c != null ? $"{c.SpentSkillPoints} / {c.SkillPoints}" : "—";
-        string? PtsSub() => c != null ? $"{c.RemainingSkillPoints} restant(s)" : null;
+        string CreditsVal() => c?.Credits.ToString() ?? "—";
+        string PtsVal() => ctx.Skills is { } skills ? $"{skills.SpentPoints} / {c!.SkillPoints}" : "—";
+        string? PtsSub() => ctx.Skills is { } skills ? $"{skills.RemainingPoints} restant(s)" : null;
 
         container.BorderBottom(2).BorderColor(Ink).Column(rows =>
         {
@@ -404,6 +405,7 @@ public sealed class ExportJobSheetPdfUseCase(
             {
                 FieldCell(row.RelativeItem(2).BorderRight(1).BorderColor(Ink), "REROLLS", RerollVal());
                 FieldCell(row.RelativeItem(2).BorderRight(1).BorderColor(Ink), "RÉPUTATION", RepVal());
+                FieldCell(row.RelativeItem(2).BorderRight(1).BorderColor(Ink), "AVOIRS", CreditsVal());
                 FieldCell(row.RelativeItem(2), "POINTS DE COMPÉTENCE", PtsVal(),
                     sub: PtsSub());
             });
@@ -445,20 +447,20 @@ public sealed class ExportJobSheetPdfUseCase(
         {
             col.Item().Element(e => SectionBanner(e, "Traits", topBorder: true));
 
-            // Trait d'origine — pleine largeur
+            // Passifs — pleine largeur
             col.Item()
                 .BorderBottom(1).BorderColor(LineColor)
                 .PaddingHorizontal(12).PaddingVertical(5)
                 .Row(row =>
                 {
                     row.AutoItem()
-                        .Text("TRAIT D'ORIGINE")
+                        .Text("PASSIFS")
                         .FontSize(7.5f).Bold().FontColor(InkLight).LetterSpacing(0.13f);
                     row.ConstantItem(12);
                     row.RelativeItem()
                         .BorderBottom(0.5f).BorderColor(Ink)
                         .PaddingBottom(1)
-                        .Text(ctx.OriginTraitName ?? string.Empty)
+                        .Text(ctx.PassiveNames)
                         .FontSize(10).FontColor(Ink);
                 });
 
@@ -491,35 +493,60 @@ public sealed class ExportJobSheetPdfUseCase(
                     });
             });
 
-            // Connaissance & Métier (2 colonnes)
-            col.Item()
-                .Background("#ede6d4")
-                .BorderBottom(0.5f).BorderColor(LineColor)
-                .PaddingHorizontal(12).PaddingVertical(3)
-                .Text("CONNAISSANCE & MÉTIER")
-                .FontSize(7.5f).Bold().FontColor(InkLight).LetterSpacing(0.13f);
-
-            col.Item().Row(row =>
+            // Métier (2 colonnes)
+            if (ctx.JobTraits.Count > 0)
             {
-                row.RelativeItem()
-                    .BorderRight(1).BorderColor(LineColor)
-                    .Padding(7)
-                    .Column(left =>
-                    {
-                        if (ctx.ConnaissanceTraits.Count > 0)
-                            TraitGroup(left, "Connaissance", ctx.ConnaissanceTraits,
-                                t => ctx.EquippedTraitSet.Contains(t.Id));
-                    });
-                row.RelativeItem()
-                    .Padding(7)
-                    .Column(right =>
-                    {
-                        if (ctx.JobTraits.Count > 0)
-                            TraitGroup(right, ctx.Job?.Name ?? "Métier", ctx.JobTraits,
-                                t => ctx.EquippedTraitSet.Contains(t.Id));
-                    });
-            });
+                TraitBand(col.Item(), (ctx.Job?.Name ?? "Métier").ToUpperInvariant());
+                TraitColumns(col.Item(), 2, ctx.JobTraits, t => t.Name, t => ctx.EquippedTraitSet.Contains(t.Id));
+            }
+
+            // Connaissances (3 colonnes)
+            if (ctx.ConnaissanceTraits.Count > 0)
+            {
+                TraitBand(col.Item(), "CONNAISSANCES — PAR CERTIFICATION");
+                TraitColumns(col.Item(), 3, ctx.ConnaissanceTraits,
+                    t => KnowledgeLabel(ctx.Character, t),
+                    t => ctx.Character?.HasCertificationForOriginTrait(t.Id) == true);
+            }
         });
+    }
+
+    private static void TraitBand(IContainer container, string title)
+        => container
+            .Background("#ede6d4")
+            .BorderBottom(0.5f).BorderColor(LineColor)
+            .PaddingHorizontal(12).PaddingVertical(3)
+            .Text(title)
+            .FontSize(7.5f).Bold().FontColor(InkLight).LetterSpacing(0.13f);
+
+    private static void TraitColumns(
+        IContainer container, int columns, List<Trait> traitList, Func<Trait, string> getLabel, Func<Trait, bool> isChecked)
+        => container.BorderBottom(1).BorderColor(Ink).Row(row =>
+        {
+            var parts = traitList.Chunk((traitList.Count + columns - 1) / columns).ToList();
+            for (var i = 0; i < columns; i++)
+            {
+                var part = i < parts.Count ? parts[i] : [];
+                row.RelativeItem()
+                    .BorderRight(i < columns - 1 ? 1 : 0).BorderColor(LineColor)
+                    .Padding(7)
+                    .Column(column =>
+                    {
+                        foreach (var t in part)
+                            TraitRow(column.Item(), getLabel(t), isChecked(t));
+                    });
+            }
+        });
+
+    /// <summary>Le nom d'une certification dit aussi son sous-sujet : il remplace celui du sujet.</summary>
+    private static string KnowledgeLabel(Character? character, Trait topic)
+    {
+        var names = character?.Certifications
+            .Where(certification => certification.LinkedOriginTraitId == topic.Id)
+            .Select(certification => certification.Name)
+            .Distinct()
+            .ToList() ?? [];
+        return names.Count == 0 ? topic.Name : string.Join(", ", names);
     }
 
     // ══════════════════════════════════════════════════════════════════════
@@ -549,7 +576,7 @@ public sealed class ExportJobSheetPdfUseCase(
                                 .FontSize(7.5f).FontColor(InkLight).LetterSpacing(0.12f);
                         });
 
-                    foreach (var cert in ctx.Character?.Certifications ?? [])
+                    foreach (var cert in ctx.Character?.GetOtherCertifications(traits) ?? [])
                     {
                         inner.Item().BorderBottom(0.5f).BorderColor(LineColor)
                             .PaddingVertical(3).Row(r =>
@@ -587,7 +614,7 @@ public sealed class ExportJobSheetPdfUseCase(
             });
     }
 
-    private static void InventaireSection(IContainer container, SheetContext ctx)
+    private void InventaireSection(IContainer container, SheetContext ctx)
     {
         const int emptySlots = 6;
 
@@ -624,7 +651,12 @@ public sealed class ExportJobSheetPdfUseCase(
                                     nr.ConstantItem(8).Height(8).Svg(_ => EquipDotSvg());
                                     nr.ConstantItem(4);
                                 }
-                                nr.RelativeItem().Text(item.Name).FontSize(10);
+                                nr.RelativeItem().Column(name =>
+                                {
+                                    name.Item().Text(item.NameWithQuantity).FontSize(10);
+                                    if (ctx.Character?.DescribeEffect(item, actions.Catalog) is { } effect)
+                                        name.Item().Text(effect.Text).FontSize(8.5f).Italic().FontColor(InkLight);
+                                });
                             });
                             r.ConstantItem(60).Text(typeLabel)
                                 .FontSize(8.5f).FontColor(InkLight);
@@ -779,13 +811,13 @@ public sealed class ExportJobSheetPdfUseCase(
                     .Text(ability.Name).FontSize(10)
                     .FontColor(acquired > 0 ? Ink : InkLight);
 
-                if (ability.UsageLimit != UsageLimit.None)
+                if (ability.UsageLimit is { } limit)
                 {
                     row.ConstantItem(4);
                     row.AutoItem()
                         .Border(0.5f).BorderColor(AmberInk)
                         .PaddingHorizontal(5).PaddingVertical(1)
-                        .Text(UsageLimitLabel(ability.UsageLimit))
+                        .Text(limit.ShortLabel)
                         .FontSize(7.5f).FontColor(AmberInk);
                 }
             });
@@ -857,16 +889,6 @@ public sealed class ExportJobSheetPdfUseCase(
         page.Background(Parchment);
         page.DefaultTextStyle(t => t.FontFamily(FontSerif).FontSize(9.5f).FontColor(Ink));
     }
-
-    private static string UsageLimitLabel(UsageLimit limit) => limit switch
-    {
-        UsageLimit.OncePerCombat => "1× par combat",
-        UsageLimit.TwicePerCombat => "2× par combat",
-        UsageLimit.OncePerEvent => "1× par évén.",
-        UsageLimit.TwicePerEvent => "2× par évén.",
-        UsageLimit.ThreeTimesPerEvent => "3× par évén.",
-        _ => string.Empty,
-    };
 
     private static string StripMarkdown(string? md)
     {

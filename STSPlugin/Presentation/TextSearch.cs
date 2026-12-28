@@ -19,6 +19,12 @@ public static class TextSearch
             || texts.Any(text => text is not null && Normalize(text).Contains(normalizedQuery, StringComparison.Ordinal));
     }
 
+    /// <summary>Indique si deux textes s'écrivent pareil.</summary>
+    /// <param name="first">Premier texte.</param>
+    /// <param name="second">Second texte.</param>
+    /// <returns>Vrai s'ils ne diffèrent que par la casse ou les accents.</returns>
+    public static bool AreSame(string first, string second) => Normalize(first) == Normalize(second);
+
     private static string Normalize(string text)
     {
         var result = new StringBuilder(text.Length);

@@ -19,9 +19,9 @@ public class StsEngineRollResultAndSessionTests
         engine.SetEquippedTraits(
         [
             new Trait("permanent", "Permanent", "desc", TraitCategory.Connaissance,
-                Effects: [new TraitEffect(TraitEffectType.BonusRerolls, Value: 1)]),
+                Effects: [new TraitEffect(TraitEffectType.Rerolls, Value: 1)]),
             new Trait("contextuel", "Contextuel", "desc", TraitCategory.Connaissance,
-                Effects: [new TraitEffect(TraitEffectType.BonusRerolls, Value: 4, Context: "combat")])
+                Effects: [new TraitEffect(TraitEffectType.Rerolls, Value: 4, Context: "combat")])
         ]);
 
         engine.RerollsTotal.Should().Be(3);
@@ -57,6 +57,7 @@ public class StsEngineRollResultAndSessionTests
         {
             engine.BeginRoll();
             engine.ReceiveRandom(123);
+            engine.ReceiveRandom(123); // second set, sans effet en mode normal
         }
         else
         {
@@ -70,8 +71,8 @@ public class StsEngineRollResultAndSessionTests
     [Theory]
     [InlineData(false, RollMode.Normal, RollMode.Avantage)]
     [InlineData(true, RollMode.Normal, RollMode.Avantage)]
-    [InlineData(false, RollMode.Avantage, RollMode.Desavantage)]
-    [InlineData(true, RollMode.Avantage, RollMode.Desavantage)]
+    [InlineData(false, RollMode.Desavantage, RollMode.Desavantage)]
+    [InlineData(true, RollMode.Desavantage, RollMode.Desavantage)]
     public void RollResult_ModeInterneEtRandom_RefleteLeModeImposeParUnTrait(
         bool gameRandom,
         RollMode selectedMode,
@@ -82,13 +83,14 @@ public class StsEngineRollResultAndSessionTests
         engine.SetEquippedTraits(
         [
             new Trait("force", "Force", "desc", TraitCategory.Job,
-                Effects: [new TraitEffect(TraitEffectType.ForceRollMode, ForcedMode: forcedMode)])
+                Effects: [new TraitEffect(TraitEffectType.RollMode, ForcedMode: forcedMode)])
         ]);
 
         if (gameRandom)
         {
             engine.BeginRoll();
             engine.ReceiveRandom(123);
+            engine.ReceiveRandom(123); // second set, sans effet en mode normal
         }
         else
         {

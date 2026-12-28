@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Bindings.ImGui;
 using Sts.Domain;
@@ -14,6 +15,11 @@ internal sealed class CertificationPopup
     private const float LabelWidth = 130f;
     private const int NameMaxLength = 128;
     private const int MaxFreePoints = 9;
+
+    private static readonly CertificationKind[] Kinds =
+        [CertificationKind.Origin, CertificationKind.Knowledge, CertificationKind.Weapon];
+
+    private static readonly string[] KindLabels = ["Origine", "Connaissance", "Arme"];
 
     private readonly Plugin _plugin;
     private readonly ModalPopup _modal = new("Nouvelle certification", "sts_new_certification");
@@ -49,43 +55,25 @@ internal sealed class CertificationPopup
     {
         var width = UiTheme.Scale(ModalPopup.ContentWidth - LabelWidth);
 
-        Widgets.RowLabel("Nom", LabelWidth);
-        var name = _draft.Name;
-        if (Widgets.TextField("name", ref name, "Nom de la certification", width, NameMaxLength))
-            _draft.Name = name;
+        Widgets.RowLabel("Donne", LabelWidth);
+        var kind = Array.IndexOf(Kinds, _draft.Kind);
+        if (Widgets.SegmentedChoice("kind", KindLabels, ref kind, width))
+            _draft.Kind = Kinds[kind];
 
-        Widgets.RowLabel("Trait d'origine", LabelWidth);
-        var traitId = _draft.OriginTraitId;
-        var traits = _plugin.TraitRepository;
-        if (Widgets.Select(
-                "origin",
-                traitId is null ? "Aucun" : traits.GetById(traitId)?.Name ?? traitId,
-                width,
-                traits.GetByCategory(TraitCategory.Origine)
-                    .Select(trait => ((string?)trait.Id, trait.Name))
-                    .Prepend((null, "Aucun")),
-                ref traitId))
-            _draft.OriginTraitId = traitId;
-
-        Widgets.RowLabel("Arme", LabelWidth);
-        var weaponId = _draft.WeaponAbilityId;
-        var abilities = _plugin.AbilityRepository;
-        if (Widgets.Select(
-                "weapon",
-                weaponId is null ? "Aucune" : abilities.GetById(weaponId)?.Name ?? weaponId,
-                width,
-                abilities.GetWeapons()
-                    .Select(ability => ((string?)ability.Id, ability.Name))
-                    .Prepend((null, "Aucune")),
-                ref weaponId))
-            _draft.WeaponAbilityId = weaponId;
-
-        if (weaponId is not null)
+        switch (_draft.Kind)
         {
-            Widgets.RowLabel("Points offerts", LabelWidth);
-            var points = _draft.FreePoints;
-            if (Widgets.Counter("points", ref points, 1, MaxFreePoints))
-                _draft.FreePoints = points;
+            case CertificationKind.Knowledge:
+                _draft.Topic = SelectTrait("Sujet", TraitCategory.Connaissance, _draft.Topic, width);
+                DrawDetail(width);
+                break;
+            case CertificationKind.Weapon:
+                DrawWeapon(width);
+                DrawName(_draft.Weapon?.Name, width);
+                break;
+            default:
+                _draft.Origin = SelectTrait("Trait d'origine", TraitCategory.Origine, _draft.Origin, width);
+                DrawName(_draft.Origin?.Name, width);
+                break;
         }
 
         var editor = _plugin.CharacterEditor;
@@ -93,21 +81,81 @@ internal sealed class CertificationPopup
             Widgets.WrappedText(error, UiColors.Error, UiTheme.Scale(ModalPopup.ContentWidth));
 
         return _modal.DrawButtons(
-            Widgets, "Ajouter", ButtonKind.Primary, isBusy, _draft.CanAdd, "Donnez un nom à la certification.");
+            Widgets, "Ajouter", ButtonKind.Primary, isBusy, _draft.CanAdd, _draft.MissingReason);
+    }
+
+    private void DrawName(string? defaultName, float width)
+    {
+        Widgets.RowLabel("Nom", LabelWidth);
+        var name = _draft.Name;
+        if (Widgets.TextField("name", ref name, defaultName ?? "Nom de la certification", width, NameMaxLength))
+            _draft.Name = name;
+    }
+
+    private void DrawDetail(float width)
+    {
+        Widgets.RowLabel("Limitée à", LabelWidth);
+        var detail = _draft.Detail;
+        if (Widgets.TextField("detail", ref detail, "Tout le sujet, ou « Eorzea »", width, NameMaxLength))
+            _draft.Detail = detail;
+    }
+
+    private CertificationTarget? SelectTrait(
+        string label, TraitCategory category, CertificationTarget? selected, float width)
+    {
+        Widgets.RowLabel(label, LabelWidth);
+        return SelectTarget(
+            "trait",
+            "Aucun",
+            _plugin.TraitRepository.GetByCategory(category).Select(trait => new CertificationTarget(trait.Id, trait.Name)),
+            selected,
+            width);
+    }
+
+    private CertificationTarget? SelectTarget(
+        string id, string none, IEnumerable<CertificationTarget> targets, CertificationTarget? selected, float width)
+    {
+        Widgets.Select(
+            id,
+            selected?.Name ?? none,
+            width,
+            targets.Select(target => ((CertificationTarget?)target, target.Name)).Prepend((null, none)),
+            ref selected);
+        return selected;
+    }
+
+    private void DrawWeapon(float width)
+    {
+        Widgets.RowLabel("Arme", LabelWidth);
+        _draft.Weapon = SelectTarget(
+            "weapon",
+            "Aucune",
+            _plugin.AbilityRepository.GetWeapons().Select(ability => new CertificationTarget(ability.Id, ability.Name)),
+            _draft.Weapon,
+            width);
+        if (_draft.Weapon is null)
+            return;
+
+        Widgets.RowLabel("Points offerts", LabelWidth);
+        var points = _draft.FreePoints;
+        if (Widgets.Counter("points", ref points, 1, MaxFreePoints))
+            _draft.FreePoints = points;
     }
 
     private void Add(Guid characterId)
     {
         var add = _plugin.AddCertification;
-        var name = _draft.Name;
-        var traitId = _draft.OriginTraitId;
-        var weaponId = _draft.WeaponAbilityId;
-        var points = _draft.GrantedPoints;
+        var certification = _draft.Create();
         _plugin.CharacterEditor.TryRun(
             characterId,
             async copy =>
             {
-                await add.ExecuteAsync(copy, name, traitId, weaponId, points);
+                await add.ExecuteAsync(
+                    copy,
+                    certification.Name,
+                    certification.LinkedOriginTraitId,
+                    certification.LinkedAbilityId,
+                    certification.FreePoints);
                 return null;
             },
             _modal.Close);

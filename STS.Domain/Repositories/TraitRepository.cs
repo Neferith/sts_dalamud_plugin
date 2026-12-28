@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Sts.Domain.DataSource;
 using Sts.Domain;
+using STS.Domain;
 
 namespace Sts.Domain.Repository;
 
@@ -31,11 +32,15 @@ public class DefaultTraitRepository : TraitRepository
 {
     private readonly IReadOnlyDictionary<string, Trait> _cache;
 
-    public DefaultTraitRepository(IDataSource dataSource)
+    /// <summary>Charge les traits.</summary>
+    /// <param name="dataSource">Source des données.</param>
+    /// <param name="logger">Reçoit ce qui est illisible : l'effet, ou tous ceux du trait, sont ignorés.</param>
+    public DefaultTraitRepository(IDataSource dataSource, IStsLogger? logger = null)
     {
         var data = dataSource.Load();
+        var reader = new ActionDetailsReader(data);
         _cache = data.Traits
-            .Select(MapTrait)
+            .Select(trait => MapTrait(trait, reader, logger ?? NullStsLogger.Instance))
             .ToDictionary(t => t.Id);
     }
 
@@ -60,7 +65,7 @@ public class DefaultTraitRepository : TraitRepository
 
     // --- mapping ---
 
-    private static Trait MapTrait(TraitData data)
+    private static Trait MapTrait(TraitData data, ActionDetailsReader reader, IStsLogger logger)
     {
         // Support both legacy requiredJobId and new requiredJobIds
         List<string>? jobIds = null;
@@ -73,47 +78,33 @@ public class DefaultTraitRepository : TraitRepository
             Id: data.Id,
             Name: data.Name,
             Description: data.Description,
-            Category: ParseCategory(data.Category),
+            Category: EnumNames.Read<TraitCategory>(data.Category),
             RequiredJobIds: jobIds,
             ExclusiveGroup: data.ExclusiveGroup,
-            Effects: data.Effects.Select(MapEffect).ToList()
+            Effects: MapEffects(data, reader, logger),
+            UsageLimit: UsageLimit.Read(data.UsageLimit),
+            Activation: data.Activation is { } activation && EnumNames.TryRead<ActivationMode>(activation.Mode, out var mode)
+                ? new TraitActivation(mode, activation.Label)
+                : null
         );
     }
 
-    private static TraitEffect MapEffect(TraitEffectData data) => new(
-        Type: ParseEffectType(data.Type),
-        Value: data.Value,
-        ForcedMode: data.ForcedMode != null ? ParseRollMode(data.ForcedMode) : null,
-        Context: data.Context
-    );
-
-    private static TraitEffectType ParseEffectType(string value) => value switch
+    private static List<TraitEffect> MapEffects(TraitData data, ActionDetailsReader reader, IStsLogger logger)
     {
-        "BonusRerolls" => TraitEffectType.BonusRerolls,
-        "BonusPalier" => TraitEffectType.BonusPalier,
-        "ForceRollMode" => TraitEffectType.ForceRollMode,
-        "BonusSuccessOnZero" => TraitEffectType.BonusSuccessOnZero,
-        "BonusSuccessOnReroll" => TraitEffectType.BonusSuccessOnReroll,
-        "BonusSuccess" => TraitEffectType.BonusSuccess,
-        "MalusSuccess" => TraitEffectType.MalusSuccess,
-        _ => TraitEffectType.Manual,
-    };
+        if (TraitEffectRules.FindProblem(data) is not { } problem)
+            return data.Effects.Select(effect => MapEffect(data.Id, effect, reader, logger)).OfType<TraitEffect>().ToList();
 
-    private static RollMode ParseRollMode(string value) => value switch
-    {
-        "Avantage" => RollMode.Avantage,
-        "Desavantage" => RollMode.Desavantage,
-        _ => RollMode.Normal,
-    };
+        logger.Warning("[STS] Effets du trait {0} ignorés : {1}. Une mise à jour du plugin peut être nécessaire.", data.Id, problem);
+        return [];
+    }
 
-    private static TraitCategory ParseCategory(string value) => value switch
+    private static TraitEffect? MapEffect(
+        string traitId, TraitEffectData data, ActionDetailsReader reader, IStsLogger logger)
     {
-        "Origine" => TraitCategory.Origine,
-        "Connaissance" => TraitCategory.Connaissance,
-        "RoleDps" => TraitCategory.RoleDps,
-        "RoleSoigneur" => TraitCategory.RoleSoigneur,
-        "RoleTank" => TraitCategory.RoleTank,
-        "Job" => TraitCategory.Job,
-        _ => TraitCategory.Connaissance,
-    };
+        var effect = TraitEffectRules.Read(data, reader.Catalog, out var problem);
+        if (problem is not null)
+            logger.Warning("[STS] Effet ignoré sur le trait {0} : {1}.", traitId, problem);
+
+        return effect;
+    }
 }

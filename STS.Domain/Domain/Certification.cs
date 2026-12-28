@@ -4,7 +4,7 @@ namespace Sts.Domain;
 
 /// <summary>
 /// Certification accordée par un officier à un personnage.
-/// Peut débloquer un trait d'origine gratuitement et/ou accorder
+/// Peut donner un passif (trait d'origine ou connaissance) et/ou accorder
 /// des points gratuits sur une arme.
 /// </summary>
 public class Certification
@@ -16,8 +16,8 @@ public class Certification
     public string Name { get; set; } = string.Empty;
 
     /// <summary>
-    /// Identifiant du trait d'origine débloqué par cette certification.
-    /// Null si cette certification ne débloque pas de trait d'origine.
+    /// Identifiant du passif donné : trait d'origine ou connaissance. Null si elle n'en donne pas.
+    /// Le nom date de la 25.5, qui enregistre les mêmes fiches.
     /// </summary>
     public string? LinkedOriginTraitId { get; set; } = null;
 
@@ -33,4 +33,11 @@ public class Certification
     /// 0 si cette certification ne concerne pas une arme.
     /// </summary>
     public int FreePoints { get; set; } = 0;
+
+    /// <summary>Compose le nom d'une connaissance certifiée.</summary>
+    /// <param name="topic">Nom du sujet.</param>
+    /// <param name="detail">Sous-sujet auquel elle se limite, ou null.</param>
+    /// <returns>« Histoire » ou « Histoire (Eorzea) ».</returns>
+    public static string KnowledgeName(string topic, string? detail)
+        => string.IsNullOrWhiteSpace(detail) ? topic : $"{topic} ({detail.Trim()})";
 }

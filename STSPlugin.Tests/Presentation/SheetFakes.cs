@@ -12,26 +12,40 @@ internal static class SheetFakes
 
     public static TraitRepository Traits { get; } = new FakeTraits(
         new Trait("garlemaldais", "Garlemaldais", "Reroll sur le magitek.", TraitCategory.Origine),
-        new Trait("polyvalence", "Polyvalence", "Reroll supplémentaire.", TraitCategory.Connaissance)
+        new Trait("polyvalence", "Polyvalence", "Reroll supplémentaire.", TraitCategory.RoleDps)
         {
-            Effects = [new TraitEffect(TraitEffectType.BonusRerolls, 1)],
+            Effects = [new TraitEffect(TraitEffectType.Rerolls, 1)],
         },
         new Trait("pistolero", "Pistolero", " +1 réussite. ", TraitCategory.Job) { RequiredJobIds = ["machiniste"] },
-        new Trait("rempart", "Rempart", "", TraitCategory.Job) { RequiredJobIds = ["tank", "guerrier"] });
+        new Trait("rempart", "Rempart", "", TraitCategory.Job) { RequiredJobIds = ["tank", "guerrier"] },
+        new Trait("savoir_histoire", "Histoire", "Avantage.", TraitCategory.Connaissance));
 
     public static TraitRepository TraitsWith(params Trait[] traits) => new FakeTraits(traits);
+
+    public static AbilityRepository AbilitiesWith(params Ability[] abilities) => new FakeAbilities(abilities);
 
     public static AbilityRepository Abilities { get; } = new FakeAbilities(
         new Ability("arme_a_feu", "Arme à feu", AbilityCategory.Weapon,
             [new AbilityLevel(1, "Tire."), new AbilityLevel(2, "Tire bien."), new AbilityLevel(3, "Tire très bien.")]),
         new Ability("souffle", "Second Souffle", AbilityCategory.RoleDps, [new AbilityLevel(1, "Dissipe une blessure.")])
         {
-            UsageLimit = UsageLimit.OncePerCombat,
+            UsageLimit = new(1, UsagePeriod.Combat),
         },
         new Ability("bouclier", "Coup de bouclier", AbilityCategory.Job, [new AbilityLevel(1, "Frappe.")])
         {
             RequiredJobIds = ["tank"],
         });
+
+    public static ActionRepository Actions { get; } = new FakeActions();
+
+    private sealed class FakeActions : ActionRepository
+    {
+        public ActionCatalog Catalog => RollRules.Catalog;
+
+        public IReadOnlyList<RollAction> GetAll() => [];
+
+        public RollAction? GetById(string id) => null;
+    }
 
     private sealed class FakeJobs(params Job[] jobs) : JobRepository
     {

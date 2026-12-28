@@ -15,7 +15,8 @@ public sealed class CharacterEditViewModel(
     AuthService auth,
     TraitRepository traits,
     JobRepository jobs,
-    AbilityRepository abilities)
+    AbilityRepository abilities,
+    ActionRepository actions)
 {
     // ── État ──────────────────────────────────────────────────────────────────
 
@@ -40,6 +41,7 @@ public sealed class CharacterEditViewModel(
     public string  FormName        { get; set; } = string.Empty;
     public string  FormHistoire    { get; set; } = string.Empty;
     public int     FormSkillPoints { get; set; }
+    public int     FormCredits     { get; set; }
 
     /// <summary>URL absolue de l'image du personnage, ou null si aucune image.</summary>
     public string? ImageUrl => Character?.ImageUrl is null ? null
@@ -48,23 +50,31 @@ public sealed class CharacterEditViewModel(
     // ── Formulaire certification ──────────────────────────────────────────────
 
     public bool   ShowCertModal      { get; private set; }
-    public string NewCertName        { get; set; } = string.Empty;
-    public string NewCertOriginTrait { get; set; } = string.Empty;
-    public string NewCertAbilityId   { get; set; } = string.Empty;
-    public int    NewCertFreePoints  { get; set; }
+
+    /// <summary>Certification en cours de saisie.</summary>
+    public CertificationDraft NewCertification { get; private set; } = new();
 
     // ── Formulaire inventaire ─────────────────────────────────────────────────
 
-    public bool         ShowItemModal    { get; private set; }
-    public string       NewItemName      { get; set; } = string.Empty;
-    public string       NewItemDesc      { get; set; } = string.Empty;
-    public ItemCategory NewItemCategory  { get; set; } = ItemCategory.Item;
-    public string       NewItemAbilityId { get; set; } = string.Empty;
+    public bool ShowItemModal { get; private set; }
+
+    /// <summary>Objet en cours de création ou de modification.</summary>
+    public ItemDraft NewItem { get; private set; } = new(ItemCategory.Item);
 
     // ── Données de référence ──────────────────────────────────────────────────
 
+    /// <summary>Types d'action des règles.</summary>
+    public ActionCatalog Catalog => actions.Catalog;
+
     public IReadOnlyList<Job>   AllJobs    => jobs.GetAll();
     public IReadOnlyList<Trait> AllTraits  => traits.GetAll();
+
+    /// <summary>Sujets de connaissance, dans l'ordre des règles.</summary>
+    public IReadOnlyList<Trait> KnowledgeTraits
+        => traits.GetByCategory(TraitCategory.Connaissance);
+
+    /// <summary>Passifs de la fiche, sans les connaissances.</summary>
+    public IReadOnlyList<string> Passives => Character?.GetPassives(traits) ?? [];
 
     public IReadOnlyList<Trait> OriginTraits
         => traits.GetByCategory(TraitCategory.Origine);
@@ -74,8 +84,7 @@ public sealed class CharacterEditViewModel(
         if (Character is null) return [];
         return [.. traits.GetByCategory(category)
             .Where(t => !Character.HasTrait(t.Id))
-            .Where(t => t.RequiredJobIds == null || t.RequiredJobIds.Count == 0 ||
-                        (Character.JobId != null && t.RequiredJobIds.Contains(Character.JobId)))];
+            .Where(t => !t.IsReservedToOthers(Character.JobId))];
     }
 
     public IReadOnlyList<Ability> AvailableAbilities(AbilityCategory category)
@@ -83,9 +92,7 @@ public sealed class CharacterEditViewModel(
         if (Character is null) return [];
         return [.. abilities.GetByCategory(category)
             .Where(a => Character.GetAbilityLevel(a.Id) == 0)
-            .Where(a => category == AbilityCategory.Weapon ||
-                        a.RequiredJobIds == null || a.RequiredJobIds.Count == 0 ||
-                        (Character.JobId != null && a.RequiredJobIds.Contains(Character.JobId)))];
+            .Where(a => !a.IsReservedToOthers(Character.JobId))];
     }
 
     public IReadOnlyList<Ability> WeaponAbilities => abilities.GetWeapons();
@@ -99,30 +106,20 @@ public sealed class CharacterEditViewModel(
     public string AbilityName(string id)  => abilities.GetById(id)?.Name ?? id;
     public string TraitName(string id)    => traits.GetById(id)?.Name ?? id;
 
-    public int RemainingSkillPoints =>
-        Character is null ? 0 : Math.Max(0, FormSkillPoints - Character.SpentSkillPoints);
+    /// <summary>Points et armes de la fiche, avec les points enregistrés.</summary>
+    public CharacterSkills Skills => CharacterSkills.For(Character ?? new Character(), jobs);
 
-    public bool HasTraitConflict(Trait t)
-    {
-        if (Character is null || t.ExclusiveGroup is null) return false;
-        return Character.EquippedTraitIds
-            .Select(id => traits.GetById(id))
-            .Any(x => x?.ExclusiveGroup == t.ExclusiveGroup);
-    }
+    /// <summary>Points restants avec la valeur saisie, pas encore enregistrée.</summary>
+    public int RemainingFormPoints => Math.Max(0, FormSkillPoints - Skills.SpentPoints);
 
-    public string UsageLimitLabel(UsageLimit limit) => limit switch
-    {
-        UsageLimit.OncePerCombat      => "⏱ 1× par combat",
-        UsageLimit.TwicePerCombat     => "⏱ 2× par combat",
-        UsageLimit.OncePerEvent       => "⏱ 1× par event",
-        UsageLimit.TwicePerEvent      => "⏱ 2× par event",
-        UsageLimit.ThreeTimesPerEvent => "⏱ 3× par event",
-        _                             => string.Empty,
-    };
+    /// <summary>Explique pourquoi un trait ne peut pas être équipé, avec les règles du plugin.</summary>
+    /// <param name="trait">Trait proposé.</param>
+    /// <returns>La raison, ou null s'il peut l'être.</returns>
+    public string? TraitProblem(Trait trait)
+        => Character is null ? null : EquipTraitRules.FindProblem(Character, trait, traits);
 
     public static string CategoryLabel(TraitCategory c) => c switch
     {
-        TraitCategory.Connaissance => "Connaissances",
         TraitCategory.RoleDps      => "Rôle — DPS",
         TraitCategory.RoleSoigneur => "Rôle — Soigneur",
         TraitCategory.RoleTank     => "Rôle — Tank",
@@ -152,6 +149,7 @@ public sealed class CharacterEditViewModel(
             FormName        = Character.Name;
             FormHistoire    = Character.Histoire;
             FormSkillPoints = Character.SkillPoints;
+            FormCredits     = Character.Credits;
         }
         catch (Exception ex) { Error = $"Erreur : {ex.Message}"; }
         finally { IsLoading = false; Notify(); }
@@ -167,6 +165,8 @@ public sealed class CharacterEditViewModel(
         Character.Name        = FormName.Trim();
         Character.Histoire    = FormHistoire;
         Character.SkillPoints = Math.Max(0, FormSkillPoints);
+        Character.Credits     = FormCredits;
+        FormCredits           = Character.Credits;
 
         await PersistAsync("Informations sauvegardées.");
     }
@@ -260,8 +260,7 @@ public sealed class CharacterEditViewModel(
     public async Task EquipTraitAsync(string traitId)
     {
         if (Character is null) return;
-        if (Character.FreeTraitSlots <= 0) return;
-        if (Character.HasTrait(traitId)) return;
+        if (EquipTraitRules.FindProblem(Character, traits.GetById(traitId), traits) is { } problem) { SetError(problem); return; }
 
         Character.EquippedTraitIds.Add(traitId);
         await PersistAsync();
@@ -282,15 +281,9 @@ public sealed class CharacterEditViewModel(
         var ability = abilities.GetById(abilityId);
         if (ability is null) return;
 
-        var rank       = Rank.Get(Character.RankKey);
-        var sl         = ability.StartLevel;
-        var fp         = Character.GetFreePointsForAbility(abilityId);
-        var cost       = Math.Max(0, sl - fp);
+        if (Skills.FindProblem(ability, ability.StartLevel) is { } problem) { SetError(problem); return; }
 
-        if (!rank.AllowsAbilityLevel(sl)) return;
-        if (cost > 0 && cost > RemainingSkillPoints) return;
-
-        Character.EquippedAbilities.Add(new EquippedAbility { AbilityId = abilityId, Level = sl });
+        Character.EquippedAbilities.Add(new EquippedAbility { AbilityId = abilityId, Level = ability.StartLevel });
         await PersistAsync();
     }
 
@@ -301,12 +294,9 @@ public sealed class CharacterEditViewModel(
         var equipped = Character.EquippedAbilities.FirstOrDefault(a => a.AbilityId == abilityId);
         if (ability is null || equipped is null) return;
 
-        var nl   = equipped.Level + 1;
-        var rank = Rank.Get(Character.RankKey);
-        if (!rank.AllowsAbilityLevel(nl)) return;
-        if (RemainingSkillPoints <= 0) return;
+        if (Skills.FindProblem(ability, equipped.Level + 1) is { } problem) { SetError(problem); return; }
 
-        equipped.Level = nl;
+        equipped.Level++;
         await PersistAsync();
     }
 
@@ -321,8 +311,7 @@ public sealed class CharacterEditViewModel(
 
     public void OpenCertModal()
     {
-        NewCertName = NewCertOriginTrait = NewCertAbilityId = string.Empty;
-        NewCertFreePoints = 0;
+        NewCertification = new CertificationDraft();
         ShowCertModal = true;
         Notify();
     }
@@ -332,16 +321,9 @@ public sealed class CharacterEditViewModel(
     public async Task AddCertificationAsync()
     {
         if (Character is null) return;
-        if (string.IsNullOrWhiteSpace(NewCertName)) { SetError("Le nom est requis."); return; }
+        if (!NewCertification.CanAdd) { SetError(NewCertification.MissingReason); return; }
 
-        Character.Certifications.Add(new Certification
-        {
-            Name                = NewCertName.Trim(),
-            LinkedOriginTraitId = string.IsNullOrEmpty(NewCertOriginTrait) ? null : NewCertOriginTrait,
-            LinkedAbilityId     = string.IsNullOrEmpty(NewCertAbilityId)   ? null : NewCertAbilityId,
-            FreePoints          = Math.Max(0, NewCertFreePoints),
-        });
-
+        Character.Certifications.Add(NewCertification.Create());
         ShowCertModal = false;
         await PersistAsync("Certification ajoutée.");
     }
@@ -355,33 +337,38 @@ public sealed class CharacterEditViewModel(
 
     // ── Inventaire ────────────────────────────────────────────────────────────
 
-    public void OpenItemModal()
+    /// <summary>Ouvre la fenêtre pour un nouvel objet.</summary>
+    /// <param name="category">Arme ou objet.</param>
+    public void OpenItemModal(ItemCategory category) => OpenItemModal(new ItemDraft(category));
+
+    /// <summary>Ouvre la fenêtre pour modifier un objet.</summary>
+    /// <param name="item">Objet de la fiche.</param>
+    public void OpenItemModal(CharacterItem item) => OpenItemModal(new ItemDraft(item));
+
+    private void OpenItemModal(ItemDraft draft)
     {
-        NewItemName = NewItemDesc = NewItemAbilityId = string.Empty;
-        NewItemCategory = ItemCategory.Item;
+        NewItem = draft;
         ShowItemModal = true;
         Notify();
     }
 
     public void CloseItemModal() { ShowItemModal = false; Notify(); }
 
-    public async Task AddItemAsync()
+    /// <summary>Enregistre l'objet saisi, nouveau ou modifié.</summary>
+    public async Task SaveItemAsync()
     {
         if (Character is null) return;
-        if (string.IsNullOrWhiteSpace(NewItemName)) { SetError("Le nom est requis."); return; }
+        if (!NewItem.CanSave) { SetError("Le nom est requis."); return; }
 
-        Character.Inventory.Add(new CharacterItem
-        {
-            Name            = NewItemName.Trim(),
-            Description     = NewItemDesc.Trim(),
-            Category        = NewItemCategory,
-            LinkedAbilityId = string.IsNullOrEmpty(NewItemAbilityId) ? null : NewItemAbilityId,
-            SortIndex       = Character.Inventory.Count,
-        });
-
+        Character.SaveItem(NewItem.Create());
         ShowItemModal = false;
-        await PersistAsync("Objet ajouté.");
+        await PersistAsync(NewItem.IsNew ? "Objet ajouté." : "Objet modifié.");
     }
+
+    /// <summary>Décrit l'effet d'un objet de la fiche.</summary>
+    /// <param name="item">Objet de la fiche.</param>
+    /// <returns>L'effet, ou null si l'objet n'en a pas.</returns>
+    public ItemEffectText? ItemEffect(CharacterItem item) => Character?.DescribeEffect(item, Catalog);
 
     public async Task RemoveItemAsync(string itemId)
     {
@@ -392,6 +379,15 @@ public sealed class CharacterEditViewModel(
         // Réindexer
         for (var i = 0; i < Character.Inventory.Count; i++)
             Character.Inventory[i].SortIndex = i;
+        await PersistAsync();
+    }
+
+    /// <summary>Ajoute ou retire des exemplaires d'un objet compté.</summary>
+    /// <param name="item">Objet de la fiche.</param>
+    /// <param name="delta">Exemplaires ajoutés, ou retirés si le nombre est négatif.</param>
+    public async Task ChangeItemQuantityAsync(CharacterItem item, int delta)
+    {
+        item.ChangeQuantity(delta);
         await PersistAsync();
     }
 

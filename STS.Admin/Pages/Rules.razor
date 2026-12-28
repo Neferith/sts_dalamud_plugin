@@ -14,7 +14,7 @@
         <button class="btn btn-primary" @onclick="OpenCreateSection">+ Nouvelle section</button>
     </div>
 
-    <Alert Message="_message" IsError="_isError" OnDismiss="() => _message = null" />
+    <Alert Message="@_message" IsError="_isError" OnDismiss="() => _message = null" />
 
     @if (_loading)
     {

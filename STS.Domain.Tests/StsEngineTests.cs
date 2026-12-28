@@ -343,7 +343,7 @@ public class StsEngineTests
         engine.ChangeRank(RankKey.Aventurier); // 1 reroll de base
         engine.SetEquippedTraits([
             new Trait("t1", "Test", "desc", TraitCategory.Connaissance,
-                Effects: [new TraitEffect(TraitEffectType.BonusRerolls, Value: 1, Context: null)])
+                Effects: [new TraitEffect(TraitEffectType.Rerolls, Value: 1, Context: null)])
         ]);
 
         engine.RerollsLeft.Should().Be(2);
@@ -357,24 +357,24 @@ public class StsEngineTests
         engine.ChangeRank(RankKey.Aventurier); // 1 reroll de base
         engine.SetEquippedTraits([
             new Trait("t1", "Test", "desc", TraitCategory.Connaissance,
-                Effects: [new TraitEffect(TraitEffectType.BonusRerolls, Value: 1, Context: "combat")])
+                Effects: [new TraitEffect(TraitEffectType.Rerolls, Value: 1, Context: "combat")])
         ]);
 
         // Context non null → ignoré par RerollRules.Total
         engine.RerollsLeft.Should().Be(1);
     }
 
-    // ── Traits — BonusSuccess ─────────────────────────────────────────────────
+    // ── Traits — réussites en plus ─────────────────────────────────────────────────
 
     [Fact]
-    public void Trait_BonusSuccess_Contextuel_AppliqueSiContextMatch()
+    public void Trait_ReussitesEnPlus_Contextuel_AppliqueSiContextMatch()
     {
         var engine = Engine();
         var action = new RollAction { Id = "a", Name = "A", Contexts = ["combat"] };
 
         engine.SetEquippedTraits([
             new Trait("t1", "Test", "desc", TraitCategory.Job,
-                Effects: [new TraitEffect(TraitEffectType.BonusSuccess, Value: 1, Context: "combat")])
+                Effects: [new TraitEffect(TraitEffectType.Successes, Value: 1, Context: "combat")])
         ]);
 
         engine.Roll(action);
@@ -383,14 +383,14 @@ public class StsEngineTests
     }
 
     [Fact]
-    public void Trait_BonusSuccess_Contextuel_NonAppliqueSiContextDifferent()
+    public void Trait_ReussitesEnPlus_Contextuel_NonAppliqueSiContextDifferent()
     {
         var engine = Engine();
         var action = new RollAction { Id = "a", Name = "A", Contexts = ["social"] };
 
         engine.SetEquippedTraits([
             new Trait("t1", "Test", "desc", TraitCategory.Job,
-                Effects: [new TraitEffect(TraitEffectType.BonusSuccess, Value: 2, Context: "combat")])
+                Effects: [new TraitEffect(TraitEffectType.Successes, Value: 2, Context: "combat")])
         ]);
 
         engine.Roll(action);
@@ -398,17 +398,17 @@ public class StsEngineTests
         engine.LastResult!.TraitEffects.BonusSuccesses.Should().Be(0);
     }
 
-    // ── Traits — MalusSuccess ─────────────────────────────────────────────────
+    // ── Traits — réussites en moins ─────────────────────────────────────────────────
 
     [Fact]
-    public void Trait_MalusSuccess_AppliqueSiContextMatch()
+    public void Trait_ReussitesEnMoins_AppliqueSiContextMatch()
     {
         var engine = Engine();
         var action = new RollAction { Id = "a", Name = "A", Contexts = ["combat"] };
 
         engine.SetEquippedTraits([
             new Trait("t1", "Test", "desc", TraitCategory.Job,
-                Effects: [new TraitEffect(TraitEffectType.MalusSuccess, Value: 1, Context: "combat")])
+                Effects: [new TraitEffect(TraitEffectType.Successes, Value: -1, Context: "combat")])
         ]);
 
         engine.Roll(action);
@@ -417,7 +417,7 @@ public class StsEngineTests
     }
 
     [Fact]
-    public void Trait_MalusSuccess_SuccesTotalJamaisNegatif()
+    public void Trait_ReussitesEnMoins_SuccesTotalJamaisNegatif()
     {
         // Même avec beaucoup de malus, Successes >= 0
         var engine = Engine();
@@ -425,7 +425,7 @@ public class StsEngineTests
 
         engine.SetEquippedTraits([
             new Trait("t1", "Test", "desc", TraitCategory.Job,
-                Effects: [new TraitEffect(TraitEffectType.MalusSuccess, Value: 99, Context: "combat")])
+                Effects: [new TraitEffect(TraitEffectType.Successes, Value: -99, Context: "combat")])
         ]);
 
         engine.Roll(action);
@@ -433,10 +433,10 @@ public class StsEngineTests
         engine.LastResult!.Successes.Should().Be(0);
     }
 
-    // ── Traits — ForceRollMode ────────────────────────────────────────────────
+    // ── Traits — mode imposé ────────────────────────────────────────────────
 
     [Fact]
-    public void Trait_ForceRollMode_Avantage_PresenceDeDeuxSets()
+    public void Trait_ModeImpose_Avantage_PresenceDeDeuxSets()
     {
         var engine = Engine();
         engine.Mode = RollMode.Normal;
@@ -444,7 +444,7 @@ public class StsEngineTests
 
         engine.SetEquippedTraits([
             new Trait("t1", "Test", "desc", TraitCategory.Job,
-                Effects: [new TraitEffect(TraitEffectType.ForceRollMode, ForcedMode: RollMode.Avantage, Context: "combat")])
+                Effects: [new TraitEffect(TraitEffectType.RollMode, ForcedMode: RollMode.Avantage, Context: "combat")])
         ]);
 
         engine.Roll(action);
@@ -453,16 +453,16 @@ public class StsEngineTests
         engine.LastResult!.Rejected.Should().NotBeNull();
     }
 
-    // ── Traits — BonusSuccessOnZero ───────────────────────────────────────────
+    // ── Traits — réussites sur un 0 ───────────────────────────────────────────
 
     [Fact]
-    public void Trait_BonusSuccessOnZero_SansZero_PasDeBonus()
+    public void Trait_ReussitesSurUnZero_SansZero_PasDeBonus()
     {
         // On injecte un DiceSet sans zéro via GameRandom : 111
         var engine = Engine();
         engine.SetEquippedTraits([
             new Trait("t1", "Test", "desc", TraitCategory.Connaissance,
-                Effects: [new TraitEffect(TraitEffectType.BonusSuccessOnZero, Value: 2)])
+                Effects: [new TraitEffect(TraitEffectType.Successes, Value: 2, Trigger: EffectTrigger.OnZero)])
         ]);
 
         engine.BeginRoll();
@@ -472,13 +472,13 @@ public class StsEngineTests
     }
 
     [Fact]
-    public void Trait_BonusSuccessOnZero_AvecZero_AppliqueBonus()
+    public void Trait_ReussitesSurUnZero_AvecZero_AppliqueBonus()
     {
         // 900 → dés 9,10,10 → deux zéros
         var engine = Engine();
         engine.SetEquippedTraits([
             new Trait("t1", "Test", "desc", TraitCategory.Connaissance,
-                Effects: [new TraitEffect(TraitEffectType.BonusSuccessOnZero, Value: 2)])
+                Effects: [new TraitEffect(TraitEffectType.Successes, Value: 2, Trigger: EffectTrigger.OnZero)])
         ]);
 
         engine.BeginRoll();
@@ -487,17 +487,17 @@ public class StsEngineTests
         engine.LastResult!.TraitEffects.BonusSuccesses.Should().Be(2);
     }
 
-    // ── Traits — BonusSuccessOnReroll ─────────────────────────────────────────
+    // ── Traits — réussites au reroll ─────────────────────────────────────────
 
     [Fact]
-    public void Trait_BonusSuccessOnReroll_AppliqueApresReroll()
+    public void Trait_ReussitesAuReroll_AppliqueApresReroll()
     {
         var engine = Engine();
         var action = new RollAction { Id = "a", Name = "A", Contexts = ["combat"] };
 
         engine.SetEquippedTraits([
             new Trait("t1", "Acharnement", "desc", TraitCategory.Job,
-                Effects: [new TraitEffect(TraitEffectType.BonusSuccessOnReroll, Value: 1, Context: "combat")])
+                Effects: [new TraitEffect(TraitEffectType.Successes, Value: 1, Context: "combat", Trigger: EffectTrigger.OnReroll)])
         ]);
 
         engine.BeginRoll(action);
@@ -510,14 +510,14 @@ public class StsEngineTests
     }
 
     [Fact]
-    public void Trait_BonusSuccessOnReroll_NonAppliqueSurJetInitial()
+    public void Trait_ReussitesAuReroll_NonAppliqueSurJetInitial()
     {
         var engine = Engine();
         var action = new RollAction { Id = "a", Name = "A", Contexts = ["combat"] };
 
         engine.SetEquippedTraits([
             new Trait("t1", "Acharnement", "desc", TraitCategory.Job,
-                Effects: [new TraitEffect(TraitEffectType.BonusSuccessOnReroll, Value: 1, Context: "combat")])
+                Effects: [new TraitEffect(TraitEffectType.Successes, Value: 1, Context: "combat", Trigger: EffectTrigger.OnReroll)])
         ]);
 
         engine.BeginRoll(action);

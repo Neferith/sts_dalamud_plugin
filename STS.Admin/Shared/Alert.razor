@@ -1,7 +1,7 @@
 @if (Message != null)
 {
     <div class="alert @(IsError ? "alert-danger" : "alert-success") alert-dismissible d-flex align-items-center mb-3">
-        <span class="flex-grow-1">@Message</span>
+        <span class="flex-grow-1" style="white-space:pre-line">@Message</span>
         <button type="button" class="btn-close ms-2" @onclick="OnDismiss"></button>
     </div>
 }

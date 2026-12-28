@@ -34,6 +34,9 @@ public static class RollMessage
                        ? $" modif {(modifier > 0 ? "+" : "")}{modifier}"
                        : "";
 
+        if (result.Replacement is { } die)
+            return $"[STS] {rankLabel}{actionPart} · dé {die.Faces} ({die.TraitName}) : {die.Value} → {res}";
+
         string traitPart = "";
         if (result.TraitEffects.BonusSuccesses > 0 || result.TraitEffects.MalusSuccesses > 0)
         {
@@ -51,6 +54,7 @@ public static class RollMessage
             traitPart = $" · {string.Join(" ", parts)}";
         }
 
-        return $"[STS] {rankLabel}{actionPart}{mod} · {dice} · palier {result.Palier}+{traitPart} → {res}";
+        var bonusPart = result.SuccessBonus > 0 ? $" · bonus +{result.SuccessBonus}" : "";
+        return $"[STS] {rankLabel}{actionPart}{mod} · {dice} · palier {result.Palier}+{traitPart}{bonusPart} → {res}";
     }
 }

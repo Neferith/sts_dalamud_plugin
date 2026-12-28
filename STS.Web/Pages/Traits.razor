@@ -1,4 +1,5 @@
 @page "/traits"
+@using Sts.Domain
 @using Sts.Domain.DataSource
 @inject StsDataService DataService
 
@@ -111,9 +112,9 @@ else
                                     <span class="sts-badge sts-badge-job">@jobName</span>
                                 }
                             }
-                            @if (!string.IsNullOrEmpty(trait.UsageLimit))
+                            @if (UsageLimit.Read(trait.UsageLimit) is { } limit)
                             {
-                                <span class="sts-badge sts-badge-weapon">@trait.UsageLimit</span>
+                                <span class="sts-badge sts-badge-weapon">@limit.Label</span>
                             }
                         </div>
                         <p class="sts-card-desc">@trait.Description</p>

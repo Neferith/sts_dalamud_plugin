@@ -31,6 +31,7 @@ public class EndpointAuthorizationTests
     private static readonly Dictionary<string, string> OpenRoutes = new()
     {
         ["GET /api/data"] = Public,
+        ["GET /api/v2/data"] = Public,
         ["GET /api/rules"] = Public,
         ["GET /api/quick-links"] = Public,
         ["GET /api/site-settings"] = Public,
@@ -134,6 +135,8 @@ public class EndpointAuthorizationTests
             .Append(typeof(DataService));
         foreach (var service in services)
             builder.Services.AddSingleton(service, _ => throw new InvalidOperationException("Service non disponible en test."));
+
+        builder.Services.AddReferenceData();
 
         var app = builder.Build();
         app.MapStsEndpoints();

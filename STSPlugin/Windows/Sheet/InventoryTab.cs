@@ -10,22 +10,18 @@ using STSPlugin.Windows.Ui;
 
 namespace STSPlugin.Windows.Sheet;
 
-/// <summary>Onglet Inventaire : armes en main, armes, objets et ajout.</summary>
+/// <summary>Onglet Inventaire : armes en main, armes et objets.</summary>
 internal sealed class InventoryTab
 {
     private const string BusyReason = "Opération en cours.";
-    private const string AddLabel = "Ajouter";
+    private const string AddLabel = "Ajouter…";
+    private const string NoneLeftReason = "Il n'en reste plus.";
     private const float LabelWidth = 150f;
     private const float ChoiceWidth = 280f;
-    private const int NameMaxLength = 128;
-    private const int DescriptionMaxLength = 4096;
-
-    private static readonly ItemCategory[] Categories = [ItemCategory.Item, ItemCategory.Weapon];
-    private static readonly string[] CategoryLabels = ["Objet", "Arme"];
 
     private readonly Plugin _plugin;
+    private readonly ItemPopup _itemPopup;
     private readonly ConfirmPopup _deletePopup = new("Supprimer un objet", "sts_delete_item");
-    private ItemDraft _draft = new();
     private string _deleteId = string.Empty;
     private string _deleteName = string.Empty;
 
@@ -34,6 +30,7 @@ internal sealed class InventoryTab
     internal InventoryTab(Plugin plugin)
     {
         _plugin = plugin;
+        _itemPopup = new ItemPopup(plugin);
     }
 
     private Widgets Widgets => _plugin.Widgets;
@@ -49,30 +46,27 @@ internal sealed class InventoryTab
         SheetSection.DrawTitle(Widgets, "En main");
         DrawHand(character, EquipSlot.MainHand, weapons, isEditing);
         DrawHand(character, EquipSlot.OffHand, weapons, isEditing);
-        if (!WeaponRules.HasMasteredWeapon(character))
+        if (!_plugin.GetSkills(character).HasMasteredWeapon)
             Widgets.WrappedText(
-                "Palier 8 sur les attaques : aucune arme maîtrisée en main.",
+                "Attaque et défense au palier 8 : aucune arme maîtrisée en main.",
                 UiColors.Warning,
                 ImGui.GetContentRegionAvail().X);
         SheetSection.DrawSeparator();
 
-        SheetSection.DrawTitle(Widgets, "Armes");
+        DrawListTitle("Armes", ItemCategory.Weapon, isEditing);
         DrawItems(character, weapons, "Aucune arme.", isEditing);
         SheetSection.DrawSeparator();
 
-        SheetSection.DrawTitle(Widgets, "Objets");
+        DrawListTitle("Objets", ItemCategory.Item, isEditing);
         DrawItems(character, GetItems(character, ItemCategory.Item), "Aucun objet.", isEditing);
-        if (!isEditing)
-            return;
-
-        SheetSection.DrawSeparator();
-        DrawCreation(character);
     }
 
-    /// <summary>Dessine la confirmation. À appeler en fin de fenêtre, hors de tout identifiant ImGui.</summary>
+    /// <summary>Dessine les fenêtres de l'onglet. À appeler en fin de fenêtre, hors de tout identifiant ImGui.</summary>
     /// <param name="character">Fiche affichée.</param>
     internal void DrawPopups(Character character)
     {
+        _itemPopup.Draw(character);
+
         var editor = _plugin.CharacterEditor;
         var confirmed = _deletePopup.Draw(Widgets, new ConfirmPopupContent(
             $"Supprimer {_deleteName} de l'inventaire ?",
@@ -121,6 +115,14 @@ internal sealed class InventoryTab
 
     // ------------------------------------------------------------------ Listes
 
+    private void DrawListTitle(string title, ItemCategory category, bool isEditing)
+    {
+        if (!isEditing)
+            SheetSection.DrawTitle(Widgets, title);
+        else if (SheetSection.DrawTitle(Widgets, title, AddLabel, IsBusy))
+            _itemPopup.Open(category);
+    }
+
     private void DrawItems(Character character, List<CharacterItem> items, string emptyText, bool isEditing)
     {
         if (items.Count == 0)
@@ -128,28 +130,54 @@ internal sealed class InventoryTab
         for (var i = 0; i < items.Count; i++)
         {
             var item = items[i];
-            Widgets.ItemRow(item.Id, new ItemRowContent(item.Name, item.Description.Trim())
+            Widgets.ItemRow(item.Id, new ItemRowContent(item.NameWithQuantity, item.Description.Trim())
             {
+                Highlight = character.DescribeEffect(item, _plugin.ActionRepository.Catalog) is { } effect
+                    ? (effect.Text, effect.IsActive ? UiColors.Success : UiColors.MutedText)
+                    : null,
                 Tags = item.Category == ItemCategory.Weapon ? CreateTags(character, item) : [],
-                Actions = isEditing
-                    ?
-                    [
-                        new ItemRowAction(
-                            "delete",
-                            "Supprimer…",
-                            ButtonKind.GhostDestructive,
-                            () => AskDelete(item),
-                            !IsBusy,
-                            BusyReason),
-                    ]
-                    : [],
+                Actions = CreateActions(character.Id, item, isEditing),
             }, separated: i > 0);
         }
     }
 
+    private List<ItemRowAction> CreateActions(Guid characterId, CharacterItem item, bool isEditing)
+    {
+        var actions = new List<ItemRowAction>();
+        var isEmpty = item.Quantity == 0;
+        if (!isEditing)
+        {
+            if (item.IsCounted)
+                actions.Add(CreateQuantityAction("use", "Utiliser", -1, !isEmpty, NoneLeftReason));
+            return actions;
+        }
+
+        if (item.IsCounted)
+        {
+            actions.Add(CreateQuantityAction("less", "-", -1, !isEmpty, NoneLeftReason));
+            actions.Add(CreateQuantityAction(
+                "more", "+", 1, item.Quantity < CharacterItem.MaxQuantity, "Quantité maximale atteinte."));
+        }
+
+        actions.Add(new ItemRowAction(
+            "edit", "Modifier…", ButtonKind.Normal, () => _itemPopup.Open(item), !IsBusy, BusyReason));
+        actions.Add(new ItemRowAction(
+            "delete", "Supprimer…", ButtonKind.GhostDestructive, () => AskDelete(item), !IsBusy, BusyReason));
+        return actions;
+
+        ItemRowAction CreateQuantityAction(string id, string label, int delta, bool isAllowed, string refusal)
+            => new(
+                id,
+                label,
+                isEditing ? ButtonKind.Normal : ButtonKind.Ghost,
+                () => ChangeQuantity(characterId, item.Id, delta),
+                isAllowed && !IsBusy,
+                isAllowed ? BusyReason : refusal);
+    }
+
     private List<ItemRowTag> CreateTags(Character character, CharacterItem weapon)
     {
-        var tags = WeaponRules.Describe(character, weapon)
+        var tags = WeaponRules.Describe(character, _plugin.GetSkills(character), weapon)
             .Select(state => new ItemRowTag(state.Text, UiColors.For(state.Tone)))
             .ToList();
         if (weapon.LinkedAbilityId is { } abilityId)
@@ -166,64 +194,6 @@ internal sealed class InventoryTab
         _deletePopup.Open();
     }
 
-    // ------------------------------------------------------------------ Ajout
-
-    private void DrawCreation(Character character)
-    {
-        SheetSection.DrawTitle(Widgets, "Ajouter à l'inventaire");
-
-        Widgets.RowLabel("Type", LabelWidth);
-        var category = Array.IndexOf(Categories, _draft.Category);
-        if (Widgets.SegmentedChoice("category", CategoryLabels, ref category))
-            _draft.Category = Categories[category];
-
-        Widgets.RowLabel("Nom", LabelWidth);
-        var name = _draft.Name;
-        if (Widgets.TextField("name", ref name, "Nom de l'objet", ImGui.GetContentRegionAvail().X, NameMaxLength))
-            _draft.Name = name;
-
-        if (_draft.Category == ItemCategory.Weapon)
-            DrawLinkedAbility(character);
-
-        Widgets.RowLabel("Description", LabelWidth);
-        var description = _draft.Description;
-        var size = new Vector2(ImGui.GetContentRegionAvail().X, UiTheme.Scale(64f));
-        if (Widgets.TextArea("description", ref description, size, DescriptionMaxLength))
-            _draft.Description = description;
-
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - Widgets.ButtonWidth(AddLabel));
-        if (Widgets.Button(
-                AddLabel,
-                ButtonKind.Primary,
-                enabled: !IsBusy && _draft.CanAdd,
-                disabledReason: IsBusy ? BusyReason : "Donnez un nom à l'objet."))
-            Add(character.Id);
-    }
-
-    private void DrawLinkedAbility(Character character)
-    {
-        Widgets.RowLabel("Compétence liée", LabelWidth);
-        var abilityId = _draft.WeaponAbilityId;
-        var abilities = _plugin.AbilityRepository;
-        if (Widgets.Select(
-                "ability",
-                abilityId is null ? "Aucune" : abilities.GetById(abilityId)?.Name ?? abilityId,
-                UiTheme.Scale(ChoiceWidth),
-                abilities.GetWeapons()
-                    .Select(ability => ((string?)ability.Id, ability.Name))
-                    .Prepend((null, "Aucune")),
-                ref abilityId))
-            _draft.WeaponAbilityId = abilityId;
-        if (abilityId is null)
-            return;
-
-        var isMastered = character.GetAbilityLevel(abilityId) > 0;
-        ImGui.SameLine();
-        Widgets.RowText(
-            isMastered ? "Maîtrisée" : "Non maîtrisée",
-            isMastered ? UiColors.Success : UiColors.Warning);
-    }
-
     // ------------------------------------------------------------------ Opérations
 
     private void SetSlot(Guid characterId, EquipSlot slot, string? itemId)
@@ -232,6 +202,16 @@ internal sealed class InventoryTab
         _plugin.CharacterEditor.TryRun(characterId, async copy =>
         {
             await setSlot.ExecuteAsync(copy, slot, itemId);
+            return null;
+        });
+    }
+
+    private void ChangeQuantity(Guid characterId, string itemId, int delta)
+    {
+        var change = _plugin.ChangeItemQuantity;
+        _plugin.CharacterEditor.TryRun(characterId, async copy =>
+        {
+            await change.ExecuteAsync(copy, itemId, delta);
             return null;
         });
     }
@@ -247,22 +227,5 @@ internal sealed class InventoryTab
                 return null;
             },
             _deletePopup.Close);
-    }
-
-    private void Add(Guid characterId)
-    {
-        var add = _plugin.AddInventoryItem;
-        var name = _draft.Name;
-        var description = _draft.Description;
-        var category = _draft.Category;
-        var abilityId = _draft.LinkedAbilityId;
-        _plugin.CharacterEditor.TryRun(
-            characterId,
-            async copy =>
-            {
-                await add.ExecuteAsync(copy, name, description, category, abilityId);
-                return null;
-            },
-            () => _draft = new ItemDraft { Category = category });
     }
 }

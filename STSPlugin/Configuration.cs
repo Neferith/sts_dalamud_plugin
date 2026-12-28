@@ -30,7 +30,7 @@ public class Configuration : IPluginConfiguration
 
     /// <summary>
     /// Mode de chargement des données de référence.
-    /// Local = data.json embarqué, Remote = API distante.
+    /// Local = règles livrées avec le plugin, Remote = API distante.
     /// </summary>
     public DataSourceMode DataSourceMode { get; set; } = DataSourceMode.Remote;
 
@@ -50,9 +50,9 @@ public class Configuration : IPluginConfiguration
     /// </summary>
     public string PlayerPassword { get; set; } = string.Empty;
 
-    /// <summary>URL de l'endpoint data — dérivée de ApiBaseUrl.</summary>
+    /// <summary>URL des règles — dérivée de ApiBaseUrl.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public string DataUrl => $"{ApiBaseUrl.TrimEnd('/')}/api/data";
+    public string DataUrl => $"{ApiBaseUrl.TrimEnd('/')}/api/v2/data";
 
     /// <summary>URL de l'endpoint auth — dérivée de ApiBaseUrl.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
