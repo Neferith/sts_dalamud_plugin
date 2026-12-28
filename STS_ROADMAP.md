@@ -21,7 +21,8 @@
 - [ ] `UserRepository.CreateAsync` : `catch { return null; }` avale les exceptions sans log
 
 ### Doc de dev
-- [ ] README : port API incorrect (7144 au lieu de 50310), admin servi par l'API renvoie 404 sur ses fichiers en local
+- [x] README : port API incorrect (7144 au lieu de 50310)
+- [x] Admin servi par l'API : 404 sur ses fichiers en local (SDK .NET 11, `global.json` impose le 10)
 
 ---
 
@@ -39,18 +40,18 @@ Objectif : fiche personnage complète et utilisable en event.
 - [ ] **Export depuis STS.Admin** — PDF, Markdown, JSON par fiche
 - [x] **Amélioration visuelle STS.Web** — rendu fiche plus riche, mise en page soignée
 - [x] **Session persistante STS.Web** — localStorage pour le JWT
-- [ ] **Vue fiches dans STS.Admin** — liste de toutes les fiches + modération (certifications, rang)
+- [x] **Vue fiches dans STS.Admin** — liste de toutes les fiches + modération (certifications, rang)
 
 ---
 
 ## 🗃️ Données
-- [ ] Corrections des incohérences dans `data.json` (surfacées via l'admin UI)
+- [ ] Accents manquants dans les données de référence : noms et descriptions de nombreux traits et capacités de job
+- [ ] `import-reference` : ajouter seulement par défaut, remplacer sur demande. **Avant la première mise à jour des données en production**
 - [ ] Fichiers d'exemple pour `STS.Api/data/*.json` (actuellement versionnés et modifiés à chaque test local)
 - [ ] Migration `users.json` → SQLite
 - [ ] Migration `characters.json` → SQLite
-- [ ] Migration `data.json` (données de référence) → SQLite
 - [ ] Migration `quick-links.json` + `site-settings.json` → SQLite
-- [ ] Migration des données de référence (jobs / traits / capacités) → SQLite
+- [x] Migration des données de référence (jobs / traits / capacités / actions) → SQLite
 
 ---
 
@@ -63,7 +64,7 @@ Objectif : fiche personnage complète et utilisable en event.
 - [x] Migration .NET 10 (tous les projets + Dockerfile + CI)
 - [ ] Environnement de staging / review
 - [ ] Procédure de lancement local (Docker / dotnet run) documentée et testée
-- [ ] Dockerfile : supprimer `COPY STS.Api/data.json ./data.json` (fichier obsolète, ne sert plus)
+- [ ] Dockerfile : supprimer `COPY STS.Api/data.json ./data.json` quand plus aucun joueur n'est en 25.5 (`/api/data`)
 
 ### CI et publication
 - [x] Lancer tous les tests à chaque push
@@ -82,6 +83,11 @@ Objectif : fiche personnage complète et utilisable en event.
 - [x] Auth du plugin vers l'API (`ILoginUseCase`, `ILogoutUseCase`, `IGetTokenUseCase`, `AuthState`)
 - [x] **Portraits** — affichage (cache mémoire, textures Dalamud), upload (local + remote), suppression avec la fiche
 - [x] **Refonte de l'interface** — thème commun, onglets Dés / Historique / Personnages, raccourcis, réglages et nouvelle fiche (Aperçu, Traits, Compétences, Inventaire)
+- [x] **Règles de la 26** — type d'attaque et de défense, environnements, connaissances par sujet, arme du job offerte, postures, coups uniques, utilisations limitées
+- [ ] Fenêtre de choix du jet : ergonomie à retravailler
+- [ ] Ligne « Bonus » de l'onglet Dés : à revoir à l'usage
+- [ ] Ménagerie du Dresseur : liste de créatures sur la fiche
+- [ ] Export Discord d'une fiche écrit deux fois, dans le plugin et dans `STS.Export`
 - [ ] Champ Histoire : retour à la ligne automatique pendant la saisie
 - [ ] 🖼️ Portrait capture — détection GPOSE via `ICondition` (déféré)
 
@@ -135,7 +141,8 @@ Objectif : fiche personnage complète et utilisable en event.
 - [x] Tests STS.Domain.Tests (domain : use cases, limites, CharacterAccess, CharacterImageRules)
 - [x] Tests STS.Api.Tests (infrastructure : AtomicFile, DataService chargement, FileSystemCharacterImageStorage, SecretValidator)
 - [x] Tests STSPlugin.Tests (logique plugin pure : PortraitCache, décorateur suppression)
-- [ ] Tests des repositories JSON de l'API (CharacterRepository, UserRepository)
+- [x] Tests de `CharacterRepository`
+- [ ] Tests de `UserRepository`
 - [ ] Tests de AdminSeedService / SeedAdminUseCase
 - [ ] Tests pour HttpDataSource
 - [x] Audit architectural traité (namespaces restants au fil de l'eau)

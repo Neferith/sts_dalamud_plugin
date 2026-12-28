@@ -24,6 +24,8 @@ STS.sln
 ├── STS.Domain.Tests/        # Tests xUnit de STS.Domain et STS.Domain.Dice
 ├── STS.Api.Tests/           # Tests xUnit de l'infrastructure API
 ├── STSPlugin.Tests/         # Tests xUnit du plugin (logique pure, sans Dalamud)
+├── STS.Infrastructure/      # EF Core et SQLite : règles du site et données de référence, migrations
+├── STS.Export/              # Exports d'une fiche : PDF, fiche MJ, fiche de job, Discord
 ├── STS.Api/                 # ASP.NET Core Minimal API ; JWT auth ; endpoints CRUD ; déploiement Docker
 ├── STS.Admin/               # Blazor WASM ; interface d'administration (CRUD, filtres, tri, gestion utilisateurs)
 ├── STS.Web/                 # Blazor WASM ; frontend public ; fiches personnages ; auth membre
@@ -43,11 +45,11 @@ Le projet applique la **Clean Architecture**. Ne jamais la violer.
 | Couche | Projets | Ce qu'elle contient |
 |---|---|---|
 | Domain | `STS.Domain`, `STS.Domain.Dice`, `STS.Domain.Content`, `STS.Domain.Character`, `STS.Domain.User` | Interfaces, use cases, modèles métier |
-| Infrastructure | `STS.Api` | Implémentations concrètes (repositories JSON, HTTP) |
+| Infrastructure | `STS.Infrastructure`, `STS.Api` | Implémentations concrètes (SQLite, fichiers JSON, HTTP) |
 | Presentation | `STS.Admin`, `STS.Web`, `STSPlugin` | UI uniquement |
 | Cross-cutting | `STS.Discord` | Décorateurs autour des use cases |
 
-**Règle d'or :** Les interfaces et implémentations de use cases restent dans le domain. Les implémentations d'infrastructure restent dans `STS.Api`. **Un use case = une opération.**
+**Règle d'or :** Les interfaces et implémentations de use cases restent dans le domain. Les implémentations d'infrastructure restent dans `STS.Infrastructure` (SQLite) ou `STS.Api` (fichiers JSON). **Un use case = une opération.**
 
 ### Dépendances entre projets domain
 
@@ -56,7 +58,9 @@ STS.Domain.Dice       →  STS.Domain
 STS.Domain.Character  →  STS.Domain + STS.Domain.User   (RankKey, Rank, RollAction… + UserRole, CharacterLimits)
 STS.Domain.User       →  (aucune)          User est autonome
 STS.Domain.Content    →  STS.Domain        (modèles des données de référence)
-STS.Api               →  STS.Domain.Character + STS.Domain.User
+STS.Infrastructure    →  STS.Domain.Content + STS.Domain.Character
+STS.Export            →  STS.Domain + STS.Domain.Content + STS.Domain.Character
+STS.Api               →  STS.Infrastructure + STS.Export + STS.Discord + tous les projets domain, sauf STS.Domain.Dice
 STSPlugin             →  STS.Domain + STS.Domain.Dice + STS.Domain.Character
 STS.Web               →  STS.Domain.Character + STS.Domain.User
 ```
@@ -113,7 +117,7 @@ powershell -ExecutionPolicy Bypass -File tools\Update-SceneLogRepo.ps1
 - `STS.Domain.Content` → **`Sts.Domain.Content`**
 - `STS.Domain.Character` → **`Sts.Domain.Character`**
 - `STS.Domain.User` → **`Sts.Domain.User`**
-- `STS.Domain` repositories partagés → **`Sts.Domain.Repositories`**
+- `STS.Domain` repositories partagés → **`Sts.Domain.Repository`**
 - `STS.Domain` datasource → **`Sts.Domain.DataSource`**
 - `STS.Admin` → `Sts.Admin` (racine) et `STS.Admin` (sous-dossiers — incohérence héritée, ne pas changer)
 - Use cases plugin → **`STSPlugin.CharacterUseCases`**
@@ -125,7 +129,7 @@ powershell -ExecutionPolicy Bypass -File tools\Update-SceneLogRepo.ps1
 ## Conventions de nommage
 
 - Use cases : `ICreateCharacterUseCase`, `IAuthenticateUserUseCase` (un verbe, une opération)
-- Repositories : `ICharacterRepository`, `IUserRepository`, `ITraitRepository`
+- Repositories : `ICharacterRepository`, `IUserRepository`. Ceux des données de référence n'ont pas de `I` (`TraitRepository`, `DefaultTraitRepository`) : incohérence héritée, ne pas changer
 - Fakes de test : `FakeRulesDataSource`, `FakeRulesRepository` (**pas de framework de mock**)
 - DTOs API : `UserDto`, `CreateUserRequest`, `LoginRequest` — dans la couche API, pas dans le domain
 
@@ -164,7 +168,7 @@ Utiliser `<inheritdoc/>` sur les implémentations d'interface.
 
 ### Repositories de données de référence
 
-`ITraitRepository`, `IJobRepository`, `IAbilityRepository`, `IActionRepository` sont dans `Sts.Domain.Repositories`. Les implémentations `Default*Repository` sont aussi dans `STS.Domain` — elles prennent `IDataSource` et sont partagées entre plugin et web.
+Les interfaces `TraitRepository`, `JobRepository`, `AbilityRepository` et `ActionRepository` sont dans `Sts.Domain.Repository`. Les implémentations `Default*Repository` sont aussi dans `STS.Domain` — elles prennent `IDataSource` et sont partagées entre plugin et web.
 
 **Constructeur pré-charge :** les Default*Repository chargent dans leur constructeur via `dataSource.Load()`. C'est possible car `Load()` est synchrone et le cache est déjà rempli (pre-load async au démarrage côté web, sync côté plugin).
 
@@ -178,11 +182,11 @@ Les **types d'action** (« Attaque ») et leurs **caractéristiques** (« Type d
 - **Une valeur absente est demandée au joueur.** `ActionCatalog.PossibleRolls` donne les jets possibles ; à partir de deux, `RollChoice` prépare la question et `RollChoicePopup` la pose. Une caractéristique qui a une valeur par défaut n'est pas demandée : elle s'affiche au-dessus, déjà choisie (`RollSetting`). Un bouton d'action passe toujours par `Plugin.RequestRoll`, jamais directement par `StartRoll`.
 - **En `/random`, tous les dés viennent du jeu.** Avantage ou désavantage : le mode est décidé au lancement, et le second `/random` part une seconde après la réception du premier, puis est renvoyé chaque seconde jusqu'à la réponse : le jeu ignore sans rien dire un `/random` trop rapproché (`Engine.PendingFirstSet`, `Plugin.SecondRandomDelay`). Un reroll n'en lance qu'un, comparé au set écarté, ou deux si le jet n'en avait pas.
 - **Le milieu se choisit au début de l'event** : caractéristique marquée `PerEvent`, posée dans « Nouvel event… ». `EventConditions.Apply` retire des traits ce qui ne vaut pas pour cet event ; le moteur et les vues ne voient que le résultat (`Plugin.EquippedTraits`).
-- **Un reroll lié à une action** (`BonusRerolls` avec condition) est compté à part (`RerollRules.ForAction`, `StsEngine.ActionRerolls`) et dépensé avant ceux de l'event.
+- **Un reroll lié à une action** (effet `Rerolls` avec condition) est compté à part (`RerollRules.ForAction`, `StsEngine.ActionRerolls`) et dépensé avant ceux de l'event.
 - **Passifs d'une fiche** : `Character.GetPassiveTraitIds()` pour les calculs (trait d'origine choisi et traits certifiés), jamais `OriginTraitId` seul. Pour l'affichage, `CharacterKnowledge` : `GetPassives`, `GetKnowledge` et `GetOtherCertifications`.
 - **Une connaissance est un trait de catégorie « Connaissance »**, un par sujet, donné par une certification et jamais équipé (`Trait.NeedsCertification`). Le sous-sujet est dans le nom de la certification : « Histoire (Eorzea) ». Toute saisie de certification passe par `CertificationDraft`.
 - **Points, niveaux et armes : toujours `CharacterSkills.For(character, jobs)`** (points dépensés, coût, refus, maîtrise), dans le plugin, le site, l'admin et les exports. L'arme principale du job est offerte et maîtrisée sans être apprise. Rien en main : le personnage se bat à mains nues (`mains_nues`). La case « Entraînement » (`Plugin.IsTraining`) enlève le palier 8.
-- **Une posture est un trait qui se déclare** (`Trait.Stance`, le libellé de son interrupteur) : sans effet tant que le joueur ne l'active pas, sauf ses effets `WhenInactive`. `Stances.Apply` passe avant `EventConditions.Apply` ; le moteur et les vues ne voient que le résultat (`Plugin.EquippedTraits`).
+- **Une posture est un trait qui se déclare** (`Trait.Activation`, avec le libellé de son interrupteur) : sans effet tant que le joueur ne l'active pas, sauf ses effets `WhenInactive`. `Stances.Apply` passe avant `EventConditions.Apply` ; le moteur et les vues ne voient que le résultat (`Plugin.EquippedTraits`).
 - **`CombatSession`** garde les postures actives et les utilisations comptées, pour le personnage joué et sans rien enregistrer. « Nouveau combat » coupe les postures et rend les limites par combat ; « Nouvel event… » et un autre personnage remettent tout. Une synchronisation ne coupe rien.
 - **Limite d'une compétence : `Ability.LimitAt(niveau)`**, jamais `UsageLimit` seul : un niveau peut la changer. Texte et nombre dans `UsageLimit`.
 - **`LegacyKnowledge` convertit les fiches de la 25.5** : commande `convert-characters [--check]` pour celles du site, au chargement pour celles du PC. Format figé, ne rien y ajouter.
@@ -214,7 +218,7 @@ Policies ASP.NET Core : `"admin"` et `"member"`, déclarées dans `Authorization
 
 `ISeedAdminUseCase` est exécuté au démarrage via `AdminSeedService` (`IHostedService`) — crée le compte admin depuis `appsettings` s'il n'existe pas.
 
-**STS.Web :** `AuthService` parse le JWT côté client (base64 decode du payload) pour extraire `UserId`, `Username`, `Role`. Pas de localStorage pour l'instant — session en mémoire uniquement.
+**STS.Web :** `AuthService` parse le JWT côté client (base64 decode du payload) pour extraire `UserId`, `Username`, `Role`. Le token est gardé dans le localStorage et relu au démarrage (`TryRestoreSessionAsync`).
 
 ### Fiches personnages — accès et limites
 
@@ -291,7 +295,7 @@ Implémente `ICharacterRepository` via appels HTTP à `/api/characters`. Injecte
 
 ### Décorateur Discord
 
-`AddDiscordBot()` doit être appelé **après** les enregistrements des use cases dans `Program.cs`.
+`AddDiscordBot()` doit être appelé **après** les enregistrements des use cases dans `Program.cs`. Créer ou modifier un article de règles dans l'admin le publie aussi sur Discord.
 
 ### Thread safety dans l'API
 
@@ -330,7 +334,7 @@ Variables d'environnement Docker : `Data__UsersFilePath=/data/users.json`, etc.
 - **Taille des champs de texte** : ImGui compte en octets et coupe sans prévenir un texte trop long. Passer par `Widgets.TextField` / `TextArea`, qui utilisent `TextCapacity`.
 - **Popups modales** : `ModalPopup` ou `ConfirmPopup`, dessinées en fin de fenêtre, hors de tout `PushID`.
 - **Textes des joueurs et des données** : `TextUnformatted` (déjà fait par `Widgets`).
-- Bugs de règles connus : voir `STS_ROADMAP.md`. Trois sont figés dans `KnownRuleIssuesTests`. L'interface affiche ce que le moteur rend, sans rien corriger.
+- L'interface affiche ce que le moteur rend, sans rien corriger.
 
 ---
 
@@ -350,7 +354,7 @@ Variables d'environnement Docker : `Data__UsersFilePath=/data/users.json`, etc.
   - Nginx transmet `X-Forwarded-For` et `X-Forwarded-Proto`
 - SSH sur le port **22**, authentification par clé uniquement
 - **Ne jamais publier un port Docker sur `0.0.0.0`** — toujours `127.0.0.1` (Docker contourne ufw)
-- Volume `sts-db` (`/data/`) : `sts.db`, `users.json`, `characters.json`, `quick-links.json`, `site-settings.json`
+- Volume `sts-db` (`/data/`) : `sts.db`, `data.json` (figé, pour les plugins 25.5), `users.json`, `characters.json`, `quick-links.json`, `site-settings.json`
 - Les fichiers JSON sont créés automatiquement au premier write
 - **Configuration ForwardedHeaders** : définir `ForwardedHeaders__KnownNetworks__0` **remplace** la valeur par défaut `172.16.0.0/12` (ne complète pas la liste). Pour ajouter des réseaux, il faut répéter la plage Docker : `ForwardedHeaders__KnownNetworks__0=172.16.0.0/12`, `ForwardedHeaders__KnownNetworks__1=10.0.0.0/8`, etc.
 

@@ -1100,7 +1100,7 @@
     {
       "id": "aura_apaisante",
       "name": "Aura apaisante",
-      "description": "Une fois par event, annule l'impact de blessure d'un joueur proche.",
+      "description": "Une fois par event, annulez les impacts de blessure d'un joueur proche. S'il subit une blessure plus grave, l'effet se dissipe.",
       "category": "RoleSoigneur",
       "effects": [
         {
@@ -1116,7 +1116,7 @@
     {
       "id": "prestance_pretre",
       "name": "Prestance du Prêtre",
-      "description": "Avantage jets d'attaque, mais impossible d'utiliser sorts curatifs ou boucliers. Déclaré en début de combat.",
+      "description": "Avantage sur vos jets d'attaque, mais plus de sorts curatifs ni de boucliers. À déclarer en début de combat, dure jusqu'à la fin du combat. Nécessite un sort de soin de rang 2.",
       "category": "RoleSoigneur",
       "activation": {
         "mode": "Stance",
@@ -3292,7 +3292,7 @@
       "levels": [
         {
           "level": 1,
-          "description": "Dissipe une blessure Modérée ou inférieure."
+          "description": "Lorsque vous réalisez une attaque, avec ou sans compétence, vous pouvez dissiper en même temps une blessure inférieure à Majeure."
         }
       ]
     },

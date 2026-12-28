@@ -11,16 +11,19 @@ Le **Système Très Simple (STS)** est un système de jets de dés minimaliste c
 | Projet | Description |
 |--------|-------------|
 | `STSPlugin` | Plugin Dalamud — jets de dés en jeu, gestion des fiches personnages |
-| `STS.Domain` | Bibliothèque partagée — moteur STS, DataSource, repositories de données de référence |
-| `STS.Domain.Content` | Bibliothèque partagée — règles, QuickLinks, SiteSettings |
+| `STS.Domain` | Bibliothèque partagée — modèles des règles, DataSource, repositories de données de référence |
+| `STS.Domain.Dice` | Moteur de dés — jets, rerolls, effets des traits et des objets |
+| `STS.Domain.Content` | Bibliothèque partagée — règles, QuickLinks, SiteSettings, données de référence |
 | `STS.Domain.Character` | Bibliothèque partagée — modèle Character, use cases, ICharacterRepository |
 | `STS.Domain.User` | Bibliothèque partagée — modèle User (Admin/Member), auth, IUserRepository |
-| `STS.Domain.Tests` | Suite de tests xUnit — couverture du domaine et de l'infrastructure |
+| `STS.Export` | Exports d'une fiche — PDF, fiche MJ, fiche de job, Discord |
+| `STS.Domain.Tests`, `STS.Api.Tests`, `STSPlugin.Tests` | Tests xUnit — domaine, API et admin, logique du plugin |
 | `STS.Infrastructure` | Accès aux données — EF Core, SQLite, migrations |
 | `STS.Api` | API ASP.NET Core — auth JWT unifiée, CRUD complet, fiches personnages |
 | `STS.Admin` | Interface d'administration Blazor WASM — CRUD contenu + gestion utilisateurs |
 | `STS.Web` | Site joueurs Blazor WASM — home, règles, fiches personnages, auth membre |
 | `STS.Discord` | Bot Discord — synchronisation des posts de règles |
+| `SceneLog`, `SceneLog.Domain`, `SceneLog.Tests` | Second plugin Dalamud — enregistrement des scènes RP |
 
 ### Architecture des couches
 
@@ -53,11 +56,15 @@ UI (STSPlugin / STS.Admin / STS.Web)
 
 ### Fonctionnalités
 
-- Jets de dés STS (Normal / Avantage / Désavantage)
-- Modificateur MJ (+/-3)
-- Rerolls selon le rang
+- Jets de dés STS (Normal / Avantage / Désavantage), par le `/random` du jeu ou par le plugin
+- Type d'attaque et de défense (mêlée, à distance, magique), demandé au lancer si l'action ne le fixe pas
+- Traits, certifications d'environnement et objets appliqués tout seuls, avec leur nom dans le résultat
+- Modificateur MJ (+/-3), bonus ponctuel et reroll reçu d'un allié
+- Rerolls selon le rang, et rerolls liés à une action
+- Onglet Combat : postures, traits pour un seul jet, utilisations par combat et par event
+- Actions personnalisées et barre de raccourcis
 - Historique des jets
-- Gestion des fiches personnages (création, édition complète, inventaire)
+- Fiches personnages : création, édition complète, portrait, avoirs de compagnie, objets comptés ou à effet, copie pour Discord
 - Mode local (JSON) ou remote (API) configurable depuis les settings
 - Auth joueur — login unique depuis les settings, JWT renouvelé automatiquement
 - Sync des fiches depuis l'API avec filtre sur l'utilisateur connecté
@@ -68,7 +75,10 @@ UI (STSPlugin / STS.Admin / STS.Web)
 | Commande | Description |
 |----------|-------------|
 | `/sts` | Ouvre la fenêtre principale |
-| `/sts roll` | Lance un jet de dés |
+| `/sts roll` | Lance un jet libre |
+| `/sts roll attaque magique` | Lance une action. La précision (« magique ») n'est utile que si l'action la demande |
+| `/sts reroll` | Relance le dernier jet |
+| `/sts quickbar` | Ouvre la barre de raccourcis |
 | `/sts config` | Ouvre la configuration |
 
 ---
@@ -122,7 +132,7 @@ https://api.nlrp.fr      → STS.Api   (API REST)
 - Endpoint unique `POST /api/auth/login` — retourne un JWT avec rôle `admin` ou `member`
 - Compte admin initialisé depuis `appsettings` au démarrage (`AdminSeedService`)
 - Les membres sont créés depuis STS.Admin
-- STS.Web : session en mémoire (pas de localStorage pour l'instant)
+- STS.Web : session gardée dans le localStorage du navigateur
 
 ### Prérequis
 
@@ -176,8 +186,9 @@ Site sur `http://localhost:5017` (ou `https://localhost:7144` avec le profil htt
 
 ### Tests
 
+À la racine du dépôt, pour toute la solution :
+
 ```bash
-cd STS.Domain.Tests
 dotnet test
 ```
 
@@ -239,13 +250,14 @@ dotnet ef migrations add NomExplicatif --context StsDbContext
 
 ### ✅ Terminé
 
-- **STS.Domain** — moteur STS, DataSource partagée (`IDataSource`, `LocalJsonDataSource`, `RemoteJsonDataSource`, `CachedDataSource`), repositories de données de référence partagés (`ITraitRepository`, `IJobRepository`, `IAbilityRepository`, `IActionRepository`)
-- **STS.Domain.Character** — modèle `Character` (avec `UserId`), `ICharacterRepository`, use cases CRUD
+- **STS.Domain** — actions structurées, conditions d'effets, DataSource partagée (`IDataSource`, `LocalJsonDataSource`, `RemoteJsonDataSource`, `CachedDataSource`), repositories de données de référence partagés (`TraitRepository`, `JobRepository`, `AbilityRepository`, `ActionRepository`)
+- **STS.Domain.Dice** — moteur de dés, rerolls, effets
+- **STS.Domain.Character** — modèle `Character`, points et armes, règles d'équipement, certifications, objets, `ICharacterRepository`, use cases
 - **STS.Domain.User** — modèle `User` (enum `UserRole`), `IUserRepository`, `IPasswordHasher`, use cases auth + seed admin
 - **STS.Domain.Content** — règles, QuickLinks, SiteSettings
 - **STS.Domain.Tests** — suite xUnit + FluentAssertions, fakes handwritten
 - **STS.Api** — auth JWT unifiée (admin/member), CRUD personnages, CRUD utilisateurs, seed admin au démarrage, `UserRepository` + `CharacterRepository` JSON thread-safe
-- **STS.Admin** — auth JWT, pages CRUD (jobs, traits, capacités, actions, règles, images, Discord, **utilisateurs**)
+- **STS.Admin** — auth JWT, modération des fiches, pages CRUD (jobs, traits, capacités, actions, types d'action, caractéristiques, règles, images, Discord, **utilisateurs**)
 - **STS.Web** — auth membre (login modal, `AuthService` avec parsing JWT), fiches personnages (liste, détail, création, édition complète), `HttpDataSource` avec pre-load, repositories partagés
 - **STSPlugin** — fiches personnages async (`LocalCharacterRepository` + `RemoteCharacterRepository`), auth joueur (`ILoginUseCase`, `ILogoutUseCase`, `IGetTokenUseCase`, `AuthState`), use cases async, pattern cache UI pour le render thread ImGui, mode local/remote configurable, sync depuis l'API
 - **STS.Discord** — pattern décorateur sur les use cases post
@@ -253,16 +265,12 @@ dotnet ef migrations add NomExplicatif --context StsDbContext
 
 ### 🔄 En cours / À venir
 
-- **Cookie/localStorage** — persister la session après refresh dans STS.Web
 - **Modération officier** — certains champs de fiche verrouillés (certifications)
-- ~~**RemoteCharacterRepository** dans le plugin — synchronisation fiche locale ↔ API~~ ✅ Livré
 - **Migration SQLite** — QuickLinks, SiteSettings, users et characters
 - **Widget "Dernières mises à jour"** sur la home STS.Web
 - **Portrait capture** dans le plugin (GPOSE via `ICondition`)
 
-### 🐛 Bugs connus
-
-- **Session STS.Web** — perdue au refresh (pas de localStorage)
+Bugs connus et suite prévue : [STS_ROADMAP.md](STS_ROADMAP.md).
 
 ---
 
