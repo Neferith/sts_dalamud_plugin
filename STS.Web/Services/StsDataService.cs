@@ -7,7 +7,7 @@ namespace STS.Web.Services;
 
 /// <summary>
 /// Service client pour l'API STS — récupère les données de référence
-/// depuis GET /api/data et les met en cache pour la durée de la session.
+/// depuis GET /api/v2/data et les met en cache pour la durée de la session.
 /// </summary>
 public class StsDataService
 {
@@ -28,7 +28,7 @@ public class StsDataService
         if (_cache is not null)
             return _cache;
 
-        var json = await _http.GetStringAsync("/api/data");
+        var json = await _http.GetStringAsync("/api/v2/data");
 
         _cache = JsonSerializer.Deserialize<DataModel>(json)
             ?? new DataModel();

@@ -87,14 +87,19 @@ internal sealed class OverviewTab
             Widgets.WrappedText(character.Histoire, UiColors.Text, width);
         SheetSection.DrawSeparator();
 
-        SheetSection.DrawTitle(Widgets, "Trait d'origine");
-        DrawOriginTrait(character);
+        SheetSection.DrawTitle(Widgets, "Passifs");
+        DrawPassives(character);
+        SheetSection.DrawSeparator();
+
+        SheetSection.DrawTitle(Widgets, "Connaissances");
+        DrawKnowledge(character, width);
         SheetSection.DrawSeparator();
 
         SheetSection.DrawTitle(Widgets, "Certifications");
-        if (character.Certifications.Count == 0)
+        var certifications = character.GetOtherCertifications(_plugin.TraitRepository);
+        if (certifications.Count == 0)
             Widgets.ColoredText("Aucune certification.", UiColors.MutedText);
-        foreach (var certification in character.Certifications)
+        foreach (var certification in certifications)
             DrawCertification(certification);
         SheetSection.DrawSeparator();
 
@@ -103,19 +108,32 @@ internal sealed class OverviewTab
         DrawHand(character, "Main secondaire", character.OffHandItemId);
     }
 
-    private void DrawOriginTrait(Character character)
+    private void DrawPassives(Character character)
     {
-        if (character.OriginTraitId is not { } traitId)
+        var passives = character.GetPassives(_plugin.TraitRepository);
+        if (passives.Count == 0)
+            Widgets.ColoredText("Aucun passif.", UiColors.MutedText);
+        for (var i = 0; i < passives.Count; i++)
         {
-            Widgets.ColoredText("Aucun trait d'origine.", UiColors.MutedText);
-            return;
+            var traitId = passives[i];
+            var trait = _plugin.TraitRepository.GetById(traitId);
+            Widgets.ItemRow(
+                "passive_" + traitId,
+                new ItemRowContent(trait?.Name ?? traitId, trait?.Description.Trim() ?? string.Empty)
+                {
+                    Tags = character.HasCertificationForOriginTrait(traitId) ? [ItemRowTag.Certified] : [],
+                },
+                separated: i > 0);
         }
+    }
 
-        var trait = _plugin.TraitRepository.GetById(traitId);
-        Widgets.ItemRow("origin", new ItemRowContent(trait?.Name ?? traitId, trait?.Description.Trim() ?? string.Empty)
-        {
-            Tags = character.HasCertificationForOriginTrait(traitId) ? [ItemRowTag.Certified] : [],
-        });
+    private void DrawKnowledge(Character character, float width)
+    {
+        var knowledge = character.GetKnowledge(_plugin.TraitRepository);
+        if (knowledge.Count == 0)
+            Widgets.ColoredText("Aucune connaissance certifiée.", UiColors.MutedText);
+        else
+            Widgets.WrappedText("Avantage sur : " + string.Join(", ", knowledge), UiColors.Text, width);
     }
 
     private void DrawCertification(Certification certification)
@@ -186,7 +204,14 @@ internal sealed class OverviewTab
         if (Widgets.Counter("points", ref points, 0, MaxSkillPoints, valueWidth: CounterWidth))
             draft.SkillPoints = points;
         ImGui.SameLine();
-        Widgets.RowText(SheetTexts.SpentPoints(character.SpentSkillPoints), UiColors.MutedText);
+        Widgets.RowText(SheetTexts.SpentPoints(_plugin.GetSkills(character).SpentPoints), UiColors.MutedText);
+
+        Widgets.RowLabel("Avoirs", LabelWidth);
+        var credits = draft.Credits;
+        if (Widgets.Counter("credits", ref credits, 0, Character.MaxCompanyCredits, valueWidth: CounterWidth))
+            draft.Credits = credits;
+        ImGui.SameLine();
+        Widgets.RowText("À signaler dans updates-rp.", UiColors.MutedText);
 
         DrawPortrait(character);
 
@@ -213,13 +238,18 @@ internal sealed class OverviewTab
                 ref jobId))
             draft.JobId = jobId;
 
-        var warning = JobCompatibility.Describe(
-            character, draft.JobId, _plugin.TraitRepository, _plugin.AbilityRepository);
-        if (warning is null)
-            return;
-
-        ImGui.SetCursorPosX(fieldX);
-        Widgets.WrappedText(warning, UiColors.Warning, ImGui.GetContentRegionAvail().X);
+        var newWeaponId = draft.JobId is null ? null : _plugin.JobRepository.GetById(draft.JobId)?.PrimaryWeaponId;
+        string?[] warnings =
+        [
+            JobCompatibility.Describe(character, draft.JobId, _plugin.TraitRepository, _plugin.AbilityRepository),
+            JobCompatibility.DescribePoints(
+                draft.SkillPoints, _plugin.GetSkills(character), new CharacterSkills(character, newWeaponId)),
+        ];
+        foreach (var warning in warnings.OfType<string>())
+        {
+            ImGui.SetCursorPosX(fieldX);
+            Widgets.WrappedText(warning, UiColors.Warning, ImGui.GetContentRegionAvail().X);
+        }
     }
 
     private void DrawPortrait(Character character)

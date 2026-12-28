@@ -4,24 +4,25 @@
 
 ### Plugin Dalamud
 - [x] Les boutons de roll bypassent `StartRoll()`/`StartReroll()` → toujours en mode Internal RNG
-- [ ] Advantage/Disadvantage non supporté en mode GameRandom (second jeu de dés jamais sourcé depuis le jeu)
+- [x] Advantage/Disadvantage non supporté en mode GameRandom (second jeu de dés jamais sourcé depuis le jeu)
 - [x] Mode remote : `_selectedId` pointe vers un Id local qui n'existe pas côté serveur
 - [x] `PUT RemoteCharacterRepository` ignore le statut de la réponse
 - [ ] Portrait modifié depuis le site ne s'affiche qu'au redémarrage du plugin (cache de session — v2 : bouton refresh ou TTL)
 - [x] `Plugin.cs`, `OnChatMessage` : le log Debug contient l'expéditeur et le texte de chaque message, tells compris → ne garder que le `logKind` (non urgent)
 
 ### Règles du jeu (plugin) — à revoir ensemble
-- [ ] Malus des trois Spécialistes jamais appliqués (contextes comme `attaque_non_distance` absents des actions)
-- [ ] Rerolls contextuels des traits d'origine calculés mais jamais accordés
-- [ ] Reroll en mode interne : perd le palier 8 d'une arme non maîtrisée
-- [ ] Trait Vagabond sans effet : le moteur ignore `BonusPalier`
-- [ ] `data.json` : Briseur des Cieux, Flamme de la Vie et Transe-Primordiale n'ont qu'un niveau 3 mais s'apprennent au niveau 1 (`startLevel` manquant ?)
+- [x] Malus des trois Spécialistes jamais appliqués (contextes comme `attaque_non_distance` absents des actions)
+- [x] Rerolls contextuels des traits d'origine calculés mais jamais accordés
+- [x] Reroll en mode interne : perd le palier 8 d'une arme non maîtrisée
+- [x] Trait Vagabond sans effet : le moteur ignore `BonusPalier`
+- [x] `data.json` : Briseur des Cieux, Flamme de la Vie et Transe-Primordiale n'ont qu'un niveau 3 mais s'apprennent au niveau 1 (`startLevel` manquant ?)
 
 ### API
 - [ ] `UserRepository.CreateAsync` : `catch { return null; }` avale les exceptions sans log
 
 ### Doc de dev
-- [ ] README : port API incorrect (7144 au lieu de 50310), admin servi par l'API renvoie 404 sur ses fichiers en local
+- [x] README : port API incorrect (7144 au lieu de 50310)
+- [x] Admin servi par l'API : 404 sur ses fichiers en local (SDK .NET 11, `global.json` impose le 10)
 
 ---
 
@@ -31,24 +32,26 @@ Objectif : fiche personnage complète et utilisable en event.
 
 - [x] **Image de personnage** — upload depuis STS.Web et le plugin Dalamud, affichée sur la fiche
 - [x] **Stats visibles** — rang, palier, rerolls, réputation, avoirs de compagnie
+- [x] **Quantité des objets** — « Potion de soin ×3 », bouton « Utiliser » dans le plugin
+- [x] **Objets à effet** — réussites, avantage ou reroll sur les jets choisis ; création et modification dans une seule fenêtre, plugin et site
 - [x] **Capacités par rang** — liste rang 1, rang 2, rang 3 avec descriptions
 - [x] **Traits** — liste des traits équipés avec descriptions
-- [x] **Possessions uniques** — liste dédiée (distincte de l'inventaire général)
+- [ ] **Possessions uniques** — liste dédiée (distincte de l'inventaire général). L'inventaire distingue déjà les objets uniques de ceux qui se comptent
 - [ ] **Export depuis STS.Admin** — PDF, Markdown, JSON par fiche
 - [x] **Amélioration visuelle STS.Web** — rendu fiche plus riche, mise en page soignée
 - [x] **Session persistante STS.Web** — localStorage pour le JWT
-- [ ] **Vue fiches dans STS.Admin** — liste de toutes les fiches + modération (certifications, rang)
+- [x] **Vue fiches dans STS.Admin** — liste de toutes les fiches + modération (certifications, rang)
 
 ---
 
 ## 🗃️ Données
-- [ ] Corrections des incohérences dans `data.json` (surfacées via l'admin UI)
+- [x] Accents manquants dans les données de référence
+- [x] `import-reference` : ajoute seulement par défaut, remplace avec `--replace`
 - [ ] Fichiers d'exemple pour `STS.Api/data/*.json` (actuellement versionnés et modifiés à chaque test local)
 - [ ] Migration `users.json` → SQLite
 - [ ] Migration `characters.json` → SQLite
-- [ ] Migration `data.json` (données de référence) → SQLite
 - [ ] Migration `quick-links.json` + `site-settings.json` → SQLite
-- [ ] Migration des données de référence (jobs / traits / capacités) → SQLite
+- [x] Migration des données de référence (jobs / traits / capacités / actions) → SQLite
 
 ---
 
@@ -61,12 +64,12 @@ Objectif : fiche personnage complète et utilisable en event.
 - [x] Migration .NET 10 (tous les projets + Dockerfile + CI)
 - [ ] Environnement de staging / review
 - [ ] Procédure de lancement local (Docker / dotnet run) documentée et testée
-- [ ] Dockerfile : supprimer `COPY STS.Api/data.json ./data.json` (fichier obsolète, ne sert plus)
+- [ ] Dockerfile : supprimer `COPY STS.Api/data.json ./data.json` quand plus aucun joueur n'est en 25.5 (`/api/data`)
 
 ### CI et publication
-- [ ] Lancer tous les tests à chaque push et pull request
-- [ ] Tag `v*` : lancer les tests avant de créer la release et de déployer l'API et le site
-- [ ] Tag `v*` : vérifier que le tag, `Directory.Build.props` et `repo.json` portent la même version, et que le zip contient les DLL attendues (reprendre `scenelog.yml`)
+- [x] Lancer tous les tests à chaque push
+- [x] Tag `v*` : lancer les tests avant de créer la release et de déployer l'API et le site
+- [x] Tag `v*` : vérifier que le tag, `Directory.Build.props` et `repo.json` portent la même version, et que le zip contient les DLL attendues (reprendre `scenelog.yml`)
 - [ ] `repo.json` : n'annoncer la version sur `master` qu'une fois le zip en ligne. Aujourd'hui, l'ordre se respecte à la main : tag, release terminée, puis fusion sur `master`
 - [ ] Ne redéployer l'API et le site que s'ils ont changé
 
@@ -80,6 +83,11 @@ Objectif : fiche personnage complète et utilisable en event.
 - [x] Auth du plugin vers l'API (`ILoginUseCase`, `ILogoutUseCase`, `IGetTokenUseCase`, `AuthState`)
 - [x] **Portraits** — affichage (cache mémoire, textures Dalamud), upload (local + remote), suppression avec la fiche
 - [x] **Refonte de l'interface** — thème commun, onglets Dés / Historique / Personnages, raccourcis, réglages et nouvelle fiche (Aperçu, Traits, Compétences, Inventaire)
+- [x] **Règles de la 26** — type d'attaque et de défense, environnements, connaissances par sujet, arme du job offerte, postures, coups uniques, utilisations limitées
+- [ ] Fenêtre de choix du jet : ergonomie à retravailler
+- [ ] Ligne « Bonus » de l'onglet Dés : à revoir à l'usage
+- [ ] Ménagerie du Dresseur : liste de créatures sur la fiche
+- [ ] Export Discord d'une fiche écrit deux fois, dans le plugin et dans `STS.Export`
 - [ ] Champ Histoire : retour à la ligne automatique pendant la saisie
 - [ ] 🖼️ Portrait capture — détection GPOSE via `ICondition` (déféré)
 
@@ -133,7 +141,8 @@ Objectif : fiche personnage complète et utilisable en event.
 - [x] Tests STS.Domain.Tests (domain : use cases, limites, CharacterAccess, CharacterImageRules)
 - [x] Tests STS.Api.Tests (infrastructure : AtomicFile, DataService chargement, FileSystemCharacterImageStorage, SecretValidator)
 - [x] Tests STSPlugin.Tests (logique plugin pure : PortraitCache, décorateur suppression)
-- [ ] Tests des repositories JSON de l'API (CharacterRepository, UserRepository)
+- [x] Tests de `CharacterRepository`
+- [ ] Tests de `UserRepository`
 - [ ] Tests de AdminSeedService / SeedAdminUseCase
 - [ ] Tests pour HttpDataSource
 - [x] Audit architectural traité (namespaces restants au fil de l'eau)

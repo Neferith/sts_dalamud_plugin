@@ -1,0 +1,65 @@
+@* Choix d'un type d'action, puis d'une valeur par caractéristique. Sert aux actions et aux effets de trait. *@
+<div class="row g-2">
+    <div class="col-sm-6 col-lg-4">
+        <label class="form-label small mb-1">Type d'action</label>
+        <select class="form-select form-select-sm" value="@(Criteria.Type ?? "")" @onchange="ChangeType">
+            <option value="">@NoTypeLabel</option>
+            @foreach (var type in Definitions.Types)
+            {
+                <option value="@type.Id">@type.Name</option>
+            }
+        </select>
+    </div>
+    @if (Criteria.Type is not null || AllowsAnyType)
+    {
+        @foreach (var characteristic in (AllowsAnyType ? Definitions.CriteriaOf(Criteria.Type) : Definitions.CharacteristicsOf(Criteria.Type)))
+        {
+            <div class="col-sm-6 col-lg-4" @key="characteristic.Id">
+                <label class="form-label small mb-1">@characteristic.Name</label>
+                <select class="form-select form-select-sm"
+                        value="@(Criteria.Values?.GetValueOrDefault(characteristic.Id) ?? "")"
+                        @onchange="e => ChangeValue(characteristic.Id, e)">
+                    <option value="">@NoValueLabelOf(characteristic.Id)</option>
+                    @foreach (var value in characteristic.Values)
+                    {
+                        <option value="@value.Id">@value.Name</option>
+                    }
+                </select>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    /// <summary>Types et caractéristiques à proposer.</summary>
+    [Parameter, EditorRequired] public RollDefinitions Definitions { get; set; } = RollDefinitions.Empty;
+
+    /// <summary>Description à modifier. Changée sur place.</summary>
+    [Parameter, EditorRequired] public ActionDetailsData Criteria { get; set; } = new();
+
+    /// <summary>Le type peut rester vide : la condition accepte alors toutes les actions.</summary>
+    [Parameter] public bool AllowsAnyType { get; set; }
+
+    /// <summary>Texte quand aucun type n'est choisi.</summary>
+    [Parameter] public string NoTypeLabel { get; set; } = "— Choisir —";
+
+    /// <summary>Texte quand aucune valeur n'est choisie.</summary>
+    [Parameter] public string NoValueLabel { get; set; } = "À demander";
+
+    /// <summary>Appelé après un changement de type.</summary>
+    [Parameter] public EventCallback OnTypeChanged { get; set; }
+
+    private string NoValueLabelOf(string characteristicId)
+        => !AllowsAnyType && Definitions.DefaultNameOf(Criteria.Type, characteristicId) is { } name
+            ? $"Par défaut : {name}"
+            : NoValueLabel;
+
+    private async Task ChangeType(ChangeEventArgs e)
+    {
+        Definitions.ChangeType(Criteria, e.Value?.ToString());
+        await OnTypeChanged.InvokeAsync();
+    }
+
+    private void ChangeValue(string characteristicId, ChangeEventArgs e)
+        => RollDefinitions.SetValue(Criteria, characteristicId, e.Value?.ToString());
+}

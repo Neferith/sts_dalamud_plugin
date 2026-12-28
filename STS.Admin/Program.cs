@@ -49,6 +49,9 @@ builder.Services.AddScoped<SiteSettingsViewModel>();
 builder.Services.AddScoped<UsersViewModel>();
 builder.Services.AddScoped<CharactersViewModel>();
 builder.Services.AddScoped<HomeCardsViewModel>();
+builder.Services.AddScoped<CharacteristicsViewModel>();
+builder.Services.AddScoped<ActionTypesViewModel>();
+builder.Services.AddScoped<ActionsViewModel>();
 
 // En prod, STS.Api sert l'app donc même origine — BaseAddress est correct.
 // En dev, lancer STS.Api (qui sert aussi le WASM) plutôt que le DevServer standalone.

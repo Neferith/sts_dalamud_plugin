@@ -36,15 +36,15 @@ public sealed class RollDisplayTests
     [Theory]
     [InlineData(2, "+2")]
     [InlineData(0, "0")]
-    [InlineData(-3, "−3")]
+    [InlineData(-3, "-3")]
     public void Signed_AjouteLeSigne(int value, string expected)
         => RollDisplay.Signed(value).Should().Be(expected);
 
     /// <summary>Vérifie l'aide du modificateur, nul puis dans les deux sens.</summary>
     [Theory]
-    [InlineData(0, 5, 5, "de −3 à +3")]
-    [InlineData(1, 5, 4, "Palier 5 → 4+")]
-    [InlineData(-2, 6, 8, "Palier 6 → 8+")]
+    [InlineData(0, 5, 5, "de -3 à +3")]
+    [InlineData(1, 5, 4, "Palier 4+ au lieu de 5+")]
+    [InlineData(-2, 6, 8, "Palier 8+ au lieu de 6+")]
     public void ModifierHint_ExpliqueLEffetSurLePalier(int modifier, int rankPalier, int basePalier, string expected)
         => RollDisplay.ModifierHint(modifier, rankPalier, basePalier).Should().Be(expected);
 }

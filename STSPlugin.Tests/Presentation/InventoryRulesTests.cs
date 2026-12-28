@@ -20,35 +20,19 @@ public sealed class InventoryRulesTests
     /// <summary>Comportement figé : une action sans condition ne change pas le palier.</summary>
     [Fact]
     public void ForcedPalier_ActionSansCondition_Null()
-        => WeaponRules.ForcedPalier(new RollAction { Id = "a", Name = "A" }, new Character()).Should().BeNull();
+        => WeaponRules.ForcedPalier(
+                new RollAction { Id = "a", Name = "A" }, new CharacterSkills(new Character(), null), isTraining: false)
+            .Should().BeNull();
 
-    /// <summary>Comportement figé : les mains vides imposent le palier 8.</summary>
+    /// <summary>Sans arme maîtrisée, le palier passe à 8, sauf à l'entraînement.</summary>
     [Fact]
-    public void ForcedPalier_MainsVides_Huit()
+    public void ForcedPalier_SelonLaMaitriseEtLEntrainement()
     {
-        WeaponRules.ForcedPalier(Attack, new Character()).Should().Be(8);
-        WeaponRules.ForcedPalier(Attack, WithWeapons(("arc", false))).Should().Be(8);
-    }
-
-    /// <summary>Comportement figé : une seule arme maîtrisée en main suffit.</summary>
-    [Fact]
-    public void ForcedPalier_SelonLaMaitrise()
-    {
-        WeaponRules.ForcedPalier(Attack, WithWeapons(("arc", true))).Should().Be(8);
-        WeaponRules.ForcedPalier(Attack, WithWeapons(("arc", true), ("dague", true))).Should().Be(8);
-        WeaponRules.ForcedPalier(Attack, WithWeapons(("arc", true), ("arme_a_feu", true))).Should().BeNull();
-        WeaponRules.ForcedPalier(Attack, WithWeapons((null, true))).Should().BeNull();
-        WeaponRules.ForcedPalier(Attack, WithWeapons(("arc", true), ("arme_a_feu", false))).Should().Be(8);
-    }
-
-    /// <summary>Un objet équipé n'est pas une arme.</summary>
-    [Fact]
-    public void ForcedPalier_ObjetEquipe_NeComptePas()
-    {
-        var character = WithWeapons((null, true));
-        character.Inventory[0].Category = ItemCategory.Item;
-
-        WeaponRules.ForcedPalier(Attack, character).Should().Be(8);
+        ForcedPalier(WithWeapons(("arc", true))).Should().Be(8);
+        ForcedPalier(WithWeapons(("arc", true)), isTraining: true).Should().BeNull();
+        ForcedPalier(WithWeapons(("arc", true)), jobWeaponId: "arc").Should().BeNull();
+        ForcedPalier(WithWeapons(("arc", true), ("arme_a_feu", true))).Should().BeNull();
+        ForcedPalier(WithWeapons(("arc", true), ("arme_a_feu", false))).Should().Be(8);
     }
 
     /// <summary>Vérifie l'état affiché d'une arme.</summary>
@@ -61,35 +45,19 @@ public sealed class InventoryRulesTests
         character.MainHandItemId = gun.Id;
         character.OffHandItemId = bow.Id;
 
-        WeaponRules.Describe(character, gun).Should().Equal(("En main principale", TextTone.Success));
-        WeaponRules.Describe(character, bow).Should().Equal(
+        WeaponRules.Describe(character, new CharacterSkills(character, null), gun).Should().Equal(("En main principale", TextTone.Success));
+        WeaponRules.Describe(character, new CharacterSkills(character, null), bow).Should().Equal(
             ("En main secondaire", TextTone.Success), ("Non maîtrisée", TextTone.Warning));
 
         character.OffHandItemId = null;
-        WeaponRules.Describe(character, bow).Should().Equal(("Non maîtrisée", TextTone.Warning));
+        WeaponRules.Describe(character, new CharacterSkills(character, null), bow).Should().Equal(("Non maîtrisée", TextTone.Warning));
         character.OffHandItemId = gun.Id;
-        WeaponRules.Describe(character, gun).Select(state => state.Text)
+        WeaponRules.Describe(character, new CharacterSkills(character, null), gun).Select(state => state.Text)
             .Should().Equal("En main principale", "En main secondaire");
     }
 
-    /// <summary>Le nom est obligatoire.</summary>
-    [Theory]
-    [InlineData("", false)]
-    [InlineData("  ", false)]
-    [InlineData("Trousse", true)]
-    public void CanAdd_ExigeUnNom(string name, bool expected)
-        => new ItemDraft { Name = name }.CanAdd.Should().Be(expected);
-
-    /// <summary>Repasser de « Arme » à « Objet » ne garde pas la compétence.</summary>
-    [Fact]
-    public void LinkedAbilityId_SeulementPourUneArme()
-    {
-        var draft = new ItemDraft { Category = ItemCategory.Weapon, WeaponAbilityId = "arc" };
-        draft.LinkedAbilityId.Should().Be("arc");
-
-        draft.Category = ItemCategory.Item;
-        draft.LinkedAbilityId.Should().BeNull();
-    }
+    private static int? ForcedPalier(Character character, string? jobWeaponId = null, bool isTraining = false)
+        => WeaponRules.ForcedPalier(Attack, new CharacterSkills(character, jobWeaponId), isTraining);
 
     private static Character WithWeapons(params (string? AbilityId, bool IsEquipped)[] weapons) => new()
     {

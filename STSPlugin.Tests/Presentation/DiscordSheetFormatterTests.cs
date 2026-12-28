@@ -22,11 +22,18 @@ public sealed class DiscordSheetFormatterTests
             **Réussite :** 7+
             **Rerolls :** 1
             **Réputation :** Inexistant (+0)
+            **Avoirs de compagnie :** 0
 
             **Histoire :** ...
             ```
 
             ## Capacités :
+            - Aucune
+
+            ## Passifs :
+            - Aucun
+
+            ## Connaissances :
             - Aucune
 
             ## Traits :
@@ -51,6 +58,7 @@ public sealed class DiscordSheetFormatterTests
             RankKey = RankKey.Veteran,
             ReputationLevel = -2,
             Histoire = " Ancien armurier. ",
+            Credits = 7,
             OriginTraitId = "garlemaldais",
             EquippedTraitIds = ["pistolero", "disparu"],
             EquippedAbilities =
@@ -61,13 +69,16 @@ public sealed class DiscordSheetFormatterTests
             Certifications =
             [
                 new Certification { Name = "Enfant de Garlemald", LinkedOriginTraitId = "garlemaldais" },
+                new Certification { Name = "Histoire (Eorzea)", LinkedOriginTraitId = "savoir_histoire" },
                 new Certification { Name = "Tireur", LinkedAbilityId = "arme_a_feu", FreePoints = 1 },
+                new Certification { Name = "Histoire (Ilsabard)", LinkedOriginTraitId = "savoir_histoire" },
             ],
             Inventory =
             [
                 new CharacterItem { Id = "fusil", Name = "Fusil", Category = ItemCategory.Weapon, LinkedAbilityId = "arme_a_feu", Description = "Canon rayé." },
                 new CharacterItem { Id = "dague", Name = "Dague", Category = ItemCategory.Weapon, LinkedAbilityId = "bouclier", SortIndex = 1 },
-                new CharacterItem { Id = "trousse", Name = "Trousse", Description = "Incomplète." },
+                new CharacterItem { Id = "trousse", Name = "Trousse", Quantity = 2, Description = "Incomplète." },
+                new CharacterItem { Id = "trefle", Name = "Trèfle", SortIndex = 1, Effects = [new() { Type = "Rerolls", Value = 1 }] },
             ],
             MainHandItemId = "fusil",
         };
@@ -82,6 +93,7 @@ public sealed class DiscordSheetFormatterTests
             **Réussite :** 5+
             **Rerolls :** 2
             **Réputation :** Hostile (-2)
+            **Avoirs de compagnie :** 7
 
             **Histoire :** Ancien armurier.
             ```
@@ -94,9 +106,14 @@ public sealed class DiscordSheetFormatterTests
             > ⏱ 1× par combat
             > Rang 1 : Dissipe une blessure.
 
-            ## Traits :
+            ## Passifs :
             - **Garlemaldais** *(★ Enfant de Garlemald — gratuit)* :
             > Reroll sur le magitek.
+
+            ## Connaissances :
+            - Histoire (Eorzea), Histoire (Ilsabard)
+
+            ## Traits :
             - **Pistolero** :
             > +1 réussite.
             - **disparu**
@@ -114,8 +131,9 @@ public sealed class DiscordSheetFormatterTests
             - **Dague** *(non maîtrisée — palier 8)* — compétence : Coup de bouclier
 
             **Objets :**
-            - **Trousse**
+            - **Trousse ×2**
             > Incomplète.
+            - **Trèfle** — 1 reroll par event : Tous les jets
             """.ReplaceLineEndings("\n"));
     }
 
@@ -141,6 +159,6 @@ public sealed class DiscordSheetFormatterTests
     }
 
     private static string Format(Character character)
-        => DiscordSheetFormatter.Format(character, SheetFakes.Jobs, SheetFakes.Traits, SheetFakes.Abilities)
+        => DiscordSheetFormatter.Format(character, SheetFakes.Jobs, SheetFakes.Traits, SheetFakes.Abilities, SheetFakes.Actions)
             .ReplaceLineEndings("\n");
 }

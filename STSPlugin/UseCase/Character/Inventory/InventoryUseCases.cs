@@ -8,48 +8,23 @@ namespace STSPlugin.CharacterUseCases;
 /// <summary>Slot d'équipement.</summary>
 public enum EquipSlot { MainHand, OffHand }
 
-/// <summary>Cas d'usage : ajouter un objet à l'inventaire.</summary>
-public interface AddInventoryItemUseCase
+/// <summary>Cas d'usage : ajouter un objet à l'inventaire, ou enregistrer ses modifications.</summary>
+public interface SaveInventoryItemUseCase
 {
-    Task<CharacterItem> ExecuteAsync(
-        Character character,
-        string name,
-        string description,
-        ItemCategory category,
-        string? linkedAbilityId = null,
-        uint iconId = 21001);
+    /// <summary>Enregistre un objet. Celui qui a le même identifiant est remplacé.</summary>
+    /// <param name="character">Fiche.</param>
+    /// <param name="item">Objet saisi.</param>
+    Task ExecuteAsync(Character character, CharacterItem item);
 }
 
-/// <summary>Implémentation par défaut de <see cref="AddInventoryItemUseCase"/>.</summary>
-public class DefaultAddInventoryItemUseCase : AddInventoryItemUseCase
+/// <summary>Implémentation par défaut de <see cref="SaveInventoryItemUseCase"/>.</summary>
+public class DefaultSaveInventoryItemUseCase(ICharacterRepository repo) : SaveInventoryItemUseCase
 {
-    private readonly ICharacterRepository _repo;
-
-    public DefaultAddInventoryItemUseCase(ICharacterRepository repo) => _repo = repo;
-
     /// <inheritdoc/>
-    public async Task<CharacterItem> ExecuteAsync(
-        Character character,
-        string name,
-        string description,
-        ItemCategory category,
-        string? linkedAbilityId = null,
-        uint iconId = 21001)
+    public async Task ExecuteAsync(Character character, CharacterItem item)
     {
-        var item = new CharacterItem
-        {
-            Name            = name.Trim(),
-            Description     = description.Trim(),
-            Category        = category,
-            LinkedAbilityId = linkedAbilityId,
-            IsEquipped      = false,
-            IconId          = iconId,
-            SortIndex       = character.Inventory.Count,
-        };
-
-        character.Inventory.Add(item);
-        await _repo.SaveAsync(character);
-        return item;
+        character.SaveItem(item);
+        await repo.SaveAsync(character);
     }
 }
 
@@ -79,6 +54,31 @@ public class DefaultRemoveInventoryItemUseCase : RemoveInventoryItemUseCase
             character.Inventory[i].SortIndex = i;
 
         await _repo.SaveAsync(character);
+    }
+}
+
+/// <summary>Cas d'usage : ajouter ou retirer des exemplaires d'un objet.</summary>
+public interface ChangeItemQuantityUseCase
+{
+    /// <summary>Change la quantité d'un objet compté. Sans effet sur un autre.</summary>
+    /// <param name="character">Fiche.</param>
+    /// <param name="itemId">Identifiant de l'objet.</param>
+    /// <param name="delta">Exemplaires ajoutés, ou retirés si le nombre est négatif.</param>
+    Task ExecuteAsync(Character character, string itemId, int delta);
+}
+
+/// <summary>Implémentation par défaut de <see cref="ChangeItemQuantityUseCase"/>.</summary>
+public class DefaultChangeItemQuantityUseCase(ICharacterRepository repo) : ChangeItemQuantityUseCase
+{
+    /// <inheritdoc/>
+    public async Task ExecuteAsync(Character character, string itemId, int delta)
+    {
+        var item = character.Inventory.FirstOrDefault(i => i.Id == itemId);
+        if (item is not { IsCounted: true }) return;
+
+        var before = item.Quantity;
+        item.ChangeQuantity(delta);
+        if (item.Quantity != before) await repo.SaveAsync(character);
     }
 }
 

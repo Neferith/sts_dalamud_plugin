@@ -13,6 +13,7 @@ public sealed class ExportCharacterPdfUseCase(
     TraitRepository traits,
     JobRepository jobs,
     AbilityRepository abilities,
+    ActionRepository actions,
     ICharacterImageStorage imageStorage) : IExportCharacterPdfUseCase
 {
     // ── Palette — thème site (bleu-nuit + teal) ───────────────────────────
@@ -40,12 +41,13 @@ public sealed class ExportCharacterPdfUseCase(
         var rank = Rank.Get(character.RankKey);
         var job = character.JobId != null ? jobs.GetById(character.JobId) : null;
 
-        var certByTrait = character.Certifications
-            .Where(c => c.LinkedOriginTraitId != null)
-            .ToDictionary(c => c.LinkedOriginTraitId!, c => c);
+        var skills = CharacterSkills.For(character, jobs);
+
+        // Rien n'interdit deux certifications sur la même arme : la première est affichée.
         var certByAbility = character.Certifications
             .Where(c => c.LinkedAbilityId != null)
-            .ToDictionary(c => c.LinkedAbilityId!, c => c);
+            .GroupBy(c => c.LinkedAbilityId!)
+            .ToDictionary(group => group.Key, group => group.First());
 
         byte[]? imageBytes = null;
         var image = await imageStorage.OpenReadAsync(character.Id);
@@ -115,11 +117,15 @@ public sealed class ExportCharacterPdfUseCase(
                                 {
                                     sr.RelativeItem().Element(e => StatBox(e,
                                         "POINTS DE COMPÉTENCE",
-                                        $"{character.SpentSkillPoints} / {character.SkillPoints} pts"));
+                                        $"{skills.SpentPoints} / {character.SkillPoints} pts"));
                                     sr.ConstantItem(6);
                                     sr.RelativeItem().Element(e => StatBox(e,
                                         "RÉPUTATION",
                                         $"{Reputation.GetLabel(character.ReputationLevel)} ({(character.ReputationLevel >= 0 ? "+" : "")}{character.ReputationLevel})"));
+                                    sr.ConstantItem(6);
+                                    sr.RelativeItem().Element(e => StatBox(e,
+                                        "AVOIRS",
+                                        $"{character.Credits}"));
                                     if (character.Inventory.Count > 0)
                                     {
                                         var wc = character.Inventory.Count(i => i.Category == ItemCategory.Weapon);
@@ -154,11 +160,12 @@ public sealed class ExportCharacterPdfUseCase(
                             left.Spacing(6);
 
                             // Certifications
-                            if (character.Certifications.Count > 0)
+                            var certifications = character.GetOtherCertifications(traits);
+                            if (certifications.Count > 0)
                             {
-                                left.Item().Element(e => SectionTitle(e, $"Certifications ({character.Certifications.Count})"));
+                                left.Item().Element(e => SectionTitle(e, $"Certifications ({certifications.Count})"));
 
-                                foreach (var pair in character.Certifications.Chunk(2))
+                                foreach (var pair in certifications.Chunk(2))
                                 {
                                     left.Item().ShowEntire().Row(pr =>
                                     {
@@ -189,7 +196,7 @@ public sealed class ExportCharacterPdfUseCase(
                             if (character.EquippedAbilities.Count > 0)
                             {
                                 left.Item().PaddingTop(4)
-                                    .Element(e => SectionTitle(e, $"Compétences ({character.SpentSkillPoints} / {character.SkillPoints} pts)"));
+                                    .Element(e => SectionTitle(e, $"Compétences ({skills.SpentPoints} / {character.SkillPoints} pts)"));
 
                                 foreach (var rang in new[] { 1, 2, 3 })
                                 {
@@ -225,15 +232,19 @@ public sealed class ExportCharacterPdfUseCase(
                                                 card.Item().Text(txt =>
                                                 {
                                                     txt.Span(ab.Name).Bold().FontSize(9.5f);
-                                                    if (ab.UsageLimit != UsageLimit.None)
+                                                    if (ab.LimitAt(eq.Level) is { } limit)
                                                     {
                                                         txt.Span("  ");
-                                                        txt.Span(UsageLimitLabel(ab.UsageLimit))
+                                                        txt.Span(limit.ShortLabel)
                                                             .FontSize(7.5f).FontColor(ColorAmber);
                                                     }
                                                 });
 
-                                                if (certByAbility.TryGetValue(eq.AbilityId, out var abCert) && abCert.FreePoints > 0)
+                                                if (skills.IsJobWeapon(eq.AbilityId))
+                                                    card.Item().PaddingTop(1)
+                                                        .Text("★ Arme du job")
+                                                        .FontSize(7.5f).FontColor(ColorSuccess);
+                                                else if (certByAbility.TryGetValue(eq.AbilityId, out var abCert) && abCert.FreePoints > 0)
                                                     card.Item().PaddingTop(1)
                                                         .Text($"★ {abCert.FreePoints} pt(s) certif. — {abCert.Name}")
                                                         .FontSize(7.5f).FontColor(ColorSuccess);
@@ -256,18 +267,18 @@ public sealed class ExportCharacterPdfUseCase(
 
                         mainRow.ConstantItem(12);
 
-                        // ── Colonne droite : trait d'origine + traits ──────
+                        // ── Colonne droite : passifs + traits ──────────────
                         mainRow.RelativeItem().Column(right =>
                         {
                             right.Spacing(6);
 
-                            // Trait d'origine
-                            if (character.OriginTraitId != null)
+                            // Passifs : trait d'origine choisi et traits certifiés
+                            var passives = character.GetPassives(traits);
+                            if (passives.Count > 0)
+                                right.Item().Element(e => SectionTitle(e, "Passifs"));
+                            foreach (var passiveId in passives)
                             {
-                                var originTrait = traits.GetById(character.OriginTraitId);
-                                var hasCert = certByTrait.ContainsKey(character.OriginTraitId);
-
-                                right.Item().Element(e => SectionTitle(e, "Trait d'origine"));
+                                var passive = traits.GetById(passiveId);
                                 right.Item().ShowEntire()
                                     .Background(ColorAmberLight)
                                     .BorderLeft(2).BorderColor(ColorAmber)
@@ -276,15 +287,26 @@ public sealed class ExportCharacterPdfUseCase(
                                     {
                                         card.Item().Text(txt =>
                                         {
-                                            txt.Span(originTrait?.Name ?? character.OriginTraitId).Bold().FontSize(9.5f);
-                                            if (hasCert)
+                                            txt.Span(passive?.Name ?? passiveId).Bold().FontSize(9.5f);
+                                            if (character.HasCertificationForOriginTrait(passiveId))
                                                 txt.Span("  ★ Certifié").FontSize(7.5f).FontColor(ColorAmber);
                                         });
-                                        if (!string.IsNullOrWhiteSpace(originTrait?.Description))
+                                        if (!string.IsNullOrWhiteSpace(passive?.Description))
                                             card.Item().PaddingTop(2)
-                                                .Text(originTrait.Description.Trim())
+                                                .Text(passive.Description.Trim())
                                                 .FontSize(8.5f).FontColor(ColorTextSecond);
                                     });
+                            }
+
+                            var knowledge = character.GetKnowledge(traits);
+                            if (knowledge.Count > 0)
+                            {
+                                right.Item().PaddingTop(4).Element(e => SectionTitle(e, "Connaissances"));
+                                right.Item().Text(txt =>
+                                {
+                                    txt.Span("Avantage sur : ").FontSize(8.5f).FontColor(ColorTextSecond);
+                                    txt.Span(string.Join(", ", knowledge)).FontSize(9.5f);
+                                });
                             }
 
                             // Traits équipés
@@ -352,7 +374,7 @@ public sealed class ExportCharacterPdfUseCase(
                                             var w = group[i];
                                             var isMain = character.MainHandItemId == w.Id;
                                             var isOff = character.OffHandItemId == w.Id;
-                                            var unm = character.IsWeaponUnmastered(w);
+                                            var unm = skills.IsUnmastered(w);
 
                                             row.RelativeItem()
                                                 .Background(isMain || isOff ? ColorTealLight : ColorBgCard)
@@ -364,6 +386,7 @@ public sealed class ExportCharacterPdfUseCase(
                                                     card.Item().AlignCenter().Text("⚔").FontSize(13);
                                                     card.Item().PaddingTop(3).AlignCenter()
                                                         .Text(w.Name).FontSize(8).Bold();
+                                                    ItemEffect(card, character, w);
                                                     if (isMain)
                                                         card.Item().AlignCenter()
                                                             .Text("Main princ.").FontSize(7).FontColor(ColorTeal);
@@ -408,7 +431,8 @@ public sealed class ExportCharacterPdfUseCase(
                                                     card.Item().AlignCenter()
                                                         .Text("◈").FontSize(13).FontColor(ColorTextMuted);
                                                     card.Item().PaddingTop(3).AlignCenter()
-                                                        .Text(item.Name).FontSize(8).Bold();
+                                                        .Text(item.NameWithQuantity).FontSize(8).Bold();
+                                                    ItemEffect(card, character, item);
                                                 });
                                         }
                                         else
@@ -466,6 +490,13 @@ public sealed class ExportCharacterPdfUseCase(
                     .FontColor(valueColor ?? ColorText);
             });
 
+    private void ItemEffect(ColumnDescriptor card, Character character, CharacterItem item)
+    {
+        if (character.DescribeEffect(item, actions.Catalog) is { } effect)
+            card.Item().PaddingTop(2).AlignCenter().Text(effect.Text)
+                .FontSize(7).FontColor(effect.IsActive ? ColorTeal : ColorTextMuted);
+    }
+
     private static void CertContent(IContainer container, Certification cert, TraitRepository traits, AbilityRepository abilities) =>
         container.Column(c =>
         {
@@ -483,14 +514,4 @@ public sealed class ExportCharacterPdfUseCase(
                     .FontSize(7.5f).FontColor(ColorTextMuted);
             }
         });
-
-    private static string UsageLimitLabel(UsageLimit limit) => limit switch
-    {
-        UsageLimit.OncePerCombat => "1× / combat",
-        UsageLimit.TwicePerCombat => "2× / combat",
-        UsageLimit.OncePerEvent => "1× / event",
-        UsageLimit.TwicePerEvent => "2× / event",
-        UsageLimit.ThreeTimesPerEvent => "3× / event",
-        _ => string.Empty,
-    };
 }

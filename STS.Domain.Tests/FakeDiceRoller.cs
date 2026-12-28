@@ -11,6 +11,11 @@ internal sealed class FakeDiceRoller : IDiceRoller
 
     public int Calls { get; private set; }
 
+    /// <summary>Résultat du prochain dé seul.</summary>
+    public int Die { get; init; } = 1;
+
+    public int RollDie(int faces) => Die;
+
     public DiceSet Roll()
     {
         Calls++;

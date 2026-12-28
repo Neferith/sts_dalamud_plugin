@@ -34,7 +34,8 @@ internal sealed class AbilitiesTab
     /// <param name="isEditing">Indique si la fiche est en modification.</param>
     internal void Draw(Character character, bool isEditing)
     {
-        var (points, tone) = SheetTexts.RemainingPoints(character.SkillPoints, character.SpentSkillPoints);
+        var (points, tone) = SheetTexts.RemainingPoints(
+            character.SkillPoints, _plugin.GetSkills(character).SpentPoints);
         SheetSection.DrawTitle(Widgets, "Compétences apprises", points, UiColors.For(tone));
         if (character.EquippedAbilities.Count == 0)
             Widgets.ColoredText("Aucune compétence apprise.", UiColors.MutedText);
@@ -69,8 +70,8 @@ internal sealed class AbilitiesTab
             return;
         }
 
-        var tags = CreateTags(character, ability);
-        if (JobCompatibility.IsAbilityReservedToOthers(ability, character.JobId))
+        var tags = CreateTags(character, ability, equipped.Level);
+        if (ability.IsReservedToOthers(character.JobId))
             tags.Add(new ItemRowTag(
                 JobCompatibility.ReservedLabel(ability.RequiredJobIds, _plugin.JobRepository), UiColors.Warning));
         Widgets.ItemRow(abilityId, new ItemRowContent(
@@ -107,9 +108,9 @@ internal sealed class AbilitiesTab
             var ability = abilities[i];
             var level = ability.StartLevel;
             var refusal = Refuse(character, ability, level);
-            var tags = CreateTags(character, ability);
+            var tags = CreateTags(character, ability, level);
             tags.Insert(0, new ItemRowTag(
-                SheetTexts.LearningCost(level, EquipAbilityRules.Cost(character, ability, level)), UiColors.MutedText));
+                SheetTexts.LearningCost(level, _plugin.GetSkills(character).Cost(ability, level)), UiColors.MutedText));
             Widgets.ItemRow(ability.Id, new ItemRowContent(
                 ability.Name.Trim(),
                 SheetTexts.AbilityDescription(ability, level, allLevels: false))
@@ -130,28 +131,31 @@ internal sealed class AbilitiesTab
         }
     }
 
-    private static List<ItemRowTag> CreateTags(Character character, Ability ability)
+    private List<ItemRowTag> CreateTags(Character character, Ability ability, int level)
     {
         var tags = new List<ItemRowTag>();
-        var freePoints = character.GetFreePointsForAbility(ability.Id);
+        var skills = _plugin.GetSkills(character);
+        if (skills.IsJobWeapon(ability.Id))
+            tags.Add(new ItemRowTag("Arme du job", UiColors.Text));
+        var freePoints = skills.FreePoints(ability.Id);
         if (freePoints > 0)
             tags.Add(new ItemRowTag(SheetTexts.FreePoints(freePoints), UiColors.Warning, HasStar: true));
-        if (SheetTexts.UsageLimit(ability.UsageLimit) is { } limit)
-            tags.Add(new ItemRowTag(limit, UiColors.Warning));
+        if (ability.LimitAt(level) is { } limit)
+            tags.Add(new ItemRowTag(limit.Label, UiColors.Warning));
         return tags;
     }
 
-    private static string? Refuse(Character character, Ability ability, int level)
-        => EquipReasons.Describe(EquipAbilityRules.Check(character, ability, level), character, ability, level);
+    private string? Refuse(Character character, Ability ability, int level)
+        => _plugin.GetSkills(character).FindProblem(ability, level);
 
     private void Equip(Guid characterId, string abilityId, int level)
     {
         var equip = _plugin.EquipAbility;
-        var abilities = _plugin.AbilityRepository;
+        var ability = _plugin.AbilityRepository.GetById(abilityId);
         _plugin.CharacterEditor.TryRun(characterId, async copy =>
         {
             var result = await equip.ExecuteAsync(copy, abilityId, level);
-            return EquipReasons.Describe(result, copy, abilities.GetById(abilityId), level);
+            return _plugin.GetSkills(copy).Describe(result, ability, level);
         });
     }
 

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Sts.Domain.DataSource;
 using Sts.Domain;
+using STS.Domain;
 
 namespace Sts.Domain.Repository;
 
@@ -10,6 +11,9 @@ namespace Sts.Domain.Repository;
 /// </summary>
 public interface ActionRepository
 {
+    /// <summary>Types d'action et caractéristiques déclarés dans les règles.</summary>
+    ActionCatalog Catalog { get; }
+
     /// <summary>Retourne toutes les actions prédéfinies.</summary>
     IReadOnlyList<RollAction> GetAll();
 
@@ -19,26 +23,27 @@ public interface ActionRepository
 
 /// <summary>
 /// Implémentation par défaut de <see cref="ActionRepository"/>.
-/// Charge les actions prédéfinies depuis data.json et les conserve en cache mémoire.
+/// Charge les actions prédéfinies depuis les règles et les conserve en cache mémoire.
 /// </summary>
 public class DefaultActionRepository : ActionRepository
 {
     private readonly IReadOnlyList<RollAction> _cache;
 
-    public DefaultActionRepository(IDataSource dataSource)
+    /// <summary>Charge les actions.</summary>
+    /// <param name="dataSource">Source des données.</param>
+    /// <param name="logger">Reçoit les précisions illisibles, qui sont ignorées.</param>
+    public DefaultActionRepository(IDataSource dataSource, IStsLogger? logger = null)
     {
         var data = dataSource.Load();
+        var reader = new ActionDetailsReader(data);
+        Catalog = reader.Catalog;
         _cache = data.Actions
-            .Select(a => new RollAction
-            {
-                Id = a.Id,
-                Name = a.Name,
-                Contexts = a.Contexts,
-                Requirements = a.Requirements.Select(ParseRequirement).ToList(),
-                IsPredefined = true,
-            })
+            .Select(action => MapAction(action, reader, logger ?? NullStsLogger.Instance))
             .ToList();
     }
+
+    /// <inheritdoc/>
+    public ActionCatalog Catalog { get; }
 
     /// <inheritdoc/>
     public IReadOnlyList<RollAction> GetAll() => _cache;
@@ -47,9 +52,22 @@ public class DefaultActionRepository : ActionRepository
     public RollAction? GetById(string id)
         => _cache.FirstOrDefault(a => a.Id == id);
 
-    private static ActionRequirementType ParseRequirement(string value) => value switch
+    private static RollAction MapAction(ActionData data, ActionDetailsReader reader, IStsLogger logger)
     {
-        "Weapon" => ActionRequirementType.Weapon,
-        _ => ActionRequirementType.Weapon,
-    };
+        var details = reader.ReadDetails(data.Details, out var problem);
+        if (problem is not null)
+            logger.Warning("[STS] Précisions ignorées sur l'action {0} : {1}.", data.Id, problem);
+
+        return new RollAction
+        {
+            Id = data.Id,
+            Name = data.Name,
+            Contexts = data.Contexts,
+            Details = details,
+            Requirements = ActionDetailsReader.ReadRequirements(data.Requirements)
+                .Union(reader.Catalog.FindType(details?.TypeId)?.Requirements ?? [])
+                .ToList(),
+            IsPredefined = true,
+        };
+    }
 }

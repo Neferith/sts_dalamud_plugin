@@ -38,6 +38,22 @@ public sealed class RollMessageTests
             "[STS] Novice [Défense] modif +1 · (7 · 3 · 1) · palier 5+ · +1 (Pistolero) -1 (Polyviolence) → 1 succès");
     }
 
+    /// <summary>Le bonus saisi et le dé de remplacement se lisent dans le chat, avec le même début.</summary>
+    [Fact]
+    public void Build_BonusEtDeDeRemplacement()
+    {
+        RollMessage.Build("Vétéran", 0, Result([7, 3, 1]) with { SuccessBonus = 2 })
+            .Should().Be("[STS] Vétéran · (7 · 3 · 1) · palier 5+ · bonus +2 → 3 succès");
+        RollMessage.Build("Vétéran", 1, Result([1, 3, 1], action: "Attaque") with { Replacement = new("Parieur", 3, 1) })
+            .Should().Be("[STS] Vétéran [Attaque] · dé 3 (Parieur) : 1 → 1 succès");
+    }
+
+    /// <summary>Le type choisi suit le nom de l'action ; le début, que SceneLog reconnaît, ne change pas.</summary>
+    [Fact]
+    public void Build_TypeDAttaqueChoisi()
+        => RollMessage.Build("Vétéran", 0, Result([7, 3, 1], action: "Attaque · À distance"))
+            .Should().Be("[STS] Vétéran [Attaque · À distance] · (7 · 3 · 1) · palier 5+ → 1 succès");
+
     /// <summary>L'aperçu montre le dernier jet, sinon un exemple fixe.</summary>
     [Fact]
     public void Preview_DernierJetOuExemple()

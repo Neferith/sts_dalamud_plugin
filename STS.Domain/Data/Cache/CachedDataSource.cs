@@ -26,7 +26,7 @@ public enum DataOrigin
 ///   1. Tente de récupérer le JSON depuis le back (RemoteJsonDataSource).
 ///      → Si succès : sauvegarde le JSON dans le fichier cache disque et retourne le modèle.
 ///   2. Si le back est inaccessible : lit le fichier cache disque s'il existe.
-///   3. Si pas de cache disque : fallback sur la source locale (data.json bundlé avec le plugin).
+///   3. Si pas de cache disque : fallback sur la source locale (fichier livré avec le plugin).
 ///
 /// Le cache mémoire est invalidé par <see cref="Invalidate"/> — appelé par <c>MainDiContainer.ReloadDataSources()</c>
 /// avant de reconstruire les repositories.
@@ -119,8 +119,8 @@ public class CachedDataSource : IDataSource
             }
         }
 
-        // 3. Fallback local (data.json bundlé)
-        _log.Warning("[STS] Fallback sur le data.json local.");
+        // 3. Fallback local (fichier livré)
+        _log.Warning("[STS] Fallback sur les règles livrées avec le plugin.");
         _memoryCache = _fallback.Load();
         Origin = DataOrigin.Bundled;
         return _memoryCache;

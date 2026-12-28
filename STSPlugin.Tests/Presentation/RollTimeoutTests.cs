@@ -50,6 +50,37 @@ public sealed class RollTimeoutTests
         timeout.HasNoResponse.Should().BeTrue();
     }
 
+    /// <summary>Vérifie que le délai repart au second /random d'un jet avec avantage.</summary>
+    [Fact]
+    public void Restart_AuSecondRandom_RepartPourCinqSecondes()
+    {
+        var time = new FakeTimeProvider();
+        var timeout = new RollTimeout(time);
+        timeout.Start(RollTimeoutKind.Reroll);
+        time.Advance(TimeSpan.FromSeconds(4));
+
+        timeout.Restart();
+        time.Advance(TimeSpan.FromSeconds(4));
+        timeout.TryExpire().Should().BeFalse();
+
+        time.Advance(TimeSpan.FromSeconds(1));
+        timeout.TryExpire().Should().BeTrue();
+        timeout.IsRerollBlocked.Should().BeFalse("le type de jet est gardé");
+    }
+
+    /// <summary>Vérifie qu'un délai arrêté ne repart pas.</summary>
+    [Fact]
+    public void Restart_SansAttente_NeFaitRien()
+    {
+        var time = new FakeTimeProvider();
+        var timeout = new RollTimeout(time);
+
+        timeout.Restart();
+        time.Advance(TimeSpan.FromSeconds(6));
+
+        timeout.TryExpire().Should().BeFalse();
+    }
+
     /// <summary>Vérifie qu'un résultat arrête le délai et qu'un jet suivant le redémarre.</summary>
     [Fact]
     public void Complete_PuisStart_ArretePuisRedemarreLeDelai()
@@ -151,7 +182,7 @@ public sealed class RollTimeoutTests
         timeout.TryExpire().Should().BeFalse();
     }
 
-    private sealed class FakeTimeProvider : TimeProvider
+    internal sealed class FakeTimeProvider : TimeProvider
     {
         private DateTimeOffset _utcNow = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 

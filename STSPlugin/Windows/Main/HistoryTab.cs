@@ -95,7 +95,7 @@ internal sealed class HistoryTab
         ImGui.TableNextRow();
         ImGui.TableNextColumn();
         Widgets.SingleLineText(
-            RollDisplay.ActionName(entry.ActionName),
+            RollDisplay.HistoryName(entry),
             UiColors.Text,
             ImGui.GetContentRegionAvail().X);
         ImGui.TableNextColumn();

@@ -9,12 +9,14 @@ namespace STS.Export;
 public sealed class ExportCharacterDiscordUseCase(
     TraitRepository traits,
     JobRepository jobs,
-    AbilityRepository abilities) : IExportCharacterDiscordUseCase
+    AbilityRepository abilities,
+    ActionRepository actions) : IExportCharacterDiscordUseCase
 {
     /// <inheritdoc/>
     public string Execute(Character character)
     {
         var rank = Rank.Get(character.RankKey);
+        var skills = CharacterSkills.For(character, jobs);
         var job  = character.JobId != null ? jobs.GetById(character.JobId) : null;
         var sb   = new StringBuilder();
 
@@ -28,13 +30,14 @@ public sealed class ExportCharacterDiscordUseCase(
         sb.AppendLine($"**Réussite :** {rank.Palier}+");
         sb.AppendLine($"**Rerolls :** {rank.Rerolls}");
         sb.AppendLine($"**Réputation :** {Reputation.GetLabel(character.ReputationLevel)} ({(character.ReputationLevel >= 0 ? "+" : "")}{character.ReputationLevel})");
+        sb.AppendLine($"**Avoirs de compagnie :** {character.Credits}");
         sb.AppendLine();
         sb.AppendLine($"**Histoire :** {(string.IsNullOrWhiteSpace(character.Histoire) ? "..." : character.Histoire.Trim())}");
         sb.AppendLine("```");
         sb.AppendLine();
 
-        var certByTrait   = character.Certifications.Where(c => c.LinkedOriginTraitId != null).ToDictionary(c => c.LinkedOriginTraitId!, c => c);
-        var certByAbility = character.Certifications.Where(c => c.LinkedAbilityId    != null).ToDictionary(c => c.LinkedAbilityId!,    c => c);
+        var certByTrait   = FirstByLink(character, c => c.LinkedOriginTraitId);
+        var certByAbility = FirstByLink(character, c => c.LinkedAbilityId);
 
         sb.AppendLine("## Capacités :");
         if (character.EquippedAbilities.Count == 0)
@@ -49,12 +52,14 @@ public sealed class ExportCharacterDiscordUseCase(
                 if (ab is null) continue;
 
                 sb.Append($"- **{ab.Name} Lv{eq.Level}**");
-                if (certByAbility.TryGetValue(eq.AbilityId, out var abCert) && abCert.FreePoints > 0)
+                if (skills.IsJobWeapon(eq.AbilityId))
+                    sb.Append(" *(arme du job)*");
+                else if (certByAbility.TryGetValue(eq.AbilityId, out var abCert) && abCert.FreePoints > 0)
                     sb.Append($" *(★ {abCert.Name} — {abCert.FreePoints} pt(s) gratuit(s))*");
                 sb.AppendLine(" :");
 
-                if (ab.UsageLimit != UsageLimit.None)
-                    sb.AppendLine($"> {UsageLimitLabel(ab.UsageLimit)}");
+                if (ab.LimitAt(eq.Level) is { } limit)
+                    sb.AppendLine($"> ⏱ {limit.ShortLabel}");
 
                 foreach (var ld in ab.Levels.Where(l => l.Level <= eq.Level).OrderBy(l => l.Level))
                 {
@@ -65,38 +70,24 @@ public sealed class ExportCharacterDiscordUseCase(
         }
 
         sb.AppendLine();
-        sb.AppendLine("## Traits :");
-        var allTraits = character.EquippedTraitIds.ToList();
-        if (character.OriginTraitId != null) allTraits.Insert(0, character.OriginTraitId);
-        if (allTraits.Count == 0)
-        {
-            sb.AppendLine("- Aucun");
-        }
-        else
-        {
-            foreach (var tid in allTraits)
-            {
-                var t = traits.GetById(tid);
-                if (t is null) { sb.AppendLine($"- **{tid}**"); continue; }
-
-                sb.Append($"- **{t.Name}**");
-                if (certByTrait.TryGetValue(tid, out var traitCert))
-                    sb.Append($" *(★ {traitCert.Name} — gratuit)*");
-                sb.AppendLine(" :");
-                if (!string.IsNullOrWhiteSpace(t.Description))
-                    sb.AppendLine($"> {t.Description.Trim()}");
-            }
-        }
+        AppendTraits(sb, "Passifs", character.GetPassives(traits), certByTrait);
+        sb.AppendLine();
+        var knowledge = character.GetKnowledge(traits);
+        sb.AppendLine("## Connaissances :");
+        sb.AppendLine(knowledge.Count == 0 ? "- Aucune" : $"- {string.Join(", ", knowledge)}");
+        sb.AppendLine();
+        AppendTraits(sb, "Traits", character.EquippedTraitIds, certByTrait);
 
         sb.AppendLine();
+        var certifications = character.GetOtherCertifications(traits);
         sb.AppendLine("## Certifications :");
-        if (character.Certifications.Count == 0)
+        if (certifications.Count == 0)
         {
             sb.AppendLine("- Aucune");
         }
         else
         {
-            foreach (var cert in character.Certifications)
+            foreach (var cert in certifications)
             {
                 sb.AppendLine($"- **{cert.Name}**");
                 if (cert.LinkedOriginTraitId != null)
@@ -132,11 +123,11 @@ public sealed class ExportCharacterDiscordUseCase(
                     if (character.MainHandItemId == w.Id) slots.Add("main principale");
                     if (character.OffHandItemId  == w.Id) slots.Add("main secondaire");
                     var equippedNote  = slots.Count > 0 ? $" *(équipée — {string.Join(", ", slots)})*" : "";
-                    var masteredNote  = character.IsWeaponUnmastered(w) ? " *(non maîtrisée — palier 8)*" : "";
+                    var masteredNote  = skills.IsUnmastered(w) ? " *(non maîtrisée — palier 8)*" : "";
                     var linkedAbility = w.LinkedAbilityId != null ? abilities.GetById(w.LinkedAbilityId) : null;
                     var linkedNote    = linkedAbility != null ? $" — compétence : {linkedAbility.Name}" : "";
 
-                    sb.AppendLine($"- **{w.Name}**{equippedNote}{masteredNote}{linkedNote}");
+                    sb.AppendLine($"- **{w.Name}**{equippedNote}{masteredNote}{linkedNote}{EffectNote(w)}");
                     if (!string.IsNullOrWhiteSpace(w.Description))
                         sb.AppendLine($"> {w.Description.Trim()}");
                 }
@@ -148,7 +139,7 @@ public sealed class ExportCharacterDiscordUseCase(
                 sb.AppendLine("**Objets :**");
                 foreach (var item in items)
                 {
-                    sb.AppendLine($"- **{item.Name}**");
+                    sb.AppendLine($"- **{item.NameWithQuantity}**{EffectNote(item)}");
                     if (!string.IsNullOrWhiteSpace(item.Description))
                         sb.AppendLine($"> {item.Description.Trim()}");
                 }
@@ -156,15 +147,35 @@ public sealed class ExportCharacterDiscordUseCase(
         }
 
         return sb.ToString().TrimEnd();
+
+        string EffectNote(CharacterItem item)
+            => character.DescribeEffect(item, actions.Catalog) is { } effect ? $" — {effect.Text}" : string.Empty;
     }
 
-    private static string UsageLimitLabel(UsageLimit limit) => limit switch
+    private void AppendTraits(
+        StringBuilder sb, string title, IReadOnlyList<string> traitIds, Dictionary<string, Certification> certByTrait)
     {
-        UsageLimit.OncePerCombat      => "⏱ 1× par combat",
-        UsageLimit.TwicePerCombat     => "⏱ 2× par combat",
-        UsageLimit.OncePerEvent       => "⏱ 1× par event",
-        UsageLimit.TwicePerEvent      => "⏱ 2× par event",
-        UsageLimit.ThreeTimesPerEvent => "⏱ 3× par event",
-        _                             => string.Empty,
-    };
+        sb.AppendLine($"## {title} :");
+        if (traitIds.Count == 0) sb.AppendLine("- Aucun");
+        foreach (var traitId in traitIds)
+        {
+            var trait = traits.GetById(traitId);
+            if (trait is null) { sb.AppendLine($"- **{traitId}**"); continue; }
+
+            sb.Append($"- **{trait.Name}**");
+            if (certByTrait.TryGetValue(traitId, out var certification))
+                sb.Append($" *(★ {certification.Name} — gratuit)*");
+            sb.AppendLine(" :");
+            if (!string.IsNullOrWhiteSpace(trait.Description))
+                sb.AppendLine($"> {trait.Description.Trim().ReplaceLineEndings("\n> ")}");
+        }
+    }
+
+    // Rien n'interdit deux certifications sur le même élément : la première est affichée.
+    private static Dictionary<string, Certification> FirstByLink(
+        Character character, Func<Certification, string?> getLink)
+        => character.Certifications
+            .Where(certification => getLink(certification) is not null)
+            .GroupBy(certification => getLink(certification)!)
+            .ToDictionary(group => group.Key, group => group.First());
 }

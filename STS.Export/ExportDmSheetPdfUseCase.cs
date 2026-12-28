@@ -14,6 +14,7 @@ public sealed class ExportDmSheetPdfUseCase(
     TraitRepository traits,
     JobRepository jobs,
     AbilityRepository abilities,
+    ActionRepository actions,
     ICharacterImageStorage imageStorage,
     string imageStoragePath) : IExportDmSheetPdfUseCase
 {
@@ -30,11 +31,12 @@ public sealed class ExportDmSheetPdfUseCase(
     private sealed record DmContext(
         Job? Job,
         Character Character,
-        Trait? OriginTrait,
+        CharacterSkills Skills,
+        List<Trait> Passives,
         List<Trait> EquippedRoleDpsTraits,
         List<Trait> EquippedRoleTankTraits,
         List<Trait> EquippedRoleSoigneurTraits,
-        List<Trait> EquippedConnaissanceTraits,
+        IReadOnlyList<string> Knowledge,
         List<Trait> EquippedJobTraits,
         List<(Ability Ability, int Level)> EquippedWeaponAbilities,
         List<(Ability Ability, int Level)> EquippedJobAbilities,
@@ -90,13 +92,12 @@ public sealed class ExportDmSheetPdfUseCase(
         return new DmContext(
             Job: job,
             Character: character,
-            OriginTrait: character.OriginTraitId != null
-                ? traits.GetById(character.OriginTraitId)
-                : null,
+            Skills: CharacterSkills.For(character, jobs),
+            Passives: character.GetPassives(traits).Select(traits.GetById).OfType<Trait>().ToList(),
             EquippedRoleDpsTraits: FilterTraits(TraitCategory.RoleDps),
             EquippedRoleTankTraits: FilterTraits(TraitCategory.RoleTank),
             EquippedRoleSoigneurTraits: FilterTraits(TraitCategory.RoleSoigneur),
-            EquippedConnaissanceTraits: FilterTraits(TraitCategory.Connaissance),
+            Knowledge: character.GetKnowledge(traits),
             EquippedJobTraits: FilterTraits(TraitCategory.Job,
                                             t => t.RequiredJobIds?.Contains(jobId) == true),
             EquippedWeaponAbilities: abilities.GetWeapons()
@@ -327,9 +328,11 @@ public sealed class ExportDmSheetPdfUseCase(
                     "REROLLS", rank?.Rerolls.ToString() ?? "—");
                 FieldCell(row.RelativeItem(2).BorderRight(1).BorderColor(Ink),
                     "RÉPUTATION", c.ReputationLevel.ToString("+#;-#;0"));
+                FieldCell(row.RelativeItem(2).BorderRight(1).BorderColor(Ink),
+                    "AVOIRS", c.Credits.ToString());
                 FieldCell(row.RelativeItem(2),
-                    "POINTS DE COMPÉTENCE", $"{c.SpentSkillPoints} / {c.SkillPoints}",
-                    sub: $"{c.RemainingSkillPoints} restant(s)");
+                    "POINTS DE COMPÉTENCE", $"{ctx.Skills.SpentPoints} / {c.SkillPoints}",
+                    sub: $"{ctx.Skills.RemainingPoints} restant(s)");
             });
         });
     }
@@ -356,47 +359,50 @@ public sealed class ExportDmSheetPdfUseCase(
             .Concat(ctx.EquippedRoleTankTraits)
             .Concat(ctx.EquippedRoleSoigneurTraits)
             .ToList();
-        var connMetierTraits = ctx.EquippedConnaissanceTraits
-            .Concat(ctx.EquippedJobTraits)
-            .ToList();
 
-        bool hasAny = ctx.OriginTrait is not null
+        bool hasAny = ctx.Passives.Count > 0
                    || roleTraits.Count > 0
-                   || connMetierTraits.Count > 0;
+                   || ctx.Knowledge.Count > 0
+                   || ctx.EquippedJobTraits.Count > 0;
         if (!hasAny) return;
 
         container.Column(col =>
         {
             col.Item().Element(e => SectionBanner(e, "Traits", topBorder: true));
 
-            if (ctx.OriginTrait is not null)
-                TraitDmRow(col.Item(), ctx.OriginTrait, isOrigin: true);
+            foreach (var passive in ctx.Passives)
+                TraitDmRow(col.Item(), passive, isPassive: true);
+
+            if (ctx.Knowledge.Count > 0)
+            {
+                TraitBand(col.Item(), "CONNAISSANCES");
+                col.Item().PaddingHorizontal(12).PaddingVertical(5)
+                    .Text($"Avantage sur : {string.Join(", ", ctx.Knowledge)}").FontSize(9);
+            }
 
             if (roleTraits.Count > 0)
             {
-                col.Item()
-                    .Background("#ede6d4")
-                    .BorderBottom(0.5f).BorderColor(LineColor)
-                    .PaddingHorizontal(12).PaddingVertical(3)
-                    .Text("RÔLES")
-                    .FontSize(7.5f).Bold().FontColor(InkLight).LetterSpacing(0.13f);
+                TraitBand(col.Item(), "RÔLES");
                 foreach (var t in roleTraits)
                     TraitDmRow(col.Item(), t);
             }
 
-            if (connMetierTraits.Count > 0)
+            if (ctx.EquippedJobTraits.Count > 0)
             {
-                col.Item()
-                    .Background("#ede6d4")
-                    .BorderBottom(0.5f).BorderColor(LineColor)
-                    .PaddingHorizontal(12).PaddingVertical(3)
-                    .Text("CONNAISSANCE & MÉTIER")
-                    .FontSize(7.5f).Bold().FontColor(InkLight).LetterSpacing(0.13f);
-                foreach (var t in connMetierTraits)
+                TraitBand(col.Item(), "MÉTIER");
+                foreach (var t in ctx.EquippedJobTraits)
                     TraitDmRow(col.Item(), t);
             }
         });
     }
+
+    private static void TraitBand(IContainer container, string title)
+        => container
+            .Background("#ede6d4")
+            .BorderBottom(0.5f).BorderColor(LineColor)
+            .PaddingHorizontal(12).PaddingVertical(3)
+            .Text(title)
+            .FontSize(7.5f).Bold().FontColor(InkLight).LetterSpacing(0.13f);
 
     // ══════════════════════════════════════════════════════════════════════
     // SECTIONS — PAGE 3
@@ -404,7 +410,7 @@ public sealed class ExportDmSheetPdfUseCase(
 
     private void CertificationsSection(IContainer container, DmContext ctx)
     {
-        var certs = ctx.Character.Certifications;
+        var certs = ctx.Character.GetOtherCertifications(traits);
         if (certs.Count == 0) return;
 
         container
@@ -460,7 +466,7 @@ public sealed class ExportDmSheetPdfUseCase(
             });
     }
 
-    private static void InventaireSection(IContainer container, DmContext ctx)
+    private void InventaireSection(IContainer container, DmContext ctx)
     {
         var items = ctx.Character.Inventory.OrderBy(i => i.SortIndex).ToList();
         if (items.Count == 0) return;
@@ -496,7 +502,12 @@ public sealed class ExportDmSheetPdfUseCase(
                                     nr.ConstantItem(8).Height(8).Svg(_ => EquipDotSvg());
                                     nr.ConstantItem(4);
                                 }
-                                nr.RelativeItem().Text(item.Name).FontSize(10);
+                                nr.RelativeItem().Column(name =>
+                                {
+                                    name.Item().Text(item.NameWithQuantity).FontSize(10);
+                                    if (ctx.Character.DescribeEffect(item, actions.Catalog) is { } effect)
+                                        name.Item().Text(effect.Text).FontSize(8.5f).Italic().FontColor(InkLight);
+                                });
                             });
                             r.ConstantItem(60).Text(typeLabel)
                                 .FontSize(8.5f).FontColor(InkLight);
@@ -519,7 +530,7 @@ public sealed class ExportDmSheetPdfUseCase(
     // ══════════════════════════════════════════════════════════════════════
 
     /// <summary>Ligne de trait : nom + badge usageLimit + description.</summary>
-    private static void TraitDmRow(IContainer container, Trait trait, bool isOrigin = false) =>
+    private static void TraitDmRow(IContainer container, Trait trait, bool isPassive = false) =>
         container
             .BorderBottom(0.5f).BorderColor(LineColor)
             .PaddingHorizontal(12).PaddingVertical(5)
@@ -529,15 +540,15 @@ public sealed class ExportDmSheetPdfUseCase(
                 {
                     row.RelativeItem().Text(txt =>
                     {
-                        if (isOrigin) txt.Span("✦ ").FontSize(9).FontColor(AmberInk);
+                        if (isPassive) txt.Span("✦ ").FontSize(9).FontColor(AmberInk);
                         txt.Span(trait.Name).FontSize(10).Bold();
                     });
-                    if (trait.UsageLimit != UsageLimit.None)
+                    if (trait.UsageLimit is { } limit)
                     {
                         row.AutoItem()
                             .Border(0.5f).BorderColor(AmberInk)
                             .PaddingHorizontal(5).PaddingVertical(1)
-                            .Text(UsageLimitLabel(trait.UsageLimit))
+                            .Text(limit.ShortLabel)
                             .FontSize(7.5f).FontColor(AmberInk);
                     }
                 });
@@ -593,13 +604,13 @@ public sealed class ExportDmSheetPdfUseCase(
                     row.ConstantItem(6);
                     row.RelativeItem().Text(ability.Name).FontSize(10).Bold();
 
-                    if (ability.UsageLimit != UsageLimit.None)
+                    if (ability.LimitAt(acquiredLevel) is { } limit)
                     {
                         row.ConstantItem(4);
                         row.AutoItem()
                             .Border(0.5f).BorderColor(AmberInk)
                             .PaddingHorizontal(5).PaddingVertical(1)
-                            .Text(UsageLimitLabel(ability.UsageLimit))
+                            .Text(limit.ShortLabel)
                             .FontSize(7.5f).FontColor(AmberInk);
                     }
                 });
@@ -717,16 +728,6 @@ public sealed class ExportDmSheetPdfUseCase(
     // ══════════════════════════════════════════════════════════════════════
     // HELPERS — LABELS & TEXTE
     // ══════════════════════════════════════════════════════════════════════
-
-    private static string UsageLimitLabel(UsageLimit limit) => limit switch
-    {
-        UsageLimit.OncePerCombat => "1× par combat",
-        UsageLimit.TwicePerCombat => "2× par combat",
-        UsageLimit.OncePerEvent => "1× par évén.",
-        UsageLimit.TwicePerEvent => "2× par évén.",
-        UsageLimit.ThreeTimesPerEvent => "3× par évén.",
-        _ => string.Empty,
-    };
 
     private static string StripMarkdown(string? md)
     {

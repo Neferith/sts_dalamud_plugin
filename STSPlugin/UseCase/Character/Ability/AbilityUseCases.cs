@@ -6,21 +6,9 @@ using Sts.Domain.Repository;
 
 namespace STSPlugin.CharacterUseCases;
 
-/// <summary>Résultat de la tentative d'équipement d'une compétence.</summary>
-public enum EquipAbilityResult
-{
-    Success,
-    AbilityNotFound,
-    NotEnoughPoints,
-    RankTooLow,
-    AlreadyMaxLevel,
-    PreviousLevelRequired,
-    LevelCapReached,
-}
-
 /// <summary>
 /// Cas d'usage : apprendre ou monter de niveau une compétence.
-/// Les points gratuits sont lus depuis les certifications du personnage.
+/// Les règles sont celles de <see cref="CharacterSkills"/>.
 /// </summary>
 public interface EquipAbilityUseCase
 {
@@ -32,19 +20,22 @@ public class DefaultEquipAbilityUseCase : EquipAbilityUseCase
 {
     private readonly ICharacterRepository _characterRepository;
     private readonly AbilityRepository    _abilityRepository;
+    private readonly JobRepository        _jobRepository;
 
     public DefaultEquipAbilityUseCase(
         ICharacterRepository characterRepository,
-        AbilityRepository abilityRepository)
+        AbilityRepository abilityRepository,
+        JobRepository jobRepository)
     {
         _characterRepository = characterRepository;
         _abilityRepository   = abilityRepository;
+        _jobRepository       = jobRepository;
     }
 
     public async Task<EquipAbilityResult> ExecuteAsync(Character character, string abilityId, int targetLevel)
     {
         var ability = _abilityRepository.GetById(abilityId);
-        var result = EquipAbilityRules.Check(character, ability, targetLevel);
+        var result = CharacterSkills.For(character, _jobRepository).Check(ability, targetLevel);
         if (result != EquipAbilityResult.Success)
             return result;
 

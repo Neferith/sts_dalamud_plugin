@@ -13,7 +13,6 @@ public static class SheetCatalog
     public static IReadOnlyList<(TraitCategory? Value, string Label)> TraitCategories { get; } =
     [
         (null, "Toutes"),
-        (TraitCategory.Connaissance, "Connaissances"),
         (TraitCategory.RoleDps, "Rôle — DPS"),
         (TraitCategory.RoleSoigneur, "Rôle — Soigneur"),
         (TraitCategory.RoleTank, "Rôle — Tank"),
@@ -31,7 +30,7 @@ public static class SheetCatalog
         (AbilityCategory.Job, "Job"),
     ];
 
-    /// <summary>Donne les traits à ajouter : ni équipés, ni d'origine, ni réservés à un autre job.</summary>
+    /// <summary>Donne les traits à ajouter : ni équipés, ni obtenus par certification, ni réservés à un autre job.</summary>
     /// <param name="character">Personnage.</param>
     /// <param name="traits">Traits des règles.</param>
     /// <param name="category">Catégorie voulue, ou null pour toutes.</param>
@@ -40,9 +39,9 @@ public static class SheetCatalog
     public static IReadOnlyList<Trait> AvailableTraits(
         Character character, TraitRepository traits, TraitCategory? category, string query)
         => traits.GetAll()
-            .Where(trait => trait.Category != TraitCategory.Origine && (category is null || trait.Category == category))
+            .Where(trait => trait.Category is not null && !trait.NeedsCertification && (category is null || trait.Category == category))
             .Where(trait => !character.HasTrait(trait.Id))
-            .Where(trait => !JobCompatibility.IsReservedToOthers(trait.RequiredJobIds, character.JobId))
+            .Where(trait => !trait.IsReservedToOthers(character.JobId))
             .Where(trait => TextSearch.Matches(query, trait.Name, trait.Description))
             .OrderBy(trait => trait.Category)
             .ToList();
@@ -56,22 +55,20 @@ public static class SheetCatalog
     public static IReadOnlyList<Ability> AvailableAbilities(
         Character character, AbilityRepository abilities, AbilityCategory? category, string query)
         => abilities.GetAll()
-            .Where(ability => category is null || ability.Category == category)
+            .Where(ability => ability.Category is not null && (category is null || ability.Category == category))
             .Where(ability => character.GetAbilityLevel(ability.Id) == 0)
-            .Where(ability => !JobCompatibility.IsAbilityReservedToOthers(ability, character.JobId))
+            .Where(ability => !ability.IsReservedToOthers(character.JobId))
             .Where(ability => TextSearch.Matches(
                 query, [ability.Name, .. ability.Levels.Select(level => level.Description)]))
             .OrderBy(ability => ability.Category)
             .ToList();
 
-    /// <summary>Donne les traits d'origine, certifiés d'abord.</summary>
+    /// <summary>Donne les traits d'origine à choisir. Ceux qui sont certifiés sont déjà actifs.</summary>
     /// <param name="character">Personnage.</param>
     /// <param name="traits">Traits des règles.</param>
-    /// <returns>Les traits et leurs libellés.</returns>
-    public static IReadOnlyList<(Trait Trait, string Label)> OriginTraits(Character character, TraitRepository traits)
+    /// <returns>Les traits, dans l'ordre des règles.</returns>
+    public static IReadOnlyList<Trait> OriginTraits(Character character, TraitRepository traits)
         => traits.GetByCategory(TraitCategory.Origine)
-            .Select(trait => (Trait: trait, IsCertified: character.HasCertificationForOriginTrait(trait.Id)))
-            .OrderByDescending(option => option.IsCertified)
-            .Select(option => (option.Trait, option.IsCertified ? $"{option.Trait.Name} (certifié)" : option.Trait.Name))
+            .Where(trait => !character.HasCertificationForOriginTrait(trait.Id))
             .ToList();
 }

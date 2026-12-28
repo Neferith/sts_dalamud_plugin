@@ -1,13 +1,25 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 using Sts.Domain;
 
 namespace Sts.Domain.Character;
 
 /// <summary>Représente un personnage joueur.</summary>
-public class Character
+public class Character : IJsonOnSerializing
 {
+    /// <summary>Format écrit par cette version. À augmenter quand un champ s'ajoute : voir <see cref="CharacterMerge"/>.</summary>
+    public const int CurrentFormat = 26;
+
+    /// <summary>
+    /// Format de la version qui a écrit la fiche, posé à chaque écriture. Null pour une fiche écrite par la 25.5.
+    /// </summary>
+    [JsonPropertyName("format")]
+    public int? Format { get; set; } = null;
+
+    void IJsonOnSerializing.OnSerializing() => Format = CurrentFormat;
+
     /// <summary>Identifiant unique du personnage.</summary>
     public Guid Id { get; init; } = Guid.NewGuid();
 
@@ -31,6 +43,23 @@ public class Character
 
     /// <summary>Niveau de réputation, borné entre -5 et 10.</summary>
     public int ReputationLevel { get; set; } = 0;
+
+    /// <summary>Plus grand nombre d'avoirs de compagnie.</summary>
+    public const int MaxCompanyCredits = 999;
+
+    /// <summary>
+    /// Avoirs de compagnie, tels qu'enregistrés. Null s'ils n'ont jamais été saisis. Pour l'affichage, lire <see cref="Credits"/>.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? CompanyCredits { get; set; } = null;
+
+    /// <summary>Avoirs de compagnie, 0 s'ils n'ont jamais été saisis.</summary>
+    [JsonIgnore]
+    public int Credits
+    {
+        get => CompanyCredits ?? 0;
+        set => CompanyCredits = Math.Clamp(value, 0, MaxCompanyCredits);
+    }
 
     /// <summary>
     /// Identifiant de l'utilisateur propriétaire de ce personnage.
@@ -74,13 +103,6 @@ public class Character
     public IEnumerable<CharacterItem> EquippedWeapons
         => Inventory.Where(i => i.Category == ItemCategory.Weapon && i.IsEquipped);
 
-    /// <summary>Indique si une arme équipée n'a pas la compétence requise (palier → 8).</summary>
-    /// <param name="weapon">L'arme à vérifier.</param>
-    public bool IsWeaponUnmastered(CharacterItem weapon)
-        => weapon.Category == ItemCategory.Weapon
-        && weapon.LinkedAbilityId != null
-        && GetAbilityLevel(weapon.LinkedAbilityId) == 0;
-
     // ── Helpers traits ────────────────────────────────────────────────────────
 
     /// <summary>Nombre de slots de traits disponibles selon le rang.</summary>
@@ -102,36 +124,27 @@ public class Character
     public bool HasCertificationForOriginTrait(string traitId)
         => Certifications.Any(c => c.LinkedOriginTraitId == traitId);
 
-    // ── Helpers compétences ───────────────────────────────────────────────────
-
-    /// <summary>Points gratuits accordés par les certifications pour une compétence.</summary>
-    /// <param name="abilityId">Identifiant de la compétence.</param>
-    public int GetFreePointsForAbility(string abilityId)
+    /// <summary>
+    /// Donne les passifs actifs : le trait d'origine choisi, puis tous ceux que débloquent les certifications.
+    /// </summary>
+    /// <returns>Identifiants des traits, sans doublon.</returns>
+    public IReadOnlyList<string> GetPassiveTraitIds()
         => Certifications
-            .Where(c => c.LinkedAbilityId == abilityId)
-            .Sum(c => c.FreePoints);
+            .Select(c => c.LinkedOriginTraitId)
+            .Prepend(OriginTraitId)
+            .OfType<string>()
+            .Distinct()
+            .ToList();
 
-    /// <summary>Points de compétence dépensés (net des points gratuits de certifications).</summary>
-    public int SpentSkillPoints
-        => EquippedAbilities.Sum(a => Math.Max(0, a.Level - GetFreePointsForAbility(a.AbilityId)));
+    /// <summary>Indique si un trait d'origine peut être choisi : aucun ne l'est, ou une certification donne déjà ce choix.</summary>
+    /// <returns>Vrai si le choix est libre.</returns>
+    public bool CanChooseOriginTrait()
+        => OriginTraitId is null || HasCertificationForOriginTrait(OriginTraitId);
 
-    /// <summary>Points de compétence restants disponibles.</summary>
-    public int RemainingSkillPoints => Math.Max(0, SkillPoints - SpentSkillPoints);
+    // ── Helpers compétences ───────────────────────────────────────────────────
 
     /// <summary>Niveau atteint pour une compétence, ou 0 si non apprise.</summary>
     /// <param name="abilityId">Identifiant de la compétence.</param>
     public int GetAbilityLevel(string abilityId)
         => EquippedAbilities.FirstOrDefault(a => a.AbilityId == abilityId)?.Level ?? 0;
-
-    /// <summary>
-    /// Nombre de compétences atteignant ou dépassant le niveau donné,
-    /// en ne comptant que les niveaux payés (hors points gratuits).
-    /// </summary>
-    /// <param name="level">Niveau minimum à compter.</param>
-    public int CountAbilitiesAtLevel(int level)
-        => EquippedAbilities.Count(a =>
-        {
-            var paid = a.Level - GetFreePointsForAbility(a.AbilityId);
-            return paid >= level;
-        });
 }
