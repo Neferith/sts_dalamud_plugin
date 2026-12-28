@@ -38,7 +38,7 @@
     {
       "id": "chevalier_dragon",
       "name": "Chevalier Dragon",
-      "description": "Job Limité. De part des raisons de cohérence ou de puissance, ce job est restreint et nécessite une autorisation des Officiers pour pouvoir être utilisé.\nLe Chevalier Dragon peut utiliser certaines techniques du Maître d'Hast. Le reste de ses capacités est indiqué au-dessous de ce message.",
+      "description": "Job Limité. Pour des raisons de cohérence ou de puissance, ce job est restreint et nécessite une autorisation des Officiers pour pouvoir être utilisé.\nLe Chevalier Dragon peut utiliser certaines techniques du Maître d'Hast. Le reste de ses capacités est indiqué au-dessous de ce message.",
       "iconUrl": "https://api.nlrp.fr/images/b29d1fa1a20b4a84893c5693329a6cab.png",
       "primaryWeaponId": "lance",
       "isLimited": true
@@ -137,7 +137,7 @@
     {
       "id": "rodeur_vipere",
       "name": "Rôdeur Vipère",
-      "description": "## *Combo du Rôdeur Vipère*\n*Le rodeur Vipère peut faire un combo composé d'une ouverture, d'un enchaînement et d'une fermeture à travers trois tours séparés sauf contre indication.*\n*Seule une ouverture permet n'importe quel enchaînement (Sauf Surcadençage), Seul un enchaînement permet n'importe quelle fermeture.*\n*Un combo s'arrête si le rôdeur subit une blessure, s'il fait une autre action que la suite du combo ou une fermeture.*",
+      "description": "## *Combo du Rôdeur Vipère*\n*Le rôdeur Vipère peut faire un combo composé d'une ouverture, d'un enchaînement et d'une fermeture à travers trois tours séparés sauf contre-indication.*\n*Seule une ouverture permet n'importe quel enchaînement (Sauf Surcadençage), Seul un enchaînement permet n'importe quelle fermeture.*\n*Un combo s'arrête si le rôdeur subit une blessure, s'il fait une autre action que la suite du combo ou une fermeture.*",
       "iconUrl": "https://api.nlrp.fr/images/4c76676562684590801eebad021d8cf7.png",
       "primaryWeaponId": "doubles_lames",
       "isLimited": false
@@ -905,7 +905,7 @@
     {
       "id": "specialiste_magie",
       "name": "Spécialiste de la magie",
-      "description": "+1 réussite attaques magiques. +1 réussite requise autres attaques et défenses non-magiques. Incompatible avec les autres spécialistes.",
+      "description": "+1 réussite attaques magiques. +1 réussite requise autres attaques et défenses non magiques. Incompatible avec les autres spécialistes.",
       "category": "RoleDps",
       "exclusiveGroup": "specialiste",
       "effects": [
@@ -1337,7 +1337,7 @@
     },
     {
       "id": "diplome_sharlayanais",
-      "name": "Diplôme Sharlayannais",
+      "name": "Diplôme Sharlayanais",
       "description": "+1 réussite sur les jets de connaissance effectués avec avantage.",
       "category": "Job",
       "requiredJobIds": [
@@ -1805,7 +1805,7 @@
     {
       "id": "bravoure_splendeur",
       "name": "Bravoure de la Splendeur",
-      "description": "La première fois que vous deviez subir une blessure Critique, vous subissez une blessure majeure à la place.",
+      "description": "La première fois que vous devriez subir une blessure Critique, vous subissez une blessure majeure à la place.",
       "category": "Job",
       "requiredJobIds": [
         "moine"
@@ -1996,7 +1996,7 @@
     {
       "id": "meditation_sam",
       "name": "Méditation",
-      "description": "Une fois par event, entrez en méditation. Chaque tour passée à méditer ajoute un succès sur toutes vos actions pour le reste du combat. Se faire blesser rompt la méditation.",
+      "description": "Une fois par event, entrez en méditation. Chaque tour passé à méditer ajoute un succès sur toutes vos actions pour le reste du combat. Se faire blesser rompt la méditation.",
       "category": "Job",
       "requiredJobIds": [
         "samourai"
@@ -2076,7 +2076,7 @@
     {
       "id": "expert_primordial",
       "name": "Expert primordial",
-      "description": "Vous avez l'avantage sur tous jets impliquant des primordiaux ou créatures éthérées.",
+      "description": "Vous avez l'avantage sur tous les jets impliquant des primordiaux ou créatures éthérées.",
       "category": "Job",
       "requiredJobIds": [
         "invocateur"
@@ -2306,7 +2306,7 @@
     {
       "id": "chasseur_monstre",
       "name": "Chasseur de monstre",
-      "description": "Gagnez un avantage sur tout dés impliquant des créatures sauvages terrestres. (Beastkin, Cloudkin, Scalekin, Vilekin.)",
+      "description": "Gagnez l'avantage sur tous les dés impliquant des créatures sauvages terrestres. (Beastkin, Cloudkin, Scalekin, Vilekin.)",
       "category": "Job",
       "requiredJobIds": [
         "rodeur_vipere"
@@ -2320,7 +2320,7 @@
     },
     {
       "id": "surcadencage ",
-      "name": "Surcadençage ",
+      "name": "Surcadençage",
       "description": "Vous pouvez commencer votre combinaison par un combo, mais le palier de réussite de la prochaine défense augmente de 1. Cumulable.",
       "category": "Job",
       "requiredJobIds": [
@@ -2351,7 +2351,7 @@
     {
       "id": "garde_renforcee",
       "name": "Garde Renforcée",
-      "description": "- Vous obtenez deux succès sur vos jets de défenses. Vos jets d'attaque nécessitent trois réussites supplémentaires.\n- Doit être déclaré en début de combat, dure tout un combat.",
+      "description": "- Vous obtenez deux succès sur vos jets de défense. Vos jets d'attaque nécessitent trois réussites supplémentaires.\n- Doit être déclaré en début de combat, dure tout un combat.",
       "category": "Job",
       "requiredJobIds": [
         "mage_bleu"
@@ -2380,7 +2380,7 @@
     {
       "id": "mage_spectacle",
       "name": "Mage de Spectacle",
-      "description": "Vous obtenez l'avantage sur tout les jets liés à la représentation et au spectacle.",
+      "description": "Vous obtenez l'avantage sur tous les jets liés à la représentation et au spectacle.",
       "category": "Job",
       "requiredJobIds": [
         "mage_bleu"
@@ -2399,7 +2399,7 @@
     {
       "id": "acuite",
       "name": "Acuité",
-      "description": "Une fois par event, vous pouvez donner deux succès supplémentaire au jet d'attaque d'un allié.",
+      "description": "Une fois par event, vous pouvez donner deux succès supplémentaires au jet d'attaque d'un allié.",
       "category": "Job",
       "requiredJobIds": [
         "mage_bleu"
@@ -3410,7 +3410,7 @@
       "levels": [
         {
           "level": 1,
-          "description": "Si vous devez recevoir une blessure inférieure à Majeure, prenez à la place une blessure du rang au dessous."
+          "description": "Si vous devez recevoir une blessure inférieure à Majeure, prenez à la place une blessure du rang au-dessous."
         },
         {
           "level": 2,
@@ -3434,7 +3434,7 @@
       "levels": [
         {
           "level": 2,
-          "description": "Les ennemis à proximité infligent moins de dégâts. Sans effets sur blessures critiques/létales."
+          "description": "Les ennemis à proximité infligent moins de dégâts. Sans effet sur les blessures critiques/létales."
         }
       ]
     },
@@ -3489,7 +3489,7 @@
       "levels": [
         {
           "level": 1,
-          "description": "Effectue une série de tirs rapide vers la ou les cibles."
+          "description": "Effectue une série de tirs rapides vers la ou les cibles."
         },
         {
           "level": 2,
@@ -3703,7 +3703,7 @@
         },
         {
           "level": 2,
-          "description": "Permet de lancer Percée Chaotique, une perforante faisant saigner la cible."
+          "description": "Permet de lancer Percée Chaotique, une attaque perforante faisant saigner la cible."
         }
       ]
     },
@@ -3723,7 +3723,7 @@
         },
         {
           "level": 2,
-          "description": "La distance devient \"que le porteur peut voir\". Perds en puissance avec la distance."
+          "description": "La distance devient \"que le porteur peut voir\". Perd en puissance avec la distance."
         }
       ]
     },
@@ -3743,7 +3743,7 @@
         },
         {
           "level": 2,
-          "description": "Permet de lancer Percée Totale, une attaque unique qui infligera des dégâts supplémentaire si la cible ne fait pas face au lanceur."
+          "description": "Permet de lancer Percée Totale, une attaque unique qui infligera des dégâts supplémentaires si la cible ne fait pas face au lanceur."
         }
       ]
     },
@@ -3797,7 +3797,7 @@
       "levels": [
         {
           "level": 1,
-          "description": " Permet d'infuser son arme d'éther de Glace, augmentant ses dégâts des prochains tours."
+          "description": "Permet d'infuser son arme d'éther de Glace, augmentant ses dégâts des prochains tours."
         }
       ]
     },
@@ -3846,7 +3846,7 @@
       "levels": [
         {
           "level": 1,
-          "description": "Adopte une posture défensive, empêchant le lanceur de bouger, mais augmentant ses chances de défense. Se défendre contre un adversaire de cette manière inflige des dégâts de riposte à ce dernier. "
+          "description": "Adopte une posture défensive, empêchant le lanceur de bouger, mais augmentant ses chances de défense. Se défendre contre un adversaire de cette manière inflige des dégâts de riposte à ce dernier."
         },
         {
           "level": 2,
@@ -3869,7 +3869,7 @@
       "levels": [
         {
           "level": 3,
-          "description": "Plante l'arme du lanceur dans le sol, invoquant des plantes qui vont enraciner toutes les créatures de petite taille/taille moyenne qu'il peut voir, les immobilisant complètement. Inflige des dégâts supplémentaire si l'arme du lanceur est infusée d'un élément."
+          "description": "Plante l'arme du lanceur dans le sol, invoquant des plantes qui vont enraciner toutes les créatures de petite taille/taille moyenne qu'il peut voir, les immobilisant complètement. Inflige des dégâts supplémentaires si l'arme du lanceur est infusée d'un élément."
         }
       ]
     },
@@ -3888,7 +3888,7 @@
         },
         {
           "level": 2,
-          "description": "Permet de lancer Naströnd juste après Geirskögul, une décharge d'énergie draconique enflammée. Capable de mettre feu aux ennemis et objets dans la zone d'effet."
+          "description": "Permet de lancer Naströnd juste après Geirskögul, une décharge d'énergie draconique enflammée. Capable de mettre le feu aux ennemis et objets dans la zone d'effet."
         }
       ]
     },
@@ -3933,7 +3933,7 @@
       "levels": [
         {
           "level": 1,
-          "description": "Lance un cri redoutable imitant celui des dragons, affaiblissant tout les ennemis à proximité en réduisant leur précision."
+          "description": "Lance un cri redoutable imitant celui des dragons, affaiblissant tous les ennemis à proximité en réduisant leur précision."
         }
       ]
     },
@@ -4055,7 +4055,7 @@
       "levels": [
         {
           "level": 2,
-          "description": "Attaque puissante. Tue instantanément une cible moyenne si vulnérable ou attaque en furtivité."
+          "description": "Attaque puissante. Tue instantanément une cible moyenne si vulnérable ou attaquée en furtivité."
         }
       ]
     },
@@ -4352,7 +4352,7 @@
       "levels": [
         {
           "level": 1,
-          "description": "Attaque à distance dissimilée. Plus efficace sur les cibles qui ne vous ont pas repéré. Ne nécessite pas de compétence d'arme à feu."
+          "description": "Attaque à distance dissimulée. Plus efficace sur les cibles qui ne vous ont pas repéré. Ne nécessite pas de compétence d'arme à feu."
         }
       ]
     },
@@ -4424,11 +4424,11 @@
       "levels": [
         {
           "level": 1,
-          "description": "Attaque magique d'eau sur les ennemis alentours."
+          "description": "Attaque magique d'eau sur les ennemis alentour."
         },
         {
           "level": 2,
-          "description": "Permet de lancer Miracle à la place, une attaque de lumière sur les ennemis alentours. Très efficace contre les morts-vivants et créatures du néant. Peut aveugler."
+          "description": "Permet de lancer Miracle à la place, une attaque de lumière sur les ennemis alentour. Très efficace contre les morts-vivants et créatures du néant. Peut aveugler."
         }
       ]
     },
@@ -4451,7 +4451,7 @@
         },
         {
           "level": 2,
-          "description": "L'aura est plus grande, soigne jusqu'au blessures modérées, et les créatures du néant et morts-vivants ne peuvent y pénétrer."
+          "description": "L'aura est plus grande, soigne jusqu'aux blessures modérées, et les créatures du néant et morts-vivants ne peuvent y pénétrer."
         }
       ]
     },
@@ -4493,7 +4493,7 @@
       "levels": [
         {
           "level": 2,
-          "description": "Réduit les dégâts subis des alliés à proximité pendant deux tours. Les blessues du groupe sont réduites de 1 rang si elles sont subies pendant la durée de l'effet."
+          "description": "Réduit les dégâts subis des alliés à proximité pendant deux tours. Les blessures du groupe sont réduites de 1 rang si elles sont subies pendant la durée de l'effet."
         },
         {
           "level": 3,
@@ -4516,7 +4516,7 @@
       "levels": [
         {
           "level": 3,
-          "description": "Soigne toutes les blessures de la cible. Permet de remettre debout une cible ayant perdue connaissance, mais elle reçoit une blessure critique."
+          "description": "Soigne toutes les blessures de la cible. Permet de remettre debout une cible ayant perdu connaissance, mais elle reçoit une blessure critique."
         }
       ]
     },
@@ -4535,7 +4535,7 @@
       "levels": [
         {
           "level": 3,
-          "description": "Effectue une puissante attaque magique de lumière sur la cible et les ennemis alentours. Dévastatrice sur les morts vivants et créatures du néant de niveau moyen ou inférieur."
+          "description": "Effectue une puissante attaque magique de lumière sur la cible et les ennemis alentour. Dévastatrice sur les morts-vivants et créatures du néant de niveau moyen ou inférieur."
         }
       ]
     },
@@ -4569,7 +4569,7 @@
         },
         {
           "level": 2,
-          "description": "Réduit les dégâts subis de tout les alliés que vous pouvez voir pour le prochain tour."
+          "description": "Réduit les dégâts subis de tous les alliés que vous pouvez voir pour le prochain tour."
         }
       ]
     },
@@ -4641,7 +4641,7 @@
       "levels": [
         {
           "level": 1,
-          "description": "Réduit de un niveau une blessure Modérée reçue."
+          "description": "Réduit d'un niveau une blessure Modérée reçue."
         },
         {
           "level": 2,
@@ -4668,7 +4668,7 @@
         },
         {
           "level": 2,
-          "description": "Force tous les ennemis alentours à vous attaquer."
+          "description": "Force tous les ennemis alentour à vous attaquer."
         }
       ]
     },
@@ -4714,7 +4714,7 @@
         },
         {
           "level": 2,
-          "description": "Fait baisser la blessure d'une cible de un rang, jusqu'à Majeure."
+          "description": "Fait baisser la blessure d'une cible d'un rang, jusqu'à Majeure."
         }
       ]
     },
@@ -4756,7 +4756,7 @@
       "levels": [
         {
           "level": 3,
-          "description": "Immunise à tout dégâts et blessures pour le tour suivant."
+          "description": "Immunise à tous dégâts et blessures pour le tour suivant."
         }
       ]
     },
@@ -4981,7 +4981,7 @@
         },
         {
           "level": 2,
-          "description": "Réduit une blessure Majeure ou inférieure de un rang à la place."
+          "description": "Réduit une blessure Majeure ou inférieure d'un rang à la place."
         }
       ]
     },
@@ -5099,7 +5099,7 @@
       "levels": [
         {
           "level": 1,
-          "description": "Bouclier absorbant une blessure inférieure à Majeure ou la réduisant de un rang."
+          "description": "Bouclier absorbant une blessure inférieure à Majeure ou la réduisant d'un rang."
         },
         {
           "level": 2,
@@ -5379,7 +5379,7 @@
     },
     {
       "id": "gravite",
-      "name": "Gravite",
+      "name": "Gravité",
       "category": "Job",
       "requiredJobIds": [
         "astromancien"
@@ -5430,7 +5430,7 @@
       "levels": [
         {
           "level": 1,
-          "description": "Sort curatif soignant les blessures en dessous de Majeures."
+          "description": "Sort curatif soignant les blessures en dessous de Majeure."
         },
         {
           "level": 2,
@@ -5681,7 +5681,7 @@
       "levels": [
         {
           "level": 1,
-          "description": "Iaijutsu : lance un projectile éthérée à portée moyenne, faible puissance."
+          "description": "Iaijutsu : lance un projectile éthéré à portée moyenne, faible puissance."
         },
         {
           "level": 2,
@@ -6551,7 +6551,7 @@
     },
     {
       "id": "terreur",
-      "name": "Terreur ",
+      "name": "Terreur",
       "category": "Job",
       "requiredJobIds": [
         "faucheur"
@@ -6570,7 +6570,7 @@
     },
     {
       "id": "linceul",
-      "name": "Linceul ",
+      "name": "Linceul",
       "category": "Job",
       "requiredJobIds": [
         "faucheur"
@@ -6659,11 +6659,11 @@
       "levels": [
         {
           "level": 1,
-          "description": "Permet de créer un bouclier autour du lanceur absorbant jusqu'à une blessure Modérée. Si la blessure est trop importante, la réduit de un rang."
+          "description": "Permet de créer un bouclier autour du lanceur absorbant jusqu'à une blessure Modérée. Si la blessure est trop importante, la réduit d'un rang."
         },
         {
           "level": 2,
-          "description": "Le bouclier peut absorber une blessure Majeure. Si la blessure est trop importante, la réduit de un rang."
+          "description": "Le bouclier peut absorber une blessure Majeure. Si la blessure est trop importante, la réduit d'un rang."
         },
         {
           "level": 3,
@@ -6686,7 +6686,7 @@
       "levels": [
         {
           "level": 3,
-          "description": "En atteignant un niveau de blessure létal, lancez un dé. Vous diminuez votre blessure de 1 niveau par succès."
+          "description": "En atteignant un niveau de blessure létale, lancez un dé. Vous diminuez votre blessure de 1 niveau par succès."
         }
       ]
     },
@@ -6812,7 +6812,7 @@
     },
     {
       "id": "crochets_daciers",
-      "name": "Crochets d'aciers",
+      "name": "Crochets d'acier",
       "category": "Job",
       "requiredJobIds": [
         "rodeur_vipere"
@@ -6821,11 +6821,11 @@
       "levels": [
         {
           "level": 1,
-          "description": "Ouverture Effectue une attaque sur une cible unique avec votre arme."
+          "description": "Ouverture. Effectue une attaque sur une cible unique avec votre arme."
         },
         {
           "level": 2,
-          "description": "Enchaînement Devient Crochets frénétiques: Effectue deux attaques tranchantes puissantes sur une cible unique qui perfore l'armure."
+          "description": "Enchaînement. Devient Crochets frénétiques : Effectue deux attaques tranchantes puissantes sur une cible unique qui perforent l'armure."
         }
       ]
     },
@@ -6840,11 +6840,11 @@
       "levels": [
         {
           "level": 1,
-          "description": "Ouverture Effectue une attaque jusqu'à trois cibles avec votre arme."
+          "description": "Ouverture. Effectue une attaque jusqu'à trois cibles avec votre arme."
         },
         {
           "level": 2,
-          "description": "Enchaînement Devient Mâchoire mortelle: Effectue une attaque puissantes sur toutes les cibles autour de vous qui repousse les ennemis jusqu'à taille moyenne."
+          "description": "Enchaînement. Devient Mâchoire mortelle : Effectue une attaque puissante sur toutes les cibles autour de vous qui repousse les ennemis jusqu'à taille moyenne."
         }
       ]
     },
@@ -6859,11 +6859,11 @@
       "levels": [
         {
           "level": 1,
-          "description": "Enchaînement Effectue une attaque puissante qui affaibli l'ennemi et le fait saigner."
+          "description": "Enchaînement. Effectue une attaque puissante qui affaiblit l'ennemi et le fait saigner."
         },
         {
           "level": 2,
-          "description": "Fermeture Devient Déchirement de l'échine: Effectue quatre attaques puissante à distribuer entre les cibles. Étourdit les cibles de petite, moyenne, ou grande taille respectivement selon le nombre de coup reçus par une seule cible."
+          "description": "Fermeture. Devient Déchirement de l'échine : Effectue quatre attaques puissantes à distribuer entre les cibles. Étourdit les cibles de petite, moyenne, ou grande taille respectivement selon le nombre de coups reçus par une seule cible."
         }
       ]
     },
@@ -6928,7 +6928,7 @@
       "levels": [
         {
           "level": 2,
-          "description": "Ouverture Effectue une attaque à distance moyenne sur un ennemi et les cibles alentours. Permet d'utiliser Reptation pendant le même tour."
+          "description": "Ouverture. Effectue une attaque à distance moyenne sur un ennemi et les cibles alentour. Permet d'utiliser Reptation pendant le même tour."
         }
       ]
     },
@@ -6947,7 +6947,7 @@
       "levels": [
         {
           "level": 3,
-          "description": "Permet au lanceur d'utiliser d'effectuer une Ouverture, un Enchaînement et une Fermeture en un seul tour."
+          "description": "Permet au lanceur d'effectuer une Ouverture, un Enchaînement et une Fermeture en un seul tour."
         }
       ]
     },
@@ -6966,7 +6966,7 @@
       "levels": [
         {
           "level": 3,
-          "description": "Fermeture. Effectue une puissante attaque physique sur une cible unique. En cas de succès, diminue les blessures de tout les alliés de 2 niveaux. Sans effet sur les blessures létales."
+          "description": "Fermeture. Effectue une puissante attaque physique sur une cible unique. En cas de succès, diminue les blessures de tous les alliés de 2 niveaux. Sans effet sur les blessures létales."
         }
       ]
     },
@@ -6981,7 +6981,7 @@
       "levels": [
         {
           "level": 1,
-          "description": "Permet au lanceur de suivre les traces d'une personne ou d'une créature -connue ou non-, de remonter des pistes vieilles de plusieurs heures et d'identifier les comportements/habitudes/caractéristiques de l'entitée traquée."
+          "description": "Permet au lanceur de suivre les traces d'une personne ou d'une créature (connue ou non), de remonter des pistes vieilles de plusieurs heures et d'identifier les comportements/habitudes/caractéristiques de l'entité traquée."
         },
         {
           "level": 2,
@@ -7005,7 +7005,7 @@
         },
         {
           "level": 2,
-          "description": "Si une blessure est réduite par cet effet, le lanceur peut déclencher une contre attaque sur l'attaquant au corps à corps."
+          "description": "Si une blessure est réduite par cet effet, le lanceur peut déclencher une contre-attaque sur l'attaquant au corps à corps."
         }
       ]
     },
@@ -7024,7 +7024,7 @@
         },
         {
           "level": 2,
-          "description": "Le lanceur peut manier l'arme invoquée comme si il avait une compétence d'arme de rang 2, et peut toucher plusieurs ennemis au prix de l'efficacité de l'attaque."
+          "description": "Le lanceur peut manier l'arme invoquée comme s'il avait une compétence d'arme de rang 2, et peut toucher plusieurs ennemis au prix de l'efficacité de l'attaque."
         }
       ]
     },
@@ -7039,7 +7039,7 @@
       "levels": [
         {
           "level": 1,
-          "description": "Effectue une attaque magique à distance sur une cible unique. L'attaque doit spécifier un élément précis dans sa description"
+          "description": "Effectue une attaque magique à distance sur une cible unique. L'attaque doit spécifier un élément précis dans sa description."
         },
         {
           "level": 2,
@@ -7085,7 +7085,7 @@
         },
         {
           "level": 3,
-          "description": "Une fois par event, vous pouvez provoquer ainsi plusieurs ennemis moyens ou un grand ennemi. \nCeci supprime les bénéfices du Rang 2"
+          "description": "Une fois par event, vous pouvez provoquer ainsi plusieurs ennemis moyens ou un grand ennemi.\nCeci supprime les bénéfices du Rang 2."
         }
       ]
     },
@@ -7104,7 +7104,7 @@
       "levels": [
         {
           "level": 1,
-          "description": "Le lanceur lance un sort curatif autour de lui, réduisant les blessures inférieures à majeur de 1 rang. Le soin affecte les ennemis."
+          "description": "Le lanceur lance un sort curatif autour de lui, réduisant les blessures inférieures à Majeure de 1 rang. Le soin affecte les ennemis."
         },
         {
           "level": 2,
@@ -7131,13 +7131,13 @@
       "levels": [
         {
           "level": 2,
-          "description": "Le lanceur peut imiter les forces d'un de ses compagnons. En faisant cela, il peut soit augmenter le rang d'un de ses propres sort du rôle correspondant de 1 (jusqu'à utilisation), ou bien copier une capacité disponible sur la fiche de cet allié (jusqu'à utilisation)."
+          "description": "Le lanceur peut imiter les forces d'un de ses compagnons. En faisant cela, il peut soit augmenter le rang d'un de ses propres sorts du rôle correspondant de 1 (jusqu'à utilisation), ou bien copier une capacité disponible sur la fiche de cet allié (jusqu'à utilisation)."
         }
       ]
     },
     {
       "id": "barriere",
-      "name": "Barrière ",
+      "name": "Barrière",
       "category": "Job",
       "requiredJobIds": [
         "mage_bleu"
@@ -7150,13 +7150,13 @@
       "levels": [
         {
           "level": 2,
-          "description": "Immunise le lanceur à tout type de dégâts pendant deux tours, mais le rends incapable de bouger ou d'agir pendant la durée de l'effet."
+          "description": "Immunise le lanceur à tout type de dégâts pendant deux tours, mais le rend incapable de bouger ou d'agir pendant la durée de l'effet."
         }
       ]
     },
     {
       "id": "auto-destruction",
-      "name": "Auto Destruction",
+      "name": "Auto-destruction",
       "category": "Job",
       "requiredJobIds": [
         "mage_bleu"
@@ -7226,7 +7226,7 @@
       "levels": [
         {
           "level": 3,
-          "description": " L'effet de cette capacité dépends du rôle assimilé par Imitation Ethéréenne :\nDégâts : Inflige une frappe dévastatrice en huit coups, qui ignore la plupart des résistances de la cible.\nTank : Réduit la prochaine blessure subie de 2 rangs. Peut être utilisé en réaction.\nSoigneur : Diminue les blessures des alliés à proximité d'un rang. Au tour suivant, diminue les blessures d'un rang supplémentaire. Sans effet sur les Blessures Létales."
+          "description": "L'effet de cette capacité dépend du rôle assimilé par Imitation Éthéréenne :\nDégâts : Inflige une frappe dévastatrice en huit coups, qui ignore la plupart des résistances de la cible.\nTank : Réduit la prochaine blessure subie de 2 rangs. Peut être utilisé en réaction.\nSoigneur : Diminue les blessures des alliés à proximité d'un rang. Au tour suivant, diminue les blessures d'un rang supplémentaire. Sans effet sur les Blessures Létales."
         }
       ]
     },

@@ -1,28 +1,25 @@
 [
   {
-    "format": 26,
     "id": "8e3e3df9-8609-4f93-8d10-25adc71660a4",
     "imageUrl": "/api/characters/8e3e3df9-8609-4f93-8d10-25adc71660a4/image",
     "name": "Eleanor Dubrie",
     "rankKey": 1,
-    "jobId": "mage_noir",
+    "jobId": "machiniste",
     "race": 0,
     "histoire": "Les v\u00E9ritables origines d\u2019Eleanor sont inconnues. Elle avouera facilement \u00EAtre amn\u00E9sique et avoir un passif avec l\u2019empire.\nPendant plusieurs ann\u00E9es, elle a travaill\u00E9 pour un groupe de chasseurs de cr\u00E9ature du n\u00E9ant. Elle-m\u00EAme pr\u00E9cisera n\u2019\u00EAtre que peu instruite sur le sujet, ses connaissances en la mati\u00E8re se r\u00E9sument \u00E0 l\u2019exp\u00E9rience acquise au cours de ses missions et le savoir partag\u00E9 par ses co\u00E9quipiers. Son travail consistait principalement \u00E0 jouer son r\u00F4le d\u2019\u00E9claireuse et de tireuse d\u2019\u00E9lite pour le groupe. Le groupe s\u2019est s\u00E9par\u00E9, il y a plus de trois ans \u00E0 pr\u00E9sent, mais elle demeure tr\u00E8s li\u00E9e \u00E0 la leadeuse de son ancien groupe, Elisa Odeclaire.\nDepuis lors, elle a surtout vivot\u00E9, poursuivi son entra\u00EEnement toujours dans l\u2019objectif de chercher la perfection dans ses domaines de comp\u00E9tences.  Avec le temps, elle a aussi acquis une solide connaissance dans tout ce qui est les m\u00E9canismes de pr\u00E9cision.  Sa passion pour la fabrication d\u2019horloges, de bo\u00EEtes \u00E0 musique ou de tout un tas d\u2019inventions, frise parfois \u00E0 l\u2019obsessionnel. Quand elle a une id\u00E9e en t\u00EAte, elle serait du genre \u00E0 ne plus regarder le temps passer.\nElle a une fille aussi. Une jeune rousse aux yeux verts de dix ans environ. Les gens sont parfois surpris d\u2019apprendre qu\u2019elle a le m\u00EAme pr\u00E9nom que sa fille.",
     "reputationLevel": 0,
-    "companyCredits": 2,
     "userId": "b1e4847e-9950-4340-9ec7-cf00b4ee8abd",
-    "originTraitId": "veteran_de_guerre",
+    "originTraitId": null,
     "equippedTraitIds": [
+      "connaissance_technologie",
       "specialiste_distance",
       "coup_critique"
     ],
     "customActions": [],
     "quickbarActionIds": [
-      "attaque",
       "attaque_melee",
       "attaque_distance",
-      "defense",
-      "connaissance"
+      "connaissance_technologie"
     ],
     "skillPoints": 7,
     "equippedAbilities": [
@@ -95,41 +92,6 @@
         "linkedOriginTraitId": null,
         "linkedAbilityId": "sceptre_arcanique",
         "freePoints": 3
-      },
-      {
-        "id": "f08d9779-4876-4a61-85b4-93023c016dcf",
-        "name": "Utilisation de machines",
-        "linkedOriginTraitId": "savoir_machines",
-        "linkedAbilityId": null,
-        "freePoints": 0
-      },
-      {
-        "id": "fbd2ecb2-0f25-4e89-be92-053ff188126c",
-        "name": "R\u00E9parations",
-        "linkedOriginTraitId": "savoir_reparations",
-        "linkedAbilityId": null,
-        "freePoints": 0
-      },
-      {
-        "id": "4adc2594-09bd-4637-84db-3debe91e121a",
-        "name": "Modifications",
-        "linkedOriginTraitId": "savoir_modifications",
-        "linkedAbilityId": null,
-        "freePoints": 0
-      },
-      {
-        "id": "fca90880-e9b1-4587-b9ae-a9403a131584",
-        "name": "Crochetage",
-        "linkedOriginTraitId": "savoir_crochetage",
-        "linkedAbilityId": null,
-        "freePoints": 0
-      },
-      {
-        "id": "ccee1249-02f1-42fc-a3f0-11e035870fa2",
-        "name": "Piratage magitek",
-        "linkedOriginTraitId": "savoir_piratage_magitek",
-        "linkedAbilityId": null,
-        "freePoints": 0
       }
     ],
     "inventory": [
@@ -159,7 +121,7 @@
         "description": "Fusil \u00E0 pompe. Le fameux.",
         "category": 0,
         "linkedAbilityId": "arme_a_feu",
-        "isEquipped": true,
+        "isEquipped": false,
         "iconId": 21001,
         "sortIndex": 2
       },
@@ -169,7 +131,7 @@
         "description": "Fusil d\u0027assaut. Le classique.",
         "category": 0,
         "linkedAbilityId": "arme_a_feu",
-        "isEquipped": false,
+        "isEquipped": true,
         "iconId": 21001,
         "sortIndex": 3
       },
@@ -179,7 +141,7 @@
         "description": "Arme \u00E0 longue distance. Le pr\u00E9cis.",
         "category": 0,
         "linkedAbilityId": "arme_a_feu",
-        "isEquipped": false,
+        "isEquipped": true,
         "iconId": 21001,
         "sortIndex": 4
       },
@@ -187,18 +149,6 @@
         "id": "3208a5b7-c021-470f-b1b5-282ef680b7e8",
         "name": "Munitions infus\u00E9es \u00E0 l\u0027ether",
         "description": "Eleanor utilise diff\u00E9rent type de munitions. Comme elle ne parvient pas \u00E0 insufler son ether dans ses attaques, elle utilise parfois des munitions infus\u00E9s \u00E0 l\u0027ether tr\u00E8s couteuse. Elle n\u0027en emporte rarement plus de quatre ou cinq avec elle.",
-        "effects": [
-          {
-            "type": "Successes",
-            "value": 1,
-            "trigger": null,
-            "forcedMode": null,
-            "from": null,
-            "context": null,
-            "when": null,
-            "unless": null
-          }
-        ],
         "category": 1,
         "linkedAbilityId": null,
         "isEquipped": false,
@@ -224,38 +174,38 @@
         "isEquipped": false,
         "iconId": 21001,
         "sortIndex": 7
-      },
-      {
-        "id": "5db0ba71-7c04-40a8-a462-583c67e4fa5f",
-        "name": "sbsetrfqe",
-        "description": "",
-        "quantity": 2,
-        "category": 1,
-        "linkedAbilityId": null,
-        "isEquipped": false,
-        "iconId": 21001,
-        "sortIndex": 8
       }
     ],
-    "mainHandItemId": "e3537f67-b4cd-43a8-95a8-24e1c5928bd7",
-    "offHandItemId": null,
+    "mainHandItemId": "bb419ecd-c218-4d6c-8039-f7e6ea0ddf8c",
+    "offHandItemId": "5e0ba618-4c24-4fda-a28f-10a0ffb644f3",
     "equippedWeapons": [
       {
-        "id": "e3537f67-b4cd-43a8-95a8-24e1c5928bd7",
-        "name": "Fusil \u00AB Casse-noisette \u00BB",
-        "description": "Fusil \u00E0 pompe. Le fameux.",
+        "id": "bb419ecd-c218-4d6c-8039-f7e6ea0ddf8c",
+        "name": "Fusil \u00ABBolero \u00BB",
+        "description": "Fusil d\u0027assaut. Le classique.",
         "category": 0,
         "linkedAbilityId": "arme_a_feu",
         "isEquipped": true,
         "iconId": 21001,
-        "sortIndex": 2
+        "sortIndex": 3
+      },
+      {
+        "id": "5e0ba618-4c24-4fda-a28f-10a0ffb644f3",
+        "name": "Fusil \u00AB Pianissimo \u00BB",
+        "description": "Arme \u00E0 longue distance. Le pr\u00E9cis.",
+        "category": 0,
+        "linkedAbilityId": "arme_a_feu",
+        "isEquipped": true,
+        "iconId": 21001,
+        "sortIndex": 4
       }
     ],
     "traitSlots": 3,
-    "freeTraitSlots": 1
+    "freeTraitSlots": 0,
+    "spentSkillPoints": 7,
+    "remainingSkillPoints": 0
   },
   {
-    "format": 26,
     "id": "e7333c28-66fd-47be-ba08-f0edeef13ff5",
     "imageUrl": "/api/characters/e7333c28-66fd-47be-ba08-f0edeef13ff5/image",
     "name": "Adrila Messor",
@@ -310,6 +260,8 @@
     "offHandItemId": null,
     "equippedWeapons": [],
     "traitSlots": 4,
-    "freeTraitSlots": 4
+    "freeTraitSlots": 4,
+    "spentSkillPoints": 8,
+    "remainingSkillPoints": 0
   }
 ]
