@@ -9,37 +9,41 @@ namespace Sts.Domain.Content.UseCases;
 /// <summary>Élément cité dans un compte rendu d'import.</summary>
 /// <param name="Kind">Sorte d'élément (ex : « trait »).</param>
 /// <param name="Name">Nom affiché.</param>
-/// <param name="Fields">Champs qui changent, pour un remplacement.</param>
+/// <param name="Fields">Champs différents, si l'élément existe déjà.</param>
 public sealed record ReferenceImportItem(string Kind, string Name, IReadOnlyList<string> Fields);
 
 /// <summary>Compte rendu d'un import, ou d'un essai.</summary>
 /// <param name="Added">Éléments absents de la base.</param>
-/// <param name="Replaced">Éléments dont le contenu change.</param>
+/// <param name="Different">Éléments dont le contenu n'est pas le même. Gardés tels quels, sauf si le remplacement est demandé.</param>
 /// <param name="OnlyInDatabase">Éléments absents du fichier, conservés tels quels.</param>
 /// <param name="Problems">Erreurs qui empêchent l'import. Rien n'est écrit s'il y en a une.</param>
 public sealed record ReferenceImportReport(
     IReadOnlyList<ReferenceImportItem> Added,
-    IReadOnlyList<ReferenceImportItem> Replaced,
+    IReadOnlyList<ReferenceImportItem> Different,
     IReadOnlyList<ReferenceImportItem> OnlyInDatabase,
     IReadOnlyList<string> Problems);
 
 /// <summary>Importe les données de référence en base.</summary>
 public interface IImportReferenceDataUseCase
 {
-    /// <summary>Ajoute et remplace les éléments du fichier. Ne supprime jamais rien.</summary>
+    /// <summary>
+    /// Ajoute les éléments absents de la base. Ne supprime jamais rien, et ne touche à ceux qui existent
+    /// que si le remplacement est demandé : ils ont pu être modifiés dans l'admin.
+    /// </summary>
     /// <param name="file">Contenu du fichier.</param>
     /// <param name="checkOnly">Vrai pour un essai, qui n'écrit rien.</param>
+    /// <param name="replace">Vrai pour remplacer aussi les éléments différents.</param>
     /// <returns>Ce qui a changé, ou changerait.</returns>
-    Task<ReferenceImportReport> ExecuteAsync(DataModel file, bool checkOnly);
+    Task<ReferenceImportReport> ExecuteAsync(DataModel file, bool checkOnly, bool replace = false);
 }
 
 /// <inheritdoc cref="IImportReferenceDataUseCase"/>
 public sealed class ImportReferenceDataUseCase(IReferenceDataSource source) : IImportReferenceDataUseCase
 {
     /// <inheritdoc/>
-    public async Task<ReferenceImportReport> ExecuteAsync(DataModel file, bool checkOnly)
+    public async Task<ReferenceImportReport> ExecuteAsync(DataModel file, bool checkOnly, bool replace = false)
     {
-        var import = new Import();
+        var import = new Import(replace);
         var database = source.Load();
         import.Compare("caractéristique", database.Characteristics, file.Characteristics, item => item.Name);
         import.Compare("type d'action", database.ActionTypes, file.ActionTypes, item => item.Name);
@@ -49,19 +53,19 @@ public sealed class ImportReferenceDataUseCase(IReferenceDataSource source) : II
         import.Compare("compétence", database.Abilities, file.Abilities, item => item.Name);
 
         var problems = ReferenceDataRules.FindProblems(import.Result);
-        var hasChanges = import.Added.Count + import.Replaced.Count > 0;
+        var hasChanges = import.Added.Count > 0 || (replace && import.Different.Count > 0);
         if (problems.Count == 0 && hasChanges && !checkOnly) await source.SaveAsync(import.Changes);
 
-        return new(import.Added, import.Replaced, import.OnlyInDatabase, problems);
+        return new(import.Added, import.Different, import.OnlyInDatabase, problems);
     }
 
     /// <summary>Import en préparation : ce qu'il faut écrire, et la base telle qu'elle serait ensuite.</summary>
-    private sealed class Import
+    private sealed class Import(bool replace)
     {
         internal DataModel Changes { get; } = new();
         internal DataModel Result { get; } = new();
         internal List<ReferenceImportItem> Added { get; } = [];
-        internal List<ReferenceImportItem> Replaced { get; } = [];
+        internal List<ReferenceImportItem> Different { get; } = [];
         internal List<ReferenceImportItem> OnlyInDatabase { get; } = [];
 
         internal void Compare<T>(string kind, List<T> database, List<T> file, Func<T, string> nameOf)
@@ -70,16 +74,18 @@ public sealed class ImportReferenceDataUseCase(IReferenceDataSource source) : II
             var fileIds = file.Select(item => item.Id).ToHashSet();
             var kept = database.Where(item => !fileIds.Contains(item.Id)).ToList();
             OnlyInDatabase.AddRange(kept.Select(item => new ReferenceImportItem(kind, nameOf(item), [])));
-            Result.ListOf<T>().AddRange([.. kept, .. file]);
+            Result.ListOf<T>().AddRange(kept);
 
             foreach (var item in file)
             {
                 var current = database.FirstOrDefault(known => known.Id == item.Id);
                 var fields = current is null ? [] : ChangedFields(current, item);
-                if (current is not null && fields.Count == 0) continue;
+                var isWritten = current is null || (replace && fields.Count > 0);
+                Result.ListOf<T>().Add(isWritten ? item : current!);
+                if (isWritten) Changes.ListOf<T>().Add(item);
 
-                (current is null ? Added : Replaced).Add(new(kind, nameOf(item), fields));
-                Changes.ListOf<T>().Add(item);
+                if (current is null) Added.Add(new(kind, nameOf(item), fields));
+                else if (fields.Count > 0) Different.Add(new(kind, nameOf(item), fields));
             }
         }
 

@@ -201,7 +201,7 @@ Types d'action, caractéristiques, actions, traits, jobs et compétences sont da
 
 - **Tout passe par `IReferenceDataSource`** et par les use cases génériques de `STS.Domain.Content` (`ICreate…`, `IUpdate…`, `IDeleteReferenceItemUseCase<T>`, `IImportReferenceDataUseCase`). `ReferenceDataRules` contrôle l'import comme l'admin : une nouvelle règle s'ajoute là.
 - **`/api/data` est figé** : `DataService` sert le `data.json` de la 25.5 à l'octet près. Ne plus rien y écrire.
-- **L'import est manuel** : `import-reference [--check] [fichier]`. Il ajoute et remplace, sans jamais supprimer. Base incomplète : `/api/v2/data` répond 503.
+- **L'import est manuel** : `import-reference [--check] [--replace] [fichier]`. Il ajoute ce qui manque, sans jamais supprimer. Les éléments différents sont listés et gardés : l'admin a pu les modifier. `--replace` les remplace tous. En développement, après un changement de `reference.json`, c'est `--replace` qu'il faut. Base incomplète : `/api/v2/data` répond 503.
 - `STS.Domain/Data/reference.json` a exactement le format de `/api/v2/data` (`ReferenceJson`). `tools/Update-ReferenceData.ps1` le met à jour depuis l'API.
 - **Lecture stricte** : un champ inconnu du modèle est refusé, au lieu d'être perdu à l'enregistrement. Nouveau champ : l'ajouter à `DataModel`, et à une migration si c'est une colonne.
 - **L'admin emploie les modèles de `DataModel`**, sans DTO à part : il renvoie l'élément entier, un champ oublié serait effacé. Il modifie une copie (`ReferenceJson.Copy`). Nouvel écran de ce genre : hériter de `ReferenceItemsViewModel<T>`, et choisir les jets avec `RollCriteriaFields`.

@@ -214,16 +214,17 @@ Persistés dans le volume `/data/` — créés automatiquement au premier write.
 
 Les jobs, traits, compétences, actions, types d'action et caractéristiques sont en base. L'admin les modifie, `GET /api/v2/data` les distribue.
 
-L'API crée les tables au démarrage, mais **ne les remplit jamais d'elle-même**. L'import se lance à la main, et ne supprime rien :
+L'API crée les tables au démarrage, mais **ne les remplit jamais d'elle-même**. L'import se lance à la main. Il ajoute ce qui manque, ne supprime rien, et garde les éléments modifiés dans l'admin. Avec `--replace`, ceux qui diffèrent du fichier sont remplacés :
 
 ```bash
 # Sur le VPS
 docker exec sts-api dotnet STS.Api.dll import-reference --check   # essai, n'écrit rien
 docker exec sts-api dotnet STS.Api.dll import-reference
+docker exec sts-api dotnet STS.Api.dll import-reference --replace
 
 # En développement
 cd STS.Api
-dotnet run -- import-reference
+dotnet run -- import-reference --replace
 ```
 
 Les fiches de la 25.5 se convertissent de la même façon : les anciens traits de connaissance deviennent des certifications. Une copie de `characters.json` est faite avant, et la commande peut être relancée.

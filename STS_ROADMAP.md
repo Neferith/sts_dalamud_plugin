@@ -45,8 +45,8 @@ Objectif : fiche personnage complète et utilisable en event.
 ---
 
 ## 🗃️ Données
-- [ ] Accents manquants dans les données de référence : noms et descriptions de nombreux traits et capacités de job
-- [ ] `import-reference` : ajouter seulement par défaut, remplacer sur demande. **Avant la première mise à jour des données en production**
+- [x] Accents manquants dans les données de référence
+- [x] `import-reference` : ajoute seulement par défaut, remplace avec `--replace`
 - [ ] Fichiers d'exemple pour `STS.Api/data/*.json` (actuellement versionnés et modifiés à chaque test local)
 - [ ] Migration `users.json` → SQLite
 - [ ] Migration `characters.json` → SQLite

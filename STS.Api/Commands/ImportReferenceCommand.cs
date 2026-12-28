@@ -5,7 +5,8 @@ using Sts.Domain.Content.UseCases;
 namespace Sts.Api.Commands;
 
 /// <summary>
-/// Commande <c>import-reference [--check] [fichier]</c> : met les données de référence en base.
+/// Commande <c>import-reference [--check] [--replace] [fichier]</c> : ajoute à la base les données de référence
+/// qui y manquent. Avec <c>--replace</c>, remplace aussi celles qui diffèrent, y compris si l'admin les a modifiées.
 /// Elle se lance à la main, l'API ne le fait jamais d'elle-même.
 /// </summary>
 public static class ImportReferenceCommand
@@ -14,6 +15,7 @@ public static class ImportReferenceCommand
     public const string Name = "import-reference";
 
     private const string CheckOption = "--check";
+    private const string ReplaceOption = "--replace";
 
     /// <summary>Indique si le programme est lancé pour cette commande.</summary>
     /// <param name="args">Arguments du programme.</param>
@@ -28,9 +30,10 @@ public static class ImportReferenceCommand
     public static async Task<int> RunAsync(IServiceProvider services, string[] args, TextWriter output)
     {
         var checkOnly = args.Contains(CheckOption);
-        var others = args.Skip(1).Where(arg => arg != CheckOption).ToList();
+        var replace = args.Contains(ReplaceOption);
+        var others = args.Skip(1).Where(arg => arg is not (CheckOption or ReplaceOption)).ToList();
         if (others.Count > 1 || others.Any(arg => arg.StartsWith('-')))
-            return Refuse(output, $"Arguments non reconnus : {string.Join(" ", others)}. Usage : {Name} [{CheckOption}] [fichier]");
+            return Refuse(output, $"Arguments non reconnus : {string.Join(" ", others)}. Usage : {Name} [{CheckOption}] [{ReplaceOption}] [fichier]");
 
         var path = Path.GetFullPath(others.FirstOrDefault() ?? Path.Combine(AppContext.BaseDirectory, "reference.json"));
         if (!File.Exists(path)) return Refuse(output, $"Fichier introuvable : {path}");
@@ -42,7 +45,7 @@ public static class ImportReferenceCommand
             var file = ReferenceJson.Parse(await File.ReadAllTextAsync(path));
             await using var scope = services.CreateAsyncScope();
             report = await scope.ServiceProvider.GetRequiredService<IImportReferenceDataUseCase>()
-                .ExecuteAsync(file, checkOnly);
+                .ExecuteAsync(file, checkOnly, replace);
         }
         catch (JsonException exception)
         {
@@ -52,13 +55,21 @@ public static class ImportReferenceCommand
         if (report.Problems.Count > 0) return Refuse(output, string.Join(Environment.NewLine, report.Problems));
 
         WriteItems(output, "Ajouts", report.Added);
-        WriteItems(output, "Remplacements", report.Replaced);
+        WriteItems(
+            output,
+            replace ? "Remplacements" : $"Différents du fichier, gardés tels quels ({ReplaceOption} pour les remplacer)",
+            report.Different);
         WriteItems(output, "En base mais absents du fichier, conservés", report.OnlyInDatabase);
         output.WriteLine();
-        output.WriteLine(report.Added.Count + report.Replaced.Count == 0
-            ? "Rien à importer, la base est à jour."
-            : checkOnly ? "Essai : rien n'a été écrit." : "Import terminé.");
+        output.WriteLine(Conclude(report, checkOnly, replace));
         return 0;
+    }
+
+    private static string Conclude(ReferenceImportReport report, bool checkOnly, bool replace)
+    {
+        if (report.Added.Count + report.Different.Count == 0) return "Rien à importer, la base est à jour.";
+        if (report.Added.Count == 0 && !replace) return "Rien à ajouter : rien n'a été écrit.";
+        return checkOnly ? "Essai : rien n'a été écrit." : "Import terminé.";
     }
 
     private static int Refuse(TextWriter output, string reason)

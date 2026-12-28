@@ -154,7 +154,7 @@ public sealed class ReferenceEndpointsTests : IAsyncLifetime
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await response.Content.ReadAsStringAsync()).Should().StartWith("Suppression impossible, encore utilisé :")
-            .And.Contain("trait « Volee de coups »");
+            .And.Contain("trait « Volée de coups »");
         _database.Load().Jobs.Should().Contain(job => job.Id == "moine");
     }
 

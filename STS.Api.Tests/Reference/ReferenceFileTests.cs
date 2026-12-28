@@ -154,12 +154,16 @@ public class ReferenceFileTests
     public void CoupsUniques_Regles()
     {
         Traits.Where(trait => trait.Activation?.Mode == ActivationMode.NextRoll).Select(trait => trait.Id)
-            .Should().BeEquivalentTo("veteran_de_guerre", "controle_combat");
+            .Should().BeEquivalentTo("veteran_de_guerre", "controle_combat", "barriere_mana", "decalage_ombre");
         Traits.Where(trait => trait.Effects!.Any(effect => effect.Type == TraitEffectType.OfferReroll)).Select(trait => trait.Id)
             .Should().BeEquivalentTo("attaques_coordonnees", "defense_coordonnee");
 
         Effect("parieur").Should().Be(new TraitEffect(TraitEffectType.ReplacementDie, 3, Trigger: EffectTrigger.OnFailure));
         Effect("controle_combat").Should().BeEquivalentTo(new { Type = TraitEffectType.BonusesOf, From = "defense" });
+        Effect("barriere_mana").Should().BeEquivalentTo(
+            new { Type = TraitEffectType.Successes, Value = 1, When = new { TypeId = "defense" } });
+        Effect("decalage_ombre").Should().BeEquivalentTo(
+            new { Type = TraitEffectType.Threshold, Value = -1, When = new { TypeId = "defense" } });
 
         TraitEffect Effect(string id) => Traits.Single(trait => trait.Id == id).Effects!.Single();
     }

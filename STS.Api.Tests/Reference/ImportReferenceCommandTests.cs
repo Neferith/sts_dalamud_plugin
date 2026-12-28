@@ -59,6 +59,28 @@ public sealed class ImportReferenceCommandTests : IDisposable
         ReferenceJson.Serialize(_database.Load()).Should().Be(TemporaryDatabase.ReferenceText);
     }
 
+    /// <summary>Un texte changé dans la base survit à l'import, et la commande dit comment le remplacer.</summary>
+    [Fact]
+    public async Task ElementModifie_GardePuisRemplace()
+    {
+        await RunAsync();
+        using (var scope = _services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<StsDbContext>();
+            await context.Database.ExecuteSqlRawAsync("UPDATE Traits SET Description = 'Changé' WHERE Id = 'parieur'");
+        }
+
+        await RunAsync();
+        _output.ToString().Should().Contain("gardés tels quels (--replace pour les remplacer) : 1").And.Contain("Rien à ajouter");
+        Description().Should().Be("Changé");
+
+        await RunAsync("--replace");
+        _output.ToString().Should().Contain("Remplacements : 1");
+        Description().Should().StartWith("Une fois par event");
+
+        string Description() => _database.Load().Traits.Single(trait => trait.Id == "parieur").Description;
+    }
+
     /// <summary>Une option mal écrite ne doit pas lancer un vrai import à la place d'un essai.</summary>
     [Fact]
     public async Task OptionInconnue_RefuseSansEcrire()

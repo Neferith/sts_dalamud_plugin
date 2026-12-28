@@ -35,21 +35,64 @@ public class ImportReferenceDataUseCaseTests
         source.Writes.Should().Be(1);
     }
 
-    /// <summary>Un élément modifié dans l'admin est annoncé avec ses champs avant d'être remplacé.</summary>
-    [Fact]
-    public async Task Import_ElementModifie_AnnonceLesChampsPuisRemplace()
+    /// <summary>
+    /// Un élément modifié dans l'admin est annoncé avec ses champs. Il reste tel quel, sauf si on demande de le remplacer.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Import_ElementModifie_RemplaceSeulementSurDemande(bool replace)
     {
         var edited = ReferenceTestData.Build();
         edited.Traits[0].Name = "Archer d'élite";
         edited.Traits[0].Effects[0].Value = 3;
         var source = new FakeReferenceDataSource(edited);
 
-        var report = await new ImportReferenceDataUseCase(source).ExecuteAsync(ReferenceTestData.Build(), checkOnly: false);
+        var report = await new ImportReferenceDataUseCase(source)
+            .ExecuteAsync(ReferenceTestData.Build(), checkOnly: false, replace);
 
-        report.Replaced.Should().ContainSingle()
+        report.Different.Should().ContainSingle()
             .Which.Should().BeEquivalentTo(new ReferenceImportItem("trait", "Archer", ["name", "effects"]));
         report.Added.Should().BeEmpty();
-        source.Load().Should().BeEquivalentTo(ReferenceTestData.Build());
+        source.Writes.Should().Be(replace ? 1 : 0);
+        source.Load().Traits[0].Name.Should().Be(replace ? "Archer" : "Archer d'élite");
+    }
+
+    /// <summary>Un ajout ne touche pas à ce qui a été modifié à côté.</summary>
+    [Fact]
+    public async Task Import_Ajout_GardeLesModifications()
+    {
+        var edited = ReferenceTestData.Build();
+        edited.Traits[0].Name = "Archer d'élite";
+        var source = new FakeReferenceDataSource(edited);
+        var file = ReferenceTestData.Build();
+        file.Jobs.Add(new() { Id = "nouveau", Name = "Nouveau job" });
+
+        await new ImportReferenceDataUseCase(source).ExecuteAsync(file, checkOnly: false);
+
+        source.Load().Jobs.Should().Contain(job => job.Id == "nouveau");
+        source.Load().Traits[0].Name.Should().Be("Archer d'élite");
+    }
+
+    /// <summary>Le contrôle porte sur la base telle qu'elle serait : un ajout ne peut pas compter sur ce qui n'est pas remplacé.</summary>
+    [Fact]
+    public async Task Import_AjoutQuiDependDUnElementNonRemplace_Refuse()
+    {
+        var source = new FakeReferenceDataSource(ReferenceTestData.Build());
+        var file = ReferenceTestData.Build();
+        file.Characteristics[0].Values.Add(new() { Id = "inedite", Name = "Inédite" });
+        file.Traits.Add(new()
+        {
+            Id = "nouveau",
+            Name = "Nouveau",
+            Category = "RoleDps",
+            Effects = [new() { Type = "Successes", Value = 1, When = new() { Values = new() { [file.Characteristics[0].Id] = "inedite" } } }],
+        });
+        var import = new ImportReferenceDataUseCase(source);
+
+        (await import.ExecuteAsync(file, checkOnly: false)).Problems.Should().ContainSingle().Which.Should().Contain("inedite");
+        source.Writes.Should().Be(0);
+        (await import.ExecuteAsync(file, checkOnly: false, replace: true)).Problems.Should().BeEmpty();
     }
 
     /// <summary>Ce qui n'est que dans la base est signalé, jamais supprimé.</summary>
