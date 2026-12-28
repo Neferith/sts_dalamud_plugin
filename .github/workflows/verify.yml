@@ -1,6 +1,6 @@
 name: Verify
 
-# Teste toute la solution et prépare le zip de STSPlugin.
+# Teste toute la solution, prépare le zip de STSPlugin et construit les images Docker.
 # Build et Deploy l'appellent pour un tag v* : rien n'est publié si une étape échoue.
 on:
   push:
@@ -61,3 +61,25 @@ jobs:
           path: latest.zip
           if-no-files-found: error
           retention-days: 7
+
+  # Construit les deux images comme Deploy, et lance une commande dans celle de l'API.
+  # Sans cela, une image cassée ne se verrait qu'après la publication du plugin.
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build API image
+        run: docker build -t sts-api:verify -f Dockerfile .
+
+      - name: Check reference data in API image
+        run: >
+          docker run --rm --tmpfs /data
+          -e Jwt__Secret="$(openssl rand -base64 48)"
+          -e Admin__Username=verify
+          -e Admin__Password="$(openssl rand -base64 48)"
+          sts-api:verify import-reference --check
+
+      - name: Build Web image
+        run: docker build -t sts-web:verify -f Dockerfile.web .
