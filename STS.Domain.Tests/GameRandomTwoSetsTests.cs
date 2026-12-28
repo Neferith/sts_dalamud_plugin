@@ -155,7 +155,7 @@ public class GameRandomTwoSetsTests
     public void SessionRemiseAZero_OublieLAttente(bool changeRank)
     {
         _engine.SetEquippedTraits([new Trait("v", "Vagabond", "", TraitCategory.Origine,
-            Effects: [new TraitEffect(TraitEffectType.BonusPalier, 1)])]);
+            Effects: [new TraitEffect(TraitEffectType.Threshold, -1, Trigger: EffectTrigger.OnReroll)])]);
         _engine.BeginRoll();
         _engine.ReceiveRandom(123);
         _engine.Mode = Avantage;
@@ -180,5 +180,5 @@ public class GameRandomTwoSetsTests
 
     private static Trait Forcing(RollMode mode)
         => new("force", "Force", "", TraitCategory.Job,
-            Effects: [new TraitEffect(TraitEffectType.ForceRollMode, ForcedMode: mode)]);
+            Effects: [new TraitEffect(TraitEffectType.RollMode, ForcedMode: mode)]);
 }

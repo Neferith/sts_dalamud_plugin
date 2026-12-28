@@ -1,0 +1,43 @@
+@* Nombre d'utilisations et période. Sert aux traits, aux compétences et à leurs niveaux. *@
+@using Sts.Domain
+<div class="input-group @(IsSmall ? "input-group-sm" : "")">
+    @if (Value is not null)
+    {
+        <input type="number" class="form-control" min="1" style="max-width:5rem" aria-label="Nombre d'utilisations"
+               value="@Value.Count" @onchange="ChangeCount" />
+    }
+    <select class="form-select" id="@Id" aria-label="Période" value="@(Value?.Per ?? "")" @onchange="ChangePeriod">
+        <option value="">@NoLimitLabel</option>
+        <option value="@nameof(UsagePeriod.Combat)">fois par combat</option>
+        <option value="@nameof(UsagePeriod.Event)">fois par event</option>
+    </select>
+</div>
+
+@code {
+    /// <summary>Limite à modifier, ou null.</summary>
+    [Parameter] public UsageLimitData? Value { get; set; }
+
+    /// <summary>Appelé avec la nouvelle limite.</summary>
+    [Parameter] public EventCallback<UsageLimitData?> ValueChanged { get; set; }
+
+    /// <summary>Texte quand il n'y a pas de limite.</summary>
+    [Parameter] public string NoLimitLabel { get; set; } = "Illimitée";
+
+    /// <summary>Identifiant de la liste, pour son libellé.</summary>
+    [Parameter] public string? Id { get; set; }
+
+    /// <summary>Taille réduite.</summary>
+    [Parameter] public bool IsSmall { get; set; }
+
+    private Task ChangeCount(ChangeEventArgs e)
+        => ValueChanged.InvokeAsync(new()
+        {
+            Count = int.TryParse(e.Value?.ToString(), out var count) ? Math.Max(1, count) : 1,
+            Per = Value!.Per,
+        });
+
+    private Task ChangePeriod(ChangeEventArgs e)
+        => ValueChanged.InvokeAsync(e.Value?.ToString() is { Length: > 0 } period
+            ? new() { Count = Value?.Count ?? 1, Per = period }
+            : null);
+}

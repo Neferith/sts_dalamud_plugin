@@ -26,21 +26,23 @@ public sealed class CombatSession
         _activeStances.IntersectWith(traits.Select(trait => trait.Id));
     }
 
-    /// <summary>Active ou coupe une posture.</summary>
-    /// <param name="traitId">Identifiant du trait.</param>
+    /// <summary>
+    /// Active ou coupe une posture. L'activer compte une utilisation si le trait est limité ; à 0, elle s'active quand même.
+    /// </summary>
+    /// <param name="trait">Trait qui se déclare.</param>
     /// <param name="isActive">Vrai pour l'activer.</param>
-    public void SetStance(string traitId, bool isActive)
+    public void SetStance(Trait trait, bool isActive)
     {
-        if (isActive)
-            _activeStances.Add(traitId);
-        else
-            _activeStances.Remove(traitId);
+        if (!isActive)
+            _activeStances.Remove(trait.Id);
+        else if (_activeStances.Add(trait.Id) && LimitedUse.Of(trait) is { } use)
+            Use(use);
     }
 
     /// <summary>Donne les utilisations restantes.</summary>
     /// <param name="item">Trait ou compétence.</param>
     /// <returns>Un nombre entre 0 et le maximum.</returns>
-    public int Remaining(LimitedUse item) => item.Limit.MaxUses() - _uses.GetValueOrDefault(item);
+    public int Remaining(LimitedUse item) => item.Limit.Count - _uses.GetValueOrDefault(item);
 
     /// <summary>Compte une utilisation, s'il en reste.</summary>
     /// <param name="item">Trait ou compétence.</param>
@@ -58,7 +60,7 @@ public sealed class CombatSession
     public void StartCombat()
     {
         _activeStances.Clear();
-        foreach (var item in _uses.Keys.Where(item => item.Limit.IsPerCombat()).ToList())
+        foreach (var item in _uses.Keys.Where(item => item.Limit.Period == UsagePeriod.Combat).ToList())
             _uses.Remove(item);
     }
 

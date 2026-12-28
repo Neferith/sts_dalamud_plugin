@@ -14,7 +14,7 @@ public static class Stances
     /// <param name="activeIds">Identifiants des traits activés.</param>
     /// <returns>Les mêmes traits, dans le même ordre.</returns>
     public static IReadOnlyList<Trait> Apply(IReadOnlyList<Trait> traits, IReadOnlyCollection<string> activeIds)
-        => traits.Select(trait => trait.Stance is null ? trait : trait with
+        => traits.Select(trait => trait.Activation is null ? trait : trait with
         {
             Effects = (trait.Effects ?? []).Where(effect => effect.WhenInactive != activeIds.Contains(trait.Id)).ToList(),
         }).ToList();

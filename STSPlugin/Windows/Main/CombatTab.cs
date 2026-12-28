@@ -93,13 +93,13 @@ internal sealed class CombatTab
     private void DrawLimit(LimitedUse item)
     {
         var remaining = _plugin.Combat.Remaining(item);
-        var count = $"{remaining} sur {item.Limit.MaxUses()}";
+        var count = $"{remaining} sur {item.Limit.Count}";
         var spacing = ImGui.GetStyle().ItemSpacing.X;
         var useX = Right() - Widgets.ButtonWidth(UseLabel);
         // La place d'« Annuler » est gardée : le compte ne bouge pas quand le bouton apparaît.
         var undoX = useX - spacing - Widgets.ButtonWidth(UndoLabel);
         var countX = undoX - spacing - ImGui.CalcTextSize(count).X;
-        var period = item.Limit.IsPerCombat() ? "par combat" : "par event";
+        var period = item.Limit.PeriodLabel;
         var periodWidth = ImGui.CalcTextSize(period).X;
 
         ImGui.PushID(item.Id);
@@ -111,13 +111,16 @@ internal sealed class CombatTab
             ImGui.SameLine();
             ImGui.SetCursorPosX(countX);
             Widgets.RowText(count, remaining > 0 ? UiColors.Text : UiColors.Warning);
-            if (remaining < item.Limit.MaxUses())
+            if (remaining < item.Limit.Count)
             {
                 ImGui.SameLine();
                 ImGui.SetCursorPosX(undoX);
                 if (Widgets.Button(UndoLabel, ButtonKind.Ghost))
                     _plugin.Combat.Undo(item);
             }
+
+            // Une posture se compte quand on l'active : un second bouton la compterait deux fois.
+            if (item.IsStance) return;
 
             ImGui.SameLine();
             ImGui.SetCursorPosX(useX);

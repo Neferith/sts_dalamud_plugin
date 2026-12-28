@@ -38,7 +38,7 @@ public class ReferenceCopyTests
         {
             Id = "t",
             Name = "Trait",
-            Effects = [new() { Type = "BonusSuccess", When = new() { Type = "attaque", Values = new() { ["distance"] = "contact" } } }],
+            Effects = [new() { Type = "Successes", When = new() { Type = "attaque", Values = new() { ["distance"] = "contact" } } }],
         };
 
         var copy = ReferenceJson.Copy(trait);

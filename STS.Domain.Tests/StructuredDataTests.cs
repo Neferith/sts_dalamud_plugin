@@ -75,11 +75,11 @@ public class StructuredDataTests
     public void Effet_Conditions_Lues()
     {
         var effect = ReadEffects("""
-            { "type": "MalusSuccess", "value": 1,
+            { "type": "Successes", "value": -1,
               "when": { "type": "attaque" }, "unless": { "values": { "distance": "contact" } } }
             """).Should().ContainSingle().Subject;
 
-        effect.Should().BeEquivalentTo(new TraitEffect(TraitEffectType.MalusSuccess, 1,
+        effect.Should().BeEquivalentTo(new TraitEffect(TraitEffectType.Successes, -1,
             When: Condition("attaque"),
             Unless: Condition(null, ("distance", "contact"))));
         _logger.Warnings.Should().BeEmpty();
@@ -87,15 +87,60 @@ public class StructuredDataTests
 
     /// <summary>Une condition illisible désactive son effet seul : sans elle, il toucherait trop de jets.</summary>
     [Theory]
-    [InlineData("""{ "type": "BonusSuccess", "value": 1, "when": { "type": "danse" } }""", "danse")]
-    [InlineData("""{ "type": "BonusSuccess", "value": 1, "unless": { "values": { "distance": "lune" } } }""", "lune")]
-    [InlineData("""{ "type": "BonusSuccess", "value": 1, "when": { "type": "attaque", "cible": "groupe" } }""", "cible")]
+    [InlineData("""{ "type": "Successes", "value": 1, "when": { "type": "danse" } }""", "danse")]
+    [InlineData("""{ "type": "Successes", "value": 1, "unless": { "values": { "distance": "lune" } } }""", "lune")]
+    [InlineData("""{ "type": "Successes", "value": 1, "when": { "type": "attaque", "cible": "groupe" } }""", "cible")]
     public void Effet_ConditionIllisible_DesactiveCetEffetSeul(string unreadable, string cause)
     {
-        var effects = ReadEffects(unreadable + """, { "type": "BonusRerolls", "value": 1 }""");
+        var effects = ReadEffects(unreadable + """, { "type": "Rerolls", "value": 1 }""");
 
-        effects.Should().Equal(new TraitEffect(TraitEffectType.BonusRerolls, 1));
+        effects.Should().Equal(new TraitEffect(TraitEffectType.Rerolls, 1));
         _logger.Warnings.Should().ContainSingle().Which.Should().Contain("trait").And.Contain(cause);
+    }
+
+    /// <summary>Ce qu'une version plus récente ajoute à un effet le coupe, au lieu de l'appliquer trop souvent.</summary>
+    [Theory]
+    [InlineData("""{ "type": "Successes", "value": 1, "siBlesse": true }""", "siBlesse")]
+    [InlineData("""{ "type": "Successes", "value": 1, "trigger": "OnSuccess" }""", "OnSuccess")]
+    [InlineData("""{ "type": "Soin", "value": 1 }""", "Soin")]
+    [InlineData("""{ "type": "RollMode", "forcedMode": "Triple" }""", "mode")]
+    public void Effet_VersionPlusRecente_Coupe(string unreadable, string cause)
+    {
+        ReadEffects(unreadable + """, { "type": "Rerolls", "value": 1 }""")
+            .Should().Equal(new TraitEffect(TraitEffectType.Rerolls, 1));
+        _logger.Warnings.Should().ContainSingle().Which.Should().Contain("trait").And.Contain(cause);
+    }
+
+    /// <summary>Un ajout sur le trait lui-même peut restreindre tous ses effets : aucun ne joue.</summary>
+    [Theory]
+    [InlineData("""{ "siBlesse": true, """, "siBlesse")]
+    [InlineData("""{ "activation": { "mode": "Rituel", "label": "T" }, """, "Rituel")]
+    [InlineData("""{ "activation": { "mode": "Stance", "label": "T", "tours": 3 }, """, "tours")]
+    public void Trait_VersionPlusRecente_CoupeTousSesEffets(string start, string cause)
+    {
+        var trait = new DefaultTraitRepository(new JsonDataSource(
+            """{ "traits": [""" + start + """ "id": "trait", "name": "T", "category": "Job", "effects": [{ "type": "Successes", "value": 1 }] }] }"""),
+            _logger).GetById("trait")!;
+
+        trait.Effects.Should().BeEmpty();
+        _logger.Warnings.Should().ContainSingle().Which.Should().Contain("trait").And.Contain(cause);
+    }
+
+    /// <summary>Une catégorie ou un prérequis inconnus ne sont jamais pris pour une autre valeur.</summary>
+    [Fact]
+    public void ValeurInconnue_JamaisRemplacee()
+    {
+        var source = new JsonDataSource("""
+            { "traits": [{ "id": "t", "name": "T", "category": "Alliance" }],
+              "abilities": [{ "id": "c", "name": "C", "category": "Alliance", "levels": [{ "level": 1 }] }],
+              "actions": [{ "id": "a", "name": "A", "contexts": ["discretion"], "requirements": ["Monture"] }] }
+            """);
+
+        var trait = new DefaultTraitRepository(source).GetById("t")!;
+        trait.Category.Should().BeNull();
+        trait.NeedsCertification.Should().BeFalse();
+        new DefaultAbilityRepository(source).GetById("c")!.Category.Should().BeNull();
+        new DefaultActionRepository(source).GetById("a")!.Requirements.Should().BeEmpty();
     }
 
     /// <summary>Un type inventé dans les données relie une action à un trait, sans changer le code.</summary>
@@ -107,7 +152,7 @@ public class StructuredDataTests
               "actionTypes": [{ "id": "cuisine", "name": "Cuisine", "characteristics": [{ "id": "plat" }] }],
               "actions": [{ "id": "tarte", "name": "Tarte", "details": { "type": "cuisine", "values": { "plat": "dessert" } } }],
               "traits": [{ "id": "patissier", "name": "Pâtissier", "category": "Job", "effects": [
-                { "type": "BonusSuccess", "value": 1, "when": { "type": "cuisine", "values": { "plat": "dessert" } } }] }] }
+                { "type": "Successes", "value": 1, "when": { "type": "cuisine", "values": { "plat": "dessert" } } }] }] }
             """);
 
         var action = new DefaultActionRepository(source, _logger).GetById("tarte");

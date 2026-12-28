@@ -203,9 +203,9 @@ else if (VM.Character is { } c)
                                         {
                                             <span class="sts-badge sts-badge-passive">@fp pt(s) offert(s)</span>
                                         }
-                                        @if (ability?.LimitAt(eq.Level) is UsageLimit ul && ul != UsageLimit.None)
+                                        @if (ability?.LimitAt(eq.Level) is { } limit)
                                         {
-                                            <span class="sts-badge sts-badge-job">@VM.UsageLimitLabel(ul)</span>
+                                            <span class="sts-badge sts-badge-job">⏱ @limit.ShortLabel</span>
                                         }
                                     </div>
                                     @foreach (var ld in levelDesc)

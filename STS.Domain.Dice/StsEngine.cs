@@ -58,9 +58,7 @@ public class StsEngine
     public int BasePalier => _computePalier.Execute(_session.Rank, _session.Modifier);
 
     /// <summary>Palier du jet à venir, ou du reroll en attente du /random.</summary>
-    public int EffectivePalier => _isPendingReroll
-        ? RerollPalier(_pendingAction).Palier
-        : PalierOverride ?? BasePalier;
+    public int EffectivePalier => PalierOf(State == EngineState.WaitingDice ? _pendingAction : null, _isPendingReroll).Palier;
 
     /// <summary>Nombre total de rerolls du rang et des traits permanents.</summary>
     public int RerollsTotal => RerollRules.Total(_session.Rank, _equippedTraits);
@@ -297,7 +295,7 @@ public class StsEngine
     {
         if (!isReroll)
             _lastRollOverride = PalierOverride;
-        var (palier, reduction, palierTrait) = isReroll ? RerollPalier(action) : (PalierOverride ?? BasePalier, 0, null);
+        var (palier, reduction, palierTrait) = PalierOf(action, isReroll);
 
         var chosen = set;
         DiceSet? rejected = null;
@@ -330,13 +328,13 @@ public class StsEngine
         };
     }
 
-    /// <summary>Palier d'un reroll : celui imposé au jet, sinon celui du rang baissé par les traits, au moins 1.</summary>
-    private (int Palier, int Reduction, string? TraitName) RerollPalier(RollAction? action)
+    /// <summary>Palier d'un jet : celui imposé, sinon celui du rang baissé par les traits, au moins 1. Un reroll garde celui imposé à son jet.</summary>
+    private (int Palier, int Reduction, string? TraitName) PalierOf(RollAction? action, bool isReroll)
     {
-        if ((PalierOverride ?? _lastRollOverride) is { } forced)
+        if ((PalierOverride ?? (isReroll ? _lastRollOverride : null)) is { } forced)
             return (forced, 0, null);
 
-        var (value, traitName) = TraitEffectResolver.RerollPalierReduction(_equippedTraits, action);
+        var (value, traitName) = TraitEffectResolver.PalierReduction(_equippedTraits, action, isReroll);
         var palier = Math.Max(1, BasePalier - value);
         var reduction = BasePalier - palier;
         return (palier, reduction, reduction > 0 ? traitName : null);

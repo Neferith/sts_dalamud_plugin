@@ -23,18 +23,19 @@ public sealed record StanceRow(
     /// <returns>Une ligne par trait qui se déclare.</returns>
     public static IReadOnlyList<StanceRow> Create(IReadOnlyList<Trait> traits, IReadOnlyCollection<string> activeIds)
         => traits
-            .Where(trait => trait.Stance is not null)
+            .Where(trait => trait.Activation is not null)
             .Select(trait => Create(trait, activeIds.Contains(trait.Id)))
             .ToList();
 
     private static StanceRow Create(Trait trait, bool isActive)
     {
         var description = trait.Description.Trim();
+        var label = trait.Activation!.Label;
         var (state, tone) = DescribeState(trait, isActive);
         return new StanceRow(
             trait.Id,
-            trait.Stance!,
-            trait.Stance == trait.Name ? description : $"{trait.Name} : {description}",
+            label,
+            label == trait.Name ? description : $"{trait.Name} : {description}",
             isActive,
             state,
             tone);
@@ -54,8 +55,7 @@ public sealed record StanceRow(
 
     private static int? Successes(TraitEffect effect) => effect.Type switch
     {
-        TraitEffectType.BonusSuccess => effect.Value,
-        TraitEffectType.MalusSuccess => -effect.Value,
+        TraitEffectType.Successes => effect.Value,
         _ => null,
     };
 }
@@ -64,8 +64,15 @@ public sealed record StanceRow(
 /// <param name="Id">Identifiant.</param>
 /// <param name="Name">Nom affiché.</param>
 /// <param name="Limit">Limite, au niveau atteint pour une compétence.</param>
-public sealed record LimitedUse(string Id, string Name, UsageLimit Limit)
+/// <param name="IsStance">Vrai pour une posture : l'activer compte une utilisation.</param>
+public sealed record LimitedUse(string Id, string Name, UsageLimit Limit, bool IsStance = false)
 {
+    /// <summary>Retrouve ce qui se compte pour un trait.</summary>
+    /// <param name="trait">Trait du personnage.</param>
+    /// <returns>Null si son usage est libre.</returns>
+    public static LimitedUse? Of(Trait trait)
+        => trait.UsageLimit is { } limit ? new LimitedUse(trait.Id, trait.Name.Trim(), limit, trait.Activation is not null) : null;
+
     /// <summary>Retrouve ce qui se compte pour un personnage.</summary>
     /// <param name="character">Fiche.</param>
     /// <param name="traits">Ses traits.</param>
@@ -74,13 +81,13 @@ public sealed record LimitedUse(string Id, string Name, UsageLimit Limit)
     public static IReadOnlyList<LimitedUse> Of(
         Character character, IReadOnlyList<Trait> traits, AbilityRepository abilities)
         => traits
-            .Select(trait => new LimitedUse(trait.Id, trait.Name.Trim(), trait.UsageLimit))
+            .Select(Of)
             .Concat(character.EquippedAbilities
                 .Select(equipped => (Ability: abilities.GetById(equipped.AbilityId), equipped.Level))
-                .Where(known => known.Ability is not null)
-                .Select(known => new LimitedUse(
-                    known.Ability!.Id, known.Ability.Name.Trim(), known.Ability.LimitAt(known.Level))))
-            .Where(item => item.Limit != UsageLimit.None)
-            .OrderByDescending(item => item.Limit.IsPerCombat())
+                .Select(known => known.Ability?.LimitAt(known.Level) is { } limit
+                    ? new LimitedUse(known.Ability.Id, known.Ability.Name.Trim(), limit)
+                    : null))
+            .OfType<LimitedUse>()
+            .OrderBy(item => item.Limit.Period)
             .ToList();
 }

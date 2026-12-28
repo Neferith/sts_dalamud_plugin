@@ -74,22 +74,12 @@ public class DefaultAbilityRepository : AbilityRepository
             Id: data.Id,
             Name: data.Name,
             Description: data.Description,
-            Category: ParseCategory(data.Category),
+            Category: EnumNames.Read<AbilityCategory>(data.Category),
             Levels: data.Levels.Select(l => new AbilityLevel(
-                l.Level, l.Description, l.UsageLimit is null ? null : UsageLimits.Parse(l.UsageLimit))).ToList(),
+                l.Level, l.Description, UsageLimit.Read(l.UsageLimit))).ToList(),
             RequiredJobIds: jobIds,
-            UsageLimit: UsageLimits.Parse(data.UsageLimit),
+            UsageLimit: UsageLimit.Read(data.UsageLimit),
             StartLevel: data.StartLevel
         );
     }
-
-    private static AbilityCategory ParseCategory(string value) => value switch
-    {
-        "Weapon" => AbilityCategory.Weapon,
-        "RoleDps" => AbilityCategory.RoleDps,
-        "RoleSoigneur" => AbilityCategory.RoleSoigneur,
-        "RoleTank" => AbilityCategory.RoleTank,
-        "Job" => AbilityCategory.Job,
-        _ => AbilityCategory.RoleDps,
-    };
 }

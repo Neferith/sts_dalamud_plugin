@@ -68,6 +68,30 @@ public sealed class DataServiceTests : IDisposable
         service.GetRawJson().Should().Be(content);
     }
 
+    /// <summary>Le format de la 25.5 est figé : l'API doit démarrer avec, même quand le modèle du domaine change.</summary>
+    [Fact]
+    public void Constructor_FormatDeLa25_5_Accepte()
+    {
+        const string content = """
+            {
+              "traits": [{ "id": "t", "usageLimit": "OncePerEvent", "effects": [{ "type": "BonusSuccess", "value": 1, "context": "attaque" }] }],
+              "abilities": [{ "id": "c", "usageLimit": "OncePerCombat", "levels": [{ "level": 1, "description": "" }] }]
+            }
+            """;
+        File.WriteAllText(_dataFilePath, content);
+
+        MakeService(MakeConfig()).GetRawJson().Should().Be(content);
+    }
+
+    /// <summary>Le vrai fichier livré avec l'API se lit.</summary>
+    [Fact]
+    public void Constructor_FichierLivre_Accepte()
+    {
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "data.json"), _dataFilePath);
+
+        MakeService(MakeConfig()).GetRawJson().Should().Contain("\"usageLimit\": \"OncePerCombat\"");
+    }
+
     [Fact]
     public void Constructor_NullJsonContent_ShouldThrow()
     {

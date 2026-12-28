@@ -535,12 +535,12 @@ public sealed class ExportDmSheetPdfUseCase(
                         if (isPassive) txt.Span("✦ ").FontSize(9).FontColor(AmberInk);
                         txt.Span(trait.Name).FontSize(10).Bold();
                     });
-                    if (trait.UsageLimit != UsageLimit.None)
+                    if (trait.UsageLimit is { } limit)
                     {
                         row.AutoItem()
                             .Border(0.5f).BorderColor(AmberInk)
                             .PaddingHorizontal(5).PaddingVertical(1)
-                            .Text(UsageLimitLabel(trait.UsageLimit))
+                            .Text(limit.ShortLabel)
                             .FontSize(7.5f).FontColor(AmberInk);
                     }
                 });
@@ -596,14 +596,13 @@ public sealed class ExportDmSheetPdfUseCase(
                     row.ConstantItem(6);
                     row.RelativeItem().Text(ability.Name).FontSize(10).Bold();
 
-                    var limit = ability.LimitAt(acquiredLevel);
-                    if (limit != UsageLimit.None)
+                    if (ability.LimitAt(acquiredLevel) is { } limit)
                     {
                         row.ConstantItem(4);
                         row.AutoItem()
                             .Border(0.5f).BorderColor(AmberInk)
                             .PaddingHorizontal(5).PaddingVertical(1)
-                            .Text(UsageLimitLabel(limit))
+                            .Text(limit.ShortLabel)
                             .FontSize(7.5f).FontColor(AmberInk);
                     }
                 });
@@ -721,16 +720,6 @@ public sealed class ExportDmSheetPdfUseCase(
     // ══════════════════════════════════════════════════════════════════════
     // HELPERS — LABELS & TEXTE
     // ══════════════════════════════════════════════════════════════════════
-
-    private static string UsageLimitLabel(UsageLimit limit) => limit switch
-    {
-        UsageLimit.OncePerCombat => "1× par combat",
-        UsageLimit.TwicePerCombat => "2× par combat",
-        UsageLimit.OncePerEvent => "1× par évén.",
-        UsageLimit.TwicePerEvent => "2× par évén.",
-        UsageLimit.ThreeTimesPerEvent => "3× par évén.",
-        _ => string.Empty,
-    };
 
     private static string StripMarkdown(string? md)
     {

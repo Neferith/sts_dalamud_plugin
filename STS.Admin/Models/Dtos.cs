@@ -25,12 +25,6 @@ public static class StsConstants
     /// <summary>Catégories de compétence.</summary>
     public static readonly string[] AbilityCategories = Enum.GetNames<AbilityCategory>();
 
-    /// <summary>Types d'effet de trait.</summary>
-    public static readonly string[] TraitEffectTypes = Enum.GetNames<TraitEffectType>();
-
     /// <summary>Modes de jet qu'un trait peut imposer.</summary>
     public static readonly string[] RollModes = [nameof(RollMode.Avantage), nameof(RollMode.Desavantage)];
-
-    /// <summary>Limites d'usage.</summary>
-    public static readonly string[] UsageLimits = Enum.GetNames<UsageLimit>();
 }

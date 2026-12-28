@@ -108,7 +108,7 @@ public class ActionRerollTests
     }
 
     private static Trait Merchant(string id, string name) => new(id, name, "", TraitCategory.Origine,
-        Effects: [new TraitEffect(TraitEffectType.BonusRerolls, 1, When: Condition("marchandage"))]);
+        Effects: [new TraitEffect(TraitEffectType.Rerolls, 1, When: Condition("marchandage"))]);
 
     private static StsEngine Engine(params Trait[] traits)
     {

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Sts.Domain.DataSource;
@@ -34,7 +35,7 @@ public class DefaultTraitRepository : TraitRepository
 
     /// <summary>Charge les traits.</summary>
     /// <param name="dataSource">Source des données.</param>
-    /// <param name="logger">Reçoit les effets illisibles, qui sont ignorés.</param>
+    /// <param name="logger">Reçoit ce qui est illisible : l'effet, ou tous ceux du trait, sont ignorés.</param>
     public DefaultTraitRepository(IDataSource dataSource, IStsLogger? logger = null)
     {
         var data = dataSource.Load();
@@ -78,66 +79,44 @@ public class DefaultTraitRepository : TraitRepository
             Id: data.Id,
             Name: data.Name,
             Description: data.Description,
-            Category: ParseCategory(data.Category),
+            Category: EnumNames.Read<TraitCategory>(data.Category),
             RequiredJobIds: jobIds,
             ExclusiveGroup: data.ExclusiveGroup,
-            Effects: data.Effects.Select(effect => MapEffect(data.Id, effect, reader, logger)).OfType<TraitEffect>().ToList(),
-            UsageLimit: UsageLimits.Parse(data.UsageLimit),
-            Stance: data.Stance
+            Effects: MapEffects(data, reader, logger),
+            UsageLimit: UsageLimit.Read(data.UsageLimit),
+            Activation: data.Activation is { } activation && EnumNames.TryRead<ActivationMode>(activation.Mode, out var mode)
+                ? new TraitActivation(mode, activation.Label)
+                : null
         );
     }
 
-    /// <summary>
-    /// Rend null si une condition est illisible : sans elle, l'effet toucherait des jets qu'il ne vise pas.
-    /// </summary>
+    private static List<TraitEffect> MapEffects(TraitData data, ActionDetailsReader reader, IStsLogger logger)
+    {
+        if (TraitEffectRules.FindProblem(data) is not { } problem)
+            return data.Effects.Select(effect => MapEffect(data.Id, effect, reader, logger)).OfType<TraitEffect>().ToList();
+
+        logger.Warning("[STS] Effets du trait {0} ignorés : {1}. Une mise à jour du plugin peut être nécessaire.", data.Id, problem);
+        return [];
+    }
+
+    /// <summary>Rend null si l'effet est illisible : à moitié compris, il toucherait des jets qu'il ne vise pas.</summary>
     private static TraitEffect? MapEffect(
         string traitId, TraitEffectData data, ActionDetailsReader reader, IStsLogger logger)
     {
-        var when = reader.ReadCondition(data.When, out var whenProblem);
-        var unless = reader.ReadCondition(data.Unless, out var unlessProblem);
-        if ((whenProblem ?? unlessProblem) is { } problem)
+        if (TraitEffectRules.FindProblem(data, reader.Catalog) is { } problem)
         {
             logger.Warning("[STS] Effet ignoré sur le trait {0} : {1}.", traitId, problem);
             return null;
         }
 
         return new TraitEffect(
-            Type: ParseEffectType(data.Type),
+            Type: Enum.Parse<TraitEffectType>(data.Type),
             Value: data.Value,
-            ForcedMode: data.ForcedMode != null ? ParseRollMode(data.ForcedMode) : null,
+            ForcedMode: EnumNames.Read<RollMode>(data.ForcedMode),
             Context: data.Context,
-            When: when,
-            Unless: unless,
-            WhenInactive: data.WhenInactive);
+            When: ActionDetailsReader.ToCondition(data.When),
+            Unless: ActionDetailsReader.ToCondition(data.Unless),
+            WhenInactive: data.WhenInactive,
+            Trigger: EnumNames.Read<EffectTrigger>(data.Trigger) ?? EffectTrigger.Always);
     }
-
-    private static TraitEffectType ParseEffectType(string value) => value switch
-    {
-        "BonusRerolls" => TraitEffectType.BonusRerolls,
-        "BonusPalier" => TraitEffectType.BonusPalier,
-        "ForceRollMode" => TraitEffectType.ForceRollMode,
-        "BonusSuccessOnZero" => TraitEffectType.BonusSuccessOnZero,
-        "BonusSuccessOnReroll" => TraitEffectType.BonusSuccessOnReroll,
-        "BonusSuccess" => TraitEffectType.BonusSuccess,
-        "MalusSuccess" => TraitEffectType.MalusSuccess,
-        _ => TraitEffectType.Manual,
-    };
-
-    private static RollMode ParseRollMode(string value) => value switch
-    {
-        "Avantage" => RollMode.Avantage,
-        "Desavantage" => RollMode.Desavantage,
-        _ => RollMode.Normal,
-    };
-
-    private static TraitCategory ParseCategory(string value) => value switch
-    {
-        "Origine" => TraitCategory.Origine,
-        "Connaissance" => TraitCategory.Connaissance,
-        "RoleDps" => TraitCategory.RoleDps,
-        "RoleSoigneur" => TraitCategory.RoleSoigneur,
-        "RoleTank" => TraitCategory.RoleTank,
-        "Job" => TraitCategory.Job,
-        _ => TraitCategory.Connaissance,
-    };
 }

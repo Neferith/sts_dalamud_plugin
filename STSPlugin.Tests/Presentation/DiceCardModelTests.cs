@@ -194,7 +194,7 @@ public sealed class DiceCardModelTests
 
     /// <summary>Vérifie que la baisse du palier au reroll est expliquée, seule ou avec d'autres traits.</summary>
     [Theory]
-    [InlineData(0, "Palier -1 pour ce reroll", "Vagabond")]
+    [InlineData(0, "Palier -1 pour ce jet", "Vagabond")]
     [InlineData(2, "2 aux dés, +2 par les traits, palier -1", "Pistolero, Vagabond")]
     public void Create_PalierBaisse_EstExplique(int bonus, string line, string names)
     {

@@ -18,10 +18,10 @@ internal static class ReferenceTestData
           "actions": [{ "id": "melee", "name": "Attaque mêlée", "contexts": ["attaque_melee"],
             "details": { "type": "attaque", "values": { "distance": "contact" } } }],
           "abilities": [{ "id": "arc", "name": "Arc", "category": "Weapon",
-            "levels": [{ "level": 1, "description": "Base", "usageLimit": "OncePerCombat" }] }],
+            "levels": [{ "level": 1, "description": "Base", "usageLimit": { "count": 1, "per": "Combat" } }] }],
           "jobs": [{ "id": "barde", "name": "Barde", "primaryWeaponId": "arc" }],
           "traits": [{ "id": "archer", "name": "Archer", "category": "Job", "requiredJobIds": ["barde"],
-            "usageLimit": "OncePerEvent", "stance": "Archer", "effects": [{ "type": "BonusSuccess", "value": 1,
+            "usageLimit": { "count": 1, "per": "Event" }, "activation": { "mode": "Stance", "label": "Archer" }, "effects": [{ "type": "Successes", "value": 1,
               "when": { "type": "attaque", "values": { "distance": "a_distance" } } }] }]
         }
         """);

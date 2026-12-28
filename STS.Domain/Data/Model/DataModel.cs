@@ -80,29 +80,68 @@ public class TraitData : IHasId
     [JsonPropertyName("exclusiveGroup")]
     public string? ExclusiveGroup { get; set; } = null;
 
-    /// <summary>Libellé de l'interrupteur d'un trait qui se déclare. Null = toujours actif.</summary>
-    [JsonPropertyName("stance")]
-    public string? Stance { get; set; } = null;
+    /// <summary>Déclaration demandée au joueur. Null = toujours actif.</summary>
+    [JsonPropertyName("activation")]
+    public ActivationData? Activation { get; set; } = null;
 
     [JsonPropertyName("effects")]
     public List<TraitEffectData> Effects { get; set; } = [];
 
     [JsonPropertyName("usageLimit")]
-    public string? UsageLimit { get; set; } = null;
+    public UsageLimitData? UsageLimit { get; set; } = null;
+
+    /// <summary>
+    /// Champs ajoutés par une version plus récente. Ils peuvent restreindre le trait :
+    /// leur présence coupe ses effets, plutôt que de les appliquer trop souvent.
+    /// </summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? UnknownFields { get; set; } = null;
+}
+
+/// <summary>Modèle JSON de la déclaration d'un trait.</summary>
+public class ActivationData
+{
+    /// <summary>Façon dont le trait entre en jeu (ex : "Stance").</summary>
+    [JsonPropertyName("mode")]
+    public string Mode { get; set; } = string.Empty;
+
+    /// <summary>Libellé de l'interrupteur.</summary>
+    [JsonPropertyName("label")]
+    public string Label { get; set; } = string.Empty;
+
+    /// <summary>Champs ajoutés par une version plus récente. Leur présence coupe les effets du trait.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? UnknownFields { get; set; } = null;
+}
+
+/// <summary>Modèle JSON d'une limite d'usage.</summary>
+public class UsageLimitData
+{
+    /// <summary>Nombre d'utilisations.</summary>
+    [JsonPropertyName("count")]
+    public int Count { get; set; }
+
+    /// <summary>Période : "Combat" ou "Event".</summary>
+    [JsonPropertyName("per")]
+    public string Per { get; set; } = string.Empty;
 }
 
 /// <summary>Modèle JSON d'un effet de trait.</summary>
 public class TraitEffectData
 {
-    /// <summary>Type d'effet (ex : "BonusRerolls", "ForceRollMode"...).</summary>
+    /// <summary>Ce que l'effet change (ex : "Successes", "RollMode").</summary>
     [JsonPropertyName("type")]
     public string Type { get; set; } = string.Empty;
 
-    /// <summary>Valeur numérique de l'effet. 0 par défaut.</summary>
+    /// <summary>Valeur de l'effet, négative pour un malus. 0 par défaut.</summary>
     [JsonPropertyName("value")]
     public int Value { get; set; } = 0;
 
-    /// <summary>Mode de jet imposé pour ForceRollMode (ex : "Avantage", "Desavantage").</summary>
+    /// <summary>Moment où l'effet joue (ex : "OnReroll"). Null = à chaque jet.</summary>
+    [JsonPropertyName("trigger")]
+    public string? Trigger { get; set; } = null;
+
+    /// <summary>Mode de jet imposé pour RollMode (ex : "Avantage", "Desavantage").</summary>
     [JsonPropertyName("forcedMode")]
     public string? ForcedMode { get; set; } = null;
 
@@ -122,6 +161,10 @@ public class TraitEffectData
     [JsonPropertyName("whenInactive")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool WhenInactive { get; set; } = false;
+
+    /// <summary>Champs ajoutés par une version plus récente. Leur présence coupe l'effet.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? UnknownFields { get; set; } = null;
 }
 
 /// <summary>Modèle JSON d'une caractéristique de jet (ex : « Type d'attaque »).</summary>
@@ -230,7 +273,7 @@ public class AbilityData : IHasId
     public List<string>? RequiredJobIds { get; set; } = null;
 
     [JsonPropertyName("usageLimit")]
-    public string? UsageLimit { get; set; } = null;
+    public UsageLimitData? UsageLimit { get; set; } = null;
 
     [JsonPropertyName("startLevel")]
     public int StartLevel { get; set; } = 1;
@@ -250,7 +293,7 @@ public class AbilityLevelData
 
     /// <summary>Nouvelle limite d'usage à partir de ce niveau. Null = inchangée.</summary>
     [JsonPropertyName("usageLimit")]
-    public string? UsageLimit { get; set; } = null;
+    public UsageLimitData? UsageLimit { get; set; } = null;
 }
 
 /// <summary>Modèle JSON d'une action de jet prédéfinie.</summary>

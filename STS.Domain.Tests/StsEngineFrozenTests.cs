@@ -25,9 +25,10 @@ public class StsEngineFrozenTests
         int value = 0,
         RollMode? forcedMode = null,
         string? context = null,
-        string name = "Trait")
+        string name = "Trait",
+        EffectTrigger trigger = EffectTrigger.Always)
         => new(name, name, "desc", TraitCategory.Job,
-            Effects: [new TraitEffect(type, Value: value, ForcedMode: forcedMode, Context: context)]);
+            Effects: [new TraitEffect(type, Value: value, ForcedMode: forcedMode, Context: context, Trigger: trigger)]);
 
     /// <summary>Figer un jet normal avec un seul set.</summary>
     [Fact]
@@ -124,16 +125,16 @@ public class StsEngineFrozenTests
         engine.LastResult.Rejected.Should().BeSameAs(expectedRejected);
     }
 
-    /// <summary>Figer BonusSuccess avec contexte absent, correspondant ou différent.</summary>
+    /// <summary>Figer les réussites en plus avec contexte absent, correspondant ou différent.</summary>
     [Theory]
     [InlineData(null, "combat", 2)]
     [InlineData("combat", "combat", 2)]
     [InlineData("social", "combat", 0)]
-    public void Trait_BonusSuccess_RespecteLeContexte(string? context, string actionContext, int expected)
+    public void Trait_ReussitesEnPlus_RespecteLeContexte(string? context, string actionContext, int expected)
     {
         var roller = new FakeDiceRoller(Dice(1, 1, 1));
         var engine = Engine(roller);
-        engine.SetEquippedTraits([TraitWith(TraitEffectType.BonusSuccess, 2, context: context, name: "Bonus")]);
+        engine.SetEquippedTraits([TraitWith(TraitEffectType.Successes, 2, context: context, name: "Bonus")]);
 
         engine.Roll(Action(actionContext));
 
@@ -146,12 +147,12 @@ public class StsEngineFrozenTests
             result.TraitEffects.BonusTraitNames.Should().BeEmpty();
     }
 
-    /// <summary>Figer MalusSuccess avec contexte absent, correspondant ou différent.</summary>
+    /// <summary>Figer les réussites en moins avec contexte absent, correspondant ou différent.</summary>
     [Theory]
     [InlineData(null, "combat", 1, 1)]
     [InlineData("combat", "combat", 1, 1)]
     [InlineData("social", "combat", 0, 2)]
-    public void Trait_MalusSuccess_RespecteLeContexte(
+    public void Trait_ReussitesEnMoins_RespecteLeContexte(
         string? context,
         string actionContext,
         int expectedMalus,
@@ -159,7 +160,7 @@ public class StsEngineFrozenTests
     {
         var roller = new FakeDiceRoller(Dice(6, 6, 1));
         var engine = Engine(roller);
-        engine.SetEquippedTraits([TraitWith(TraitEffectType.MalusSuccess, 1, context: context, name: "Malus")]);
+        engine.SetEquippedTraits([TraitWith(TraitEffectType.Successes, -1, context: context, name: "Malus")]);
 
         engine.Roll(Action(actionContext));
 
@@ -174,11 +175,11 @@ public class StsEngineFrozenTests
 
     /// <summary>Figer le plancher à zéro lorsqu'un malus dépasse les succès.</summary>
     [Fact]
-    public void Trait_MalusSuccess_SousZero_SuccessesRestentAPlancher()
+    public void Trait_ReussitesEnMoins_SousZero_SuccessesRestentAPlancher()
     {
         var roller = new FakeDiceRoller(Dice(6, 6, 1));
         var engine = Engine(roller);
-        engine.SetEquippedTraits([TraitWith(TraitEffectType.MalusSuccess, 99, name: "Malus")]);
+        engine.SetEquippedTraits([TraitWith(TraitEffectType.Successes, -99, name: "Malus")]);
 
         engine.Roll();
 
@@ -188,14 +189,14 @@ public class StsEngineFrozenTests
 
     /// <summary>Figer un mode imposé sans contexte.</summary>
     [Fact]
-    public void Trait_ForceRollMode_SansContexte_ImposeLeMode()
+    public void Trait_ModeImpose_SansContexte_ImposeLeMode()
     {
         var first = Dice(1, 1, 1);
         var second = Dice(6, 6, 6);
         var roller = new FakeDiceRoller(first, second);
         var engine = Engine(roller);
         engine.SetEquippedTraits([
-            TraitWith(TraitEffectType.ForceRollMode, forcedMode: RollMode.Avantage, name: "Force")
+            TraitWith(TraitEffectType.RollMode, forcedMode: RollMode.Avantage, name: "Force")
         ]);
 
         engine.Roll(Action("social"));
@@ -209,14 +210,14 @@ public class StsEngineFrozenTests
 
     /// <summary>Figer un mode imposé par un contexte correspondant.</summary>
     [Fact]
-    public void Trait_ForceRollMode_ContexteCorrespondant_ImposeLeMode()
+    public void Trait_ModeImpose_ContexteCorrespondant_ImposeLeMode()
     {
         var first = Dice(6, 6, 6);
         var second = Dice(1, 1, 1);
         var roller = new FakeDiceRoller(first, second);
         var engine = Engine(roller);
         engine.SetEquippedTraits([
-            TraitWith(TraitEffectType.ForceRollMode, forcedMode: RollMode.Desavantage, context: "combat", name: "Force")
+            TraitWith(TraitEffectType.RollMode, forcedMode: RollMode.Desavantage, context: "combat", name: "Force")
         ]);
 
         engine.Roll(Action("combat"));
@@ -229,12 +230,12 @@ public class StsEngineFrozenTests
 
     /// <summary>Figer l'absence d'effet d'un mode imposé par un autre contexte.</summary>
     [Fact]
-    public void Trait_ForceRollMode_AutreContexte_EstIgnore()
+    public void Trait_ModeImpose_AutreContexte_EstIgnore()
     {
         var roller = new FakeDiceRoller(Dice(6, 1, 1));
         var engine = Engine(roller);
         engine.SetEquippedTraits([
-            TraitWith(TraitEffectType.ForceRollMode, forcedMode: RollMode.Avantage, context: "social", name: "Force")
+            TraitWith(TraitEffectType.RollMode, forcedMode: RollMode.Avantage, context: "social", name: "Force")
         ]);
 
         engine.Roll(Action("combat"));
@@ -246,17 +247,17 @@ public class StsEngineFrozenTests
         roller.Calls.Should().Be(1);
     }
 
-    /// <summary>Figer BonusSuccessOnZero avec contexte absent, correspondant ou différent.</summary>
+    /// <summary>Figer les réussites sur un 0 avec contexte absent, correspondant ou différent.</summary>
     [Theory]
     [InlineData(null, 2)]
     [InlineData("combat", 2)]
     [InlineData("social", 0)]
-    public void Trait_BonusSuccessOnZero_RespecteLeContexte(string? context, int expected)
+    public void Trait_ReussitesSurUnZero_RespecteLeContexte(string? context, int expected)
     {
         var roller = new FakeDiceRoller(Dice(10, 1, 1));
         var engine = Engine(roller);
         engine.SetEquippedTraits([
-            TraitWith(TraitEffectType.BonusSuccessOnZero, 2, context: context, name: "Zero")
+            TraitWith(TraitEffectType.Successes, 2, trigger: EffectTrigger.OnZero, context: context, name: "Zero")
         ]);
 
         engine.Roll(Action("combat"));
@@ -270,13 +271,13 @@ public class StsEngineFrozenTests
             result.TraitEffects.BonusTraitNames.Should().BeEmpty();
     }
 
-    /// <summary>Figer l'absence de BonusSuccessOnZero sans dix sur les dés.</summary>
+    /// <summary>Figer l'absence de réussites en plus sans dix sur les dés.</summary>
     [Fact]
-    public void Trait_BonusSuccessOnZero_SansDix_EstIgnore()
+    public void Trait_ReussitesSurUnZero_SansDix_EstIgnore()
     {
         var roller = new FakeDiceRoller(Dice(6, 1, 1));
         var engine = Engine(roller);
-        engine.SetEquippedTraits([TraitWith(TraitEffectType.BonusSuccessOnZero, 2, name: "Zero")]);
+        engine.SetEquippedTraits([TraitWith(TraitEffectType.Successes, 2, trigger: EffectTrigger.OnZero, name: "Zero")]);
 
         engine.Roll();
 
@@ -284,17 +285,17 @@ public class StsEngineFrozenTests
         engine.LastResult.Successes.Should().Be(1);
     }
 
-    /// <summary>Figer BonusSuccessOnReroll uniquement sur le reroll et selon le contexte.</summary>
+    /// <summary>Figer les réussites au reroll uniquement sur le reroll et selon le contexte.</summary>
     [Theory]
     [InlineData(null, 2)]
     [InlineData("combat", 2)]
     [InlineData("social", 0)]
-    public void Trait_BonusSuccessOnReroll_RespecteLeContexte(string? context, int expected)
+    public void Trait_ReussitesAuReroll_RespecteLeContexte(string? context, int expected)
     {
         var roller = new FakeDiceRoller(Dice(1, 1, 1), Dice(1, 1, 1));
         var engine = Engine(roller);
         engine.SetEquippedTraits([
-            TraitWith(TraitEffectType.BonusSuccessOnReroll, 2, context: context, name: "Reroll")
+            TraitWith(TraitEffectType.Successes, 2, trigger: EffectTrigger.OnReroll, context: context, name: "Reroll")
         ]);
 
         engine.Roll(Action("combat"));
@@ -317,7 +318,7 @@ public class StsEngineFrozenTests
     {
         var roller = new FakeDiceRoller(Dice(1, 1, 1));
         var engine = Engine(roller);
-        engine.SetEquippedTraits([TraitWith(TraitEffectType.BonusRerolls, 2, name: "Total")]);
+        engine.SetEquippedTraits([TraitWith(TraitEffectType.Rerolls, 2, name: "Total")]);
 
         engine.RerollsTotal.Should().Be(3);
         engine.RerollsLeft.Should().Be(3);
@@ -356,12 +357,12 @@ public class StsEngineFrozenTests
         var engine = Engine(roller);
         engine.SetEquippedTraits(
         [
-            TraitWith(TraitEffectType.BonusSuccess, 1, context: "combat", name: "Bonus"),
-            TraitWith(TraitEffectType.MalusSuccess, 1, name: "Malus"),
-            TraitWith(TraitEffectType.BonusSuccessOnZero, 2, context: "combat", name: "Zero"),
-            TraitWith(TraitEffectType.BonusSuccessOnReroll, 3, name: "Reroll"),
-            TraitWith(TraitEffectType.ForceRollMode, forcedMode: RollMode.Avantage, context: "combat", name: "Force"),
-            TraitWith(TraitEffectType.BonusRerolls, 1, name: "Total")
+            TraitWith(TraitEffectType.Successes, 1, context: "combat", name: "Bonus"),
+            TraitWith(TraitEffectType.Successes, -1, name: "Malus"),
+            TraitWith(TraitEffectType.Successes, 2, trigger: EffectTrigger.OnZero, context: "combat", name: "Zero"),
+            TraitWith(TraitEffectType.Successes, 3, trigger: EffectTrigger.OnReroll, name: "Reroll"),
+            TraitWith(TraitEffectType.RollMode, forcedMode: RollMode.Avantage, context: "combat", name: "Force"),
+            TraitWith(TraitEffectType.Rerolls, 1, name: "Total")
         ]);
 
         engine.Roll(Action("combat"));
@@ -496,15 +497,13 @@ public class StsEngineFrozenTests
         var logger = new RecordingStsLogger();
         var engine = Engine(roller, logger);
         engine.SetEquippedTraits([
-            TraitWith(TraitEffectType.BonusSuccess, 1, context: "combat", name: "Bonus")
+            TraitWith(TraitEffectType.Successes, 1, context: "combat", name: "Bonus")
         ]);
 
         engine.Roll(Action("combat"));
 
         logger.DebugMessages.Should().Equal(
-            "[STS] ComputeTraitEffects — 1 traits, action=Action, contexts=[combat], isReroll=False",
-            "[STS] Trait 'Bonus' — type=BonusSuccess, context=combat, matches=True",
-            "[STS] → BonusSuccess +1, total=1",
-            "[STS] ComputeTraitEffects résultat — bonusSuccess=1, malusSuccess=0, bonusRerolls=0, forcedMode=");
+            "[STS] Effets des traits — 1 traits, action=Action, reroll=False",
+            "[STS] Trait 'Bonus' — Successes 1, moment=Always");
     }
 }

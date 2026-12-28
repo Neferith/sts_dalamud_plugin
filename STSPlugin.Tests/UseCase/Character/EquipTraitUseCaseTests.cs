@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Sts.Domain;
+using Sts.Domain.Character;
 using STSPlugin.CharacterUseCases;
 using Xunit;
 using CharacterModel = Sts.Domain.Character.Character;

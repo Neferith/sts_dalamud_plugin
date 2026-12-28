@@ -39,9 +39,9 @@ public static class SheetCatalog
     public static IReadOnlyList<Trait> AvailableTraits(
         Character character, TraitRepository traits, TraitCategory? category, string query)
         => traits.GetAll()
-            .Where(trait => !trait.NeedsCertification && (category is null || trait.Category == category))
+            .Where(trait => trait.Category is not null && !trait.NeedsCertification && (category is null || trait.Category == category))
             .Where(trait => !character.HasTrait(trait.Id))
-            .Where(trait => !JobCompatibility.IsReservedToOthers(trait.RequiredJobIds, character.JobId))
+            .Where(trait => !trait.IsReservedToOthers(character.JobId))
             .Where(trait => TextSearch.Matches(query, trait.Name, trait.Description))
             .OrderBy(trait => trait.Category)
             .ToList();
@@ -55,7 +55,7 @@ public static class SheetCatalog
     public static IReadOnlyList<Ability> AvailableAbilities(
         Character character, AbilityRepository abilities, AbilityCategory? category, string query)
         => abilities.GetAll()
-            .Where(ability => category is null || ability.Category == category)
+            .Where(ability => ability.Category is not null && (category is null || ability.Category == category))
             .Where(ability => character.GetAbilityLevel(ability.Id) == 0)
             .Where(ability => !ability.IsReservedToOthers(character.JobId))
             .Where(ability => TextSearch.Matches(

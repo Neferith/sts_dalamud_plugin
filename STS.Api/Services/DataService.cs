@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Sts.Domain.DataSource;
 
 namespace Sts.Api.Services;
 
@@ -9,15 +8,14 @@ namespace Sts.Api.Services;
 /// </summary>
 public class DataService
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true,
-        ReadCommentHandling = JsonCommentHandling.Skip,
-    };
+    private static readonly JsonDocumentOptions JsonOptions = new() { CommentHandling = JsonCommentHandling.Skip };
 
     private readonly string _rawJson;
 
-    /// <summary>Lit et contrôle le fichier. Une erreur empêche l'API de démarrer.</summary>
+    /// <summary>
+    /// Lit et contrôle le fichier. Une erreur empêche l'API de démarrer.
+    /// Le contrôle n'emploie pas le modèle du domaine : il suit la version en cours, ce format est figé.
+    /// </summary>
     /// <param name="configuration">Donne le chemin, clé <c>Sts:DataFilePath</c>.</param>
     /// <param name="logger">Reçoit le résultat de la lecture.</param>
     /// <exception cref="FileNotFoundException">Le fichier est absent.</exception>
@@ -29,11 +27,18 @@ public class DataService
         if (!File.Exists(path)) throw new FileNotFoundException($"data.json introuvable : {path}", path);
 
         _rawJson = File.ReadAllText(path);
-        var model = JsonSerializer.Deserialize<DataModel>(_rawJson, JsonOptions)
-            ?? throw new JsonException("data.json désérialisé en modèle null.");
+        using var document = JsonDocument.Parse(_rawJson, JsonOptions);
+        if (document.RootElement.ValueKind != JsonValueKind.Object)
+            throw new JsonException("data.json ne contient pas un objet.");
+
         logger.LogInformation(
             "data.json (25.5) chargé depuis {Path} — {Jobs} jobs, {Traits} traits, {Abilities} compétences, {Actions} actions.",
-            path, model.Jobs.Count, model.Traits.Count, model.Abilities.Count, model.Actions.Count);
+            path, Count("jobs"), Count("traits"), Count("abilities"), Count("actions"));
+
+        int Count(string list)
+            => document.RootElement.TryGetProperty(list, out var items) && items.ValueKind == JsonValueKind.Array
+                ? items.GetArrayLength()
+                : 0;
     }
 
     /// <summary>Contenu du fichier, inchangé.</summary>

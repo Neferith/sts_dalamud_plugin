@@ -99,17 +99,13 @@ public static class ReferenceDataRules
         foreach (var problem in CheckJobsAndLimit(item.RequiredJobId, item.RequiredJobIds, item.UsageLimit, jobIds))
             yield return problem;
 
-        if (item.Stance is not null && string.IsNullOrWhiteSpace(item.Stance)) yield return "posture sans libellé";
+        if (TraitEffectRules.FindProblem(item) is { } declarationProblem) yield return declarationProblem;
+        else if (item.Activation is not null && string.IsNullOrWhiteSpace(item.Activation.Label)) yield return "posture sans libellé";
 
         foreach (var effect in item.Effects)
         {
-            if (effect.WhenInactive && item.Stance is null) yield return "effet au repos sur un trait sans posture";
-            if (!IsName<TraitEffectType>(effect.Type)) yield return $"effet inconnu « {effect.Type} »";
-            if (effect.Type == nameof(TraitEffectType.ForceRollMode) && !IsName<RollMode>(effect.ForcedMode))
-                yield return "mode de jet absent ou inconnu";
-            foreach (var condition in new[] { effect.When, effect.Unless })
-                if (condition is not null && catalog.FindProblem(condition) is { } problem)
-                    yield return problem;
+            if (effect.WhenInactive && item.Activation is null) yield return "effet au repos sur un trait sans posture";
+            if (TraitEffectRules.FindProblem(effect, catalog) is { } problem) yield return problem;
             if (effect.Unless is not null && ExcludesEverything(effect.When, effect.Unless))
                 yield return "l'exception « sauf » écarte tous les jets visés";
         }
@@ -137,7 +133,7 @@ public static class ReferenceDataRules
     }
 
     private static IEnumerable<string> CheckJobsAndLimit(
-        string? formerJobId, List<string>? jobs, string? usageLimit, HashSet<string> jobIds)
+        string? formerJobId, List<string>? jobs, UsageLimitData? usageLimit, HashSet<string> jobIds)
     {
         if (formerJobId is not null) yield return "« requiredJobId » est remplacé par « requiredJobIds »";
         foreach (var jobId in (jobs ?? []).Where(id => !jobIds.Contains(id)))
@@ -145,10 +141,11 @@ public static class ReferenceDataRules
         foreach (var problem in CheckLimit(usageLimit)) yield return problem;
     }
 
-    private static IEnumerable<string> CheckLimit(string? usageLimit)
+    private static IEnumerable<string> CheckLimit(UsageLimitData? usageLimit)
     {
-        if (usageLimit is not null && !IsName<UsageLimit>(usageLimit))
-            yield return $"limite d'usage inconnue « {usageLimit} »";
+        if (usageLimit is null) yield break;
+        if (usageLimit.Count <= 0) yield return "limite d'usage sans nombre d'utilisations";
+        if (!IsName<UsagePeriod>(usageLimit.Per)) yield return $"limite d'usage par « {usageLimit.Per} » inconnue";
     }
 
     private static IEnumerable<string> CheckRequirements(List<string> requirements)
@@ -159,6 +156,5 @@ public static class ReferenceDataRules
     private static IEnumerable<string> Duplicates(IEnumerable<string> ids)
         => ids.GroupBy(id => id).Where(group => group.Count() > 1).Select(group => group.Key);
 
-    /// <summary>Compare aux noms exacts : Enum.TryParse accepterait aussi les nombres.</summary>
-    private static bool IsName<T>(string? name) where T : struct, Enum => Enum.GetNames<T>().Contains(name);
+    private static bool IsName<T>(string? name) where T : struct, Enum => EnumNames.TryRead<T>(name, out _);
 }

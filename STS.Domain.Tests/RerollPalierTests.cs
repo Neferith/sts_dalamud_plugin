@@ -121,7 +121,7 @@ public class RerollPalierTests
     [Theory]
     [InlineData("combat", 5)]
     [InlineData("social", 6)]
-    public void BonusPalier_RespecteLeContexte(string context, int expected)
+    public void Palier_RespecteLeContexte(string context, int expected)
     {
         var engine = Engine(Vagabond(context: context));
         engine.Roll(new RollAction { Id = "action", Name = "Action", Contexts = ["combat"] });
@@ -129,6 +129,26 @@ public class RerollPalierTests
         engine.Reroll();
 
         engine.LastResult!.Palier.Should().Be(expected);
+    }
+
+    /// <summary>Un effet « à chaque jet » baisse aussi le palier du premier jet, sauf s'il est imposé.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PalierAChaqueJet_VautAussiAuPremierJet(bool gameRandom)
+    {
+        var easier = new Trait("ombre", "Décalage d'ombre", "", TraitCategory.Job, Effects: [new(TraitEffectType.Threshold, -1)]);
+        var engine = Engine(easier);
+
+        Roll(engine, gameRandom);
+        engine.LastResult!.Palier.Should().Be(5);
+        engine.LastResult.TraitEffects.PalierTraitNames.Should().Equal("Décalage d'ombre");
+        Reroll(engine, gameRandom);
+        engine.LastResult!.Palier.Should().Be(5);
+
+        engine.PalierOverride = 8;
+        Roll(engine, gameRandom);
+        engine.LastResult!.Palier.Should().Be(8);
     }
 
     /// <summary>Pendant l'attente du /random, le palier affiché est déjà celui du reroll.</summary>
@@ -150,13 +170,13 @@ public class RerollPalierTests
     {
         var engine = StsEngine.CreateDefault(diceRoller: new RepeatingRoller());
         engine.SetEquippedTraits([.. traits, new Trait("relances", "Relances", "", TraitCategory.Job,
-            Effects: [new TraitEffect(TraitEffectType.BonusRerolls, 5)])]);
+            Effects: [new TraitEffect(TraitEffectType.Rerolls, 5)])]);
         return engine;
     }
 
     private static Trait Vagabond(int value = 1, string name = "Vagabond", string? context = null)
         => new(name, name, "", TraitCategory.Origine,
-            Effects: [new TraitEffect(TraitEffectType.BonusPalier, value, Context: context)]);
+            Effects: [new TraitEffect(TraitEffectType.Threshold, -value, Context: context, Trigger: EffectTrigger.OnReroll)]);
 
     private static void Roll(StsEngine engine, bool gameRandom)
     {

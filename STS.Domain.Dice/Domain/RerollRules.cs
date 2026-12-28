@@ -20,7 +20,7 @@ public static class RerollRules
         => rank.Rerolls + traits
             .Where(t => t.Effects != null)
             .SelectMany(t => t.Effects!)
-            .Where(e => e.Type == TraitEffectType.BonusRerolls && e.IsPermanent)
+            .Where(e => e.Type == TraitEffectType.Rerolls && e.IsPermanent)
             .Sum(e => e.Value);
 
     /// <summary>Donne les rerolls qui ne valent que pour une action, avec de quoi les compter.</summary>
@@ -31,7 +31,7 @@ public static class RerollRules
         IEnumerable<Trait> traits, RollAction? action)
         => from trait in traits
            from indexed in (trait.Effects ?? []).Select((effect, index) => (effect, index))
-           where indexed.effect.Type == TraitEffectType.BonusRerolls
+           where indexed.effect.Type == TraitEffectType.Rerolls
                && !indexed.effect.IsPermanent
                && indexed.effect.AppliesTo(action)
            select ($"{trait.Id}#{indexed.index}", trait.Name, indexed.effect.Value);

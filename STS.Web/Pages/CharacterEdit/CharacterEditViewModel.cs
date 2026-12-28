@@ -80,8 +80,7 @@ public sealed class CharacterEditViewModel(
         if (Character is null) return [];
         return [.. traits.GetByCategory(category)
             .Where(t => !Character.HasTrait(t.Id))
-            .Where(t => t.RequiredJobIds == null || t.RequiredJobIds.Count == 0 ||
-                        (Character.JobId != null && t.RequiredJobIds.Contains(Character.JobId)))];
+            .Where(t => !t.IsReservedToOthers(Character.JobId))];
     }
 
     public IReadOnlyList<Ability> AvailableAbilities(AbilityCategory category)
@@ -89,9 +88,7 @@ public sealed class CharacterEditViewModel(
         if (Character is null) return [];
         return [.. abilities.GetByCategory(category)
             .Where(a => Character.GetAbilityLevel(a.Id) == 0)
-            .Where(a => category == AbilityCategory.Weapon ||
-                        a.RequiredJobIds == null || a.RequiredJobIds.Count == 0 ||
-                        (Character.JobId != null && a.RequiredJobIds.Contains(Character.JobId)))];
+            .Where(a => !a.IsReservedToOthers(Character.JobId))];
     }
 
     public IReadOnlyList<Ability> WeaponAbilities => abilities.GetWeapons();
@@ -111,23 +108,11 @@ public sealed class CharacterEditViewModel(
     /// <summary>Points restants avec la valeur saisie, pas encore enregistrée.</summary>
     public int RemainingFormPoints => Math.Max(0, FormSkillPoints - Skills.SpentPoints);
 
-    public bool HasTraitConflict(Trait t)
-    {
-        if (Character is null || t.ExclusiveGroup is null) return false;
-        return Character.EquippedTraitIds
-            .Select(id => traits.GetById(id))
-            .Any(x => x?.ExclusiveGroup == t.ExclusiveGroup);
-    }
-
-    public string UsageLimitLabel(UsageLimit limit) => limit switch
-    {
-        UsageLimit.OncePerCombat      => "⏱ 1× par combat",
-        UsageLimit.TwicePerCombat     => "⏱ 2× par combat",
-        UsageLimit.OncePerEvent       => "⏱ 1× par event",
-        UsageLimit.TwicePerEvent      => "⏱ 2× par event",
-        UsageLimit.ThreeTimesPerEvent => "⏱ 3× par event",
-        _                             => string.Empty,
-    };
+    /// <summary>Explique pourquoi un trait ne peut pas être équipé, avec les règles du plugin.</summary>
+    /// <param name="trait">Trait proposé.</param>
+    /// <returns>La raison, ou null s'il peut l'être.</returns>
+    public string? TraitProblem(Trait trait)
+        => Character is null ? null : EquipTraitRules.FindProblem(Character, trait, traits);
 
     public static string CategoryLabel(TraitCategory c) => c switch
     {
@@ -268,8 +253,7 @@ public sealed class CharacterEditViewModel(
     public async Task EquipTraitAsync(string traitId)
     {
         if (Character is null) return;
-        if (Character.FreeTraitSlots <= 0) return;
-        if (Character.HasTrait(traitId)) return;
+        if (EquipTraitRules.FindProblem(Character, traits.GetById(traitId), traits) is { } problem) { SetError(problem); return; }
 
         Character.EquippedTraitIds.Add(traitId);
         await PersistAsync();

@@ -261,12 +261,12 @@ else if (VM.Character is { } c)
                 <div class="sts-rank-buttons" style="margin-bottom:0.5rem;">
                     @foreach (var t in avail)
                     {
-                        var conflict = VM.HasTraitConflict(t);
-                        <button class="sts-rank-btn @(conflict ? "" : "")"
-                                style="@(conflict ? "opacity:0.4;" : "")"
-                                title="@t.Description"
+                        var problem = VM.TraitProblem(t);
+                        <button class="sts-rank-btn"
+                                style="@(problem is null ? "" : "opacity:0.4;")"
+                                title="@(problem ?? t.Description)"
                                 @onclick="() => VM.EquipTraitAsync(t.Id)"
-                                disabled="@conflict" type="button">
+                                disabled="@(problem is not null)" type="button">
                             + @t.Name
                         </button>
                     }

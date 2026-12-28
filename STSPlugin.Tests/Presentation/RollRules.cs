@@ -22,23 +22,23 @@ internal static class RollRules
 
     internal static readonly Trait Specialist = new("specialiste", "Spécialiste à distance", "", TraitCategory.RoleDps, Effects:
     [
-        new TraitEffect(TraitEffectType.BonusSuccess, 1, When: When("attaque", "a_distance")),
-        new TraitEffect(TraitEffectType.MalusSuccess, 1, When: When("attaque"), Unless: When(null, "a_distance")),
-        new TraitEffect(TraitEffectType.MalusSuccess, 1, When: When("defense"), Unless: When(null, "a_distance")),
+        new TraitEffect(TraitEffectType.Successes, 1, When: When("attaque", "a_distance")),
+        new TraitEffect(TraitEffectType.Successes, -1, When: When("attaque"), Unless: When(null, "a_distance")),
+        new TraitEffect(TraitEffectType.Successes, -1, When: When("defense"), Unless: When(null, "a_distance")),
     ]);
 
     internal static readonly Trait Gunner = new("pistolero", "Pistolero", "", TraitCategory.Job, Effects:
     [
-        new TraitEffect(TraitEffectType.BonusSuccess, 1, When: When("attaque", "a_distance")),
-        new TraitEffect(TraitEffectType.ForceRollMode, ForcedMode: RollMode.Desavantage, When: When("defense")),
+        new TraitEffect(TraitEffectType.Successes, 1, When: When("attaque", "a_distance")),
+        new TraitEffect(TraitEffectType.RollMode, ForcedMode: RollMode.Desavantage, When: When("defense")),
     ]);
 
     internal static readonly Trait Versatile = new("polyvalence", "Polyvalence", "", TraitCategory.RoleDps, Effects:
-        [new TraitEffect(TraitEffectType.BonusRerolls, 1)]);
+        [new TraitEffect(TraitEffectType.Rerolls, 1)]);
 
     internal static readonly Trait Feathers = new("plumes", "Talisman des Plumes", "", TraitCategory.Job, Effects:
     [
-        new TraitEffect(TraitEffectType.BonusSuccess, 1, When: new ActionCondition(
+        new TraitEffect(TraitEffectType.Successes, 1, When: new ActionCondition(
             "defense", new Dictionary<string, string> { ["creature"] = "aerienne" })),
     ]);
 
@@ -54,7 +54,7 @@ internal static class RollRules
 
     internal static Trait Scholar(string topicId) => new("savoir_" + topicId, topicId, "", TraitCategory.Connaissance, Effects:
     [
-        new TraitEffect(TraitEffectType.ForceRollMode, ForcedMode: RollMode.Avantage, When: new ActionCondition(
+        new TraitEffect(TraitEffectType.RollMode, ForcedMode: RollMode.Avantage, When: new ActionCondition(
             "connaissance", new Dictionary<string, string> { ["sujet"] = topicId })),
     ]);
 

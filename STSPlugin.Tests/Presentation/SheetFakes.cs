@@ -14,7 +14,7 @@ internal static class SheetFakes
         new Trait("garlemaldais", "Garlemaldais", "Reroll sur le magitek.", TraitCategory.Origine),
         new Trait("polyvalence", "Polyvalence", "Reroll supplémentaire.", TraitCategory.RoleDps)
         {
-            Effects = [new TraitEffect(TraitEffectType.BonusRerolls, 1)],
+            Effects = [new TraitEffect(TraitEffectType.Rerolls, 1)],
         },
         new Trait("pistolero", "Pistolero", " +1 réussite. ", TraitCategory.Job) { RequiredJobIds = ["machiniste"] },
         new Trait("rempart", "Rempart", "", TraitCategory.Job) { RequiredJobIds = ["tank", "guerrier"] },
@@ -29,7 +29,7 @@ internal static class SheetFakes
             [new AbilityLevel(1, "Tire."), new AbilityLevel(2, "Tire bien."), new AbilityLevel(3, "Tire très bien.")]),
         new Ability("souffle", "Second Souffle", AbilityCategory.RoleDps, [new AbilityLevel(1, "Dissipe une blessure.")])
         {
-            UsageLimit = UsageLimit.OncePerCombat,
+            UsageLimit = new(1, UsagePeriod.Combat),
         },
         new Ability("bouclier", "Coup de bouclier", AbilityCategory.Job, [new AbilityLevel(1, "Frappe.")])
         {

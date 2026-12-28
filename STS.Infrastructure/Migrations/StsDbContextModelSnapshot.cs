@@ -164,6 +164,9 @@ namespace Sts.Infrastructure.Migrations
                     b.Property<string>("Id")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Activation")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Category")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -187,9 +190,6 @@ namespace Sts.Infrastructure.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("RequiredJobIds")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Stance")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("UsageLimit")

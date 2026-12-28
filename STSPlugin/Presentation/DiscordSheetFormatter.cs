@@ -59,8 +59,7 @@ public static class DiscordSheetFormatter
                 else if (certByAbility.TryGetValue(eq.AbilityId, out var abCert) && abCert.FreePoints > 0)
                     sb.Append($" *(★ {abCert.Name} — {abCert.FreePoints} pt(s) gratuit(s))*");
                 sb.AppendLine(" :");
-                var limit = ab.LimitAt(eq.Level);
-                if (limit != UsageLimit.None) sb.AppendLine($"> {UsageLimitLabel(limit)}");
+                if (ab.LimitAt(eq.Level) is { } limit) sb.AppendLine($"> ⏱ {limit.ShortLabel}");
                 foreach (var ld in ab.Levels.Where(l => l.Level <= eq.Level).OrderBy(l => l.Level))
                 {
                     if (string.IsNullOrWhiteSpace(ld.Description)) continue;
@@ -157,14 +156,4 @@ public static class DiscordSheetFormatter
             .Where(certification => getLink(certification) is not null)
             .GroupBy(certification => getLink(certification)!)
             .ToDictionary(group => group.Key, group => group.First());
-
-    private static string UsageLimitLabel(UsageLimit limit) => limit switch
-    {
-        UsageLimit.OncePerCombat => "⏱ 1× par combat",
-        UsageLimit.TwicePerCombat => "⏱ 2× par combat",
-        UsageLimit.OncePerEvent => "⏱ 1× par event",
-        UsageLimit.TwicePerEvent => "⏱ 2× par event",
-        UsageLimit.ThreeTimesPerEvent => "⏱ 3× par event",
-        _ => "",
-    };
 }

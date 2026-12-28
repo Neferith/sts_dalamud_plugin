@@ -227,10 +227,10 @@ public sealed class ExportCharacterPdfUseCase(
                                                 card.Item().Text(txt =>
                                                 {
                                                     txt.Span(ab.Name).Bold().FontSize(9.5f);
-                                                    if (ab.LimitAt(eq.Level) != UsageLimit.None)
+                                                    if (ab.LimitAt(eq.Level) is { } limit)
                                                     {
                                                         txt.Span("  ");
-                                                        txt.Span(UsageLimitLabel(ab.LimitAt(eq.Level)))
+                                                        txt.Span(limit.ShortLabel)
                                                             .FontSize(7.5f).FontColor(ColorAmber);
                                                     }
                                                 });
@@ -500,14 +500,4 @@ public sealed class ExportCharacterPdfUseCase(
                     .FontSize(7.5f).FontColor(ColorTextMuted);
             }
         });
-
-    private static string UsageLimitLabel(UsageLimit limit) => limit switch
-    {
-        UsageLimit.OncePerCombat => "1× / combat",
-        UsageLimit.TwicePerCombat => "2× / combat",
-        UsageLimit.OncePerEvent => "1× / event",
-        UsageLimit.TwicePerEvent => "2× / event",
-        UsageLimit.ThreeTimesPerEvent => "3× / event",
-        _ => string.Empty,
-    };
 }

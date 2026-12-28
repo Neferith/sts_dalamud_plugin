@@ -90,5 +90,5 @@ public class RollModeCombinationTests
         => mode is null
             ? []
             : [new Trait($"trait_{mode}", $"Trait {mode}", "", TraitCategory.Job,
-                Effects: [new TraitEffect(TraitEffectType.ForceRollMode, ForcedMode: mode)])];
+                Effects: [new TraitEffect(TraitEffectType.RollMode, ForcedMode: mode)])];
 }

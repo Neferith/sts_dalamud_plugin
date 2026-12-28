@@ -107,7 +107,7 @@ internal sealed class TraitsTab
         if (trait is not null)
         {
             AddUsageTags(tags, trait);
-            if (JobCompatibility.IsReservedToOthers(trait.RequiredJobIds, character.JobId))
+            if (trait.IsReservedToOthers(character.JobId))
                 tags.Add(new ItemRowTag(
                     JobCompatibility.ReservedLabel(trait.RequiredJobIds, _plugin.JobRepository), UiColors.Warning));
         }
@@ -131,11 +131,7 @@ internal sealed class TraitsTab
         for (var i = 0; i < traits.Count; i++)
         {
             var trait = traits[i];
-            var refusal = EquipReasons.Describe(
-                EquipTraitRules.Check(character, trait, _plugin.TraitRepository),
-                character,
-                trait,
-                _plugin.TraitRepository);
+            var refusal = EquipTraitRules.FindProblem(character, trait, _plugin.TraitRepository);
             var tags = new List<ItemRowTag>();
             AddUsageTags(tags, trait);
             Widgets.ItemRow(trait.Id, new ItemRowContent(trait.Name, trait.Description.Trim())
@@ -158,10 +154,10 @@ internal sealed class TraitsTab
 
     private static void AddUsageTags(List<ItemRowTag> tags, Trait trait)
     {
-        if (trait.Stance is not null)
+        if (trait.Activation is not null)
             tags.Add(new ItemRowTag("Posture", UiColors.LabelText));
-        if (trait.UsageLimit != UsageLimit.None)
-            tags.Add(new ItemRowTag(trait.UsageLimit.Label(), UiColors.Warning));
+        if (trait.UsageLimit is { } limit)
+            tags.Add(new ItemRowTag(limit.Label, UiColors.Warning));
     }
 
     private void SetOrigin(Guid characterId, string? traitId)
@@ -191,7 +187,7 @@ internal sealed class TraitsTab
         _plugin.CharacterEditor.TryRun(characterId, async copy =>
         {
             var result = await equip.ExecuteAsync(copy, traitId);
-            return EquipReasons.Describe(result, copy, traits.GetById(traitId), traits);
+            return EquipTraitRules.Describe(result, copy, traits.GetById(traitId), traits);
         });
     }
 }

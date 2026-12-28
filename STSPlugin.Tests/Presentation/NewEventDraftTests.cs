@@ -21,7 +21,7 @@ public sealed class NewEventDraftTests
 
     private static readonly Trait Forester = new("forestier", "Forestier", "", TraitCategory.Origine, Effects:
     [
-        new TraitEffect(TraitEffectType.BonusRerolls, 1, When: new ActionCondition(
+        new TraitEffect(TraitEffectType.Rerolls, 1, When: new ActionCondition(
             null, new Dictionary<string, string> { ["milieu"] = "foret" })),
     ]);
 

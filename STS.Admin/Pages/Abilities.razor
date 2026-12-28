@@ -46,10 +46,8 @@
             <select class="form-select" @bind="_filterLimit">
                 <option value="">Toutes limites</option>
                 <option value="__has__">Avec limite</option>
-                @foreach (var ul in StsConstants.UsageLimits.Where(u => u != "None"))
-                {
-                    <option value="@ul">@ul</option>
-                }
+                <option value="@nameof(UsagePeriod.Combat)">Par combat</option>
+                <option value="@nameof(UsagePeriod.Event)">Par event</option>
             </select>
         </div>
         @if (_search.Length > 0 || _filterCategory.Length > 0 || _filterJob.Length > 0 || _filterLimit.Length > 0)
@@ -111,9 +109,9 @@
                             </td>
                             <td><span class="badge bg-info text-dark">@ab.Levels.Count niv.</span></td>
                             <td>
-                                @if (ab.UsageLimit is { Length: > 0 } limit && limit != "None")
+                                @if (UsageLimit.Read(ab.UsageLimit) is { } limit)
                                 {
-                                    <span class="badge bg-warning text-dark">@limit</span>
+                                    <span class="badge bg-warning text-dark">@limit.Label</span>
                                 }
                                 else { <span class="text-muted">—</span> }
                             </td>
@@ -174,12 +172,7 @@
                         </div>
                         <div class="col-4">
                             <label class="form-label">Limite d'utilisation</label>
-                            <select class="form-select" @bind="_form.UsageLimit">
-                                @foreach (var ul in StsConstants.UsageLimits)
-                                {
-                                    <option value="@ul">@ul</option>
-                                }
-                            </select>
+                            <UsageLimitField @bind-Value="_form.UsageLimit" />
                         </div>
                         <div class="col-4">
                             <label class="form-label">Niveau de départ</label>
@@ -222,14 +215,7 @@
                                           @bind="level.Description" placeholder="Description de ce niveau…"></textarea>
                                 <div class="d-flex align-items-center gap-2 mt-2">
                                     <label class="small text-nowrap" for="limit_@idx">Limite à partir de ce niveau</label>
-                                    <select class="form-select form-select-sm" id="limit_@idx" value="@(level.UsageLimit ?? "")"
-                                            @onchange='e => level.UsageLimit = e.Value?.ToString() is { Length: > 0 } limit ? limit : null'>
-                                        <option value="">Inchangée</option>
-                                        @foreach (var ul in StsConstants.UsageLimits)
-                                        {
-                                            <option value="@ul">@ul</option>
-                                        }
-                                    </select>
+                                    <UsageLimitField @bind-Value="level.UsageLimit" Id="@($"limit_{idx}")" NoLimitLabel="Inchangée" IsSmall="true" />
                                 </div>
                             </div>
                         }
@@ -292,9 +278,9 @@
                 q = q.Where(a => a.RequiredJobIds?.Contains(_filterJob) == true);
 
             if (_filterLimit == "__has__")
-                q = q.Where(a => a.UsageLimit is { Length: > 0 } ul && ul != "None");
+                q = q.Where(a => a.UsageLimit is not null);
             else if (!string.IsNullOrWhiteSpace(_filterLimit))
-                q = q.Where(a => a.UsageLimit == _filterLimit);
+                q = q.Where(a => a.UsageLimit?.Per == _filterLimit);
 
             q = _sortBy switch
             {
@@ -380,7 +366,6 @@
             { ShowFormError("Chaque niveau doit avoir une description."); return; }
 
         _form.RequiredJobIds = _selectedJobIds.Count > 0 ? [.. _selectedJobIds] : null;
-        if (_form.UsageLimit == "None") _form.UsageLimit = null;
         for (var i = 0; i < _form.Levels.Count; i++) _form.Levels[i].Level = i + _form.StartLevel;
 
         _saving = true;

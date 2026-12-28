@@ -44,6 +44,55 @@ public sealed class SqliteReferenceDataSourceTests : IDisposable
         _database.Load().IsComplete().Should().BeFalse();
     }
 
+    /// <summary>Les traits et les compétences au format précédent sont convertis, sans rien perdre d'autre.</summary>
+    [Fact]
+    public void Migration_AncienFormat_Converti()
+    {
+        using (var db = _database.Open())
+        {
+            db.GetService<IMigrator>().Migrate("AddTraitStances");
+            db.Database.ExecuteSqlRaw("""
+                INSERT INTO Traits (Id, Name, Description, Category, Position, Stance, UsageLimit, Effects) VALUES
+                ('t', 'T', '', 'Job', 0, 'Tourelle d''essai', 'OncePerEvent',
+                 '[{{"type":"BonusSuccess","value":2,"when":{{"type":"attaque"}}}},{{"type":"MalusSuccess","value":3,"whenInactive":true}},{{"type":"BonusSuccessOnZero","value":1}},{{"type":"BonusSuccessOnReroll","value":1}},{{"type":"BonusPalier","value":1}},{{"type":"ForceRollMode","value":0,"forcedMode":"Avantage"}},{{"type":"BonusRerolls","value":1}},{{"type":"Manual","value":0}}]'),
+                ('u', 'U', '', 'Job', 1, NULL, NULL, '[]');
+                INSERT INTO Abilities (Id, Name, Category, Position, StartLevel, UsageLimit, Levels) VALUES
+                ('c', 'C', 'Job', 0, 1, 'TwicePerCombat', '[{{"level":1,"description":"« Un »"}},{{"level":2,"description":"Deux","usageLimit":"ThreeTimesPerEvent"}}]');
+                """);
+        }
+
+        _database.Migrate();
+
+        var data = _database.Load();
+        data.Traits.Should().BeEquivalentTo(new TraitData[]
+        {
+            new()
+            {
+                Id = "t", Name = "T", Category = "Job",
+                Activation = new() { Mode = "Stance", Label = "Tourelle d'essai" },
+                UsageLimit = new() { Count = 1, Per = "Event" },
+                Effects =
+                [
+                    new() { Type = "Successes", Value = 2, When = new() { Type = "attaque" } },
+                    new() { Type = "Successes", Value = -3, WhenInactive = true },
+                    new() { Type = "Successes", Value = 1, Trigger = "OnZero" },
+                    new() { Type = "Successes", Value = 1, Trigger = "OnReroll" },
+                    new() { Type = "Threshold", Value = -1, Trigger = "OnReroll" },
+                    new() { Type = "RollMode", ForcedMode = "Avantage" },
+                    new() { Type = "Rerolls", Value = 1 },
+                    new() { Type = "Manual" },
+                ],
+            },
+            new() { Id = "u", Name = "U", Category = "Job" },
+        }, options => options.WithStrictOrdering());
+        data.Abilities.Should().ContainSingle().Which.Should().BeEquivalentTo(new AbilityData
+        {
+            Id = "c", Name = "C", Category = "Job",
+            UsageLimit = new() { Count = 2, Per = "Combat" },
+            Levels = [new() { Level = 1, Description = "« Un »" }, new() { Level = 2, Description = "Deux", UsageLimit = new() { Count = 3, Per = "Event" } }],
+        });
+    }
+
     /// <summary>Tout le fichier livré ressort à l'identique, ordre compris.</summary>
     [Fact]
     public async Task Save_FichierLivre_RessortIdentique()
@@ -60,7 +109,7 @@ public sealed class SqliteReferenceDataSourceTests : IDisposable
         await _database.Migrate().FillAsync();
         var before = TemporaryDatabase.ReferenceData.Traits;
         var edited = before[3];
-        edited.Effects = [new() { Type = "BonusRerolls", Value = 9 }];
+        edited.Effects = [new() { Type = "Rerolls", Value = 9 }];
 
         await using (var db = _database.Open())
             await new SqliteReferenceDataSource(db).SaveAsync(new()

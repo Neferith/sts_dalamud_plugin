@@ -195,7 +195,7 @@ public sealed record DiceCardModel(
 
         var reduction = result.TraitEffects.PalierReduction;
         if (parts.Count == 0)
-            return reduction > 0 ? $"Palier {RollDisplay.Signed(-reduction)} pour ce reroll" : null;
+            return reduction > 0 ? $"Palier {RollDisplay.Signed(-reduction)} pour ce jet" : null;
 
         var line = $"{result.RawSuccesses} aux dés, {string.Join(" et ", parts)} par les traits";
         return reduction > 0 ? $"{line}, palier {RollDisplay.Signed(-reduction)}" : line;

@@ -803,13 +803,13 @@ public sealed class ExportJobSheetPdfUseCase(
                     .Text(ability.Name).FontSize(10)
                     .FontColor(acquired > 0 ? Ink : InkLight);
 
-                if (ability.UsageLimit != UsageLimit.None)
+                if (ability.UsageLimit is { } limit)
                 {
                     row.ConstantItem(4);
                     row.AutoItem()
                         .Border(0.5f).BorderColor(AmberInk)
                         .PaddingHorizontal(5).PaddingVertical(1)
-                        .Text(UsageLimitLabel(ability.UsageLimit))
+                        .Text(limit.ShortLabel)
                         .FontSize(7.5f).FontColor(AmberInk);
                 }
             });
@@ -881,16 +881,6 @@ public sealed class ExportJobSheetPdfUseCase(
         page.Background(Parchment);
         page.DefaultTextStyle(t => t.FontFamily(FontSerif).FontSize(9.5f).FontColor(Ink));
     }
-
-    private static string UsageLimitLabel(UsageLimit limit) => limit switch
-    {
-        UsageLimit.OncePerCombat => "1× par combat",
-        UsageLimit.TwicePerCombat => "2× par combat",
-        UsageLimit.OncePerEvent => "1× par évén.",
-        UsageLimit.TwicePerEvent => "2× par évén.",
-        UsageLimit.ThreeTimesPerEvent => "3× par évén.",
-        _ => string.Empty,
-    };
 
     private static string StripMarkdown(string? md)
     {

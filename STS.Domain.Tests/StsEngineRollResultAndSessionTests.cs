@@ -19,9 +19,9 @@ public class StsEngineRollResultAndSessionTests
         engine.SetEquippedTraits(
         [
             new Trait("permanent", "Permanent", "desc", TraitCategory.Connaissance,
-                Effects: [new TraitEffect(TraitEffectType.BonusRerolls, Value: 1)]),
+                Effects: [new TraitEffect(TraitEffectType.Rerolls, Value: 1)]),
             new Trait("contextuel", "Contextuel", "desc", TraitCategory.Connaissance,
-                Effects: [new TraitEffect(TraitEffectType.BonusRerolls, Value: 4, Context: "combat")])
+                Effects: [new TraitEffect(TraitEffectType.Rerolls, Value: 4, Context: "combat")])
         ]);
 
         engine.RerollsTotal.Should().Be(3);
@@ -83,7 +83,7 @@ public class StsEngineRollResultAndSessionTests
         engine.SetEquippedTraits(
         [
             new Trait("force", "Force", "desc", TraitCategory.Job,
-                Effects: [new TraitEffect(TraitEffectType.ForceRollMode, ForcedMode: forcedMode)])
+                Effects: [new TraitEffect(TraitEffectType.RollMode, ForcedMode: forcedMode)])
         ]);
 
         if (gameRandom)

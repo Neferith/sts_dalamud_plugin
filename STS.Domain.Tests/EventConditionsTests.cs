@@ -23,7 +23,7 @@ public class EventConditionsTests
     [InlineData(null, 2)]
     public void Apply_RerollDUnMilieu(string? environment, int expectedRerolls)
     {
-        var trait = WithEffect(new(TraitEffectType.BonusRerolls, 1, When: Condition(null, ("milieu", "foret"))));
+        var trait = WithEffect(new(TraitEffectType.Rerolls, 1, When: Condition(null, ("milieu", "foret"))));
 
         var traits = Apply(trait, environment);
 
@@ -34,7 +34,7 @@ public class EventConditionsTests
     [Fact]
     public void Apply_ConditionMixte_GardeLeJetVise()
     {
-        var trait = WithEffect(new(TraitEffectType.BonusSuccess, 1,
+        var trait = WithEffect(new(TraitEffectType.Successes, 1,
             When: Condition("attaque", ("milieu", "foret"), ("distance", "contact"))));
 
         var effect = Apply(trait, "foret").Single().Effects!.Single();
@@ -47,7 +47,7 @@ public class EventConditionsTests
     [Fact]
     public void Apply_ExceptionSurLeMilieu()
     {
-        var trait = WithEffect(new(TraitEffectType.BonusSuccess, 1, Unless: Condition(null, ("milieu", "foret"))));
+        var trait = WithEffect(new(TraitEffectType.Successes, 1, Unless: Condition(null, ("milieu", "foret"))));
 
         Apply(trait, "foret").Single().Effects.Should().BeEmpty();
         Apply(trait, "mer").Single().Effects!.Single().IsPermanent.Should().BeTrue();
@@ -58,7 +58,7 @@ public class EventConditionsTests
     [Fact]
     public void Apply_ExceptionMixte_GardeLeJetExclu()
     {
-        var trait = WithEffect(new(TraitEffectType.BonusSuccess, 1, Unless: Condition("attaque", ("milieu", "foret"))));
+        var trait = WithEffect(new(TraitEffectType.Successes, 1, Unless: Condition("attaque", ("milieu", "foret"))));
 
         Apply(trait, "foret").Single().Effects!.Single().Unless.Should().BeEquivalentTo(Condition("attaque"));
         Apply(trait, "mer").Single().Effects!.Single().Unless.Should().BeNull();
@@ -70,8 +70,8 @@ public class EventConditionsTests
     {
         var traits = new[]
         {
-            WithEffect(new(TraitEffectType.BonusSuccess, 1, When: Condition("attaque", ("distance", "contact")))),
-            WithEffect(new(TraitEffectType.BonusRerolls, 1, Context: "combat")),
+            WithEffect(new(TraitEffectType.Successes, 1, When: Condition("attaque", ("distance", "contact")))),
+            WithEffect(new(TraitEffectType.Rerolls, 1, Context: "combat")),
             new Trait("vide", "Vide", "", TraitCategory.Job),
         };
 

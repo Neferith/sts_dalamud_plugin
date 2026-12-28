@@ -25,7 +25,7 @@ public static class TraitEffectResolver
     public static IReadOnlyList<RollMode> ForcedModes(IReadOnlyList<Trait> traits, RollAction? action)
         => traits
             .SelectMany(trait => trait.Effects ?? [])
-            .Where(effect => effect.Type == TraitEffectType.ForceRollMode && effect.AppliesTo(action))
+            .Where(effect => effect.Type == TraitEffectType.RollMode && effect.AppliesTo(action))
             .Select(effect => effect.ForcedMode)
             .OfType<RollMode>()
             .ToList();
@@ -37,17 +37,22 @@ public static class TraitEffectResolver
     public static RollMode? ForcedMode(IReadOnlyList<Trait> traits, RollAction? action)
         => ForcedModes(traits, action) is { Count: > 0 } modes ? CombineModes(modes).Mode : null;
 
-    /// <summary>Baisse du palier de réussite pour un reroll. Non cumulable : le trait le plus fort l'emporte.</summary>
+    /// <summary>Baisse du palier de réussite. Non cumulable : le trait le plus fort l'emporte.</summary>
     /// <param name="traits">Traits équipés du personnage.</param>
-    /// <param name="action">Action relancée, ou null pour un jet libre.</param>
+    /// <param name="action">Action lancée, ou null pour un jet libre.</param>
+    /// <param name="isReroll">Indique si le jet est un reroll.</param>
     /// <returns>La baisse et le nom du trait, ou 0 et null si aucun trait n'en donne.</returns>
-    public static (int Value, string? TraitName) RerollPalierReduction(IReadOnlyList<Trait> traits, RollAction? action)
+    public static (int Value, string? TraitName) PalierReduction(
+        IReadOnlyList<Trait> traits, RollAction? action, bool isReroll)
     {
         var best = (Value: 0, TraitName: (string?)null);
         foreach (var trait in traits)
             foreach (var effect in trait.Effects ?? [])
-                if (effect.Type == TraitEffectType.BonusPalier && effect.Value > best.Value && effect.AppliesTo(action))
-                    best = (effect.Value, trait.Name);
+                if (effect.Type == TraitEffectType.Threshold
+                    && -effect.Value > best.Value
+                    && Plays(effect.Trigger, isReroll, hasZero: false)
+                    && effect.AppliesTo(action))
+                    best = (-effect.Value, trait.Name);
 
         return best;
     }
@@ -66,144 +71,43 @@ public static class TraitEffectResolver
         IStsLogger logger,
         bool isReroll = false)
     {
-        var effects = ComputeTraitEffects(traits, action, logger, isReroll);
-        var (zeroBonuses, zeroNames) = ComputeZeroBonuses(traits, dice, action);
-        var finalEffects = zeroBonuses > 0
-            ? effects with
-            {
-                BonusSuccesses = effects.BonusSuccesses + zeroBonuses,
-                BonusTraitNames = [.. effects.BonusTraitNames, .. zeroNames]
-            }
-            : effects;
+        var hasZero = dice.Values.Contains(10);
+        // Les effets de chaque jet d'abord : leurs traits sont nommés en premier.
+        var playing = traits
+            .SelectMany(trait => (trait.Effects ?? []).Select(effect => (Trait: trait, Effect: effect)))
+            .Where(item => item.Effect.Type != TraitEffectType.Manual
+                && Plays(item.Effect.Trigger, isReroll, hasZero)
+                && item.Effect.AppliesTo(action))
+            .OrderBy(item => TriggerOrder(item.Effect.Trigger))
+            .ToList();
+        logger.Debug($"[STS] Effets des traits — {traits.Count} traits, action={action?.Name ?? "aucune"}, reroll={isReroll}");
+        foreach (var (trait, effect) in playing)
+            logger.Debug($"[STS] Trait '{trait.Name}' — {effect.Type} {effect.Value}, moment={effect.Trigger}");
 
-        if (isReroll)
-        {
-            var (rerollBonus, rerollNames) = ComputeRerollBonuses(traits, action);
-            if (rerollBonus > 0)
-                finalEffects = finalEffects with
-                {
-                    BonusSuccesses = finalEffects.BonusSuccesses + rerollBonus,
-                    BonusTraitNames = [.. finalEffects.BonusTraitNames, .. rerollNames]
-                };
-        }
-
-        return finalEffects;
+        var successes = playing.Where(item => item.Effect.Type == TraitEffectType.Successes).ToList();
+        var bonuses = successes.Where(item => item.Effect.Value > 0).ToList();
+        var maluses = successes.Where(item => item.Effect.Value < 0).ToList();
+        return new AppliedTraitEffects(
+            bonuses.Sum(item => item.Effect.Value),
+            -maluses.Sum(item => item.Effect.Value),
+            playing.Where(item => item.Effect.Type == TraitEffectType.Rerolls).Sum(item => item.Effect.Value),
+            ForcedMode(traits, action),
+            bonuses.Select(item => item.Trait.Name).ToList(),
+            maluses.Select(item => item.Trait.Name).ToList());
     }
 
-    private static (int Bonus, List<string> Names) ComputeRerollBonuses(
-        IReadOnlyList<Trait> traits,
-        RollAction? action)
+    private static bool Plays(EffectTrigger trigger, bool isReroll, bool hasZero) => trigger switch
     {
-        if (traits.Count == 0) return (0, []);
+        EffectTrigger.Always => true,
+        EffectTrigger.OnReroll => isReroll,
+        EffectTrigger.OnZero => hasZero,
+        _ => false,
+    };
 
-        var bonus = 0;
-        var names = new List<string>();
-        foreach (var trait in traits.Where(t => t.Effects != null))
-            foreach (var e in trait.Effects!)
-                if (e.Type == TraitEffectType.BonusSuccessOnReroll && e.AppliesTo(action))
-                {
-                    bonus += e.Value;
-                    names.Add(trait.Name);
-                }
-
-        return (bonus, names);
-    }
-
-    private static AppliedTraitEffects ComputeTraitEffects(
-        IReadOnlyList<Trait> traits,
-        RollAction? action,
-        IStsLogger logger,
-        bool isReroll = false)
+    private static int TriggerOrder(EffectTrigger trigger) => trigger switch
     {
-        if (traits.Count == 0)
-        {
-            logger.Debug("[STS] ComputeTraitEffects — aucun trait équipé");
-            return AppliedTraitEffects.None;
-        }
-
-        var contexts = action?.Contexts ?? [];
-        logger.Debug($"[STS] ComputeTraitEffects — {traits.Count} traits, action={action?.Name ?? "null"}, contexts=[{string.Join(",", contexts)}], isReroll={isReroll}");
-
-        var bonusRerolls = 0;
-        var bonusSuccess = 0;
-        var malusSuccess = 0;
-        var forcedMode = ForcedMode(traits, action);
-        var bonusTraitNames = new List<string>();
-        var malusTraitNames = new List<string>();
-
-
-        foreach (var trait in traits)
-        {
-            if (trait.Effects is null)
-            {
-                logger.Debug($"[STS] Trait '{trait.Name}' — aucun effet");
-                continue;
-            }
-
-            foreach (var effect in trait.Effects)
-            {
-                var matches = effect.AppliesTo(action);
-                logger.Debug($"[STS] Trait '{trait.Name}' — type={effect.Type}, context={effect.Context ?? "null"}, matches={matches}");
-                if (!matches) continue;
-
-                switch (effect.Type)
-                {
-                    case TraitEffectType.BonusRerolls:
-                        bonusRerolls += effect.Value;
-                        logger.Debug($"[STS] → BonusRerolls +{effect.Value}, total={bonusRerolls}");
-                        break;
-                    case TraitEffectType.BonusSuccess:
-                        bonusSuccess += effect.Value;
-                        bonusTraitNames.Add(trait.Name);
-                        logger.Debug($"[STS] → BonusSuccess +{effect.Value}, total={bonusSuccess}");
-                        break;
-                    case TraitEffectType.MalusSuccess:
-                        malusSuccess += effect.Value;
-                        malusTraitNames.Add(trait.Name);
-                        logger.Debug($"[STS] → MalusSuccess +{effect.Value}, total={malusSuccess}");
-                        break;
-                    case TraitEffectType.ForceRollMode:
-                    case TraitEffectType.BonusPalier:
-                    case TraitEffectType.BonusSuccessOnZero:
-                    case TraitEffectType.BonusSuccessOnReroll:
-                    case TraitEffectType.Manual:
-                        logger.Debug($"[STS] → {effect.Type} ignoré (géré ailleurs ou non applicable)");
-                        break;
-                }
-            }
-        }
-        logger.Debug($"[STS] ComputeTraitEffects résultat — bonusSuccess={bonusSuccess}, malusSuccess={malusSuccess}, bonusRerolls={bonusRerolls}, forcedMode={forcedMode}");
-
-
-        return new AppliedTraitEffects
-            (
-                bonusSuccess,
-                malusSuccess,
-                bonusRerolls,
-                forcedMode,
-                bonusTraitNames,
-                malusTraitNames
-            );
-    }
-
-    private static (int Bonus, List<string> Names) ComputeZeroBonuses(
-        IReadOnlyList<Trait> traits,
-        DiceSet dice,
-        RollAction? action)
-    {
-        if (traits.Count == 0) return (0, []);
-        if (!dice.Values.Any(v => v == 10)) return (0, []);
-
-        var bonus = 0;
-        var names = new List<string>();
-        foreach (var trait in traits.Where(t => t.Effects != null))
-            foreach (var e in trait.Effects!)
-                if (e.Type == TraitEffectType.BonusSuccessOnZero && e.AppliesTo(action))
-                {
-                    bonus += e.Value;
-                    names.Add(trait.Name);
-                }
-
-        return (bonus, names);
-    }
+        EffectTrigger.Always => 0,
+        EffectTrigger.OnZero => 1,
+        _ => 2,
+    };
 }

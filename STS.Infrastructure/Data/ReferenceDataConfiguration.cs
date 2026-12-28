@@ -53,7 +53,10 @@ internal static class ReferenceDataConfiguration
             Configure(e, "Traits");
             e.Ignore(item => item.RequiredJobId); // Ancien champ, refusé par ReferenceDataRules.
             e.Property(item => item.RequiredJobIds).IsJson();
+            e.Ignore(item => item.UnknownFields); // Refusés par ReferenceDataRules.
             e.Property(item => item.Effects).IsJson();
+            e.Property(item => item.Activation).IsJson();
+            e.Property(item => item.UsageLimit).IsJson();
         });
 
         modelBuilder.Entity<JobData>(e => Configure(e, "Jobs"));
@@ -64,6 +67,7 @@ internal static class ReferenceDataConfiguration
             e.Ignore(item => item.RequiredJobId);
             e.Property(item => item.RequiredJobIds).IsJson();
             e.Property(item => item.Levels).IsJson();
+            e.Property(item => item.UsageLimit).IsJson();
         });
     }
 

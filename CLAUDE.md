@@ -184,7 +184,7 @@ Les **types d'action** (« Attaque ») et leurs **caractéristiques** (« Type d
 - **Points, niveaux et armes : toujours `CharacterSkills.For(character, jobs)`** (points dépensés, coût, refus, maîtrise), dans le plugin, le site, l'admin et les exports. L'arme principale du job est offerte et maîtrisée sans être apprise. Rien en main : le personnage se bat à mains nues (`mains_nues`). La case « Entraînement » (`Plugin.IsTraining`) enlève le palier 8.
 - **Une posture est un trait qui se déclare** (`Trait.Stance`, le libellé de son interrupteur) : sans effet tant que le joueur ne l'active pas, sauf ses effets `WhenInactive`. `Stances.Apply` passe avant `EventConditions.Apply` ; le moteur et les vues ne voient que le résultat (`Plugin.EquippedTraits`).
 - **`CombatSession`** garde les postures actives et les utilisations comptées, pour le personnage joué et sans rien enregistrer. « Nouveau combat » coupe les postures et rend les limites par combat ; « Nouvel event… » et un autre personnage remettent tout. Une synchronisation ne coupe rien.
-- **Limite d'une compétence : `Ability.LimitAt(niveau)`**, jamais `UsageLimit` seul : un niveau peut la changer. Texte et nombre dans `UsageLimits`.
+- **Limite d'une compétence : `Ability.LimitAt(niveau)`**, jamais `UsageLimit` seul : un niveau peut la changer. Texte et nombre dans `UsageLimit`.
 - **`LegacyKnowledge` convertit les fiches de la 25.5** : commande `convert-characters [--check]` pour celles du site, au chargement pour celles du PC. Format figé, ne rien y ajouter.
 - **Une action personnalisée est enregistrée aux deux formats**, `Details` et `Contexts` (`LegacyContexts.From`) : la 25.5 ne garde que les contextes quand elle enregistre une fiche.
 - « Magique » veut dire lancer un sort, de près ou de loin. Une épée magique reste une attaque en mêlée.
@@ -269,7 +269,7 @@ Implémente `ICharacterRepository` via appels HTTP à `/api/characters`. Injecte
 - **`StsWindow`** : base de toutes les fenêtres. Elle pousse le thème et le retire même après une erreur ; une fenêtre n'écrit que `DrawContent()`. Couleurs dans `UiColors`, composants dans `Widgets`.
 - **`CharacterEditor.TryRun`** : seul chemin pour modifier une fiche. L'opération travaille sur une copie, qui ne remplace la fiche qu'après un enregistrement réussi. En cas d'échec, la fiche affichée ne change pas et `Error` est rempli. Une seule opération à la fois : désactiver les boutons avec `plugin.IsCharacterOperationRunning`.
 - **`SheetWindow`** : fiche d'un personnage, un fichier par onglet dans `Windows/Sheet/`. Elle ne garde que l'identifiant et relit la fiche dans `CharacterStore` à chaque image ; ne jamais y stocker un `Character`. L'Aperçu passe par `CharacterDraft`, qui n'écrit que les champs modifiés ; tout le reste s'enregistre au clic.
-- **Refus d'équipement** : `EquipTraitRules` et `EquipAbilityRules` décident, `EquipReasons` écrit la raison. Ne pas recopier ces conditions dans une vue.
+- **Refus d'équipement** : `EquipTraitRules` (traits) et `CharacterSkills` (compétences) décident et donnent la raison, pour le plugin et le site. Ne pas recopier ces conditions dans une vue.
 
 ### Use cases plugin — sync vs async
 
@@ -401,6 +401,16 @@ Erreurs déjà rencontrées sur ce projet. À relire avant d'écrire du code.
 - **Règles métier partagées = une seule source dans le domain** (`CharacterLimits`, `CharacterImageRules`), utilisée par l'API et le plugin. Pas de valeur en dur dupliquée. Exposer les collections en lecture seule.
 - **Vérifier le contenu réel d'un fichier avant de le déplacer ou de le citer** (fichiers vides, code mort, classe non référencée).
 - **Contrôles d'accès dans le domain** (`CharacterAccess`), pas recopiés dans chaque endpoint.
+
+### Effets de trait et données de référence
+- **Un effet = ce qu'il change (`TraitEffectType`) + son moment (`EffectTrigger`)**. Ne pas créer un type qui mélange les deux. Les moments possibles par type sont dans `TraitEffectRules.TriggersOf`, une seule fois pour le plugin, l'API et l'admin.
+- **Valeur signée** : `Successes` -1 est un malus, `Threshold` -1 rend le jet plus facile.
+- **Déclaration d'un trait** : `activation` (`mode` + `label`). Un nouveau mode s'ajoute à `ActivationMode`, pas dans un champ à part.
+- **Ajouter un champ à un trait, un effet ou une condition** : le plugin déjà installé coupe l'effet et l'écrit dans le log (`UnknownFields`). C'est voulu : l'ignorer appliquerait l'effet trop souvent. Changer le **type** d'un champ existant, lui, rend tout le fichier illisible pour les anciens plugins : ne pas le faire après la 26.
+- **`STS.Api/data.json` est au format figé de la 25.5** : ne jamais le lire avec `DataModel`, qui suit la version en cours.
+- **Un nom inconnu n'est jamais remplacé par une autre valeur** : lire les énumérations avec `EnumNames`, sans `_ =>` par défaut.
+- **Limite d'usage** : `UsageLimit` (nombre + période), avec `Label` et `ShortLabel`. Pas de libellé recopié dans les exports ou les pages.
+- **Équipement d'un trait** : `EquipTraitRules` (domaine), appelé par le plugin et par le site.
 
 ### Concurrence et cycle de vie (plugin)
 - **`Draw()` est appelé à chaque image** : jamais d'`await` ni d'I/O dedans ; lancer en arrière-plan et afficher un placeholder ; **mémoriser les échecs** pour ne pas relancer une requête à chaque image.

@@ -140,9 +140,8 @@ internal sealed class AbilitiesTab
         var freePoints = skills.FreePoints(ability.Id);
         if (freePoints > 0)
             tags.Add(new ItemRowTag(SheetTexts.FreePoints(freePoints), UiColors.Warning, HasStar: true));
-        var limit = ability.LimitAt(level);
-        if (limit != UsageLimit.None)
-            tags.Add(new ItemRowTag(limit.Label(), UiColors.Warning));
+        if (ability.LimitAt(level) is { } limit)
+            tags.Add(new ItemRowTag(limit.Label, UiColors.Warning));
         return tags;
     }
 

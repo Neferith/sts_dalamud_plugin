@@ -38,9 +38,9 @@ public record DiceSet
 /// Portés par RollResult pour l'affichage.
 /// </summary>
 public record AppliedTraitEffects(
-    /// <summary>Succès ajoutés par les traits (BonusSuccess + BonusSuccessOnZero).</summary>
+    /// <summary>Succès ajoutés par les traits.</summary>
     int BonusSuccesses,
-    /// <summary>Succès requis en plus par les traits (MalusSuccess).</summary>
+    /// <summary>Succès retirés par les traits.</summary>
     int MalusSuccesses,
     /// <summary>Rerolls supplémentaires accordés par les traits pour ce jet.</summary>
     int BonusRerolls,
@@ -55,7 +55,7 @@ public record AppliedTraitEffects(
     /// <summary>Succès nets après application des bonus et malus.</summary>
     public int NetSuccesses => BonusSuccesses - MalusSuccesses;
 
-    /// <summary>Baisse du palier apportée par un trait à ce reroll. 0 pour un jet.</summary>
+    /// <summary>Baisse du palier apportée par un trait à ce jet, ou 0.</summary>
     public int PalierReduction { get; init; }
 
     /// <summary>Noms des traits qui ont baissé le palier.</summary>

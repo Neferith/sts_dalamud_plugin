@@ -64,8 +64,7 @@ public class DefaultActionRepository : ActionRepository
             Name = data.Name,
             Contexts = data.Contexts,
             Details = details,
-            Requirements = data.Requirements
-                .Select(ActionDetailsReader.ReadRequirement)
+            Requirements = ActionDetailsReader.ReadRequirements(data.Requirements)
                 .Union(reader.Catalog.FindType(details?.TypeId)?.Requirements ?? [])
                 .ToList(),
             IsPredefined = true,

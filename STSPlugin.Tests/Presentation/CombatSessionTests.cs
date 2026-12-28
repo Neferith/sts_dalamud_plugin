@@ -9,21 +9,42 @@ namespace STSPlugin.Tests.Presentation;
 /// <summary>Tests des postures actives et des utilisations comptées.</summary>
 public sealed class CombatSessionTests
 {
-    private static readonly Trait Aura = new("aura", "Aura", "", TraitCategory.RoleTank, Stance: "Aura");
-    private static readonly Trait Oath = new("serment", "Serment", "", TraitCategory.Job, Stance: "Serment");
-    private static readonly LimitedUse Rampart = new("rempart", "Rempart", UsageLimit.OncePerCombat);
-    private static readonly LimitedUse Horn = new("corne", "Corne d'Appel", UsageLimit.TwicePerEvent);
+    private static readonly Trait Aura = new("aura", "Aura", "", TraitCategory.RoleTank, Activation: new(ActivationMode.Stance, "Aura"));
+    private static readonly Trait Oath = new("serment", "Serment", "", TraitCategory.Job, Activation: new(ActivationMode.Stance, "Serment"));
+    private static readonly LimitedUse Rampart = new("rempart", "Rempart", new(1, UsagePeriod.Combat));
+    private static readonly LimitedUse Horn = new("corne", "Corne d'Appel", new(2, UsagePeriod.Event));
 
     /// <summary>Les postures se cumulent, et chacune s'arrête seule.</summary>
     [Fact]
     public void Postures_ActiverEtCouper()
     {
         var session = new CombatSession();
-        session.SetStance("aura", true);
-        session.SetStance("serment", true);
-        session.SetStance("aura", false);
+        session.SetStance(Aura, true);
+        session.SetStance(Oath, true);
+        session.SetStance(Aura, false);
 
         session.ActiveStances.Should().Equal("serment");
+    }
+
+    /// <summary>Activer une posture limitée compte une utilisation. La couper ne la rend pas, et à 0 elle s'active encore.</summary>
+    [Fact]
+    public void Posture_Limitee_SeCompteEnLActivant()
+    {
+        var turret = Aura with { Id = "tourelle", Name = "Tourelle ", UsageLimit = new(1, UsagePeriod.Event) };
+        var use = LimitedUse.Of(turret)!;
+        var session = new CombatSession();
+
+        session.SetStance(turret, true);
+        session.SetStance(turret, true);
+        session.Remaining(use).Should().Be(0);
+        session.SetStance(turret, false);
+        session.Remaining(use).Should().Be(0);
+        session.SetStance(turret, true);
+        session.ActiveStances.Should().Equal("tourelle");
+
+        session.Undo(use);
+        session.Remaining(use).Should().Be(1);
+        use.Should().Be(new LimitedUse("tourelle", "Tourelle", new(1, UsagePeriod.Event), IsStance: true));
     }
 
     /// <summary>Une utilisation se compte et s'annule, sans passer sous zéro ni au-dessus du maximum.</summary>
@@ -78,7 +99,7 @@ public sealed class CombatSessionTests
         var session = new CombatSession();
         var character = Guid.NewGuid();
         session.Follow(character, [Aura, Oath]);
-        session.SetStance("aura", true);
+        session.SetStance(Aura, true);
         session.Use(Rampart);
 
         session.Follow(character, [Aura, Oath]);
@@ -97,8 +118,8 @@ public sealed class CombatSessionTests
         var session = new CombatSession();
         var character = Guid.NewGuid();
         session.Follow(character, [Aura, Oath]);
-        session.SetStance("aura", true);
-        session.SetStance("serment", true);
+        session.SetStance(Aura, true);
+        session.SetStance(Oath, true);
 
         session.Follow(character, [Oath]);
         session.Follow(character, [Aura, Oath]);
@@ -109,7 +130,7 @@ public sealed class CombatSessionTests
     private static CombatSession Started()
     {
         var session = new CombatSession();
-        session.SetStance("aura", true);
+        session.SetStance(Aura, true);
         session.Use(Rampart);
         session.Use(Horn);
         return session;

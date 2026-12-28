@@ -99,7 +99,7 @@ public class ReferenceFileTests
                 Traits, catalog, new Dictionary<string, string> { [environments.Id] = environment.Id });
 
             traits.Where(trait => trait.Category == TraitCategory.Origine)
-                .Where(trait => trait.Effects!.Any(effect => effect.Type == TraitEffectType.BonusRerolls && effect.IsPermanent))
+                .Where(trait => trait.Effects!.Any(effect => effect.Type == TraitEffectType.Rerolls && effect.IsPermanent))
                 .Select(trait => trait.Name).Should().Equal(environment.Name);
         }
     }
@@ -139,7 +139,7 @@ public class ReferenceFileTests
     [Fact]
     public void Postures_SansEffetAuRepos()
     {
-        var stances = Traits.Where(trait => trait.Stance is not null).ToList();
+        var stances = Traits.Where(trait => trait.Activation is not null).ToList();
 
         stances.Select(trait => trait.Id).Should().BeEquivalentTo(
             "prestance_pretre", "aura_temerite", "serment_bouclier", "serment_epee", "garde_royale", "tourelle_magique",
@@ -155,7 +155,7 @@ public class ReferenceFileTests
     {
         var pattern = new Regex(@"fois par (combat|event)", RegexOptions.IgnoreCase);
 
-        Traits.Where(trait => pattern.IsMatch(trait.Description) != (trait.UsageLimit != UsageLimit.None))
+        Traits.Where(trait => pattern.IsMatch(trait.Description) != (trait.UsageLimit is not null))
             .Should().BeEmpty();
         var levels = TemporaryDatabase.ReferenceData.Abilities.SelectMany(ability => ability.Levels
             .Where(level => Regex.IsMatch(level.Description, "(deux|trois) fois par event") != (level.UsageLimit is not null)));
@@ -197,7 +197,7 @@ public class ReferenceFileTests
     {
         var effect = Traits.Single(trait => trait.Id == traitId).Effects!.Single();
 
-        effect.Type.Should().Be(TraitEffectType.BonusRerolls);
+        effect.Type.Should().Be(TraitEffectType.Rerolls);
         effect.AppliesTo(Actions.Single(action => action.Id == actionId)).Should().BeTrue();
         effect.AppliesTo(null).Should().BeFalse();
     }
@@ -257,7 +257,7 @@ public class ReferenceFileTests
     public void ModesImposes(string traitId, string typeId, string? attackType, RollMode? expected)
     {
         var modes = EffectsOn(traitId, typeId, attackType)
-            .Where(effect => effect.Type == TraitEffectType.ForceRollMode)
+            .Where(effect => effect.Type == TraitEffectType.RollMode)
             .Select(effect => effect.ForcedMode);
 
         modes.Should().Equal(expected is null ? [] : [expected]);
@@ -283,9 +283,8 @@ public class ReferenceFileTests
     private static (int Bonus, int Malus) Successes(string traitId, string typeId, string? attackType)
     {
         var effects = EffectsOn(traitId, typeId, attackType);
-        return (Total(TraitEffectType.BonusSuccess), Total(TraitEffectType.MalusSuccess));
-
-        int Total(TraitEffectType type) => effects.Where(effect => effect.Type == type).Sum(effect => effect.Value);
+        var values = effects.Where(effect => effect.Type == TraitEffectType.Successes).Select(effect => effect.Value).ToList();
+        return (values.Where(value => value > 0).Sum(), -values.Where(value => value < 0).Sum());
     }
 
     private static List<TraitEffect> EffectsOn(string traitId, string typeId, string? attackType)

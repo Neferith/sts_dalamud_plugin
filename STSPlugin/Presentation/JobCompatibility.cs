@@ -9,13 +9,6 @@ namespace STSPlugin.Presentation;
 /// <summary>Repère les traits et compétences réservés à un autre job. Rien n'est jamais retiré.</summary>
 public static class JobCompatibility
 {
-    /// <summary>Indique si un élément est réservé à d'autres jobs.</summary>
-    /// <param name="requiredJobIds">Jobs autorisés, ou null si tous le sont.</param>
-    /// <param name="jobId">Job du personnage, ou null.</param>
-    /// <returns>Vrai si le job n'est pas autorisé.</returns>
-    public static bool IsReservedToOthers(IReadOnlyList<string>? requiredJobIds, string? jobId)
-        => requiredJobIds is { Count: > 0 } && (jobId is null || !requiredJobIds.Contains(jobId));
-
     /// <summary>Nomme les jobs auxquels un élément est réservé.</summary>
     /// <param name="requiredJobIds">Jobs autorisés.</param>
     /// <param name="jobs">Jobs des règles.</param>
@@ -32,7 +25,7 @@ public static class JobCompatibility
     public static string? Describe(
         Character character, string? jobId, TraitRepository traits, AbilityRepository abilities)
     {
-        var count = character.EquippedTraitIds.Count(id => IsReservedToOthers(traits.GetById(id)?.RequiredJobIds, jobId))
+        var count = character.EquippedTraitIds.Count(id => traits.GetById(id)?.IsReservedToOthers(jobId) == true)
             + character.EquippedAbilities.Count(
                 equipped => abilities.GetById(equipped.AbilityId)?.IsReservedToOthers(jobId) == true);
         return count switch

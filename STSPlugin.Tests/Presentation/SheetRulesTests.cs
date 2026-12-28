@@ -10,17 +10,6 @@ namespace STSPlugin.Tests.Presentation;
 /// <summary>Tests des règles d'affichage de la fiche.</summary>
 public sealed class SheetRulesTests
 {
-    /// <summary>Vérifie les éléments réservés à d'autres jobs.</summary>
-    [Fact]
-    public void IsReservedToOthers_SelonLeJob()
-    {
-        JobCompatibility.IsReservedToOthers(null, "tank").Should().BeFalse();
-        JobCompatibility.IsReservedToOthers([], "tank").Should().BeFalse();
-        JobCompatibility.IsReservedToOthers(["tank", "guerrier"], "tank").Should().BeFalse();
-        JobCompatibility.IsReservedToOthers(["tank"], "machiniste").Should().BeTrue();
-        JobCompatibility.IsReservedToOthers(["tank"], null).Should().BeTrue();
-    }
-
     /// <summary>Vérifie l'avertissement d'un changement de job, au singulier et au pluriel.</summary>
     [Fact]
     public void Describe_CompteLesElementsDUnAutreJob()

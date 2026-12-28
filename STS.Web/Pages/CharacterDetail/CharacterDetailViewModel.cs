@@ -65,16 +65,6 @@ public sealed class CharacterDetailViewModel(
     public string TraitName(string traitId)
         => traits.GetById(traitId)?.Name ?? traitId;
 
-    public string UsageLimitLabel(UsageLimit limit) => limit switch
-    {
-        UsageLimit.OncePerCombat => "⏱ 1× par combat",
-        UsageLimit.TwicePerCombat => "⏱ 2× par combat",
-        UsageLimit.OncePerEvent => "⏱ 1× par event",
-        UsageLimit.TwicePerEvent => "⏱ 2× par event",
-        UsageLimit.ThreeTimesPerEvent => "⏱ 3× par event",
-        _ => string.Empty,
-    };
-
     // ── Chargement ────────────────────────────────────────────────────────────
 
     public async Task LoadAsync(Guid id)

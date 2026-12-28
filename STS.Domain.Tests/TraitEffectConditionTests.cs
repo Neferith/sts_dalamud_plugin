@@ -17,7 +17,7 @@ public class TraitEffectConditionTests
     [Fact]
     public void AppliesTo_EffetPermanent_ToucheTout()
     {
-        var effect = new TraitEffect(TraitEffectType.BonusSuccess, 1);
+        var effect = new TraitEffect(TraitEffectType.Successes, 1);
 
         effect.IsPermanent.Should().BeTrue();
         effect.AppliesTo(null).Should().BeTrue();
@@ -31,7 +31,7 @@ public class TraitEffectConditionTests
     [InlineData("primordial", "primordial", true)]
     public void AppliesTo_AncienContexte_CompareLeTexte(string effectContext, string actionContext, bool expected)
     {
-        var effect = new TraitEffect(TraitEffectType.BonusSuccess, 1, Context: effectContext);
+        var effect = new TraitEffect(TraitEffectType.Successes, 1, Context: effectContext);
 
         effect.IsPermanent.Should().BeFalse();
         effect.AppliesTo(new RollAction { Contexts = [actionContext] }).Should().Be(expected);
@@ -42,7 +42,7 @@ public class TraitEffectConditionTests
     [Fact]
     public void AppliesTo_When_ChoisitLesJets()
     {
-        var effect = new TraitEffect(TraitEffectType.BonusSuccess, 1, When: Attack);
+        var effect = new TraitEffect(TraitEffectType.Successes, 1, When: Attack);
 
         effect.IsPermanent.Should().BeFalse();
         effect.AppliesTo(Action("attaque")).Should().BeTrue();
@@ -57,7 +57,7 @@ public class TraitEffectConditionTests
     [InlineData("defense", "melee", "non", false)]
     public void AppliesTo_WhenEtUnless(string typeId, string attackType, string surprise, bool expected)
     {
-        var effect = new TraitEffect(TraitEffectType.MalusSuccess, 1, When: Attack, Unless: PlainRanged);
+        var effect = new TraitEffect(TraitEffectType.Successes, -1, When: Attack, Unless: PlainRanged);
 
         effect.AppliesTo(Action(typeId, ("type_attaque", attackType), ("surprise", surprise))).Should().Be(expected);
     }
@@ -66,7 +66,7 @@ public class TraitEffectConditionTests
     [Fact]
     public void AppliesTo_UnlessSeul_ToucheLeReste()
     {
-        var effect = new TraitEffect(TraitEffectType.BonusSuccess, 1, Unless: Attack);
+        var effect = new TraitEffect(TraitEffectType.Successes, 1, Unless: Attack);
 
         effect.IsPermanent.Should().BeFalse();
         effect.AppliesTo(Action("attaque")).Should().BeFalse();
@@ -77,13 +77,13 @@ public class TraitEffectConditionTests
     /// <summary>Un jet libre n'a aucun type d'action.</summary>
     [Fact]
     public void AppliesTo_JetLibre_NeRemplitAucunWhen()
-        => new TraitEffect(TraitEffectType.BonusSuccess, 1, When: Condition(null))
+        => new TraitEffect(TraitEffectType.Successes, 1, When: Condition(null))
             .AppliesTo(null).Should().BeFalse();
 
     /// <summary>Une action personnalisée de la 25.5 remplit les nouvelles conditions grâce à la traduction.</summary>
     [Fact]
     public void AppliesTo_ActionAncienne_EstTraduite()
-        => new TraitEffect(TraitEffectType.BonusSuccess, 1, When: Condition("attaque", ("type_attaque", "a_distance")))
+        => new TraitEffect(TraitEffectType.Successes, 1, When: Condition("attaque", ("type_attaque", "a_distance")))
             .AppliesTo(new RollAction { Contexts = ["attaque_distance"] }).Should().BeTrue();
 
     /// <summary>« when » et « unless » s'examinent sur le même jet, pas chacun sur un jet différent.</summary>
@@ -91,7 +91,7 @@ public class TraitEffectConditionTests
     public void AppliesTo_ActionADeuxJets_ExamineChaqueJet()
     {
         var effect = new TraitEffect(
-            TraitEffectType.MalusSuccess, 1, When: Attack, Unless: Condition(null, ("type_attaque", "a_distance")));
+            TraitEffectType.Successes, -1, When: Attack, Unless: Condition(null, ("type_attaque", "a_distance")));
 
         effect.AppliesTo(new RollAction { Contexts = ["attaque_melee", "attaque_distance"] }).Should().BeTrue();
         effect.AppliesTo(new RollAction { Contexts = ["attaque_distance", "defense"] }).Should().BeFalse();
@@ -112,11 +112,11 @@ public class TraitEffectConditionTests
     {
         var trait = new Trait("t", "Trait", "", TraitCategory.Job, Effects:
         [
-            new TraitEffect(TraitEffectType.BonusSuccess, 1, When: Attack),
-            new TraitEffect(TraitEffectType.MalusSuccess, 2, When: Attack),
-            new TraitEffect(TraitEffectType.BonusSuccessOnZero, 4, When: Attack),
-            new TraitEffect(TraitEffectType.BonusSuccessOnReroll, 8, When: Attack),
-            new TraitEffect(TraitEffectType.ForceRollMode, ForcedMode: RollMode.Avantage, When: Attack),
+            new TraitEffect(TraitEffectType.Successes, 1, When: Attack),
+            new TraitEffect(TraitEffectType.Successes, -2, When: Attack),
+            new TraitEffect(TraitEffectType.Successes, 4, When: Attack, Trigger: EffectTrigger.OnZero),
+            new TraitEffect(TraitEffectType.Successes, 8, When: Attack, Trigger: EffectTrigger.OnReroll),
+            new TraitEffect(TraitEffectType.RollMode, ForcedMode: RollMode.Avantage, When: Attack),
         ]);
         var dice = new DiceSet([10, 2, 3]);
 
@@ -140,9 +140,9 @@ public class TraitEffectConditionTests
         var rank = Rank.Get(RankKey.Novice);
         var trait = new Trait("t", "Trait", "", TraitCategory.Origine, Effects:
         [
-            new TraitEffect(TraitEffectType.BonusRerolls, 1),
-            new TraitEffect(TraitEffectType.BonusRerolls, 1, When: Attack),
-            new TraitEffect(TraitEffectType.BonusRerolls, 1, Unless: Attack),
+            new TraitEffect(TraitEffectType.Rerolls, 1),
+            new TraitEffect(TraitEffectType.Rerolls, 1, When: Attack),
+            new TraitEffect(TraitEffectType.Rerolls, 1, Unless: Attack),
         ]);
 
         RerollRules.Total(rank, [trait]).Should().Be(rank.Rerolls + 1);

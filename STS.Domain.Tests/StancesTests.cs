@@ -7,11 +7,11 @@ namespace STS.Domain.Tests;
 /// <summary>Tests des traits qui n'agissent que si le joueur les active.</summary>
 public class StancesTests
 {
-    private static readonly TraitEffect Bonus = new(TraitEffectType.BonusSuccess, 1);
-    private static readonly TraitEffect Malus = new(TraitEffectType.MalusSuccess, 1, WhenInactive: true);
+    private static readonly TraitEffect Bonus = new(TraitEffectType.Successes, 1);
+    private static readonly TraitEffect Malus = new(TraitEffectType.Successes, -1, WhenInactive: true);
     private static readonly Trait Permanent = new("polyvalence", "Polyvalence", "", TraitCategory.RoleDps, Effects: [Bonus]);
-    private static readonly Trait Aura = new("aura", "Aura", "", TraitCategory.RoleTank, Effects: [Bonus], Stance: "Aura");
-    private static readonly Trait Friend = new("ami", "Ami", "", TraitCategory.Job, Effects: [Bonus, Malus], Stance: "Créature à portée");
+    private static readonly Trait Aura = new("aura", "Aura", "", TraitCategory.RoleTank, Effects: [Bonus], Activation: new(ActivationMode.Stance, "Aura"));
+    private static readonly Trait Friend = new("ami", "Ami", "", TraitCategory.Job, Effects: [Bonus, Malus], Activation: new(ActivationMode.Stance, "Créature à portée"));
 
     /// <summary>Coupée, une posture n'a aucun effet, sauf ceux prévus pour ce cas.</summary>
     [Fact]

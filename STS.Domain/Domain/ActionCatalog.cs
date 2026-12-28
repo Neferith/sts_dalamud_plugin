@@ -66,7 +66,7 @@ public sealed record ActionCatalog(
                     type.Name,
                     type.Characteristics
                         .Select(used => new ActionTypeCharacteristic(used.Id, used.DefaultValue)).ToList(),
-                    type.Requirements.Select(ActionDetailsReader.ReadRequirement).ToList()))
+                    ActionDetailsReader.ReadRequirements(type.Requirements).ToList()))
                 .ToList());
 
     /// <summary>Cherche un type d'action.</summary>

@@ -11,16 +11,16 @@ namespace STSPlugin.Tests.Presentation;
 public sealed class CombatRowsTests
 {
     private static readonly Trait Aura = new("aura", "Aura de témérité", "Attaque avec avantage.", TraitCategory.RoleTank,
-        Effects: [new TraitEffect(TraitEffectType.ForceRollMode, ForcedMode: RollMode.Avantage)], Stance: "Aura de témérité");
+        Effects: [new TraitEffect(TraitEffectType.RollMode, ForcedMode: RollMode.Avantage)], Activation: new(ActivationMode.Stance, "Aura de témérité"));
 
     private static readonly Trait Friend = new("ami", "Meilleur ami de l'Homme", "Une créature aide.", TraitCategory.Job,
         Effects:
         [
-            new TraitEffect(TraitEffectType.BonusSuccess, 1, When: new ActionCondition("attaque", new System.Collections.Generic.Dictionary<string, string>())),
-            new TraitEffect(TraitEffectType.BonusSuccess, 1, When: new ActionCondition("defense", new System.Collections.Generic.Dictionary<string, string>())),
-            new TraitEffect(TraitEffectType.MalusSuccess, 1, WhenInactive: true),
+            new TraitEffect(TraitEffectType.Successes, 1, When: new ActionCondition("attaque", new System.Collections.Generic.Dictionary<string, string>())),
+            new TraitEffect(TraitEffectType.Successes, 1, When: new ActionCondition("defense", new System.Collections.Generic.Dictionary<string, string>())),
+            new TraitEffect(TraitEffectType.Successes, -1, WhenInactive: true),
         ],
-        Stance: "Créature à portée");
+        Activation: new(ActivationMode.Stance, "Créature à portée"));
 
     /// <summary>Seuls les traits à déclarer ont une ligne. Coupée, elle n'annonce rien.</summary>
     [Fact]
@@ -45,11 +45,11 @@ public sealed class CombatRowsTests
     [Fact]
     public void Limites_ParCombatPuisParEvent()
     {
-        var limited = new Trait("sang", "Bain de sang", "", TraitCategory.Job, UsageLimit: UsageLimit.OncePerEvent);
+        var limited = new Trait("sang", "Bain de sang", "", TraitCategory.Job, UsageLimit: new(1, UsagePeriod.Event));
         var abilities = SheetFakes.AbilitiesWith(
             new Ability("corne", "Corne d'Appel ", AbilityCategory.Job,
-                [new AbilityLevel(1, ""), new AbilityLevel(2, "", UsageLimit.TwicePerEvent)], UsageLimit: UsageLimit.OncePerEvent),
-            new Ability("rempart", "Rempart", AbilityCategory.RoleTank, [new AbilityLevel(1, "")], UsageLimit: UsageLimit.OncePerCombat),
+                [new AbilityLevel(1, ""), new AbilityLevel(2, "", new(2, UsagePeriod.Event))], UsageLimit: new(1, UsagePeriod.Event)),
+            new Ability("rempart", "Rempart", AbilityCategory.RoleTank, [new AbilityLevel(1, "")], UsageLimit: new(1, UsagePeriod.Combat)),
             new Ability("arc", "Arc", AbilityCategory.Weapon, [new AbilityLevel(1, "")]));
         var character = new Character
         {
@@ -63,8 +63,8 @@ public sealed class CombatRowsTests
         };
 
         LimitedUse.Of(character, [Aura, limited], abilities).Should().Equal(
-            new LimitedUse("rempart", "Rempart", UsageLimit.OncePerCombat),
-            new LimitedUse("sang", "Bain de sang", UsageLimit.OncePerEvent),
-            new LimitedUse("corne", "Corne d'Appel", UsageLimit.TwicePerEvent));
+            new LimitedUse("rempart", "Rempart", new(1, UsagePeriod.Combat)),
+            new LimitedUse("sang", "Bain de sang", new(1, UsagePeriod.Event)),
+            new LimitedUse("corne", "Corne d'Appel", new(2, UsagePeriod.Event)));
     }
 }

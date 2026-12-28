@@ -619,7 +619,9 @@ public sealed class Plugin : IDalamudPlugin
     /// <param name="isActive">Vrai pour l'activer.</param>
     public void SetStance(string traitId, bool isActive)
     {
-        Combat.SetStance(traitId, isActive);
+        if (_ownedTraits.FirstOrDefault(trait => trait.Id == traitId) is not { } owned) return;
+
+        Combat.SetStance(owned, isActive);
         SetEquippedTraits(_ownedTraits);
     }
 

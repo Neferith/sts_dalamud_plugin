@@ -166,7 +166,7 @@
       "category": "Origine",
       "effects": [
         {
-          "type": "BonusRerolls",
+          "type": "Rerolls",
           "value": 1,
           "when": {
             "values": {
@@ -183,7 +183,7 @@
       "category": "Origine",
       "effects": [
         {
-          "type": "BonusRerolls",
+          "type": "Rerolls",
           "value": 1,
           "when": {
             "values": {
@@ -200,7 +200,7 @@
       "category": "Origine",
       "effects": [
         {
-          "type": "BonusRerolls",
+          "type": "Rerolls",
           "value": 1,
           "when": {
             "values": {
@@ -217,7 +217,7 @@
       "category": "Origine",
       "effects": [
         {
-          "type": "BonusRerolls",
+          "type": "Rerolls",
           "value": 1,
           "when": {
             "values": {
@@ -234,7 +234,7 @@
       "category": "Origine",
       "effects": [
         {
-          "type": "BonusRerolls",
+          "type": "Rerolls",
           "value": 1,
           "when": {
             "values": {
@@ -251,7 +251,7 @@
       "category": "Origine",
       "effects": [
         {
-          "type": "BonusRerolls",
+          "type": "Rerolls",
           "value": 1,
           "when": {
             "values": {
@@ -268,7 +268,7 @@
       "category": "Origine",
       "effects": [
         {
-          "type": "BonusRerolls",
+          "type": "Rerolls",
           "value": 1,
           "when": {
             "values": {
@@ -285,7 +285,7 @@
       "category": "Origine",
       "effects": [
         {
-          "type": "BonusRerolls",
+          "type": "Rerolls",
           "value": 1,
           "when": {
             "values": {
@@ -302,7 +302,7 @@
       "category": "Origine",
       "effects": [
         {
-          "type": "BonusRerolls",
+          "type": "Rerolls",
           "value": 1,
           "when": {
             "values": {
@@ -319,7 +319,7 @@
       "category": "Origine",
       "effects": [
         {
-          "type": "BonusRerolls",
+          "type": "Rerolls",
           "value": 1,
           "when": {
             "values": {
@@ -340,7 +340,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerEvent"
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      }
     },
     {
       "id": "vagabond",
@@ -349,8 +352,9 @@
       "category": "Origine",
       "effects": [
         {
-          "type": "BonusPalier",
-          "value": 1
+          "type": "Threshold",
+          "value": -1,
+          "trigger": "OnReroll"
         }
       ]
     },
@@ -361,7 +365,7 @@
       "category": "Origine",
       "effects": [
         {
-          "type": "BonusRerolls",
+          "type": "Rerolls",
           "value": 1,
           "when": {
             "type": "marchandage"
@@ -376,7 +380,7 @@
       "category": "Origine",
       "effects": [
         {
-          "type": "BonusRerolls",
+          "type": "Rerolls",
           "value": 1,
           "when": {
             "type": "connaissance",
@@ -394,7 +398,7 @@
       "category": "Origine",
       "effects": [
         {
-          "type": "BonusRerolls",
+          "type": "Rerolls",
           "value": 1,
           "when": {
             "type": "alchimie"
@@ -409,7 +413,7 @@
       "category": "Origine",
       "effects": [
         {
-          "type": "BonusRerolls",
+          "type": "Rerolls",
           "value": 1,
           "when": {
             "type": "magitek"
@@ -424,7 +428,7 @@
       "category": "Origine",
       "effects": [
         {
-          "type": "BonusRerolls",
+          "type": "Rerolls",
           "value": 1,
           "when": {
             "type": "representation"
@@ -443,7 +447,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerEvent"
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      }
     },
     {
       "id": "xaela_des_steppes",
@@ -452,7 +459,7 @@
       "category": "Origine",
       "effects": [
         {
-          "type": "BonusRerolls",
+          "type": "Rerolls",
           "value": 1,
           "when": {
             "type": "intimidation"
@@ -467,7 +474,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -486,7 +493,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -505,7 +512,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -524,7 +531,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -543,7 +550,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -562,7 +569,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -581,7 +588,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -600,7 +607,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -619,7 +626,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -638,7 +645,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -657,7 +664,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -676,7 +683,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -695,7 +702,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -714,7 +721,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -733,7 +740,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -752,7 +759,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -771,7 +778,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -790,7 +797,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -809,7 +816,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -828,7 +835,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -847,7 +854,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -866,7 +873,7 @@
       "category": "Connaissance",
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -886,7 +893,7 @@
       "exclusiveGroup": "specialiste",
       "effects": [
         {
-          "type": "BonusSuccess",
+          "type": "Successes",
           "value": 1,
           "when": {
             "type": "attaque",
@@ -896,8 +903,8 @@
           }
         },
         {
-          "type": "MalusSuccess",
-          "value": 1,
+          "type": "Successes",
+          "value": -1,
           "when": {
             "type": "attaque"
           },
@@ -908,8 +915,8 @@
           }
         },
         {
-          "type": "MalusSuccess",
-          "value": 1,
+          "type": "Successes",
+          "value": -1,
           "when": {
             "type": "defense"
           },
@@ -929,7 +936,7 @@
       "exclusiveGroup": "specialiste",
       "effects": [
         {
-          "type": "BonusSuccess",
+          "type": "Successes",
           "value": 1,
           "when": {
             "type": "attaque",
@@ -939,8 +946,8 @@
           }
         },
         {
-          "type": "MalusSuccess",
-          "value": 1,
+          "type": "Successes",
+          "value": -1,
           "when": {
             "type": "attaque"
           },
@@ -951,8 +958,8 @@
           }
         },
         {
-          "type": "MalusSuccess",
-          "value": 1,
+          "type": "Successes",
+          "value": -1,
           "when": {
             "type": "defense"
           },
@@ -972,7 +979,7 @@
       "exclusiveGroup": "specialiste",
       "effects": [
         {
-          "type": "BonusSuccess",
+          "type": "Successes",
           "value": 1,
           "when": {
             "type": "attaque",
@@ -982,8 +989,8 @@
           }
         },
         {
-          "type": "MalusSuccess",
-          "value": 1,
+          "type": "Successes",
+          "value": -1,
           "when": {
             "type": "attaque"
           },
@@ -994,8 +1001,8 @@
           }
         },
         {
-          "type": "MalusSuccess",
-          "value": 1,
+          "type": "Successes",
+          "value": -1,
           "when": {
             "type": "defense"
           },
@@ -1014,15 +1021,15 @@
       "category": "RoleDps",
       "effects": [
         {
-          "type": "BonusSuccess",
+          "type": "Successes",
           "value": 1,
           "when": {
             "type": "attaque"
           }
         },
         {
-          "type": "MalusSuccess",
-          "value": 1,
+          "type": "Successes",
+          "value": -1,
           "when": {
             "type": "defense"
           }
@@ -1036,7 +1043,7 @@
       "category": "RoleDps",
       "effects": [
         {
-          "type": "BonusRerolls",
+          "type": "Rerolls",
           "value": 1
         }
       ]
@@ -1061,8 +1068,9 @@
       "exclusiveGroup": "critique",
       "effects": [
         {
-          "type": "BonusSuccessOnZero",
+          "type": "Successes",
           "value": 1,
+          "trigger": "OnZero",
           "when": {
             "type": "attaque"
           }
@@ -1080,17 +1088,23 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerEvent"
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      }
     },
     {
       "id": "prestance_pretre",
       "name": "Prestance du Prêtre",
       "description": "Avantage jets d'attaque, mais impossible d'utiliser sorts curatifs ou boucliers. Déclaré en début de combat.",
       "category": "RoleSoigneur",
-      "stance": "Prestance du Prêtre",
+      "activation": {
+        "mode": "Stance",
+        "label": "Prestance du Prêtre"
+      },
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -1126,17 +1140,23 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerCombat"
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      }
     },
     {
       "id": "aura_temerite",
       "name": "Aura de témérité",
       "description": "Attaque avec avantage, défense avec désavantage. Déclaré en début de combat.",
       "category": "RoleTank",
-      "stance": "Aura de témérité",
+      "activation": {
+        "mode": "Stance",
+        "label": "Aura de témérité"
+      },
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -1144,7 +1164,7 @@
           }
         },
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Desavantage",
           "when": {
@@ -1164,7 +1184,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerEvent"
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      }
     },
     {
       "id": "defense_critique",
@@ -1174,8 +1197,9 @@
       "exclusiveGroup": "critique",
       "effects": [
         {
-          "type": "BonusSuccessOnZero",
+          "type": "Successes",
           "value": 1,
+          "trigger": "OnZero",
           "when": {
             "type": "defense"
           }
@@ -1193,7 +1217,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerEvent"
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      }
     },
     {
       "id": "pistolero",
@@ -1205,7 +1232,7 @@
       ],
       "effects": [
         {
-          "type": "BonusSuccess",
+          "type": "Successes",
           "value": 1,
           "when": {
             "type": "attaque",
@@ -1215,7 +1242,7 @@
           }
         },
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Desavantage",
           "when": {
@@ -1253,7 +1280,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerCombat"
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      }
     },
     {
       "id": "kardia",
@@ -1269,7 +1299,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerEvent"
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      }
     },
     {
       "id": "diplome_sharlayanais",
@@ -1281,7 +1314,7 @@
       ],
       "effects": [
         {
-          "type": "BonusSuccess",
+          "type": "Successes",
           "value": 1,
           "context": "connaissance_avantage"
         }
@@ -1301,7 +1334,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerEvent"
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      }
     },
     {
       "id": "entrainement_assassin",
@@ -1313,7 +1349,7 @@
       ],
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -1321,7 +1357,7 @@
           }
         },
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -1332,8 +1368,8 @@
           }
         },
         {
-          "type": "MalusSuccess",
-          "value": 1,
+          "type": "Successes",
+          "value": -1,
           "when": {
             "type": "defense"
           }
@@ -1350,7 +1386,7 @@
       ],
       "effects": [
         {
-          "type": "BonusSuccess",
+          "type": "Successes",
           "value": 1,
           "when": {
             "type": "intimidation"
@@ -1368,7 +1404,7 @@
       ],
       "effects": [
         {
-          "type": "BonusSuccess",
+          "type": "Successes",
           "value": 1,
           "context": "attaque_mentale"
         }
@@ -1388,7 +1424,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerEvent"
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      }
     },
     {
       "id": "frisson_bataille",
@@ -1447,7 +1486,7 @@
       ],
       "effects": [
         {
-          "type": "BonusSuccess",
+          "type": "Successes",
           "value": 1,
           "when": {
             "type": "defense"
@@ -1500,7 +1539,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerEvent"
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      }
     },
     {
       "id": "maitre_discretion",
@@ -1513,7 +1555,7 @@
       ],
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -1566,7 +1608,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "TwicePerEvent"
+      "usageLimit": {
+        "count": 2,
+        "per": "Event"
+      }
     },
     {
       "id": "presence_esprit",
@@ -1582,7 +1627,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerEvent"
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      }
     },
     {
       "id": "mage_lumiere",
@@ -1594,13 +1642,13 @@
       ],
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "context": "creature_neant"
         },
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "context": "mort_vivant"
@@ -1616,18 +1664,21 @@
         "paladin"
       ],
       "exclusiveGroup": "serment_paladin",
-      "stance": "Serment du bouclier",
+      "activation": {
+        "mode": "Stance",
+        "label": "Serment du bouclier"
+      },
       "effects": [
         {
-          "type": "BonusSuccess",
+          "type": "Successes",
           "value": 2,
           "when": {
             "type": "defense"
           }
         },
         {
-          "type": "MalusSuccess",
-          "value": 2,
+          "type": "Successes",
+          "value": -2,
           "when": {
             "type": "attaque"
           }
@@ -1643,18 +1694,21 @@
         "paladin"
       ],
       "exclusiveGroup": "serment_paladin",
-      "stance": "Serment de l'Epee",
+      "activation": {
+        "mode": "Stance",
+        "label": "Serment de l'Epee"
+      },
       "effects": [
         {
-          "type": "BonusSuccess",
+          "type": "Successes",
           "value": 1,
           "when": {
             "type": "attaque"
           }
         },
         {
-          "type": "MalusSuccess",
-          "value": 1,
+          "type": "Successes",
+          "value": -1,
           "when": {
             "type": "defense"
           }
@@ -1675,7 +1729,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerCombat"
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      }
     },
     {
       "id": "volee_de_coups",
@@ -1730,10 +1787,13 @@
       "requiredJobIds": [
         "pistosabreur"
       ],
-      "stance": "Garde Royale",
+      "activation": {
+        "mode": "Stance",
+        "label": "Garde Royale"
+      },
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -1746,7 +1806,7 @@
           }
         },
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Desavantage",
           "when": {
@@ -1768,8 +1828,9 @@
       ],
       "effects": [
         {
-          "type": "BonusSuccessOnReroll",
-          "value": 1
+          "type": "Successes",
+          "value": 1,
+          "trigger": "OnReroll"
         }
       ]
     },
@@ -1802,7 +1863,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerEvent"
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      }
     },
     {
       "id": "saturation",
@@ -1848,7 +1912,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerCombat"
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      }
     },
     {
       "id": "exaltation",
@@ -1864,7 +1931,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerEvent"
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      }
     },
     {
       "id": "reve_lucide",
@@ -1880,7 +1950,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerEvent"
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      }
     },
     {
       "id": "meditation_sam",
@@ -1896,7 +1969,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerEvent"
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      }
     },
     {
       "id": "lame_tranchante",
@@ -1923,7 +1999,7 @@
       ],
       "effects": [
         {
-          "type": "BonusSuccess",
+          "type": "Successes",
           "value": 1,
           "context": "attaque_mentale"
         }
@@ -1969,7 +2045,7 @@
       ],
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "context": "primordial"
@@ -1990,7 +2066,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerEvent"
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      }
     },
     {
       "id": "troubadour",
@@ -2006,7 +2085,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerEvent"
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      }
     },
     {
       "id": "tir_couverture_barde",
@@ -2022,7 +2104,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerCombat"
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      }
     },
     {
       "id": "barriere_mana",
@@ -2038,7 +2123,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerEvent"
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      }
     },
     {
       "id": "chaos_magique",
@@ -2054,7 +2142,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerEvent"
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      }
     },
     {
       "id": "tourelle_magique",
@@ -2065,24 +2156,30 @@
         "mage_noir"
       ],
       "exclusiveGroup": "posture_mn",
-      "stance": "Tourelle magique",
+      "activation": {
+        "mode": "Stance",
+        "label": "Tourelle magique"
+      },
       "effects": [
         {
-          "type": "BonusSuccess",
+          "type": "Successes",
           "value": 2,
           "when": {
             "type": "attaque"
           }
         },
         {
-          "type": "MalusSuccess",
-          "value": 2,
+          "type": "Successes",
+          "value": -2,
           "when": {
             "type": "defense"
           }
         }
       ],
-      "usageLimit": "OncePerEvent"
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      }
     },
     {
       "id": "tenacite",
@@ -2093,10 +2190,13 @@
         "chevalier_noir"
       ],
       "exclusiveGroup": "posture_cn",
-      "stance": "Tenacite",
+      "activation": {
+        "mode": "Stance",
+        "label": "Tenacite"
+      },
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -2117,10 +2217,13 @@
         "chevalier_noir"
       ],
       "exclusiveGroup": "posture_cn",
-      "stance": "Arme de Sang",
+      "activation": {
+        "mode": "Stance",
+        "label": "Arme de Sang"
+      },
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -2128,8 +2231,8 @@
           }
         },
         {
-          "type": "MalusSuccess",
-          "value": 1,
+          "type": "Successes",
+          "value": -1,
           "when": {
             "type": "defense"
           }
@@ -2150,7 +2253,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "TwicePerCombat"
+      "usageLimit": {
+        "count": 2,
+        "per": "Combat"
+      }
     },
     {
       "id": "chasseur_monstre",
@@ -2205,18 +2311,21 @@
       "requiredJobIds": [
         "mage_bleu"
       ],
-      "stance": "Garde Renforcée",
+      "activation": {
+        "mode": "Stance",
+        "label": "Garde Renforcée"
+      },
       "effects": [
         {
-          "type": "BonusSuccess",
+          "type": "Successes",
           "value": 2,
           "when": {
             "type": "defense"
           }
         },
         {
-          "type": "MalusSuccess",
-          "value": 3,
+          "type": "Successes",
+          "value": -3,
           "when": {
             "type": "attaque"
           }
@@ -2233,7 +2342,7 @@
       ],
       "effects": [
         {
-          "type": "ForceRollMode",
+          "type": "RollMode",
           "value": 0,
           "forcedMode": "Avantage",
           "when": {
@@ -2256,7 +2365,10 @@
           "value": 0
         }
       ],
-      "usageLimit": "OncePerEvent"
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      }
     },
     {
       "id": "maitre_betes",
@@ -2281,33 +2393,36 @@
       "requiredJobIds": [
         "dresseur"
       ],
-      "stance": "Créature à portée",
+      "activation": {
+        "mode": "Stance",
+        "label": "Créature à portée"
+      },
       "effects": [
         {
-          "type": "BonusSuccess",
+          "type": "Successes",
           "value": 1,
           "when": {
             "type": "attaque"
           }
         },
         {
-          "type": "BonusSuccess",
+          "type": "Successes",
           "value": 1,
           "when": {
             "type": "defense"
           }
         },
         {
-          "type": "MalusSuccess",
-          "value": 1,
+          "type": "Successes",
+          "value": -1,
           "when": {
             "type": "attaque"
           },
           "whenInactive": true
         },
         {
-          "type": "MalusSuccess",
-          "value": 1,
+          "type": "Successes",
+          "value": -1,
           "when": {
             "type": "defense"
           },
@@ -3122,7 +3237,10 @@
       "id": "restreinte",
       "name": "Restreinte / Embrouillement",
       "category": "RoleDps",
-      "usageLimit": "OncePerCombat",
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -3135,7 +3253,10 @@
       "id": "second_souffle",
       "name": "Second Souffle",
       "category": "RoleDps",
-      "usageLimit": "OncePerCombat",
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -3148,7 +3269,10 @@
       "id": "derobade",
       "name": "Dérobade",
       "category": "RoleDps",
-      "usageLimit": "OncePerCombat",
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -3233,7 +3357,10 @@
       "id": "rempart",
       "name": "Rempart",
       "category": "RoleTank",
-      "usageLimit": "OncePerCombat",
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -3254,7 +3381,10 @@
       "id": "retorsion",
       "name": "Rétorsion",
       "category": "RoleTank",
-      "usageLimit": "OncePerCombat",
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -3424,7 +3554,10 @@
       "requiredJobIds": [
         "machiniste"
       ],
-      "usageLimit": "TwicePerCombat",
+      "usageLimit": {
+        "count": 2,
+        "per": "Combat"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -3455,7 +3588,10 @@
       "requiredJobIds": [
         "machiniste"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -3475,7 +3611,10 @@
       "requiredJobIds": [
         "machiniste"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -3491,7 +3630,10 @@
       "requiredJobIds": [
         "machiniste"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -3568,7 +3710,10 @@
         "maitre_hast",
         "chevalier_dragon"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -3648,7 +3793,10 @@
       "requiredJobIds": [
         "maitre_hast"
       ],
-      "usageLimit": "TwicePerCombat",
+      "usageLimit": {
+        "count": 2,
+        "per": "Combat"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -3668,7 +3816,10 @@
       "requiredJobIds": [
         "maitre_hast"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -3748,7 +3899,10 @@
       "requiredJobIds": [
         "chevalier_dragon"
       ],
-      "usageLimit": "TwicePerCombat",
+      "usageLimit": {
+        "count": 2,
+        "per": "Combat"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -3848,7 +4002,10 @@
         "ninja",
         "voleur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -3883,7 +4040,10 @@
       "requiredJobIds": [
         "ninja"
       ],
-      "usageLimit": "OncePerCombat",
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -3960,7 +4120,10 @@
       "requiredJobIds": [
         "ninja"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -3976,7 +4139,10 @@
       "requiredJobIds": [
         "ninja"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -3992,7 +4158,10 @@
       "requiredJobIds": [
         "ninja"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -4008,7 +4177,10 @@
       "requiredJobIds": [
         "voleur"
       ],
-      "usageLimit": "TwicePerEvent",
+      "usageLimit": {
+        "count": 2,
+        "per": "Event"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -4028,7 +4200,10 @@
       "requiredJobIds": [
         "voleur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -4038,7 +4213,10 @@
         {
           "level": 2,
           "description": "Peut etre utilise deux fois par event.",
-          "usageLimit": "TwicePerEvent"
+          "usageLimit": {
+            "count": 2,
+            "per": "Event"
+          }
         }
       ]
     },
@@ -4083,7 +4261,10 @@
       "requiredJobIds": [
         "voleur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -4118,7 +4299,10 @@
       "requiredJobIds": [
         "voleur"
       ],
-      "usageLimit": "OncePerCombat",
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -4134,7 +4318,10 @@
       "requiredJobIds": [
         "voleur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -4207,7 +4394,10 @@
       "requiredJobIds": [
         "mage_blanc"
       ],
-      "usageLimit": "TwicePerCombat",
+      "usageLimit": {
+        "count": 2,
+        "per": "Combat"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -4250,7 +4440,10 @@
       "requiredJobIds": [
         "mage_blanc"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -4270,7 +4463,10 @@
       "requiredJobIds": [
         "mage_blanc"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -4286,7 +4482,10 @@
       "requiredJobIds": [
         "mage_blanc"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -4389,7 +4588,10 @@
       "requiredJobIds": [
         "paladin"
       ],
-      "usageLimit": "OncePerCombat",
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -4455,7 +4657,10 @@
       "requiredJobIds": [
         "paladin"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -4475,7 +4680,10 @@
       "requiredJobIds": [
         "paladin"
       ],
-      "usageLimit": "OncePerCombat",
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -4495,7 +4703,10 @@
       "requiredJobIds": [
         "paladin"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -4511,7 +4722,10 @@
       "requiredJobIds": [
         "paladin"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -4584,7 +4798,10 @@
       "requiredJobIds": [
         "moine"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -4604,7 +4821,10 @@
       "requiredJobIds": [
         "moine"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -4624,7 +4844,10 @@
       "requiredJobIds": [
         "moine"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -4644,7 +4867,10 @@
       "requiredJobIds": [
         "moine"
       ],
-      "usageLimit": "OncePerCombat",
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -4664,7 +4890,10 @@
       "requiredJobIds": [
         "moine"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -4680,7 +4909,10 @@
       "requiredJobIds": [
         "moine"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -4753,7 +4985,10 @@
       "requiredJobIds": [
         "pistosabreur"
       ],
-      "usageLimit": "TwicePerEvent",
+      "usageLimit": {
+        "count": 2,
+        "per": "Event"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -4792,7 +5027,10 @@
       "requiredJobIds": [
         "pistosabreur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -4808,7 +5046,10 @@
       "requiredJobIds": [
         "pistosabreur"
       ],
-      "usageLimit": "TwicePerCombat",
+      "usageLimit": {
+        "count": 2,
+        "per": "Combat"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -4832,7 +5073,10 @@
       "requiredJobIds": [
         "pistosabreur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -4848,7 +5092,10 @@
       "requiredJobIds": [
         "pistosabreur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -4864,7 +5111,10 @@
       "requiredJobIds": [
         "pistosabreur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -4971,7 +5221,10 @@
       "requiredJobIds": [
         "pictomancien"
       ],
-      "usageLimit": "TwicePerEvent",
+      "usageLimit": {
+        "count": 2,
+        "per": "Event"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -4991,7 +5244,10 @@
       "requiredJobIds": [
         "pictomancien"
       ],
-      "usageLimit": "TwicePerEvent",
+      "usageLimit": {
+        "count": 2,
+        "per": "Event"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -5011,7 +5267,10 @@
       "requiredJobIds": [
         "pictomancien"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -5042,7 +5301,10 @@
       "requiredJobIds": [
         "pictomancien"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -5096,7 +5358,10 @@
       "requiredJobIds": [
         "astromancien"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -5135,7 +5400,10 @@
       "requiredJobIds": [
         "astromancien"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -5231,7 +5499,10 @@
       "requiredJobIds": [
         "astromancien"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -5247,7 +5518,10 @@
       "requiredJobIds": [
         "astromancien"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -5316,7 +5590,10 @@
       "requiredJobIds": [
         "samourai"
       ],
-      "usageLimit": "ThreeTimesPerEvent",
+      "usageLimit": {
+        "count": 3,
+        "per": "Event"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -5374,7 +5651,10 @@
       "requiredJobIds": [
         "samourai"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -5390,7 +5670,10 @@
       "requiredJobIds": [
         "samourai"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -5406,7 +5689,10 @@
       "requiredJobIds": [
         "samourai"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -5422,7 +5708,10 @@
       "requiredJobIds": [
         "samourai"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -5529,7 +5818,10 @@
       "requiredJobIds": [
         "invocateur"
       ],
-      "usageLimit": "TwicePerCombat",
+      "usageLimit": {
+        "count": 2,
+        "per": "Combat"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -5549,7 +5841,10 @@
       "requiredJobIds": [
         "invocateur"
       ],
-      "usageLimit": "TwicePerCombat",
+      "usageLimit": {
+        "count": 2,
+        "per": "Combat"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -5569,7 +5864,10 @@
       "requiredJobIds": [
         "invocateur"
       ],
-      "usageLimit": "TwicePerCombat",
+      "usageLimit": {
+        "count": 2,
+        "per": "Combat"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -5623,7 +5921,10 @@
       "requiredJobIds": [
         "invocateur"
       ],
-      "usageLimit": "OncePerCombat",
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -5696,7 +5997,10 @@
       "requiredJobIds": [
         "barde"
       ],
-      "usageLimit": "OncePerCombat",
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -5727,7 +6031,10 @@
       "requiredJobIds": [
         "barde"
       ],
-      "usageLimit": "OncePerCombat",
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -5812,7 +6119,10 @@
       "requiredJobIds": [
         "barde"
       ],
-      "usageLimit": "TwicePerCombat",
+      "usageLimit": {
+        "count": 2,
+        "per": "Combat"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -5828,7 +6138,10 @@
       "requiredJobIds": [
         "barde"
       ],
-      "usageLimit": "TwicePerCombat",
+      "usageLimit": {
+        "count": 2,
+        "per": "Combat"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -5844,7 +6157,10 @@
       "requiredJobIds": [
         "barde"
       ],
-      "usageLimit": "OncePerCombat",
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -5860,7 +6176,10 @@
       "requiredJobIds": [
         "barde"
       ],
-      "usageLimit": "OncePerCombat",
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -5945,7 +6264,10 @@
       "requiredJobIds": [
         "mage_noir"
       ],
-      "usageLimit": "OncePerCombat",
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -5984,7 +6306,10 @@
       "requiredJobIds": [
         "mage_noir"
       ],
-      "usageLimit": "OncePerCombat",
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -6015,7 +6340,10 @@
       "requiredJobIds": [
         "mage_noir"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -6031,7 +6359,10 @@
       "requiredJobIds": [
         "mage_noir"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -6100,7 +6431,10 @@
       "requiredJobIds": [
         "faucheur"
       ],
-      "usageLimit": "OncePerCombat",
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -6135,7 +6469,10 @@
       "requiredJobIds": [
         "faucheur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -6151,7 +6488,10 @@
       "requiredJobIds": [
         "faucheur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -6190,7 +6530,10 @@
       "requiredJobIds": [
         "faucheur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -6263,7 +6606,10 @@
       "requiredJobIds": [
         "chevalier_noir"
       ],
-      "usageLimit": "OncePerCombat",
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -6287,7 +6633,10 @@
       "requiredJobIds": [
         "chevalier_noir"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -6341,7 +6690,10 @@
       "requiredJobIds": [
         "chevalier_noir"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -6357,7 +6709,10 @@
       "requiredJobIds": [
         "chevalier_noir"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -6493,7 +6848,10 @@
       "requiredJobIds": [
         "rodeur_vipere"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -6503,7 +6861,10 @@
         {
           "level": 2,
           "description": "Peut être utilisé deux fois par event.",
-          "usageLimit": "TwicePerEvent"
+          "usageLimit": {
+            "count": 2,
+            "per": "Event"
+          }
         }
       ]
     },
@@ -6514,7 +6875,10 @@
       "requiredJobIds": [
         "rodeur_vipere"
       ],
-      "usageLimit": "OncePerCombat",
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -6530,7 +6894,10 @@
       "requiredJobIds": [
         "rodeur_vipere"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -6546,7 +6913,10 @@
       "requiredJobIds": [
         "rodeur_vipere"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -6639,7 +7009,10 @@
       "requiredJobIds": [
         "mage_bleu"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -6678,7 +7051,10 @@
       "requiredJobIds": [
         "mage_bleu"
       ],
-      "usageLimit": "OncePerCombat",
+      "usageLimit": {
+        "count": 1,
+        "per": "Combat"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -6702,7 +7078,10 @@
       "requiredJobIds": [
         "mage_bleu"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -6718,7 +7097,10 @@
       "requiredJobIds": [
         "mage_bleu"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -6734,7 +7116,10 @@
       "requiredJobIds": [
         "mage_bleu"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -6750,7 +7135,10 @@
       "requiredJobIds": [
         "mage_bleu"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 2,
       "levels": [
         {
@@ -6766,7 +7154,10 @@
       "requiredJobIds": [
         "mage_bleu"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -6782,7 +7173,10 @@
       "requiredJobIds": [
         "mage_bleu"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -6799,7 +7193,10 @@
       "requiredJobIds": [
         "dresseur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -6809,12 +7206,18 @@
         {
           "level": 2,
           "description": "Permet d'invoquer une autre créature au cours d'un event parmi celles disponibles du Dresseur. Corne d'Appel peut être utilisée deux fois par event.",
-          "usageLimit": "TwicePerEvent"
+          "usageLimit": {
+            "count": 2,
+            "per": "Event"
+          }
         },
         {
           "level": 3,
           "description": "Permet d'invoquer une autre créature au cours d'un event parmi celles disponibles du Dresseur. Corne d'Appel peut être utilisée trois fois par event.",
-          "usageLimit": "ThreeTimesPerEvent"
+          "usageLimit": {
+            "count": 3,
+            "per": "Event"
+          }
         }
       ]
     },
@@ -6880,7 +7283,10 @@
       "requiredJobIds": [
         "dresseur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -6890,7 +7296,10 @@
         {
           "level": 2,
           "description": "Permet d'utiliser la compétence deux fois par event.",
-          "usageLimit": "TwicePerEvent"
+          "usageLimit": {
+            "count": 2,
+            "per": "Event"
+          }
         }
       ]
     },
@@ -6902,7 +7311,10 @@
       "requiredJobIds": [
         "dresseur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -6912,7 +7324,10 @@
         {
           "level": 2,
           "description": "Permet d'utiliser la compétence deux fois par event.",
-          "usageLimit": "TwicePerEvent"
+          "usageLimit": {
+            "count": 2,
+            "per": "Event"
+          }
         }
       ]
     },
@@ -6924,7 +7339,10 @@
       "requiredJobIds": [
         "dresseur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -6934,7 +7352,10 @@
         {
           "level": 2,
           "description": "Permet d'utiliser la compétence deux fois par event.",
-          "usageLimit": "TwicePerEvent"
+          "usageLimit": {
+            "count": 2,
+            "per": "Event"
+          }
         }
       ]
     },
@@ -6946,7 +7367,10 @@
       "requiredJobIds": [
         "dresseur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -6956,7 +7380,10 @@
         {
           "level": 2,
           "description": "Permet d'utiliser la compétence deux fois par event.",
-          "usageLimit": "TwicePerEvent"
+          "usageLimit": {
+            "count": 2,
+            "per": "Event"
+          }
         }
       ]
     },
@@ -6968,7 +7395,10 @@
       "requiredJobIds": [
         "dresseur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -6978,7 +7408,10 @@
         {
           "level": 2,
           "description": "Permet d'utiliser la compétence deux fois par event.",
-          "usageLimit": "TwicePerEvent"
+          "usageLimit": {
+            "count": 2,
+            "per": "Event"
+          }
         }
       ]
     },
@@ -6990,7 +7423,10 @@
       "requiredJobIds": [
         "dresseur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -7000,7 +7436,10 @@
         {
           "level": 2,
           "description": "Permet d'utiliser la compétence deux fois par event.",
-          "usageLimit": "TwicePerEvent"
+          "usageLimit": {
+            "count": 2,
+            "per": "Event"
+          }
         }
       ]
     },
@@ -7012,7 +7451,10 @@
       "requiredJobIds": [
         "dresseur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -7022,7 +7464,10 @@
         {
           "level": 2,
           "description": "Permet d'utiliser la compétence deux fois par event.",
-          "usageLimit": "TwicePerEvent"
+          "usageLimit": {
+            "count": 2,
+            "per": "Event"
+          }
         }
       ]
     },
@@ -7034,7 +7479,10 @@
       "requiredJobIds": [
         "dresseur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 1,
       "levels": [
         {
@@ -7044,7 +7492,10 @@
         {
           "level": 2,
           "description": "Permet d'utiliser la compétence deux fois par event.",
-          "usageLimit": "TwicePerEvent"
+          "usageLimit": {
+            "count": 2,
+            "per": "Event"
+          }
         }
       ]
     },
@@ -7071,7 +7522,10 @@
       "requiredJobIds": [
         "dresseur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
@@ -7087,7 +7541,10 @@
       "requiredJobIds": [
         "dresseur"
       ],
-      "usageLimit": "OncePerEvent",
+      "usageLimit": {
+        "count": 1,
+        "per": "Event"
+      },
       "startLevel": 3,
       "levels": [
         {
