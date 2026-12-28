@@ -40,6 +40,17 @@ public sealed class RollChoiceTests
         choice.Options.Select(option => option.Hint).Take(3).Should().Equal("Avantage", "Avantage", "");
     }
 
+    /// <summary>Une baisse de palier s'annonce, seule ou après les réussites.</summary>
+    [Fact]
+    public void Create_BaisseDePalier_Annoncee()
+    {
+        var easier = new Trait("ombre", "Ombre", "", TraitCategory.Job, Effects: [new(TraitEffectType.Threshold, -1)]);
+
+        RollChoice.Create(Attack, Catalog, [easier], null)!.Options[0].Should().BeEquivalentTo(
+            new { Hint = "Palier -1", HintTone = TextTone.Success });
+        RollChoice.Create(Attack, Catalog, [easier, Gunner], null)!.Options[1].Hint.Should().Be("+1 réussite, palier -1");
+    }
+
     /// <summary>Une liste courte garde l'ordre des règles : les boutons ne changent pas de place.</summary>
     [Fact]
     public void Create_ListeCourte_OrdreDesRegles()

@@ -409,6 +409,8 @@ Erreurs déjà rencontrées sur ce projet. À relire avant d'écrire du code.
 - **Ajouter un champ à un trait, un effet ou une condition** : le plugin déjà installé coupe l'effet et l'écrit dans le log (`UnknownFields`). C'est voulu : l'ignorer appliquerait l'effet trop souvent. Changer le **type** d'un champ existant, lui, rend tout le fichier illisible pour les anciens plugins : ne pas le faire après la 26.
 - **`STS.Api/data.json` est au format figé de la 25.5** : ne jamais le lire avec `DataModel`, qui suit la version en cours.
 - **Un nom inconnu n'est jamais remplacé par une autre valeur** : lire les énumérations avec `EnumNames`, sans `_ =>` par défaut.
+- **Trait à un seul jet** (`NextRoll`) : armé, dépensé et rendu dans `CombatSession`. Le moteur reçoit deux listes de traits, celle du prochain jet et celle d'un reroll du jet affiché (`SetEquippedTraits`).
+- **`/random N`** : le jeu écrit « Lancer d'un dé 3 ! Vous obtenez un 2 ! », de 1 à N, jamais 0. `RandomRollReader` refuse un `/random` d'une autre sorte que celui attendu.
 - **Limite d'usage** : `UsageLimit` (nombre + période), avec `Label` et `ShortLabel`. Pas de libellé recopié dans les exports ou les pages.
 - **Équipement d'un trait** : `EquipTraitRules` (domaine), appelé par le plugin et par le site.
 

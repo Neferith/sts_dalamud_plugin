@@ -336,8 +336,9 @@
       "category": "Origine",
       "effects": [
         {
-          "type": "Manual",
-          "value": 0
+          "type": "ReplacementDie",
+          "value": 3,
+          "trigger": "OnFailure"
         }
       ],
       "usageLimit": {
@@ -441,10 +442,26 @@
       "name": "Vétéran de Guerre",
       "description": "Une fois par event, vous pouvez obtenir l'avantage sur un jet d'attaque ou de défense. À déclarer avant de lancer vos dés.\nDéblocage : plusieurs events de type « Bataille » impliquant d'autres joueurs.",
       "category": "Origine",
+      "activation": {
+        "mode": "NextRoll",
+        "label": "Vétéran de Guerre"
+      },
       "effects": [
         {
-          "type": "Manual",
-          "value": 0
+          "type": "RollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "when": {
+            "type": "attaque"
+          }
+        },
+        {
+          "type": "RollMode",
+          "value": 0,
+          "forcedMode": "Avantage",
+          "when": {
+            "type": "defense"
+          }
         }
       ],
       "usageLimit": {
@@ -1055,8 +1072,11 @@
       "category": "RoleDps",
       "effects": [
         {
-          "type": "Manual",
-          "value": 0
+          "type": "OfferReroll",
+          "value": 0,
+          "when": {
+            "type": "attaque"
+          }
         }
       ]
     },
@@ -1124,8 +1144,11 @@
       "category": "RoleSoigneur",
       "effects": [
         {
-          "type": "Manual",
-          "value": 0
+          "type": "OfferReroll",
+          "value": 0,
+          "when": {
+            "type": "defense"
+          }
         }
       ]
     },
@@ -1211,10 +1234,18 @@
       "name": "Contrôle du combat",
       "description": "Une fois par event, appliquez vos bonus de défense à un jet d'attaque.",
       "category": "RoleTank",
+      "activation": {
+        "mode": "NextRoll",
+        "label": "Contrôle du combat"
+      },
       "effects": [
         {
-          "type": "Manual",
-          "value": 0
+          "type": "BonusesOf",
+          "value": 0,
+          "from": "defense",
+          "when": {
+            "type": "attaque"
+          }
         }
       ],
       "usageLimit": {

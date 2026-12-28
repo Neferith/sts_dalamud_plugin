@@ -14,6 +14,12 @@ public enum TraitEffectType
     RollMode,
     /// <summary>Rerolls en plus, pour l'event ou pour certaines actions.</summary>
     Rerolls,
+    /// <summary>Ajoute les réussites en plus d'un autre type d'action. Ni l'avantage, ni le palier.</summary>
+    BonusesOf,
+    /// <summary>Propose un dé dont le résultat remplace le nombre de réussites. La valeur est le nombre de faces.</summary>
+    ReplacementDie,
+    /// <summary>Permet d'offrir un de ses rerolls à un allié.</summary>
+    OfferReroll,
     /// <summary>Aucun effet sur les dés : géré par le joueur ou le MJ.</summary>
     Manual,
 }
@@ -27,6 +33,8 @@ public enum EffectTrigger
     OnReroll,
     /// <summary>Seulement si un 0 sort.</summary>
     OnZero,
+    /// <summary>Après un jet sans aucune réussite.</summary>
+    OnFailure,
 }
 
 /// <summary>Effet mécanique d'un trait.</summary>
@@ -38,6 +46,7 @@ public enum EffectTrigger
 /// <param name="Unless">Jets exclus parmi ceux que vise <paramref name="When"/>.</param>
 /// <param name="WhenInactive">Vrai si l'effet vaut quand la posture du trait est coupée, et seulement là.</param>
 /// <param name="Trigger">Moment où l'effet joue.</param>
+/// <param name="From">Type d'action dont viennent les réussites, pour <see cref="TraitEffectType.BonusesOf"/>.</param>
 public record TraitEffect(
     TraitEffectType Type,
     int Value = 0,
@@ -46,7 +55,8 @@ public record TraitEffect(
     ActionCondition? When = null,
     ActionCondition? Unless = null,
     bool WhenInactive = false,
-    EffectTrigger Trigger = EffectTrigger.Always
+    EffectTrigger Trigger = EffectTrigger.Always,
+    string? From = null
 )
 {
     /// <summary>Indique si l'effet vaut pour tous les jets, jet libre compris.</summary>
@@ -71,6 +81,8 @@ public enum ActivationMode
 {
     /// <summary>Le joueur l'active et la coupe quand il veut.</summary>
     Stance,
+    /// <summary>Le joueur l'arme pour un seul jet, celui que le trait concerne, et ses rerolls.</summary>
+    NextRoll,
 }
 
 /// <summary>Déclaration d'un trait qui n'agit que si le joueur l'active.</summary>

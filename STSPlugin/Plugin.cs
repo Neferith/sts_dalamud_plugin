@@ -175,7 +175,9 @@ public sealed class Plugin : IDalamudPlugin
         Engine.RerollsLeft,
         Engine.RerollsTotal,
         Engine.ActionRerolls,
-        Engine.PendingFirstSet);
+        Engine.PendingFirstSet,
+        FindReplacement(),
+        Engine.PendingReplacement?.Faces);
 
     public Plugin()
     {
@@ -598,30 +600,39 @@ public sealed class Plugin : IDalamudPlugin
     private void SetEquippedTraits(IReadOnlyList<Trait> traits)
     {
         _ownedTraits = traits;
-        EquippedTraits = EventConditions.Apply(
-            Stances.Apply(traits, Combat.ActiveStances), ActionRepository.Catalog, _eventValues);
-        Engine.SetEquippedTraits(EquippedTraits);
+        EquippedTraits = ApplySituation(Combat.ActiveTraits);
+        Engine.SetEquippedTraits(EquippedTraits, ApplySituation(Combat.RerollTraits));
     }
+
+    private IReadOnlyList<Trait> ApplySituation(IReadOnlyCollection<string> activeIds)
+        => EventConditions.Apply(Stances.Apply(_ownedTraits, activeIds), ActionRepository.Catalog, _eventValues);
 
     // ------------------------------------------------------------------ Combat
 
-    /// <summary>Prépare les postures du personnage actif.</summary>
+    /// <summary>Prépare les traits que le personnage actif peut déclarer.</summary>
     /// <returns>Une ligne par trait qui se déclare.</returns>
-    public IReadOnlyList<StanceRow> GetStances() => StanceRow.Create(_ownedTraits, Combat.ActiveStances);
+    public IReadOnlyList<StanceRow> GetStances() => StanceRow.Create(_ownedTraits, Combat);
+
+    /// <summary>Donne les traits qui permettent d'offrir un reroll à un allié.</summary>
+    /// <returns>Les traits du personnage actif.</returns>
+    public IReadOnlyList<Trait> GetRerollGifts()
+        => _ownedTraits
+            .Where(trait => trait.Effects?.Any(effect => effect.Type == TraitEffectType.OfferReroll) == true)
+            .ToList();
 
     /// <summary>Retrouve ce qui se compte pour le personnage actif.</summary>
     /// <returns>Ses traits et compétences limités.</returns>
     public IReadOnlyList<LimitedUse> GetLimitedUses()
         => GetActiveCharacter.Execute() is { } active ? LimitedUse.Of(active, _ownedTraits, AbilityRepository) : [];
 
-    /// <summary>Active ou coupe une posture.</summary>
+    /// <summary>Active ou coupe un trait qui se déclare.</summary>
     /// <param name="traitId">Identifiant du trait.</param>
     /// <param name="isActive">Vrai pour l'activer.</param>
     public void SetStance(string traitId, bool isActive)
     {
         if (_ownedTraits.FirstOrDefault(trait => trait.Id == traitId) is not { } owned) return;
 
-        Combat.SetStance(owned, isActive);
+        Combat.Declare(owned, isActive);
         SetEquippedTraits(_ownedTraits);
     }
 
@@ -720,6 +731,44 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
+    /// <summary>Cherche un dé qui peut remplacer le jet affiché : jet raté, et trait encore utilisable.</summary>
+    private ReplacementOffer? FindReplacement()
+        => _rollTimeout.IsRerollBlocked
+            ? null
+            : ReplacementRules.Find(EquippedTraits, Engine.LastResult)
+                .Where(offer => LimitedUse.Of(offer.Trait) is not { } use || Combat.Remaining(use) > 0)
+                .Select(offer => new ReplacementOffer(offer.Trait.Id, offer.Trait.Name.Trim(), offer.Faces))
+                .FirstOrDefault();
+
+    /// <summary>Lance le dé qui remplace un jet raté.</summary>
+    public void StartReplacement()
+    {
+        if (Engine.State == EngineState.WaitingDice || FindReplacement() is not { } offer) return;
+
+        RequestedActionName = Engine.LastResult?.Action?.Name;
+        if (Configuration.RollSource == RollSource.GameRandom)
+        {
+            Engine.BeginReplacement(offer.TraitName, offer.Faces);
+            _rollTimeout.Start(RollTimeoutKind.Replacement);
+            RequestReplacementRandom(offer.Faces);
+        }
+        else
+        {
+            Engine.RollReplacement(offer.TraitName, offer.Faces);
+            OnRollComplete();
+        }
+    }
+
+    /// <summary>Demande le dé, et réessaie : le jeu ignore sans rien dire un /random trop proche du précédent.</summary>
+    /// <param name="faces">Nombre de faces.</param>
+    private void RequestReplacementRandom(int faces)
+    {
+        if (Engine.PendingReplacement?.Faces != faces) return;
+
+        SendRaw(FormattableString.Invariant($"/random {faces}"));
+        Plugin.Framework.RunOnTick(() => RequestReplacementRandom(faces), SecondRandomDelay);
+    }
+
     /// <summary>Ce qui a été choisi au début de l'event (ex : « Forestier »), ou un texte vide.</summary>
     public string EventDescription
         => string.Join(", ", _eventValues.Select(chosen => ActionRepository.Catalog.ValueName(chosen.Key, chosen.Value)));
@@ -759,7 +808,8 @@ public sealed class Plugin : IDalamudPlugin
                 message.LogKind == XivChatType.RandomNumber,
                 message.SourceKind == XivChatRelationKind.LocalPlayer,
                 message.Message.TextValue,
-                out var value))
+                out var value,
+                Engine.PendingReplacement?.Faces))
             return;
 
         Log.Debug($"[STS] /random reçu : {value:D3}");
@@ -794,11 +844,26 @@ public sealed class Plugin : IDalamudPlugin
     private void OnRollComplete()
     {
         _rollTimeout.Complete();
+        CountDeclaredTraits();
         PrintStyledLocal();
         if (Configuration.EchoToChat && Engine.LastResult is { } result)
             SendToChannel(
                 Configuration.ChatChannel,
                 RollMessage.Build(Engine.CurrentRank.Label, Engine.Modifier, result));
+    }
+
+    /// <summary>Désarme les traits que le jet a utilisés, et compte le dé qui a remplacé un jet raté.</summary>
+    private void CountDeclaredTraits()
+    {
+        if (Engine.LastResult is not { } result) return;
+
+        if (result.Replacement is { } replacement
+            && _ownedTraits.FirstOrDefault(trait => trait.Name.Trim() == replacement.TraitName) is { } owned
+            && LimitedUse.Of(owned) is { } use)
+            Combat.Use(use);
+
+        Combat.CompleteRoll(EquippedTraits, result);
+        SetEquippedTraits(_ownedTraits);
     }
 
     // ------------------------------------------------------------------ Affichage
@@ -830,7 +895,14 @@ public sealed class Plugin : IDalamudPlugin
         sb.AddUiForegroundOff();
         sb.AddText("  ");
 
-        for (var i = 0; i < result.Chosen.Values.Length; i++)
+        if (result.Replacement is { } die)
+        {
+            sb.AddUiForeground(ColGreen);
+            sb.AddText($"dé {die.Faces} ({die.TraitName}) : {die.Value}");
+            sb.AddUiForegroundOff();
+        }
+
+        for (var i = 0; result.Replacement is null && i < result.Chosen.Values.Length; i++)
         {
             var val = result.Chosen.Values[i];
             var suc = val >= result.Palier;
@@ -842,7 +914,8 @@ public sealed class Plugin : IDalamudPlugin
 
         sb.AddText("  →  ");
 
-        if (result.TraitEffects.BonusSuccesses > 0 || result.TraitEffects.MalusSuccesses > 0)
+        if (result.Replacement is null
+            && (result.TraitEffects.BonusSuccesses > 0 || result.TraitEffects.MalusSuccesses > 0 || result.SuccessBonus > 0))
         {
             sb.AddUiForeground(ColGrey);
             sb.AddText($"({result.RawSuccesses} dés");
@@ -850,6 +923,8 @@ public sealed class Plugin : IDalamudPlugin
                 sb.AddText($" +{result.TraitEffects.BonusSuccesses} traits ({string.Join(", ", result.TraitEffects.BonusTraitNames)})");
             if (result.TraitEffects.MalusSuccesses > 0)
                 sb.AddText($" -{result.TraitEffects.MalusSuccesses} malus ({string.Join(", ", result.TraitEffects.MalusTraitNames)})");
+            if (result.SuccessBonus > 0)
+                sb.AddText($" +{result.SuccessBonus} bonus");
             sb.AddText(")  →  ");
             sb.AddUiForegroundOff();
         }

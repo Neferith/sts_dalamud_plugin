@@ -101,7 +101,7 @@ public class TraitData : IHasId
 /// <summary>Modèle JSON de la déclaration d'un trait.</summary>
 public class ActivationData
 {
-    /// <summary>Façon dont le trait entre en jeu (ex : "Stance").</summary>
+    /// <summary>Façon dont le trait entre en jeu (ex : "Stance", "NextRoll").</summary>
     [JsonPropertyName("mode")]
     public string Mode { get; set; } = string.Empty;
 
@@ -144,6 +144,10 @@ public class TraitEffectData
     /// <summary>Mode de jet imposé pour RollMode (ex : "Avantage", "Desavantage").</summary>
     [JsonPropertyName("forcedMode")]
     public string? ForcedMode { get; set; } = null;
+
+    /// <summary>Type d'action dont viennent les réussites, pour BonusesOf.</summary>
+    [JsonPropertyName("from")]
+    public string? From { get; set; } = null;
 
     /// <summary>Contexte conditionnel, au format de la version 25.5.</summary>
     [JsonPropertyName("context")]

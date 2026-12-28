@@ -117,6 +117,7 @@ public class DefaultTraitRepository : TraitRepository
             When: ActionDetailsReader.ToCondition(data.When),
             Unless: ActionDetailsReader.ToCondition(data.Unless),
             WhenInactive: data.WhenInactive,
-            Trigger: EnumNames.Read<EffectTrigger>(data.Trigger) ?? EffectTrigger.Always);
+            Trigger: EnumNames.Read<EffectTrigger>(data.Trigger) ?? EffectTrigger.Always,
+            From: data.From);
     }
 }

@@ -6,6 +6,11 @@ public interface IDiceRoller
     /// <summary>Tire un set de trois dés.</summary>
     /// <returns>Le set de dés tiré.</returns>
     DiceSet Roll();
+
+    /// <summary>Tire un seul dé.</summary>
+    /// <param name="faces">Nombre de faces.</param>
+    /// <returns>Un nombre de 1 à <paramref name="faces"/>.</returns>
+    int RollDie(int faces);
 }
 
 /// <summary>Tire aléatoirement les sets de dés.</summary>
@@ -17,4 +22,7 @@ public class RandomDiceRoller : IDiceRoller
 
     /// <inheritdoc/>
     public DiceSet Roll() => Roll3();
+
+    /// <inheritdoc/>
+    public int RollDie(int faces) => Rng.Next(1, faces + 1);
 }

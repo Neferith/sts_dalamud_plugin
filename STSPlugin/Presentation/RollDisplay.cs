@@ -13,6 +13,12 @@ public static class RollDisplay
     /// <returns>Le nom de l'action, ou « Jet libre ».</returns>
     public static string ActionName(string? actionName) => actionName ?? "Jet libre";
 
+    /// <summary>Nomme un jet de l'historique, avec le trait dont le dé a remplacé le résultat.</summary>
+    /// <param name="entry">Jet de l'historique.</param>
+    /// <returns>« Attaque » ou « Attaque (Parieur) ».</returns>
+    public static string HistoryName(RollEntry entry)
+        => entry.ReplacedBy is { } trait ? $"{ActionName(entry.ActionName)} ({trait})" : ActionName(entry.ActionName);
+
     /// <summary>Écrit un nombre de réussites en toutes lettres.</summary>
     /// <param name="successes">Nombre de réussites.</param>
     /// <returns>Le texte accordé.</returns>

@@ -87,13 +87,40 @@ public static class TraitEffectResolver
         var successes = playing.Where(item => item.Effect.Type == TraitEffectType.Successes).ToList();
         var bonuses = successes.Where(item => item.Effect.Value > 0).ToList();
         var maluses = successes.Where(item => item.Effect.Value < 0).ToList();
+        var borrowed = playing
+            .Where(item => item.Effect.Type == TraitEffectType.BonusesOf)
+            .Select(item => (item.Trait.Name, Value: BonusesOf(item.Effect.From, traits, action, isReroll, hasZero)))
+            .Where(item => item.Value > 0)
+            .ToList();
         return new AppliedTraitEffects(
-            bonuses.Sum(item => item.Effect.Value),
+            bonuses.Sum(item => item.Effect.Value) + borrowed.Sum(item => item.Value),
             -maluses.Sum(item => item.Effect.Value),
             playing.Where(item => item.Effect.Type == TraitEffectType.Rerolls).Sum(item => item.Effect.Value),
             ForcedMode(traits, action),
-            bonuses.Select(item => item.Trait.Name).ToList(),
+            [.. bonuses.Select(item => item.Trait.Name), .. borrowed.Select(item => item.Name)],
             maluses.Select(item => item.Trait.Name).ToList());
+    }
+
+    /// <summary>
+    /// Réussites en plus que donnerait le même jet s'il était d'un autre type. Un bonus qui vaut déjà pour ce jet
+    /// ne compte pas deux fois.
+    /// </summary>
+    private static int BonusesOf(
+        string? typeId, IReadOnlyList<Trait> traits, RollAction? action, bool isReroll, bool hasZero)
+    {
+        if (typeId is null || action is null) return 0;
+
+        var others = action.ResolveDetails()
+            .Select(details => new RollAction { Details = details with { TypeId = typeId } })
+            .ToList();
+        return traits
+            .SelectMany(trait => trait.Effects ?? [])
+            .Where(effect => effect.Type == TraitEffectType.Successes
+                && effect.Value > 0
+                && Plays(effect.Trigger, isReroll, hasZero)
+                && !effect.AppliesTo(action)
+                && others.Any(effect.AppliesTo))
+            .Sum(effect => effect.Value);
     }
 
     private static bool Plays(EffectTrigger trigger, bool isReroll, bool hasZero) => trigger switch

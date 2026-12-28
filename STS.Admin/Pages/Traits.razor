@@ -89,7 +89,7 @@
                     {
                         <tr>
                             <td>
-                                <div class="fw-medium">@trait.Name @if (trait.Activation is not null) { <span class="badge bg-info text-dark">Posture</span> }</div>
+                                <div class="fw-medium">@trait.Name @if (trait.Activation is not null) { <span class="badge bg-info text-dark">@TraitEffectForm.LabelOf(trait.Activation)</span> }</div>
                                 <small class="text-muted font-monospace">@trait.Id</small>
                             </td>
                             <td><span class="badge bg-secondary">@trait.Category</span></td>
@@ -188,7 +188,10 @@
                             <div class="col-5">
                                 <select class="form-select" id="activation" value="@(_form.Activation?.Mode ?? "")" @onchange="ChangeActivation">
                                     <option value="">Toujours actif</option>
-                                    <option value="@nameof(ActivationMode.Stance)">Posture à déclarer</option>
+                                    @foreach (var (mode, label) in TraitEffectForm.Activations)
+                                    {
+                                        <option value="@mode">@label</option>
+                                    }
                                 </select>
                             </div>
                             @if (_form.Activation is not null)
@@ -198,7 +201,7 @@
                                 </div>
                             }
                         </div>
-                        <div class="form-text">Une posture n'agit que si le joueur l'active. Si le trait est limité, l'activer compte une utilisation.</div>
+                        <div class="form-text">Une posture agit tant que le joueur la garde active. « Pour un seul jet » vaut pour le prochain jet que le trait concerne, et ses rerolls. Si le trait est limité, l'activer compte une utilisation.</div>
                     </div>
                     <div class="mb-4">
                         <label class="form-label">Jobs requis <small class="text-muted">(laisser vide = tous)</small></label>
@@ -240,10 +243,10 @@
                                             }
                                         </select>
                                     </div>
-                                    @if (effect.Type is not (nameof(TraitEffectType.RollMode) or nameof(TraitEffectType.Manual)))
+                                    @if (TraitEffectForm.HasValue(effect))
                                     {
                                         <div class="col-2">
-                                            <label class="form-label small mb-1">Valeur</label>
+                                            <label class="form-label small mb-1">@(effect.Type == nameof(TraitEffectType.ReplacementDie) ? "Faces" : "Valeur")</label>
                                             <input type="number" class="form-control form-control-sm" @bind="effect.Value" />
                                         </div>
                                     }
@@ -256,6 +259,19 @@
                                                 @foreach (var (trigger, label) in triggers)
                                                 {
                                                     <option value="@trigger">@label</option>
+                                                }
+                                            </select>
+                                        </div>
+                                    }
+                                    @if (effect.Type == nameof(TraitEffectType.BonusesOf))
+                                    {
+                                        <div class="col-4">
+                                            <label class="form-label small mb-1">Réussites de</label>
+                                            <select class="form-select form-select-sm" @bind="effect.From">
+                                                <option value="">— choisir —</option>
+                                                @foreach (var type in _definitions.Types)
+                                                {
+                                                    <option value="@type.Id">@type.Name</option>
                                                 }
                                             </select>
                                         </div>

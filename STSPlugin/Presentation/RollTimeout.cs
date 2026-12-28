@@ -10,6 +10,9 @@ public enum RollTimeoutKind
 
     /// <summary>Relance des dés.</summary>
     Reroll,
+
+    /// <summary>Dé à la place d'un jet raté.</summary>
+    Replacement,
 }
 
 /// <summary>Mesure le délai de réponse à un /random et retient son expiration.</summary>

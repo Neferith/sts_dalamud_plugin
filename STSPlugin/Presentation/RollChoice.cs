@@ -106,7 +106,9 @@ public sealed record RollChoice(
 
             var ready = catalog.Specify(action, roll);
             ready.Name = string.Join(" · ", [action.Name, label, .. changed]);
-            var (hint, tone) = DescribeEffects(TraitEffectResolver.Resolve(traits, ready, NeutralDice, NullStsLogger.Instance));
+            var (hint, tone) = DescribeEffects(
+                TraitEffectResolver.Resolve(traits, ready, NeutralDice, NullStsLogger.Instance),
+                TraitEffectResolver.PalierReduction(traits, ready, isReroll: false).Value);
             return new RollChoiceOption(label, ready, hint, tone, label == lastLabel);
         }
     }
@@ -153,6 +155,15 @@ public sealed record RollChoice(
             ids,
             characteristic.Values.Select(value => value.Name).ToList(),
             ids.IndexOf(selectedId));
+    }
+
+    private static (string Text, TextTone Tone) DescribeEffects(AppliedTraitEffects effects, int palierReduction)
+    {
+        var (text, tone) = DescribeEffects(effects);
+        if (palierReduction == 0) return (text, tone);
+
+        var palier = $"palier {RollDisplay.Signed(-palierReduction)}";
+        return text.Length == 0 ? ($"Palier {RollDisplay.Signed(-palierReduction)}", TextTone.Success) : ($"{text}, {palier}", tone);
     }
 
     private static (string Text, TextTone Tone) DescribeEffects(AppliedTraitEffects effects)

@@ -154,8 +154,9 @@ internal sealed class TraitsTab
 
     private static void AddUsageTags(List<ItemRowTag> tags, Trait trait)
     {
-        if (trait.Activation is not null)
-            tags.Add(new ItemRowTag("Posture", UiColors.LabelText));
+        if (trait.Activation is { } activation)
+            tags.Add(new ItemRowTag(
+                activation.Mode == ActivationMode.NextRoll ? "Pour un seul jet" : "Posture", UiColors.LabelText));
         if (trait.UsageLimit is { } limit)
             tags.Add(new ItemRowTag(limit.Label, UiColors.Warning));
     }

@@ -19,6 +19,9 @@ public class StsEngine
     private readonly RollSession _session = new();
     private IReadOnlyList<Trait> _equippedTraits = [];
 
+    /// <summary>Traits d'un reroll : ceux du personnage, et ceux armés pour le jet qu'il relance.</summary>
+    private IReadOnlyList<Trait> _rerollTraits = [];
+
     private DiceSet? _pendingRejected;
     private RollAction? _pendingAction;
     private bool _isPendingReroll;
@@ -30,6 +33,12 @@ public class StsEngine
 
     /// <summary>Palier imposé au dernier jet : il vaut aussi pour ses rerolls.</summary>
     private int? _lastRollOverride;
+
+    /// <summary>Bonus saisi pour le dernier jet : il vaut aussi pour ses rerolls.</summary>
+    private int _lastRollBonus;
+
+    /// <summary>Clé des rerolls reçus d'un allié, parmi ceux qui ne valent que pour une action.</summary>
+    private const string ReceivedKey = "#reçu";
 
     // --- propriétés publiques ---
 
@@ -54,11 +63,23 @@ public class StsEngine
     /// </summary>
     public int? PalierOverride { get; set; } = null;
 
+    /// <summary>Plus grand bonus que le joueur peut saisir.</summary>
+    public const int MaxSuccessBonus = 5;
+
+    /// <summary>Réussites ajoutées au prochain jet, de 0 à <see cref="MaxSuccessBonus"/>. Revient à 0 une fois le jet résolu.</summary>
+    public int SuccessBonus
+    {
+        get;
+        set => field = Math.Clamp(value, 0, MaxSuccessBonus);
+    }
+
     /// <summary>Palier calculé depuis le rang et le modificateur, sans palier forcé.</summary>
     public int BasePalier => _computePalier.Execute(_session.Rank, _session.Modifier);
 
     /// <summary>Palier du jet à venir, ou du reroll en attente du /random.</summary>
-    public int EffectivePalier => PalierOf(State == EngineState.WaitingDice ? _pendingAction : null, _isPendingReroll).Palier;
+    public int EffectivePalier => PendingReplacement is not null
+        ? _session.LastResult!.Palier
+        : PalierOf(State == EngineState.WaitingDice ? _pendingAction : null, _isPendingReroll).Palier;
 
     /// <summary>Nombre total de rerolls du rang et des traits permanents.</summary>
     public int RerollsTotal => RerollRules.Total(_session.Rank, _equippedTraits);
@@ -82,7 +103,17 @@ public class StsEngine
             .ToList();
 
     /// <summary>Indique si le jet affiché peut être relancé.</summary>
-    public bool CanReroll => HasRolled && (RerollsLeft > 0 || AvailableActionRerolls().Any());
+    public bool CanReroll
+        => _session.LastResult is { Replacement: null } && (RerollsLeft > 0 || AvailableActionRerolls().Any());
+
+    /// <summary>Indique qu'un reroll reçu d'un allié attend d'être dépensé sur le jet affiché.</summary>
+    public bool HasReceivedReroll => _session.RerollsReceived > _session.ActionRerollsUsed.GetValueOrDefault(ReceivedKey);
+
+    /// <summary>Rerolls offerts depuis le début de l'event.</summary>
+    public int RerollsGiven => _session.RerollsGiven;
+
+    /// <summary>Dé attendu à la place d'un jet raté : nom du trait et nombre de faces, ou null.</summary>
+    public (string TraitName, int Faces)? PendingReplacement { get; private set; }
 
     public EngineState State { get; private set; } = EngineState.Idle;
 
@@ -120,14 +151,81 @@ public class StsEngine
 
     // --- configuration ---
 
-    public void SetEquippedTraits(IReadOnlyList<Trait> traits)
-        => _equippedTraits = traits;
+    /// <summary>Change les traits du personnage.</summary>
+    /// <param name="traits">Traits du prochain jet.</param>
+    /// <param name="rerollTraits">Traits d'un reroll du jet affiché, ou null si ce sont les mêmes.</param>
+    public void SetEquippedTraits(IReadOnlyList<Trait> traits, IReadOnlyList<Trait>? rerollTraits = null)
+    {
+        _equippedTraits = traits;
+        _rerollTraits = rerollTraits ?? traits;
+    }
+
+    // --- rerolls entre alliés ---
+
+    /// <summary>Offre un reroll de l'event à un allié.</summary>
+    /// <returns>Faux s'il n'en reste pas.</returns>
+    public bool GiveReroll()
+    {
+        if (RerollsLeft <= 0) return false;
+        _session.RerollsUsed++;
+        _session.RerollsGiven++;
+        return true;
+    }
+
+    /// <summary>Reprend le dernier reroll offert, en cas d'erreur.</summary>
+    public void TakeBackReroll()
+    {
+        if (_session.RerollsGiven <= 0) return;
+        _session.RerollsUsed--;
+        _session.RerollsGiven--;
+    }
+
+    /// <summary>Ajoute au jet affiché un reroll reçu d'un allié, ou le retire s'il n'est pas dépensé.</summary>
+    /// <param name="isReceived">Vrai pour l'ajouter.</param>
+    public void SetReceivedReroll(bool isReceived)
+    {
+        if (!HasRolled || State == EngineState.WaitingDice || isReceived == HasReceivedReroll) return;
+        _session.RerollsReceived += isReceived ? 1 : -1;
+    }
+
+    // --- dé à la place d'un jet raté ---
+
+    /// <summary>[Mode Internal] Remplace un jet raté par le résultat d'un dé.</summary>
+    /// <param name="traitName">Trait qui le permet.</param>
+    /// <param name="faces">Nombre de faces.</param>
+    /// <returns>Faux si le jet affiché n'est pas raté.</returns>
+    public bool RollReplacement(string traitName, int faces)
+    {
+        if (State == EngineState.WaitingDice || !ReplacementRules.IsReplaceable(_session.LastResult)) return false;
+        Replace(new ReplacementRoll(traitName, faces, _diceRoller.RollDie(faces)));
+        return true;
+    }
+
+    /// <summary>[Mode GameRandom] Attend le /random du dé qui remplacera un jet raté.</summary>
+    /// <param name="traitName">Trait qui le permet.</param>
+    /// <param name="faces">Nombre de faces.</param>
+    /// <returns>Faux si le jet affiché n'est pas raté.</returns>
+    public bool BeginReplacement(string traitName, int faces)
+    {
+        if (State == EngineState.WaitingDice || !ReplacementRules.IsReplaceable(_session.LastResult)) return false;
+        PendingReplacement = (traitName, faces);
+        State = EngineState.WaitingDice;
+        return true;
+    }
+
+    private void Replace(ReplacementRoll replacement)
+    {
+        _session.LastResult = _session.LastResult! with { Replacement = replacement };
+        if (History.Count > 0)
+            History[0] = History[0] with { TotalSuccesses = replacement.Value, ReplacedBy = replacement.TraitName };
+    }
 
     public void ChangeRank(RankKey rankKey)
     {
         _session.Rank = Rank.Get(rankKey);
         _session.Reset();
         ClearPending();
+        SuccessBonus = 0;
     }
 
     // --- mode Internal ---
@@ -170,7 +268,7 @@ public class StsEngine
         _pendingAction = _session.LastResult?.Action;
         _isPendingReroll = true;
         PendingFirstSet = null;
-        _pendingMode = DecideMode(_pendingAction);
+        _pendingMode = DecideMode(_pendingAction, isReroll: true);
         State = EngineState.WaitingDice;
         return true;
     }
@@ -185,6 +283,14 @@ public class StsEngine
     public bool ReceiveRandom(int randomValue)
     {
         if (State != EngineState.WaitingDice) return false;
+
+        if (PendingReplacement is { } replacement)
+        {
+            if (randomValue < 1 || randomValue > replacement.Faces) return false;
+            Replace(new ReplacementRoll(replacement.TraitName, replacement.Faces, randomValue));
+            ClearPending();
+            return true;
+        }
 
         var set = ParseRandomToDiceSet(randomValue);
         var other = _pendingRejected;
@@ -209,6 +315,12 @@ public class StsEngine
     public void CancelPendingRoll()
     {
         if (State != EngineState.WaitingDice) return;
+        if (PendingReplacement is not null)
+        {
+            ClearPending();
+            return;
+        }
+
         if (_isPendingReroll && _pendingActionReroll is { } key)
             _session.ActionRerollsUsed[key]--;
         else if (_isPendingReroll)
@@ -223,6 +335,7 @@ public class StsEngine
         _session.Reset();
         ClearPending();
         PalierOverride = null;
+        SuccessBonus = 0;
     }
 
     // --- privé ---
@@ -240,7 +353,7 @@ public class StsEngine
         _pendingAction = action;
         _isPendingReroll = false;
         PendingFirstSet = null;
-        _pendingMode = DecideMode(action);
+        _pendingMode = DecideMode(action, isReroll: false);
         State = EngineState.WaitingDice;
     }
 
@@ -248,6 +361,7 @@ public class StsEngine
     {
         State = EngineState.Idle;
         PendingFirstSet = null;
+        PendingReplacement = null;
         _pendingRejected = null;
         _pendingAction = null;
         _isPendingReroll = false;
@@ -257,7 +371,8 @@ public class StsEngine
     private IEnumerable<(string Key, string TraitName, int Left)> AvailableActionRerolls()
     {
         var action = State == EngineState.WaitingDice ? _pendingAction : LastResult?.Action;
-        return RerollRules.ForAction(_equippedTraits, action)
+        return RerollRules.ForAction(_rerollTraits, action)
+            .Prepend((Key: ReceivedKey, TraitName: "reçu", Total: _session.RerollsReceived))
             .Select(reroll => (
                 reroll.Key,
                 reroll.TraitName,
@@ -278,13 +393,15 @@ public class StsEngine
     }
 
     /// <summary>Combine le mode choisi et ceux des traits.</summary>
-    private (RollMode Mode, bool Cancelled) DecideMode(RollAction? action)
-        => TraitEffectResolver.CombineModes([Mode, .. TraitEffectResolver.ForcedModes(_equippedTraits, action)]);
+    private (RollMode Mode, bool Cancelled) DecideMode(RollAction? action, bool isReroll)
+        => TraitEffectResolver.CombineModes([Mode, .. TraitEffectResolver.ForcedModes(TraitsOf(isReroll), action)]);
+
+    private IReadOnlyList<Trait> TraitsOf(bool isReroll) => isReroll ? _rerollTraits : _equippedTraits;
 
     /// <summary>Tire les dés dans le plugin, avec un second set si le mode en demande un.</summary>
     private RollResult ResolveInternal(DiceSet? previousRejected, RollAction? action, bool isReroll)
     {
-        var mode = DecideMode(action);
+        var mode = DecideMode(action, isReroll);
         var set = _diceRoller.Roll();
         var other = mode.Mode == RollMode.Normal ? null : previousRejected ?? _diceRoller.Roll();
         return ResolveWithSets(set, other, action, isReroll, mode);
@@ -294,7 +411,14 @@ public class StsEngine
         DiceSet set, DiceSet? other, RollAction? action, bool isReroll, (RollMode Mode, bool Cancelled) mode)
     {
         if (!isReroll)
+        {
             _lastRollOverride = PalierOverride;
+            _lastRollBonus = SuccessBonus;
+            SuccessBonus = 0;
+            _session.RerollsReceived = 0;
+            _session.ActionRerollsUsed.Remove(ReceivedKey);
+        }
+
         var (palier, reduction, palierTrait) = PalierOf(action, isReroll);
 
         var chosen = set;
@@ -308,7 +432,7 @@ public class StsEngine
         }
 
         var resolution = _resolveDiceSet.Execute(chosen, palier);
-        var finalEffects = TraitEffectResolver.Resolve(_equippedTraits, action, chosen, _logger, isReroll) with
+        var finalEffects = TraitEffectResolver.Resolve(TraitsOf(isReroll), action, chosen, _logger, isReroll) with
         {
             PalierReduction = reduction,
             PalierTraitNames = palierTrait is null ? [] : [palierTrait],
@@ -325,6 +449,8 @@ public class StsEngine
         )
         {
             ModesCancelled = mode.Cancelled,
+            SuccessBonus = _lastRollBonus,
+            IsReroll = isReroll,
         };
     }
 
@@ -334,7 +460,7 @@ public class StsEngine
         if ((PalierOverride ?? (isReroll ? _lastRollOverride : null)) is { } forced)
             return (forced, 0, null);
 
-        var (value, traitName) = TraitEffectResolver.PalierReduction(_equippedTraits, action, isReroll);
+        var (value, traitName) = TraitEffectResolver.PalierReduction(TraitsOf(isReroll), action, isReroll);
         var palier = Math.Max(1, BasePalier - value);
         var reduction = BasePalier - palier;
         return (palier, reduction, reduction > 0 ? traitName : null);

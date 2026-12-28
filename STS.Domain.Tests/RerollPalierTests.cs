@@ -205,5 +205,6 @@ public class RerollPalierTests
     private sealed class RepeatingRoller : IDiceRoller
     {
         public DiceSet Roll() => Set;
+        public int RollDie(int faces) => faces;
     }
 }

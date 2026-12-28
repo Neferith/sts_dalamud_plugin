@@ -16,6 +16,7 @@ public class TraitEffectFormTests
     [InlineData("Threshold", -1, "OnReroll", null, "Palier -1, au reroll")]
     [InlineData("RollMode", 0, null, "Desavantage", "Mode de jet : désavantage")]
     [InlineData("Manual", 0, null, null, "Géré à la main")]
+    [InlineData("ReplacementDie", 3, "OnFailure", null, "Dé de remplacement : dé 3, sans réussite")]
     [InlineData("Soin", 1, null, null, "Soin +1")]
     public void Describe_ResumeLEffet(string type, int value, string? trigger, string? mode, string expected)
         => TraitEffectForm.Describe(new() { Type = type, Value = value, Trigger = trigger, ForcedMode = mode }).Should().Be(expected);
@@ -34,6 +35,16 @@ public class TraitEffectFormTests
         effect.ForcedMode = "Avantage";
         TraitEffectForm.ChangeType(effect, "Rerolls");
         effect.ForcedMode.Should().BeNull();
+
+        TraitEffectForm.ChangeType(effect, "ReplacementDie");
+        effect.Trigger.Should().Be("OnFailure", "c'est son seul moment possible");
+        effect.Value.Should().BeGreaterThan(1);
+        TraitEffectForm.ChangeType(effect, "BonusesOf");
+        effect.From = "defense";
+        effect.Trigger.Should().BeNull();
+        TraitEffectForm.Describe(effect).Should().Be("Réussites d'un autre type : defense");
+        TraitEffectForm.ChangeType(effect, "Successes");
+        effect.From.Should().BeNull();
     }
 
     /// <summary>« À chaque jet » est la valeur par défaut : elle ne s'écrit pas.</summary>

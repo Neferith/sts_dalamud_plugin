@@ -55,6 +55,7 @@ internal sealed class DiceTab
         DrawCard();
         DrawMode();
         DrawModifier();
+        DrawBonus();
         DrawStances();
         DrawWeaponWarning(active);
         DrawFreeRoll();
@@ -128,13 +129,20 @@ internal sealed class DiceTab
         DrawCardDetails(card, width);
 
         ImGui.SetCursorPos(new Vector2(start.X, ImGui.GetWindowHeight() - UiTheme.Scale(12f + 32f)));
+        var buttonWidth = card.ReplacementLabel is null ? width : WidgetLayout.SegmentedButtonWidth(width, 2, spacing.X);
         if (Widgets.Button(
                 card.RerollLabel + "###reroll",
                 ButtonKind.Primary,
-                new Vector2(width, UiTheme.Scale(32f)),
+                new Vector2(buttonWidth, UiTheme.Scale(32f)),
                 card.CanReroll,
                 card.RerollDisabledReason))
             _plugin.StartReroll();
+        if (card.ReplacementLabel is not { } replacement)
+            return;
+
+        ImGui.SameLine();
+        if (Widgets.Button(replacement + "###replacement", ButtonKind.Primary, new Vector2(buttonWidth, UiTheme.Scale(32f))))
+            _plugin.StartReplacement();
     }
 
     private void DrawCardTitle(DiceCardModel card, Vector2 start, float width)
@@ -214,13 +222,36 @@ internal sealed class DiceTab
             UiColors.MutedText);
     }
 
+    /// <summary>Ce que le joueur ajoute lui-même au jet : réussites données par un allié ou comptées à la main, reroll reçu.</summary>
+    private void DrawBonus()
+    {
+        const string receivedLabel = "Reroll reçu";
+        var right = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X;
+        Widgets.RowLabel("Bonus", LabelWidth);
+        var bonus = Engine.SuccessBonus;
+        if (Widgets.Counter("bonus", ref bonus, 0, StsEngine.MaxSuccessBonus, RollDisplay.Signed) && !IsWaiting)
+            Engine.SuccessBonus = bonus;
+
+        ImGui.SameLine();
+        Widgets.RowText(bonus == 1 ? "réussite" : "réussites", UiColors.MutedText);
+        ImGui.SameLine();
+        ImGui.SetCursorPosX(right - Widgets.ButtonWidth(receivedLabel));
+        var isReceived = Engine.HasReceivedReroll;
+        if (Widgets.Button(
+                receivedLabel,
+                isReceived ? ButtonKind.Primary : ButtonKind.Ghost,
+                enabled: !IsWaiting && Engine.LastResult is { Replacement: null },
+                disabledReason: IsWaiting ? WaitingReason : "Lancez d'abord les dés : ce reroll vaut pour le jet affiché."))
+            Engine.SetReceivedReroll(!isReceived);
+    }
+
     private void DrawStances()
     {
         var stances = _plugin.GetStances();
         if (stances.Count == 0)
             return;
 
-        Widgets.RowLabel("Postures", LabelWidth);
+        Widgets.RowLabel("Déclarer", LabelWidth);
         var left = ImGui.GetCursorPosX();
         var right = left + ImGui.GetContentRegionAvail().X;
         var top = ImGui.GetCursorPosY() + UiTheme.Scale(6f);
@@ -229,7 +260,8 @@ internal sealed class DiceTab
         foreach (var stance in stances)
         {
             // La case de 20 px, l'espace, puis le libellé.
-            var width = UiTheme.Scale(20f) + ImGui.GetStyle().ItemSpacing.X + ImGui.CalcTextSize(stance.Label).X;
+            var label = stance.IsArmed ? $"{stance.Label} (prochain jet)" : stance.Label;
+            var width = UiTheme.Scale(20f) + ImGui.GetStyle().ItemSpacing.X + ImGui.CalcTextSize(label).X;
             if (x > left && x + width > right)
             {
                 x = left;
@@ -239,7 +271,12 @@ internal sealed class DiceTab
             ImGui.SetCursorPos(new Vector2(x, top));
             var isActive = stance.IsActive;
             if (Widgets.Checkbox(
-                    "stance_" + stance.TraitId, stance.Label, ref isActive, right - x, !IsWaiting, WaitingReason))
+                    "stance_" + stance.TraitId,
+                    label,
+                    ref isActive,
+                    right - x,
+                    !IsWaiting && stance.Obstacle is null,
+                    stance.Obstacle ?? WaitingReason))
                 _plugin.SetStance(stance.TraitId, isActive);
             x += width + gap;
         }
@@ -329,7 +366,7 @@ internal sealed class DiceTab
         var right = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X;
         var description = _plugin.EventDescription;
         Widgets.RowText(
-            $"Rerolls : {Engine.RerollsLeft} sur {Engine.RerollsTotal}"
+            $"Rerolls : {Engine.RerollsLeft} sur {Engine.RerollsTotal}{(Engine.HasReceivedReroll ? ", +1 reçu" : string.Empty)}"
                 + (description.Length == 0 ? string.Empty : $" · {description}"),
             UiColors.MutedText);
         ImGui.SameLine();

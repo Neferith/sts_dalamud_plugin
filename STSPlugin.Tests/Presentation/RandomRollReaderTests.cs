@@ -17,6 +17,26 @@ public sealed class RandomRollReaderTests
         value.Should().Be(123);
     }
 
+    /// <summary>Le dé attendu se lit dans la vraie phrase du jeu, même si le résultat vaut le nombre de faces.</summary>
+    [Theory]
+    [InlineData("Lancer d'un dé 3 ! Vous obtenez un 1 !", 1)]
+    [InlineData("Lancer d'un dé 3 ! Vous obtenez un 3 !", 3)]
+    [InlineData("Vous obtenez un 2 sur 3.", 2)]
+    public void TryRead_DeAttendu_LitLeResultat(string text, int expected)
+    {
+        RandomRollReader.TryRead(true, true, text, out var value, faces: 3).Should().BeTrue();
+        value.Should().Be(expected);
+    }
+
+    /// <summary>Un /random d'une autre sorte n'est jamais pris pour celui qu'on attend.</summary>
+    [Theory]
+    [InlineData("Lancer d'un dé 3 ! Vous obtenez un 2 !", null)]
+    [InlineData("Lancer d'un dé ! Vous obtenez un 2 !", 3)]
+    [InlineData("Lancer d'un dé 6 ! Vous obtenez un 2 !", 3)]
+    [InlineData("Lancer d'un dé 100 ! Vous obtenez un 3 !", 3)]
+    public void TryRead_AutreSorteDeDe_Refuse(string text, int? faces)
+        => RandomRollReader.TryRead(true, true, text, out _, faces).Should().BeFalse();
+
     /// <summary>Vérifie qu'une valeur supérieure à 999 est refusée.</summary>
     [Fact]
     public void TryRead_Valeur1000_Refusee()

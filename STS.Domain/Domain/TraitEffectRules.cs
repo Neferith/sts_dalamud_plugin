@@ -13,12 +13,13 @@ public static class TraitEffectRules
 {
     /// <summary>Moments possibles pour ce que change un effet.</summary>
     /// <param name="type">Ce que change l'effet.</param>
-    /// <returns>Les moments. « À chaque jet » en premier.</returns>
+    /// <returns>Les moments, en commençant par celui proposé d'office.</returns>
     public static IReadOnlyList<EffectTrigger> TriggersOf(TraitEffectType type) => type switch
     {
         TraitEffectType.Successes => [EffectTrigger.Always, EffectTrigger.OnReroll, EffectTrigger.OnZero],
         // Un 0 se voit une fois les dés lancés : trop tard pour changer le palier.
         TraitEffectType.Threshold => [EffectTrigger.Always, EffectTrigger.OnReroll],
+        TraitEffectType.ReplacementDie => [EffectTrigger.OnFailure],
         _ => [EffectTrigger.Always],
     };
 
@@ -43,17 +44,19 @@ public static class TraitEffectRules
     {
         if (Unknown(effect.UnknownFields) is { } field) return field;
         if (!EnumNames.TryRead<TraitEffectType>(effect.Type, out var type)) return $"effet inconnu « {effect.Type} »";
-        if (effect.Trigger is not null)
-        {
-            if (!EnumNames.TryRead<EffectTrigger>(effect.Trigger, out var trigger))
-                return $"moment inconnu « {effect.Trigger} »";
-            if (!TriggersOf(type).Contains(trigger)) return $"moment « {effect.Trigger} » impossible pour « {effect.Type} »";
-        }
+        var trigger = EffectTrigger.Always;
+        if (effect.Trigger is not null && !EnumNames.TryRead(effect.Trigger, out trigger))
+            return $"moment inconnu « {effect.Trigger} »";
+        if (!TriggersOf(type).Contains(trigger)) return $"moment « {trigger} » impossible pour « {effect.Type} »";
 
         if (type == TraitEffectType.RollMode && !EnumNames.TryRead<RollMode>(effect.ForcedMode, out _))
             return "mode de jet absent ou inconnu";
         if (type == TraitEffectType.Threshold && effect.Value >= 0)
             return "un effet de palier doit avoir une valeur négative";
+        if (type == TraitEffectType.ReplacementDie && effect.Value < 2)
+            return "un dé de remplacement doit avoir au moins 2 faces";
+        if (type == TraitEffectType.BonusesOf && catalog.FindType(effect.From) is null)
+            return "type d'action d'origine absent ou inconnu";
 
         return new[] { effect.When, effect.Unless }
             .OfType<ActionDetailsData>()

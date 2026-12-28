@@ -26,10 +26,10 @@ public sealed class CombatRowsTests
     [Fact]
     public void Postures_UneLigneParTraitADeclarer()
     {
-        var row = StanceRow.Create([SheetFakes.Traits.GetById("polyvalence")!, Aura], []).Should().ContainSingle().Subject;
+        var row = StanceRow.Create([SheetFakes.Traits.GetById("polyvalence")!, Aura], new CombatSession()).Should().ContainSingle().Subject;
 
         row.Should().Be(new StanceRow("aura", "Aura de témérité", "Attaque avec avantage.", false, "", TextTone.Muted));
-        StanceRow.Create([Aura], ["aura"]).Single().Should().BeEquivalentTo(
+        StanceRow.Create([Aura], Declared(Aura)).Single().Should().BeEquivalentTo(
             new { IsActive = true, State = "Active", Tone = TextTone.Success });
     }
 
@@ -38,8 +38,36 @@ public sealed class CombatRowsTests
     [InlineData(false, "-1 réussite", TextTone.Warning)]
     [InlineData(true, "+1 réussite", TextTone.Success)]
     public void Postures_EffetAuRepos(bool active, string state, TextTone tone)
-        => StanceRow.Create([Friend], active ? ["ami"] : []).Single().Should().Be(new StanceRow(
+        => StanceRow.Create([Friend], active ? Declared(Friend) : new CombatSession()).Single().Should().Be(new StanceRow(
             "ami", "Créature à portée", "Meilleur ami de l'Homme : Une créature aide.", active, state, tone));
+
+    /// <summary>Un trait à un seul jet dit s'il est armé, puis pourquoi il ne se coche plus.</summary>
+    [Fact]
+    public void PourUnSeulJet_ArmePuisUtilise()
+    {
+        var veteran = Aura with { Id = "veteran", Name = "Vétéran", Activation = new(ActivationMode.NextRoll, "Vétéran"), UsageLimit = new(1, UsagePeriod.Event) };
+        var session = Declared(veteran);
+
+        StanceRow.Create([veteran], session).Single().Should().BeEquivalentTo(
+            new { IsActive = true, IsArmed = true, State = "Au prochain jet", Tone = TextTone.Success, Obstacle = (string?)null });
+
+        session.CompleteRoll([veteran], CombatSessionTests.Result(null));
+        var spent = StanceRow.Create([veteran], session).Single();
+        spent.Should().BeEquivalentTo(new { IsActive = false, IsArmed = false, State = "Déjà utilisé", Tone = TextTone.Muted });
+        spent.Obstacle.Should().Contain("Annuler");
+    }
+
+    /// <summary>Le dé de remplacement se compte quand on le lance, pas avec un bouton.</summary>
+    [Fact]
+    public void Limites_DeDeRemplacement_SeCompteSeul()
+    {
+        var gambler = new Trait("parieur", "Parieur", "", TraitCategory.Origine, UsageLimit: new(1, UsagePeriod.Event),
+            Effects: [new(TraitEffectType.ReplacementDie, 3, Trigger: EffectTrigger.OnFailure)]);
+
+        LimitedUse.Of(gambler)!.IsAutomatic.Should().BeTrue();
+        LimitedUse.Of(gambler with { Effects = [] })!.IsAutomatic.Should().BeFalse();
+        LimitedUse.Of(gambler with { UsageLimit = null }).Should().BeNull();
+    }
 
     /// <summary>Traits et compétences limités, par combat d'abord, avec la limite du niveau atteint.</summary>
     [Fact]
@@ -66,5 +94,12 @@ public sealed class CombatRowsTests
             new LimitedUse("rempart", "Rempart", new(1, UsagePeriod.Combat)),
             new LimitedUse("sang", "Bain de sang", new(1, UsagePeriod.Event)),
             new LimitedUse("corne", "Corne d'Appel", new(2, UsagePeriod.Event)));
+    }
+
+    private static CombatSession Declared(Trait trait)
+    {
+        var session = new CombatSession();
+        session.Declare(trait, true);
+        return session;
     }
 }

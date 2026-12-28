@@ -64,6 +64,12 @@ public record AppliedTraitEffects(
     public static AppliedTraitEffects None => new(0, 0, 0, null, Array.Empty<string>(), Array.Empty<string>());
 }
 
+/// <summary>Dé lancé après un jet raté : son résultat devient le nombre de réussites.</summary>
+/// <param name="TraitName">Trait qui le permet.</param>
+/// <param name="Faces">Nombre de faces.</param>
+/// <param name="Value">Résultat.</param>
+public sealed record ReplacementRoll(string TraitName, int Faces, int Value);
+
 /// <summary>Résultat d'un jet résolu.</summary>
 public record RollResult(
     DiceSet Chosen,
@@ -79,15 +85,33 @@ public record RollResult(
     RollMode Mode = RollMode.Normal
 )
 {
-    /// <summary>Succès totaux = dés + bonus traits - malus traits.</summary>
-    public int Successes => Math.Max(0, RawSuccesses + TraitEffects.NetSuccesses);
+    /// <summary>Succès totaux : dés, traits et bonus saisi, ou le dé qui les remplace.</summary>
+    public int Successes => Replacement?.Value ?? Math.Max(0, RawSuccesses + TraitEffects.NetSuccesses + SuccessBonus);
+
+    /// <summary>Réussites ajoutées par le joueur pour ce jet (aide d'un allié, effet compté à la main).</summary>
+    public int SuccessBonus { get; init; }
+
+    /// <summary>Dé qui remplace le nombre de réussites, ou null.</summary>
+    public ReplacementRoll? Replacement { get; init; }
+
+    /// <summary>Indique que ce résultat vient d'un reroll.</summary>
+    public bool IsReroll { get; init; }
 
     /// <summary>Indique qu'un avantage et un désavantage se sont annulés sur ce jet.</summary>
     public bool ModesCancelled { get; init; }
 }
 
 /// <summary>Entrée d'historique.</summary>
-public record RollEntry(string RankLabel, DiceSet Dice, int Palier, int RawSuccesses, int TotalSuccesses, string? ActionName = null);
+/// <param name="RankLabel">Rang du personnage.</param>
+/// <param name="Dice">Dés retenus.</param>
+/// <param name="Palier">Palier du jet.</param>
+/// <param name="RawSuccesses">Réussites aux dés.</param>
+/// <param name="TotalSuccesses">Réussites, tout compris.</param>
+/// <param name="ActionName">Action lancée, ou null pour un jet libre.</param>
+/// <param name="ReplacedBy">Trait dont le dé a remplacé le résultat, ou null.</param>
+public record RollEntry(
+    string RankLabel, DiceSet Dice, int Palier, int RawSuccesses, int TotalSuccesses,
+    string? ActionName = null, string? ReplacedBy = null);
 
 /// <summary>État mutable de la session de jet en cours.</summary>
 public class RollSession
@@ -100,12 +124,20 @@ public class RollSession
     /// <summary>Rerolls liés à une action déjà dépensés, par clé de <see cref="RerollRules.ForAction"/>.</summary>
     public Dictionary<string, int> ActionRerollsUsed { get; } = [];
 
+    /// <summary>Rerolls offerts à des alliés, compris dans <see cref="RerollsUsed"/>.</summary>
+    public int RerollsGiven { get; set; } = 0;
+
+    /// <summary>Rerolls reçus d'un allié pour le jet affiché.</summary>
+    public int RerollsReceived { get; set; } = 0;
+
     public RollResult? LastResult { get; set; } = null;
     public bool HasRolled => LastResult != null;
 
     public void Reset()
     {
         RerollsUsed = 0;
+        RerollsGiven = 0;
+        RerollsReceived = 0;
         ActionRerollsUsed.Clear();
         LastResult = null;
     }

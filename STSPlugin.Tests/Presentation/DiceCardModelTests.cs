@@ -129,7 +129,7 @@ public sealed class DiceCardModelTests
 
         card.Messages.Should().Equal(
             new DiceCardText("Pas de réponse au /random.", TextTone.Warning),
-            new DiceCardText("Votre reroll n'est pas perdu.", TextTone.Muted));
+            new DiceCardText("Vous pouvez recommencer, rien n'est perdu.", TextTone.Muted));
     }
 
     /// <summary>Vérifie le titre, le palier du jet, les dés réussis et le 10 affiché 0.</summary>
@@ -190,6 +190,49 @@ public sealed class DiceCardModelTests
 
         DiceCardModel.Create(Idle with { Result = Result([7, 8, 1], effects: effects) })
             .TraitLine.Should().Be(expected);
+    }
+
+    /// <summary>Le bonus saisi est compté à part des traits.</summary>
+    [Theory]
+    [InlineData(0, "2 aux dés, +1 de bonus")]
+    [InlineData(2, "2 aux dés, +2 par les traits, +1 de bonus")]
+    public void Create_AvecBonus_DetailleLeCompte(int traits, string expected)
+    {
+        var effects = AppliedTraitEffects.None with { BonusSuccesses = traits };
+
+        DiceCardModel.Create(Idle with { Result = Result([7, 8, 1], effects: effects) with { SuccessBonus = 1 } })
+            .TraitLine.Should().Be(expected);
+    }
+
+    /// <summary>Un jet raté propose le dé du trait ; pendant l'attente, le bouton disparaît et un seul dé s'affiche.</summary>
+    [Fact]
+    public void Create_DeDeRemplacement_ProposePuisAttendu()
+    {
+        var failed = Idle with { Result = Result([1, 2, 3]), Replacement = new("parieur", "Parieur", 3) };
+
+        DiceCardModel.Create(failed).ReplacementLabel.Should().Be("Parieur : lancer un dé 3");
+        var waiting = DiceCardModel.Create(failed with { State = EngineState.WaitingDice, PendingFaces = 3 });
+        waiting.ReplacementLabel.Should().BeNull();
+        waiting.Dice.Should().Equal(new DiceCardDie("?", false));
+        waiting.Messages[0].Text.Should().Be("En attente du /random 3");
+    }
+
+    /// <summary>Le dé remplace tout : un seul dé, le nom du trait, et plus de reroll.</summary>
+    [Fact]
+    public void Create_ResultatRemplace()
+    {
+        var effects = AppliedTraitEffects.None with { MalusSuccesses = 2, MalusTraitNames = ["Serment"] };
+        var card = DiceCardModel.Create(Idle with
+        {
+            Result = Result([1, 2, 7], effects: effects) with { Replacement = new("Parieur", 3, 2) },
+        });
+
+        card.Dice.Should().Equal(new DiceCardDie("2", true));
+        card.Successes.Should().Be(new DiceCardText("2 réussites", TextTone.Success));
+        card.TraitLine.Should().Be("Dé 3, à la place du jet raté");
+        card.TraitNames.Should().Be("Parieur");
+        card.RerollLabel.Should().Be("Le dé 3 est définitif");
+        card.CanReroll.Should().BeFalse();
     }
 
     /// <summary>Vérifie que la baisse du palier au reroll est expliquée, seule ou avec d'autres traits.</summary>

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Dalamud.Bindings.ImGui;
 using Sts.Domain;
 using Sts.Domain.Dice;
@@ -7,7 +8,7 @@ using STSPlugin.Windows.Ui;
 
 namespace STSPlugin.Windows.Main;
 
-/// <summary>Onglet Combat : postures à déclarer et utilisations limitées.</summary>
+/// <summary>Onglet Combat : traits à déclarer, utilisations limitées et rerolls offerts.</summary>
 internal sealed class CombatTab
 {
     private const string WaitingReason = "En attente du /random.";
@@ -34,12 +35,13 @@ internal sealed class CombatTab
     {
         var stances = _plugin.GetStances();
         var limits = _plugin.GetLimitedUses();
-        if (stances.Count == 0 && limits.Count == 0)
+        var gifts = _plugin.GetRerollGifts();
+        if (stances.Count == 0 && limits.Count == 0 && gifts.Count == 0)
         {
             Widgets.WrappedText(
                 _plugin.GetActiveCharacter.Execute() is null
                     ? "Aucun personnage actif."
-                    : "Ce personnage n'a ni posture à déclarer, ni utilisation limitée.",
+                    : "Ce personnage n'a ni trait à déclarer, ni utilisation limitée.",
                 UiColors.MutedText,
                 ImGui.GetContentRegionAvail().X);
             return;
@@ -47,7 +49,7 @@ internal sealed class CombatTab
 
         if (stances.Count > 0)
         {
-            Widgets.ColoredText("Postures", UiColors.LabelText);
+            Widgets.ColoredText("À déclarer", UiColors.LabelText);
             foreach (var stance in stances)
                 DrawStance(stance);
             ImGui.Separator();
@@ -58,6 +60,13 @@ internal sealed class CombatTab
             Widgets.ColoredText("Utilisations limitées", UiColors.LabelText);
             foreach (var item in limits)
                 DrawLimit(item);
+            ImGui.Separator();
+        }
+
+        if (gifts.Count > 0)
+        {
+            Widgets.ColoredText("Avec un allié", UiColors.LabelText);
+            DrawGift(string.Join(", ", gifts.Select(trait => trait.Name.Trim())));
             ImGui.Separator();
         }
 
@@ -74,8 +83,8 @@ internal sealed class CombatTab
                 stance.Label,
                 ref isActive,
                 ImGui.GetContentRegionAvail().X - stateWidth - ImGui.GetStyle().ItemSpacing.X,
-                !IsWaiting,
-                WaitingReason))
+                !IsWaiting && stance.Obstacle is null,
+                stance.Obstacle ?? WaitingReason))
             _plugin.SetStance(stance.TraitId, isActive);
         if (stance.State.Length > 0)
         {
@@ -111,7 +120,8 @@ internal sealed class CombatTab
             ImGui.SameLine();
             ImGui.SetCursorPosX(countX);
             Widgets.RowText(count, remaining > 0 ? UiColors.Text : UiColors.Warning);
-            if (remaining < item.Limit.Count)
+            // Un trait encore armé se décoche : c'est ce qui rend son utilisation.
+            if (remaining < item.Limit.Count && !_plugin.Combat.IsArmed(item.Id))
             {
                 ImGui.SameLine();
                 ImGui.SetCursorPosX(undoX);
@@ -119,8 +129,8 @@ internal sealed class CombatTab
                     _plugin.Combat.Undo(item);
             }
 
-            // Une posture se compte quand on l'active : un second bouton la compterait deux fois.
-            if (item.IsStance) return;
+            // Déjà comptée ailleurs : un second bouton la compterait deux fois.
+            if (item.IsAutomatic) return;
 
             ImGui.SameLine();
             ImGui.SetCursorPosX(useX);
@@ -131,6 +141,41 @@ internal sealed class CombatTab
         {
             ImGui.PopID();
         }
+    }
+
+    private void DrawGift(string traitNames)
+    {
+        const string giveLabel = "Offrir un reroll";
+        var engine = _plugin.Engine;
+        var count = $"{engine.RerollsLeft} sur {engine.RerollsTotal}";
+        var spacing = ImGui.GetStyle().ItemSpacing.X;
+        var giveX = Right() - Widgets.ButtonWidth(giveLabel);
+        var undoX = giveX - spacing - Widgets.ButtonWidth(UndoLabel);
+        var countX = undoX - spacing - ImGui.CalcTextSize(count).X;
+
+        Widgets.RowText(traitNames, UiColors.Text, countX - spacing - ImGui.GetCursorPosX());
+        ImGui.SameLine();
+        ImGui.SetCursorPosX(countX);
+        Widgets.RowText(count, engine.RerollsLeft > 0 ? UiColors.Text : UiColors.Warning);
+        if (engine.RerollsGiven > 0)
+        {
+            ImGui.SameLine();
+            ImGui.SetCursorPosX(undoX);
+            if (Widgets.Button(UndoLabel + "###undo_gift", ButtonKind.Ghost, enabled: !IsWaiting, disabledReason: WaitingReason))
+                engine.TakeBackReroll();
+        }
+
+        ImGui.SameLine();
+        ImGui.SetCursorPosX(giveX);
+        if (Widgets.Button(
+                giveLabel,
+                enabled: !IsWaiting && engine.RerollsLeft > 0,
+                disabledReason: IsWaiting ? WaitingReason : "Plus de rerolls pour cet event."))
+            engine.GiveReroll();
+        Widgets.WrappedText(
+            "Votre allié clique sur « Reroll reçu » de son côté.",
+            UiColors.LabelText,
+            ImGui.GetContentRegionAvail().X);
     }
 
     private void DrawFooter()

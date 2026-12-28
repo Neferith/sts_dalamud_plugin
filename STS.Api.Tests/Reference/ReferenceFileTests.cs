@@ -139,7 +139,7 @@ public class ReferenceFileTests
     [Fact]
     public void Postures_SansEffetAuRepos()
     {
-        var stances = Traits.Where(trait => trait.Activation is not null).ToList();
+        var stances = Traits.Where(trait => trait.Activation?.Mode == ActivationMode.Stance).ToList();
 
         stances.Select(trait => trait.Id).Should().BeEquivalentTo(
             "prestance_pretre", "aura_temerite", "serment_bouclier", "serment_epee", "garde_royale", "tourelle_magique",
@@ -147,6 +147,21 @@ public class ReferenceFileTests
         Stances.Apply(stances, []).Where(trait => trait.Effects!.Count > 0).Select(trait => trait.Id)
             .Should().Equal("meilleur_ami_homme");
         Stances.Apply(stances, stances.Select(trait => trait.Id).ToHashSet()).Should().OnlyContain(trait => trait.Effects!.Count > 0);
+    }
+
+    /// <summary>Les coups uniques ont leur réglage : aucun n'est cité dans le code.</summary>
+    [Fact]
+    public void CoupsUniques_Regles()
+    {
+        Traits.Where(trait => trait.Activation?.Mode == ActivationMode.NextRoll).Select(trait => trait.Id)
+            .Should().BeEquivalentTo("veteran_de_guerre", "controle_combat");
+        Traits.Where(trait => trait.Effects!.Any(effect => effect.Type == TraitEffectType.OfferReroll)).Select(trait => trait.Id)
+            .Should().BeEquivalentTo("attaques_coordonnees", "defense_coordonnee");
+
+        Effect("parieur").Should().Be(new TraitEffect(TraitEffectType.ReplacementDie, 3, Trigger: EffectTrigger.OnFailure));
+        Effect("controle_combat").Should().BeEquivalentTo(new { Type = TraitEffectType.BonusesOf, From = "defense" });
+
+        TraitEffect Effect(string id) => Traits.Single(trait => trait.Id == id).Effects!.Single();
     }
 
     /// <summary>Une limite écrite dans une description est aussi comptée.</summary>

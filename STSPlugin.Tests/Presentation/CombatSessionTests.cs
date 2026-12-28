@@ -1,6 +1,7 @@
 using System;
 using FluentAssertions;
 using Sts.Domain;
+using Sts.Domain.Dice;
 using STSPlugin.Presentation;
 using Xunit;
 
@@ -14,16 +15,86 @@ public sealed class CombatSessionTests
     private static readonly LimitedUse Rampart = new("rempart", "Rempart", new(1, UsagePeriod.Combat));
     private static readonly LimitedUse Horn = new("corne", "Corne d'Appel", new(2, UsagePeriod.Event));
 
+    private static readonly LimitedUse VeteranUse = new("veteran", "Vétéran", new(1, UsagePeriod.Event), IsAutomatic: true);
+    private static readonly Trait Veteran = new("veteran", "Vétéran", "", TraitCategory.Origine,
+        Effects: [new(TraitEffectType.RollMode, ForcedMode: RollMode.Avantage, When: new ActionCondition("attaque", RollRules.Roll("attaque").Values))],
+        UsageLimit: new(1, UsagePeriod.Event), Activation: new(ActivationMode.NextRoll, "Vétéran"));
+
+    /// <summary>Un trait à un seul jet attend un jet qu'il concerne, puis ne vaut plus que pour ses rerolls.</summary>
+    [Fact]
+    public void UnSeulJet_AttendUnJetConcerne()
+    {
+        var session = new CombatSession();
+        session.Declare(Veteran, true);
+        session.Remaining(VeteranUse).Should().Be(0);
+
+        session.CompleteRoll([Veteran], Result(RollRules.Stealth));
+        session.CompleteRoll([Veteran], Result(null));
+        session.IsArmed("veteran").Should().BeTrue();
+
+        session.CompleteRoll([Veteran], Result(RollRules.Attack));
+        session.IsArmed("veteran").Should().BeFalse();
+        session.ActiveTraits.Should().BeEmpty();
+        session.RerollTraits.Should().Equal("veteran");
+
+        session.CompleteRoll([Veteran], Result(RollRules.Attack) with { IsReroll = true });
+        session.RerollTraits.Should().Equal("veteran");
+        session.CompleteRoll([Veteran], Result(RollRules.Stealth));
+        session.RerollTraits.Should().BeEmpty();
+    }
+
+    /// <summary>Décocher avant le jet rend l'utilisation. Une fois utilisé, il ne s'arme plus, sauf si on l'annule.</summary>
+    [Fact]
+    public void UnSeulJet_UtilisationRendueOuDepensee()
+    {
+        var session = new CombatSession();
+        session.Declare(Veteran, true);
+        session.CanDeclare(Veteran).Should().BeTrue("il peut encore se décocher");
+        session.Declare(Veteran, false);
+        session.Remaining(VeteranUse).Should().Be(1);
+
+        session.Declare(Veteran, true);
+        session.Declare(Veteran, true);
+        session.CompleteRoll([Veteran], Result(RollRules.Attack));
+        session.Declare(Veteran, false);
+        session.Remaining(VeteranUse).Should().Be(0);
+        session.CanDeclare(Veteran).Should().BeFalse();
+        session.Declare(Veteran, true);
+        session.IsArmed("veteran").Should().BeFalse();
+
+        session.Undo(VeteranUse);
+        session.Declare(Veteran, true);
+        session.IsArmed("veteran").Should().BeTrue();
+    }
+
+    /// <summary>Un nouveau combat, ou un trait retiré, désarme sans perdre l'utilisation.</summary>
+    [Fact]
+    public void UnSeulJet_DesarmeSansAvoirServi_RendLUtilisation()
+    {
+        var session = new CombatSession();
+        session.Declare(Veteran, true);
+        session.StartCombat();
+        session.IsArmed("veteran").Should().BeFalse();
+        session.Remaining(VeteranUse).Should().Be(1);
+
+        var character = Guid.NewGuid();
+        session.Follow(character, [Veteran]);
+        session.Declare(Veteran, true);
+        session.Follow(character, []);
+        session.IsArmed("veteran").Should().BeFalse();
+        session.Remaining(VeteranUse).Should().Be(1);
+    }
+
     /// <summary>Les postures se cumulent, et chacune s'arrête seule.</summary>
     [Fact]
     public void Postures_ActiverEtCouper()
     {
         var session = new CombatSession();
-        session.SetStance(Aura, true);
-        session.SetStance(Oath, true);
-        session.SetStance(Aura, false);
+        session.Declare(Aura, true);
+        session.Declare(Oath, true);
+        session.Declare(Aura, false);
 
-        session.ActiveStances.Should().Equal("serment");
+        session.ActiveTraits.Should().Equal("serment");
     }
 
     /// <summary>Activer une posture limitée compte une utilisation. La couper ne la rend pas, et à 0 elle s'active encore.</summary>
@@ -34,17 +105,17 @@ public sealed class CombatSessionTests
         var use = LimitedUse.Of(turret)!;
         var session = new CombatSession();
 
-        session.SetStance(turret, true);
-        session.SetStance(turret, true);
+        session.Declare(turret, true);
+        session.Declare(turret, true);
         session.Remaining(use).Should().Be(0);
-        session.SetStance(turret, false);
+        session.Declare(turret, false);
         session.Remaining(use).Should().Be(0);
-        session.SetStance(turret, true);
-        session.ActiveStances.Should().Equal("tourelle");
+        session.Declare(turret, true);
+        session.ActiveTraits.Should().Equal("tourelle");
 
         session.Undo(use);
         session.Remaining(use).Should().Be(1);
-        use.Should().Be(new LimitedUse("tourelle", "Tourelle", new(1, UsagePeriod.Event), IsStance: true));
+        use.Should().Be(new LimitedUse("tourelle", "Tourelle", new(1, UsagePeriod.Event), IsAutomatic: true));
     }
 
     /// <summary>Une utilisation se compte et s'annule, sans passer sous zéro ni au-dessus du maximum.</summary>
@@ -74,7 +145,7 @@ public sealed class CombatSessionTests
 
         session.StartCombat();
 
-        session.ActiveStances.Should().BeEmpty();
+        session.ActiveTraits.Should().BeEmpty();
         session.Remaining(Rampart).Should().Be(1);
         session.Remaining(Horn).Should().Be(1);
     }
@@ -87,7 +158,7 @@ public sealed class CombatSessionTests
 
         session.StartEvent();
 
-        session.ActiveStances.Should().BeEmpty();
+        session.ActiveTraits.Should().BeEmpty();
         session.Remaining(Rampart).Should().Be(1);
         session.Remaining(Horn).Should().Be(2);
     }
@@ -99,15 +170,15 @@ public sealed class CombatSessionTests
         var session = new CombatSession();
         var character = Guid.NewGuid();
         session.Follow(character, [Aura, Oath]);
-        session.SetStance(Aura, true);
+        session.Declare(Aura, true);
         session.Use(Rampart);
 
         session.Follow(character, [Aura, Oath]);
-        session.ActiveStances.Should().Equal("aura");
+        session.ActiveTraits.Should().Equal("aura");
         session.Remaining(Rampart).Should().Be(0);
 
         session.Follow(Guid.NewGuid(), [Aura, Oath]);
-        session.ActiveStances.Should().BeEmpty();
+        session.ActiveTraits.Should().BeEmpty();
         session.Remaining(Rampart).Should().Be(1);
     }
 
@@ -118,19 +189,22 @@ public sealed class CombatSessionTests
         var session = new CombatSession();
         var character = Guid.NewGuid();
         session.Follow(character, [Aura, Oath]);
-        session.SetStance(Aura, true);
-        session.SetStance(Oath, true);
+        session.Declare(Aura, true);
+        session.Declare(Oath, true);
 
         session.Follow(character, [Oath]);
         session.Follow(character, [Aura, Oath]);
 
-        session.ActiveStances.Should().Equal("serment");
+        session.ActiveTraits.Should().Equal("serment");
     }
+
+    internal static RollResult Result(RollAction? action)
+        => new(new DiceSet([1, 2, 7]), null, 1, 5, AppliedTraitEffects.None, action);
 
     private static CombatSession Started()
     {
         var session = new CombatSession();
-        session.SetStance(Aura, true);
+        session.Declare(Aura, true);
         session.Use(Rampart);
         session.Use(Horn);
         return session;
