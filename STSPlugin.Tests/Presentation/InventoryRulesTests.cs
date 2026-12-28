@@ -75,6 +75,14 @@ public sealed class InventoryRulesTests
         draft.LinkedAbilityId.Should().BeNull();
     }
 
+    /// <summary>Une arme ou un objet unique n'a pas de quantité, même si un nombre a été saisi avant.</summary>
+    [Theory]
+    [InlineData(ItemCategory.Item, true, 3)]
+    [InlineData(ItemCategory.Item, false, null)]
+    [InlineData(ItemCategory.Weapon, true, null)]
+    public void Quantity_SeulementPourUnObjetCompte(ItemCategory category, bool isCounted, int? expected)
+        => new ItemDraft { Category = category, IsCounted = isCounted, Count = 3 }.Quantity.Should().Be(expected);
+
     private static int? ForcedPalier(Character character, string? jobWeaponId = null, bool isTraining = false)
         => WeaponRules.ForcedPalier(Attack, new CharacterSkills(character, jobWeaponId), isTraining);
 

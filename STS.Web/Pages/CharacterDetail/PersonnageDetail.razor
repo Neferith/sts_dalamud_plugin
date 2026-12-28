@@ -86,6 +86,10 @@ else if (VM.Character is { } c)
                         <small style="font-size:11px;color:var(--text-muted);">(@(c.ReputationLevel >= 0 ? "+" : "")@c.ReputationLevel)</small>
                     </div>
                 </div>
+                <div class="sts-stat-box">
+                    <div class="sts-stat-label">Avoirs</div>
+                    <div class="sts-stat-value">@c.Credits</div>
+                </div>
                 @if (c.Inventory.Count > 0)
                 {
                     <div class="sts-stat-box sts-stat-box-link" @onclick="() => _activeTab = 1">
@@ -356,7 +360,7 @@ else if (VM.Character is { } c)
                 {
                     <div class="sts-inv-card" @onclick="() => OpenItemModal(item, false, false, false)">
                         <span class="sts-inv-icon">◈</span>
-                        <div class="sts-inv-name">@item.Name</div>
+                        <div class="sts-inv-name">@item.NameWithQuantity</div>
                         <span class="sts-inv-hand-placeholder"></span>
                     </div>
                 }
@@ -400,7 +404,7 @@ else if (VM.Character is { } c)
     <div class="sts-modal">
         <div class="sts-modal-header">
             <h2 class="sts-modal-title">
-                @_selectedItem.Name
+                @_selectedItem.NameWithQuantity
                 <span class="sts-badge @(_selectedItem.Category == ItemCategory.Weapon ? "sts-badge-weapon" : "sts-badge-passive")"
                       style="margin-left:8px;font-size:10px;">
                     @(_selectedItem.Category == ItemCategory.Weapon ? "Arme" : "Objet")

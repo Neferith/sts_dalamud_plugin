@@ -40,6 +40,7 @@ public sealed class CharacterEditViewModel(
     public string  FormName        { get; set; } = string.Empty;
     public string  FormHistoire    { get; set; } = string.Empty;
     public int     FormSkillPoints { get; set; }
+    public int     FormCredits     { get; set; }
 
     /// <summary>URL absolue de l'image du personnage, ou null si aucune image.</summary>
     public string? ImageUrl => Character?.ImageUrl is null ? null
@@ -58,6 +59,12 @@ public sealed class CharacterEditViewModel(
     public string       NewItemName      { get; set; } = string.Empty;
     public string       NewItemDesc      { get; set; } = string.Empty;
     public ItemCategory NewItemCategory  { get; set; } = ItemCategory.Item;
+
+    /// <summary>Indique qu'on compte les exemplaires du nouvel objet.</summary>
+    public bool         NewItemIsCounted { get; set; }
+
+    /// <summary>Nombre d'exemplaires du nouvel objet.</summary>
+    public int          NewItemCount     { get; set; } = 1;
     public string       NewItemAbilityId { get; set; } = string.Empty;
 
     // ── Données de référence ──────────────────────────────────────────────────
@@ -145,6 +152,7 @@ public sealed class CharacterEditViewModel(
             FormName        = Character.Name;
             FormHistoire    = Character.Histoire;
             FormSkillPoints = Character.SkillPoints;
+            FormCredits     = Character.Credits;
         }
         catch (Exception ex) { Error = $"Erreur : {ex.Message}"; }
         finally { IsLoading = false; Notify(); }
@@ -160,6 +168,8 @@ public sealed class CharacterEditViewModel(
         Character.Name        = FormName.Trim();
         Character.Histoire    = FormHistoire;
         Character.SkillPoints = Math.Max(0, FormSkillPoints);
+        Character.Credits     = FormCredits;
+        FormCredits           = Character.Credits;
 
         await PersistAsync("Informations sauvegardées.");
     }
@@ -334,6 +344,8 @@ public sealed class CharacterEditViewModel(
     {
         NewItemName = NewItemDesc = NewItemAbilityId = string.Empty;
         NewItemCategory = ItemCategory.Item;
+        NewItemIsCounted = false;
+        NewItemCount = 1;
         ShowItemModal = true;
         Notify();
     }
@@ -352,6 +364,9 @@ public sealed class CharacterEditViewModel(
             Category        = NewItemCategory,
             LinkedAbilityId = string.IsNullOrEmpty(NewItemAbilityId) ? null : NewItemAbilityId,
             SortIndex       = Character.Inventory.Count,
+            Quantity        = NewItemIsCounted && NewItemCategory == ItemCategory.Item
+                ? Math.Clamp(NewItemCount, 1, CharacterItem.MaxQuantity)
+                : null,
         });
 
         ShowItemModal = false;
@@ -367,6 +382,15 @@ public sealed class CharacterEditViewModel(
         // Réindexer
         for (var i = 0; i < Character.Inventory.Count; i++)
             Character.Inventory[i].SortIndex = i;
+        await PersistAsync();
+    }
+
+    /// <summary>Ajoute ou retire des exemplaires d'un objet. 0 commence seulement à les compter.</summary>
+    /// <param name="item">Objet de la fiche.</param>
+    /// <param name="delta">Exemplaires ajoutés, ou retirés si le nombre est négatif.</param>
+    public async Task ChangeItemQuantityAsync(CharacterItem item, int delta)
+    {
+        item.ChangeQuantity(delta);
         await PersistAsync();
     }
 

@@ -121,6 +121,10 @@ public sealed class ExportCharacterPdfUseCase(
                                     sr.RelativeItem().Element(e => StatBox(e,
                                         "RÉPUTATION",
                                         $"{Reputation.GetLabel(character.ReputationLevel)} ({(character.ReputationLevel >= 0 ? "+" : "")}{character.ReputationLevel})"));
+                                    sr.ConstantItem(6);
+                                    sr.RelativeItem().Element(e => StatBox(e,
+                                        "AVOIRS",
+                                        $"{character.Credits}"));
                                     if (character.Inventory.Count > 0)
                                     {
                                         var wc = character.Inventory.Count(i => i.Category == ItemCategory.Weapon);
@@ -425,7 +429,7 @@ public sealed class ExportCharacterPdfUseCase(
                                                     card.Item().AlignCenter()
                                                         .Text("◈").FontSize(13).FontColor(ColorTextMuted);
                                                     card.Item().PaddingTop(3).AlignCenter()
-                                                        .Text(item.Name).FontSize(8).Bold();
+                                                        .Text(item.NameWithQuantity).FontSize(8).Bold();
                                                 });
                                         }
                                         else

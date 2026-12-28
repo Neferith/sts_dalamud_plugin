@@ -75,8 +75,17 @@ public class CharacterRepository : ICharacterRepository
         {
             await EnsureLoadedAsync();
             var idx = _cache!.FindIndex(c => c.Id == character.Id);
-            if (idx >= 0) _cache[idx] = character;
-            else          _cache.Add(character);
+            if (idx >= 0)
+            {
+                // Sous le verrou : deux enregistrements simultanés ne doivent pas perdre un champ non plus.
+                CharacterMerge.KeepUnsent(_cache[idx], character);
+                _cache[idx] = character;
+            }
+            else
+            {
+                _cache.Add(character);
+            }
+
             await PersistAsync();
         }
         finally { _lock.Release(); }

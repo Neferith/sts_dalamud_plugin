@@ -327,6 +327,8 @@ public sealed class ExportDmSheetPdfUseCase(
                     "REROLLS", rank?.Rerolls.ToString() ?? "—");
                 FieldCell(row.RelativeItem(2).BorderRight(1).BorderColor(Ink),
                     "RÉPUTATION", c.ReputationLevel.ToString("+#;-#;0"));
+                FieldCell(row.RelativeItem(2).BorderRight(1).BorderColor(Ink),
+                    "AVOIRS", c.Credits.ToString());
                 FieldCell(row.RelativeItem(2),
                     "POINTS DE COMPÉTENCE", $"{ctx.Skills.SpentPoints} / {c.SkillPoints}",
                     sub: $"{ctx.Skills.RemainingPoints} restant(s)");
@@ -499,7 +501,7 @@ public sealed class ExportDmSheetPdfUseCase(
                                     nr.ConstantItem(8).Height(8).Svg(_ => EquipDotSvg());
                                     nr.ConstantItem(4);
                                 }
-                                nr.RelativeItem().Text(item.Name).FontSize(10);
+                                nr.RelativeItem().Text(item.NameWithQuantity).FontSize(10);
                             });
                             r.ConstantItem(60).Text(typeLabel)
                                 .FontSize(8.5f).FontColor(InkLight);

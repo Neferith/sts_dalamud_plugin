@@ -81,6 +81,9 @@ public sealed class CharactersViewModel(ApiClient api)
     // Points de compétence
     public int FormSkillPoints { get; set; }
 
+    /// <summary>Avoirs de compagnie saisis.</summary>
+    public int FormCredits { get; set; }
+
     /// <summary>Points dépensés par la fiche ouverte, avec le rang et les certifications en cours de saisie.</summary>
     public int SpentPoints => EditTarget is null
         ? 0
@@ -141,6 +144,7 @@ public sealed class CharactersViewModel(ApiClient api)
         EditTarget = c;
         FormRank = c.RankKey;
         FormSkillPoints = c.SkillPoints;
+        FormCredits = c.Credits;
         FormCertifications = c.Certifications.Select(x => new Certification
         {
             Name = x.Name,
@@ -181,6 +185,7 @@ public sealed class CharactersViewModel(ApiClient api)
             var updated = EditTarget;
             updated.RankKey = FormRank;
             updated.SkillPoints = FormSkillPoints;
+            updated.Credits = FormCredits;
             updated.Certifications = FormCertifications;
 
             var (_, error) = await api.PutAsync<object>(

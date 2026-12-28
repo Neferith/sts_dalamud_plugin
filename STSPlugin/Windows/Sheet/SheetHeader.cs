@@ -88,6 +88,7 @@ internal sealed class SheetHeader
             ("Palier", $"{rank.Palier}+", UiColors.Text),
             ("Rerolls", $"{rerolls}", UiColors.Text),
             ("Réputation", reputation, UiColors.For(tone)),
+            ("Avoirs", $"{character.Credits}", UiColors.Text),
         ];
 
         var spacing = ImGui.GetStyle().ItemSpacing.X;

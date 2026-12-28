@@ -17,7 +17,8 @@ public interface AddInventoryItemUseCase
         string description,
         ItemCategory category,
         string? linkedAbilityId = null,
-        uint iconId = 21001);
+        uint iconId = 21001,
+        int? quantity = null);
 }
 
 /// <summary>Implémentation par défaut de <see cref="AddInventoryItemUseCase"/>.</summary>
@@ -34,7 +35,8 @@ public class DefaultAddInventoryItemUseCase : AddInventoryItemUseCase
         string description,
         ItemCategory category,
         string? linkedAbilityId = null,
-        uint iconId = 21001)
+        uint iconId = 21001,
+        int? quantity = null)
     {
         var item = new CharacterItem
         {
@@ -45,6 +47,7 @@ public class DefaultAddInventoryItemUseCase : AddInventoryItemUseCase
             IsEquipped      = false,
             IconId          = iconId,
             SortIndex       = character.Inventory.Count,
+            Quantity        = quantity,
         };
 
         character.Inventory.Add(item);
@@ -79,6 +82,31 @@ public class DefaultRemoveInventoryItemUseCase : RemoveInventoryItemUseCase
             character.Inventory[i].SortIndex = i;
 
         await _repo.SaveAsync(character);
+    }
+}
+
+/// <summary>Cas d'usage : ajouter ou retirer des exemplaires d'un objet.</summary>
+public interface ChangeItemQuantityUseCase
+{
+    /// <summary>Change la quantité d'un objet. Une arme ne se compte pas.</summary>
+    /// <param name="character">Fiche.</param>
+    /// <param name="itemId">Identifiant de l'objet.</param>
+    /// <param name="delta">Exemplaires ajoutés, ou retirés si le nombre est négatif. 0 commence seulement à compter.</param>
+    Task ExecuteAsync(Character character, string itemId, int delta);
+}
+
+/// <summary>Implémentation par défaut de <see cref="ChangeItemQuantityUseCase"/>.</summary>
+public class DefaultChangeItemQuantityUseCase(ICharacterRepository repo) : ChangeItemQuantityUseCase
+{
+    /// <inheritdoc/>
+    public async Task ExecuteAsync(Character character, string itemId, int delta)
+    {
+        var item = character.Inventory.FirstOrDefault(i => i.Id == itemId);
+        if (item is null || item.Category != ItemCategory.Item) return;
+
+        var before = item.Quantity;
+        item.ChangeQuantity(delta);
+        if (item.Quantity != before) await repo.SaveAsync(character);
     }
 }
 

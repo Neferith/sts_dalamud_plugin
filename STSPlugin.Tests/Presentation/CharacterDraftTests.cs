@@ -38,6 +38,7 @@ public sealed class CharacterDraftTests
         AssertModified(draft => draft.RankKey = RankKey.Mentor, draft => draft.RankKey = RankKey.Veteran);
         AssertModified(draft => draft.ReputationLevel = 7, draft => draft.ReputationLevel = 6);
         AssertModified(draft => draft.SkillPoints = 11, draft => draft.SkillPoints = 10);
+        AssertModified(draft => draft.Credits = 4, draft => draft.Credits = 0);
     }
 
     /// <summary>Un nom vide ne peut pas être enregistré, et les espaces autour ne comptent pas.</summary>

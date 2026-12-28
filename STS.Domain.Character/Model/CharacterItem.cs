@@ -1,3 +1,6 @@
+using System;
+using System.Text.Json.Serialization;
+
 namespace Sts.Domain.Character;
 
 /// <summary>Catégorie d'un objet d'inventaire.</summary>
@@ -23,6 +26,28 @@ public class CharacterItem
 
     /// <summary>Description libre (RP, apparence, provenance...).</summary>
     public string Description { get; set; } = string.Empty;
+
+    /// <summary>Plus grande quantité d'un objet compté.</summary>
+    public const int MaxQuantity = 999;
+
+    /// <summary>
+    /// Nombre d'exemplaires restants. Null pour un objet qui ne se compte pas, ou si la version qui envoie la fiche
+    /// ne connaît pas ce champ : voir <see cref="CharacterMerge"/>.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? Quantity { get; set; } = null;
+
+    /// <summary>Indique un objet dont on compte les exemplaires. Une arme, jamais.</summary>
+    [JsonIgnore]
+    public bool IsCounted => Category == ItemCategory.Item && Quantity is not null;
+
+    /// <summary>Nom suivi de la quantité : « Potion de soin ×3 ».</summary>
+    [JsonIgnore]
+    public string NameWithQuantity => IsCounted ? FormattableString.Invariant($"{Name} ×{Quantity}") : Name;
+
+    /// <summary>Ajoute ou retire des exemplaires, de 0 à <see cref="MaxQuantity"/>. Un objet non compté part de 1.</summary>
+    /// <param name="delta">Exemplaires ajoutés, ou retirés si le nombre est négatif. 0 commence seulement à compter.</param>
+    public void ChangeQuantity(int delta) => Quantity = Math.Clamp((Quantity ?? 1) + delta, 0, MaxQuantity);
 
     /// <summary>Catégorie de l'objet.</summary>
     public ItemCategory Category { get; set; } = ItemCategory.Item;

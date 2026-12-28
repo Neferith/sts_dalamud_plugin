@@ -15,6 +15,7 @@ internal sealed class InventoryTab
 {
     private const string BusyReason = "Opération en cours.";
     private const string AddLabel = "Ajouter";
+    private const string NoneLeftReason = "Il n'en reste plus.";
     private const float LabelWidth = 150f;
     private const float ChoiceWidth = 280f;
     private const int NameMaxLength = 128;
@@ -22,6 +23,7 @@ internal sealed class InventoryTab
 
     private static readonly ItemCategory[] Categories = [ItemCategory.Item, ItemCategory.Weapon];
     private static readonly string[] CategoryLabels = ["Objet", "Arme"];
+    private static readonly string[] CountLabels = ["Objet unique", "Se compte"];
 
     private readonly Plugin _plugin;
     private readonly ConfirmPopup _deletePopup = new("Supprimer un objet", "sts_delete_item");
@@ -128,23 +130,48 @@ internal sealed class InventoryTab
         for (var i = 0; i < items.Count; i++)
         {
             var item = items[i];
-            Widgets.ItemRow(item.Id, new ItemRowContent(item.Name, item.Description.Trim())
+            Widgets.ItemRow(item.Id, new ItemRowContent(item.NameWithQuantity, item.Description.Trim())
             {
                 Tags = item.Category == ItemCategory.Weapon ? CreateTags(character, item) : [],
-                Actions = isEditing
-                    ?
-                    [
-                        new ItemRowAction(
-                            "delete",
-                            "Supprimer…",
-                            ButtonKind.GhostDestructive,
-                            () => AskDelete(item),
-                            !IsBusy,
-                            BusyReason),
-                    ]
-                    : [],
+                Actions = CreateActions(character.Id, item, isEditing),
             }, separated: i > 0);
         }
+    }
+
+    private List<ItemRowAction> CreateActions(Guid characterId, CharacterItem item, bool isEditing)
+    {
+        var actions = new List<ItemRowAction>();
+        var isEmpty = item.Quantity == 0;
+        if (!isEditing)
+        {
+            if (item.IsCounted)
+                actions.Add(CreateQuantityAction("use", "Utiliser", -1, !isEmpty, NoneLeftReason));
+            return actions;
+        }
+
+        if (item.IsCounted)
+        {
+            actions.Add(CreateQuantityAction("less", "-", -1, !isEmpty, NoneLeftReason));
+            actions.Add(CreateQuantityAction(
+                "more", "+", 1, item.Quantity < CharacterItem.MaxQuantity, "Quantité maximale atteinte."));
+        }
+        else if (item.Category == ItemCategory.Item)
+        {
+            actions.Add(CreateQuantityAction("count", "Compter", 0, isAllowed: true, BusyReason));
+        }
+
+        actions.Add(new ItemRowAction(
+            "delete", "Supprimer…", ButtonKind.GhostDestructive, () => AskDelete(item), !IsBusy, BusyReason));
+        return actions;
+
+        ItemRowAction CreateQuantityAction(string id, string label, int delta, bool isAllowed, string refusal)
+            => new(
+                id,
+                label,
+                isEditing ? ButtonKind.Normal : ButtonKind.Ghost,
+                () => ChangeQuantity(characterId, item.Id, delta),
+                isAllowed && !IsBusy,
+                isAllowed ? BusyReason : refusal);
     }
 
     private List<ItemRowTag> CreateTags(Character character, CharacterItem weapon)
@@ -184,6 +211,8 @@ internal sealed class InventoryTab
 
         if (_draft.Category == ItemCategory.Weapon)
             DrawLinkedAbility(character);
+        else
+            DrawQuantity();
 
         Widgets.RowLabel("Description", LabelWidth);
         var description = _draft.Description;
@@ -198,6 +227,21 @@ internal sealed class InventoryTab
                 enabled: !IsBusy && _draft.CanAdd,
                 disabledReason: IsBusy ? BusyReason : "Donnez un nom à l'objet."))
             Add(character.Id);
+    }
+
+    private void DrawQuantity()
+    {
+        Widgets.RowLabel("Quantité", LabelWidth);
+        var kind = _draft.IsCounted ? 1 : 0;
+        if (Widgets.SegmentedChoice("counted", CountLabels, ref kind))
+            _draft.IsCounted = kind == 1;
+        if (!_draft.IsCounted)
+            return;
+
+        Widgets.RowLabel("Exemplaires", LabelWidth);
+        var count = _draft.Count;
+        if (Widgets.Counter("count", ref count, 1, CharacterItem.MaxQuantity))
+            _draft.Count = count;
     }
 
     private void DrawLinkedAbility(Character character)
@@ -236,6 +280,16 @@ internal sealed class InventoryTab
         });
     }
 
+    private void ChangeQuantity(Guid characterId, string itemId, int delta)
+    {
+        var change = _plugin.ChangeItemQuantity;
+        _plugin.CharacterEditor.TryRun(characterId, async copy =>
+        {
+            await change.ExecuteAsync(copy, itemId, delta);
+            return null;
+        });
+    }
+
     private void Delete(Guid characterId, string itemId)
     {
         var remove = _plugin.RemoveInventoryItem;
@@ -256,11 +310,12 @@ internal sealed class InventoryTab
         var description = _draft.Description;
         var category = _draft.Category;
         var abilityId = _draft.LinkedAbilityId;
+        var quantity = _draft.Quantity;
         _plugin.CharacterEditor.TryRun(
             characterId,
             async copy =>
             {
-                await add.ExecuteAsync(copy, name, description, category, abilityId);
+                await add.ExecuteAsync(copy, name, description, category, abilityId, quantity: quantity);
                 return null;
             },
             () => _draft = new ItemDraft { Category = category });

@@ -22,6 +22,7 @@ public sealed class DiscordSheetFormatterTests
             **Réussite :** 7+
             **Rerolls :** 1
             **Réputation :** Inexistant (+0)
+            **Avoirs de compagnie :** 0
 
             **Histoire :** ...
             ```
@@ -57,6 +58,7 @@ public sealed class DiscordSheetFormatterTests
             RankKey = RankKey.Veteran,
             ReputationLevel = -2,
             Histoire = " Ancien armurier. ",
+            Credits = 7,
             OriginTraitId = "garlemaldais",
             EquippedTraitIds = ["pistolero", "disparu"],
             EquippedAbilities =
@@ -75,7 +77,7 @@ public sealed class DiscordSheetFormatterTests
             [
                 new CharacterItem { Id = "fusil", Name = "Fusil", Category = ItemCategory.Weapon, LinkedAbilityId = "arme_a_feu", Description = "Canon rayé." },
                 new CharacterItem { Id = "dague", Name = "Dague", Category = ItemCategory.Weapon, LinkedAbilityId = "bouclier", SortIndex = 1 },
-                new CharacterItem { Id = "trousse", Name = "Trousse", Description = "Incomplète." },
+                new CharacterItem { Id = "trousse", Name = "Trousse", Quantity = 2, Description = "Incomplète." },
             ],
             MainHandItemId = "fusil",
         };
@@ -90,6 +92,7 @@ public sealed class DiscordSheetFormatterTests
             **Réussite :** 5+
             **Rerolls :** 2
             **Réputation :** Hostile (-2)
+            **Avoirs de compagnie :** 7
 
             **Histoire :** Ancien armurier.
             ```
@@ -127,7 +130,7 @@ public sealed class DiscordSheetFormatterTests
             - **Dague** *(non maîtrisée — palier 8)* — compétence : Coup de bouclier
 
             **Objets :**
-            - **Trousse**
+            - **Trousse ×2**
             > Incomplète.
             """.ReplaceLineEndings("\n"));
     }

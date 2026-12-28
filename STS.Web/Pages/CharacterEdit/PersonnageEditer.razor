@@ -151,6 +151,15 @@ else if (VM.Character is { } c)
                 </div>
             </div>
 
+            <div class="sts-field" style="margin-bottom:1rem;">
+                <label class="sts-label" for="credits">Avoirs de compagnie</label>
+                <div style="display:flex;align-items:center;gap:0.75rem;">
+                    <input id="credits" class="sts-input" type="number" min="0" max="@Character.MaxCompanyCredits"
+                           style="width:6rem;" @bind="VM.FormCredits" />
+                    <span class="sts-dim" style="font-size:12px;">À signaler dans updates-rp à chaque changement.</span>
+                </div>
+            </div>
+
             <div style="text-align:right;">
                 <button class="sts-btn sts-btn-primary" @onclick="VM.SaveBasicInfoAsync"
                         disabled="@VM.IsSaving" type="button">
@@ -397,9 +406,25 @@ else if (VM.Character is { } c)
                     {
                         <div class="sts-card">
                             <div class="sts-card-header">
-                                <span class="sts-card-title">@item.Name</span>
-                                <button class="sts-btn-icon sts-btn-danger" style="margin-left:auto;"
-                                        @onclick="() => VM.RemoveItemAsync(item.Id)" type="button">✕</button>
+                                <span class="sts-card-title">@item.NameWithQuantity</span>
+                                <div style="display:flex;gap:4px;margin-left:auto;">
+                                    @if (item.IsCounted)
+                                    {
+                                        <button class="sts-rank-btn" style="font-size:11px;padding:2px 7px;" aria-label="Retirer un exemplaire"
+                                                disabled="@(VM.IsSaving || item.Quantity <= 0)"
+                                                @onclick="() => VM.ChangeItemQuantityAsync(item, -1)" type="button">−</button>
+                                        <button class="sts-rank-btn" style="font-size:11px;padding:2px 7px;" aria-label="Ajouter un exemplaire"
+                                                disabled="@(VM.IsSaving || item.Quantity >= CharacterItem.MaxQuantity)"
+                                                @onclick="() => VM.ChangeItemQuantityAsync(item, 1)" type="button">+</button>
+                                    }
+                                    else
+                                    {
+                                        <button class="sts-rank-btn" style="font-size:11px;padding:2px 7px;" disabled="@VM.IsSaving"
+                                                @onclick="() => VM.ChangeItemQuantityAsync(item, 0)" type="button">Compter</button>
+                                    }
+                                    <button class="sts-btn-icon sts-btn-danger"
+                                            @onclick="() => VM.RemoveItemAsync(item.Id)" type="button">✕</button>
+                                </div>
                             </div>
                             @if (!string.IsNullOrWhiteSpace(item.Description))
                             { <div class="sts-card-desc">@item.Description</div> }
@@ -503,6 +528,23 @@ else if (VM.Character is { } c)
                 <label class="sts-label">Description</label>
                 <textarea class="sts-input" rows="3" @bind="VM.NewItemDesc" style="resize:vertical;"></textarea>
             </div>
+            @if (VM.NewItemCategory == ItemCategory.Item)
+            {
+                <div class="sts-field">
+                    <label class="sts-label">Quantité</label>
+                    <div class="sts-rank-buttons" style="align-items:center;">
+                        <button class="sts-rank-btn @(VM.NewItemIsCounted ? "" : "active")"
+                                @onclick="() => VM.NewItemIsCounted = false" type="button">Objet unique</button>
+                        <button class="sts-rank-btn @(VM.NewItemIsCounted ? "active" : "")"
+                                @onclick="() => VM.NewItemIsCounted = true" type="button">Se compte</button>
+                        @if (VM.NewItemIsCounted)
+                        {
+                            <input class="sts-input" type="number" min="1" max="@CharacterItem.MaxQuantity" style="width:6rem;"
+                                   aria-label="Nombre d'exemplaires" @bind="VM.NewItemCount" />
+                        }
+                    </div>
+                </div>
+            }
             @if (VM.NewItemCategory == ItemCategory.Weapon)
             {
                 <div class="sts-field">

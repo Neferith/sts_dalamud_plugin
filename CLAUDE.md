@@ -224,6 +224,12 @@ Policies ASP.NET Core : `"admin"` et `"member"`, déclarées dans `Authorization
 - Exports (PDF, Discord, fiche) : restreints au propriétaire ou à l'admin — choix d'UX, pas de protection de données (la lecture est déjà ouverte)
 - `Character.UserId` est `Guid?` — null pour les fiches créées localement dans le plugin (rétrocompatibilité)
 
+**Ajouter un champ à `Character` ou `CharacterItem`** : le plugin renvoie la fiche entière, donc une ancienne version effacerait tout champ qu'elle ne connaît pas.
+- Déclarer le champ nullable, avec `[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]` : null veut dire « non envoyé ».
+- Le reprendre dans `CharacterMerge.KeepUnsent`, appelé par `CharacterRepository.SaveAsync` de l'API. Les objets sont rapprochés par identifiant.
+- Conséquence : on ne peut pas remettre un tel champ à null. Une valeur vide doit s'écrire (0 avoir, 0 exemplaire).
+- Lire `Credits` et `NameWithQuantity` pour l'affichage, jamais `CompanyCredits` ou `Quantity` bruts.
+
 ### ViewModel pattern (STS.Admin et STS.Web)
 
 ```

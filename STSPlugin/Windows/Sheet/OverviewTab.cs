@@ -206,6 +206,13 @@ internal sealed class OverviewTab
         ImGui.SameLine();
         Widgets.RowText(SheetTexts.SpentPoints(_plugin.GetSkills(character).SpentPoints), UiColors.MutedText);
 
+        Widgets.RowLabel("Avoirs", LabelWidth);
+        var credits = draft.Credits;
+        if (Widgets.Counter("credits", ref credits, 0, Character.MaxCompanyCredits, valueWidth: CounterWidth))
+            draft.Credits = credits;
+        ImGui.SameLine();
+        Widgets.RowText("À signaler dans updates-rp.", UiColors.MutedText);
+
         DrawPortrait(character);
 
         Widgets.ColoredText("Histoire", UiColors.LabelText);

@@ -29,6 +29,7 @@ public sealed class ExportCharacterDiscordUseCase(
         sb.AppendLine($"**Réussite :** {rank.Palier}+");
         sb.AppendLine($"**Rerolls :** {rank.Rerolls}");
         sb.AppendLine($"**Réputation :** {Reputation.GetLabel(character.ReputationLevel)} ({(character.ReputationLevel >= 0 ? "+" : "")}{character.ReputationLevel})");
+        sb.AppendLine($"**Avoirs de compagnie :** {character.Credits}");
         sb.AppendLine();
         sb.AppendLine($"**Histoire :** {(string.IsNullOrWhiteSpace(character.Histoire) ? "..." : character.Histoire.Trim())}");
         sb.AppendLine("```");
@@ -137,7 +138,7 @@ public sealed class ExportCharacterDiscordUseCase(
                 sb.AppendLine("**Objets :**");
                 foreach (var item in items)
                 {
-                    sb.AppendLine($"- **{item.Name}**");
+                    sb.AppendLine($"- **{item.NameWithQuantity}**");
                     if (!string.IsNullOrWhiteSpace(item.Description))
                         sb.AppendLine($"> {item.Description.Trim()}");
                 }

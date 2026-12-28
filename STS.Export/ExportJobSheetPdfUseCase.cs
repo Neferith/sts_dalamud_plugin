@@ -388,6 +388,7 @@ public sealed class ExportJobSheetPdfUseCase(
         string PalierVal() => rank?.Palier.ToString() ?? "—";
         string RerollVal() => rank?.Rerolls.ToString() ?? "—";
         string RepVal() => c != null ? c.ReputationLevel.ToString("+#;-#;0") : "—";
+        string CreditsVal() => c?.Credits.ToString() ?? "—";
         string PtsVal() => ctx.Skills is { } skills ? $"{skills.SpentPoints} / {c!.SkillPoints}" : "—";
         string? PtsSub() => ctx.Skills is { } skills ? $"{skills.RemainingPoints} restant(s)" : null;
 
@@ -403,6 +404,7 @@ public sealed class ExportJobSheetPdfUseCase(
             {
                 FieldCell(row.RelativeItem(2).BorderRight(1).BorderColor(Ink), "REROLLS", RerollVal());
                 FieldCell(row.RelativeItem(2).BorderRight(1).BorderColor(Ink), "RÉPUTATION", RepVal());
+                FieldCell(row.RelativeItem(2).BorderRight(1).BorderColor(Ink), "AVOIRS", CreditsVal());
                 FieldCell(row.RelativeItem(2), "POINTS DE COMPÉTENCE", PtsVal(),
                     sub: PtsSub());
             });
@@ -648,7 +650,7 @@ public sealed class ExportJobSheetPdfUseCase(
                                     nr.ConstantItem(8).Height(8).Svg(_ => EquipDotSvg());
                                     nr.ConstantItem(4);
                                 }
-                                nr.RelativeItem().Text(item.Name).FontSize(10);
+                                nr.RelativeItem().Text(item.NameWithQuantity).FontSize(10);
                             });
                             r.ConstantItem(60).Text(typeLabel)
                                 .FontSize(8.5f).FontColor(InkLight);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 using Sts.Domain;
 
 namespace Sts.Domain.Character;
@@ -31,6 +32,24 @@ public class Character
 
     /// <summary>Niveau de réputation, borné entre -5 et 10.</summary>
     public int ReputationLevel { get; set; } = 0;
+
+    /// <summary>Plus grand nombre d'avoirs de compagnie.</summary>
+    public const int MaxCompanyCredits = 999;
+
+    /// <summary>
+    /// Avoirs de compagnie, tels qu'enregistrés. Null s'ils n'ont jamais été saisis, ou si la version qui envoie la fiche
+    /// ne connaît pas ce champ : voir <see cref="CharacterMerge"/>. Pour l'affichage, lire <see cref="Credits"/>.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? CompanyCredits { get; set; } = null;
+
+    /// <summary>Avoirs de compagnie, 0 s'ils n'ont jamais été saisis.</summary>
+    [JsonIgnore]
+    public int Credits
+    {
+        get => CompanyCredits ?? 0;
+        set => CompanyCredits = Math.Clamp(value, 0, MaxCompanyCredits);
+    }
 
     /// <summary>
     /// Identifiant de l'utilisateur propriétaire de ce personnage.

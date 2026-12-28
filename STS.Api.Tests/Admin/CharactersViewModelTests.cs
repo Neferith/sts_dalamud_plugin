@@ -41,6 +41,19 @@ public class CharactersViewModelTests
             .Contain("Histoire (Eorzea)").And.Contain("savoir_histoire");
     }
 
+    /// <summary>Les avoirs saisis partent avec la fiche.</summary>
+    [Fact]
+    public async Task Avoirs_EnvoyesAvecLaFiche()
+    {
+        var screen = await OpenAsync(new Character { Credits = 4 });
+        screen.FormCredits.Should().Be(4);
+
+        screen.FormCredits = 0;
+        await screen.SaveEditAsync();
+
+        _api.Writes.Should().ContainSingle().Which.Body.Should().Contain("\"companyCredits\":0");
+    }
+
     /// <summary>Un identifiant enregistré s'affiche sous son nom ; un identifiant disparu reste lisible.</summary>
     [Fact]
     public async Task Noms_DepuisLesRegles()

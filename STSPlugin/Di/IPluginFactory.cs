@@ -63,6 +63,7 @@ public interface IPluginFactory
     // --- Use cases inventaire ---
     AddInventoryItemUseCase MakeAddInventoryItem();
     RemoveInventoryItemUseCase MakeRemoveInventoryItem();
+    ChangeItemQuantityUseCase MakeChangeItemQuantity();
     SetItemSlotUseCase MakeSetItemSlot();
     ReorderInventoryUseCase MakeReorderInventory();
     SetItemIconUseCase MakeSetItemIcon();

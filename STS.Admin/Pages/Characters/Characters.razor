@@ -140,6 +140,13 @@
                         <div class="form-text">Actuellement dépensés : @VM.SpentPoints</div>
                     </div>
 
+                    <!-- Avoirs de compagnie -->
+                    <div class="mb-3">
+                        <label class="form-label fw-medium" for="credits">Avoirs de compagnie</label>
+                        <input id="credits" type="number" class="form-control" min="0" max="@Character.MaxCompanyCredits"
+                               @bind="VM.FormCredits" />
+                    </div>
+
                     <!-- Certifications existantes -->
                     <div class="mb-2">
                         <label class="form-label fw-medium">Certifications</label>

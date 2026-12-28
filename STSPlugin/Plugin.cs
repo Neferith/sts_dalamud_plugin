@@ -120,6 +120,7 @@ public sealed class Plugin : IDalamudPlugin
     // --- use cases inventaire ---
     public AddInventoryItemUseCase AddInventoryItem { get; private set; }
     public RemoveInventoryItemUseCase RemoveInventoryItem { get; private set; }
+    public ChangeItemQuantityUseCase ChangeItemQuantity { get; private set; }
     public SetItemSlotUseCase SetItemSlot { get; private set; }
     public ReorderInventoryUseCase ReorderInventory { get; private set; }
     public SetItemIconUseCase SetItemIcon { get; private set; }
@@ -253,6 +254,7 @@ public sealed class Plugin : IDalamudPlugin
         // --- Use cases inventaire ---
         AddInventoryItem = factory.MakeAddInventoryItem();
         RemoveInventoryItem = factory.MakeRemoveInventoryItem();
+        ChangeItemQuantity = factory.MakeChangeItemQuantity();
         SetItemSlot = factory.MakeSetItemSlot();
         ReorderInventory = factory.MakeReorderInventory();
         SetItemIcon = factory.MakeSetItemIcon();
@@ -475,6 +477,7 @@ public sealed class Plugin : IDalamudPlugin
         RemoveCertification = _factory.MakeRemoveCertification();
         AddInventoryItem = _factory.MakeAddInventoryItem();
         RemoveInventoryItem = _factory.MakeRemoveInventoryItem();
+        ChangeItemQuantity = _factory.MakeChangeItemQuantity();
         SetItemSlot = _factory.MakeSetItemSlot();
         ReorderInventory = _factory.MakeReorderInventory();
         SetItemIcon = _factory.MakeSetItemIcon();
