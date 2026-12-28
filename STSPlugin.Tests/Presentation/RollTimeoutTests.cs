@@ -182,7 +182,7 @@ public sealed class RollTimeoutTests
         timeout.TryExpire().Should().BeFalse();
     }
 
-    private sealed class FakeTimeProvider : TimeProvider
+    internal sealed class FakeTimeProvider : TimeProvider
     {
         private DateTimeOffset _utcNow = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 

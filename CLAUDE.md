@@ -411,6 +411,7 @@ Erreurs déjà rencontrées sur ce projet. À relire avant d'écrire du code.
 - **Un nom inconnu n'est jamais remplacé par une autre valeur** : lire les énumérations avec `EnumNames`, sans `_ =>` par défaut.
 - **Trait à un seul jet** (`NextRoll`) : armé, dépensé et rendu dans `CombatSession`. Le moteur reçoit deux listes de traits, celle du prochain jet et celle d'un reroll du jet affiché (`SetEquippedTraits`).
 - **`/random N`** : le jeu écrit « Lancer d'un dé 3 ! Vous obtenez un 2 ! », de 1 à N, jamais 0. `RandomRollReader` refuse un `/random` d'une autre sorte que celui attendu.
+- **Tout `/random` passe par `Plugin.SendRandom`** : le jeu ignore sans rien dire celui qui suit le précédent de moins d'une seconde (`RandomCooldown`). Un bouton qui lance des dés se grise avec `LaunchObstacle`.
 - **Limite d'usage** : `UsageLimit` (nombre + période), avec `Label` et `ShortLabel`. Pas de libellé recopié dans les exports ou les pages.
 - **Équipement d'un trait** : `EquipTraitRules` (domaine), appelé par le plugin et par le site.
 

@@ -138,9 +138,6 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>Composants graphiques partagés par les fenêtres.</summary>
     public Widgets Widgets { get; }
 
-    /// <summary>Pause avant le second /random, puis entre deux essais : le jeu ignore sans rien dire un /random trop rapproché.</summary>
-    private static readonly TimeSpan SecondRandomDelay = TimeSpan.FromSeconds(1);
-
     private readonly LastRollChoices _lastRollChoices = new();
     private IReadOnlyList<Trait> _ownedTraits = [];
     private IReadOnlyDictionary<string, string> _eventValues = new Dictionary<string, string>();
@@ -149,8 +146,17 @@ public sealed class Plugin : IDalamudPlugin
     public CombatSession Combat { get; } = new();
 
     private readonly RollTimeout _rollTimeout = new(TimeProvider.System);
+    private readonly RandomCooldown _randomCooldown = new(TimeProvider.System);
     private readonly SessionResetGuard _sessionResetGuard = new();
     private readonly CharacterImageUrlTracker _imageUrlTracker = new();
+
+    /// <summary>Pourquoi aucun jet ne peut partir en ce moment, ou null.</summary>
+    public string? LaunchObstacle
+        => Engine.State == EngineState.WaitingDice ? "En attente du /random."
+            : IsCoolingDown ? "Une seconde entre deux jets."
+            : null;
+
+    private bool IsCoolingDown => Configuration.RollSource == RollSource.GameRandom && _randomCooldown.IsActive;
 
     /// <summary>Indique que le /random attendu est resté sans réponse.</summary>
     public bool HasNoResponse => _rollTimeout.HasNoResponse;
@@ -177,7 +183,8 @@ public sealed class Plugin : IDalamudPlugin
         Engine.ActionRerolls,
         Engine.PendingFirstSet,
         FindReplacement(),
-        Engine.PendingReplacement?.Faces);
+        Engine.PendingReplacement?.Faces,
+        IsCoolingDown);
 
     public Plugin()
     {
@@ -522,6 +529,12 @@ public sealed class Plugin : IDalamudPlugin
             return;
         }
 
+        if (LaunchObstacle is { } obstacle)
+        {
+            PrintInfo(obstacle);
+            return;
+        }
+
         mainWindow.IsOpen = true;
         if (option is not null) StartChosenRoll(option);
         else StartRoll(RollChoice.Ready(action, ActionRepository.Catalog));
@@ -683,7 +696,7 @@ public sealed class Plugin : IDalamudPlugin
     /// <param name="action">Action à lancer, ou null.</param>
     public void StartRoll(RollAction? action)
     {
-        if (Engine.State == EngineState.WaitingDice) return;
+        if (LaunchObstacle is not null) return;
 
         RequestedActionName = action?.Name;
         Engine.PalierOverride = null;
@@ -699,19 +712,20 @@ public sealed class Plugin : IDalamudPlugin
             if (action != null) Engine.BeginRoll(action);
             else Engine.BeginRoll();
             _rollTimeout.Start(RollTimeoutKind.Roll);
-            SendRaw("/random");
+            SendRandom("/random");
         }
         else
         {
             if (action != null) Engine.Roll(action);
             else Engine.Roll();
+            _rollTimeout.Complete();
             OnRollComplete();
         }
     }
 
     public void StartReroll()
     {
-        if (Engine.State == EngineState.WaitingDice) return;
+        if (LaunchObstacle is not null) return;
         if (_rollTimeout.IsRerollBlocked) { PrintInfo("Relancez d'abord l'action."); return; }
         if (!Engine.HasRolled) { PrintInfo("Aucun jet en cours."); return; }
         if (!Engine.CanReroll) { PrintInfo("Plus de rerolls disponibles."); return; }
@@ -722,11 +736,12 @@ public sealed class Plugin : IDalamudPlugin
         {
             Engine.BeginReroll();
             _rollTimeout.Start(RollTimeoutKind.Reroll);
-            SendRaw("/random");
+            SendRandom("/random");
         }
         else
         {
             Engine.Reroll();
+            _rollTimeout.Complete();
             OnRollComplete();
         }
     }
@@ -743,7 +758,7 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>Lance le dé qui remplace un jet raté.</summary>
     public void StartReplacement()
     {
-        if (Engine.State == EngineState.WaitingDice || FindReplacement() is not { } offer) return;
+        if (LaunchObstacle is not null || FindReplacement() is not { } offer) return;
 
         RequestedActionName = Engine.LastResult?.Action?.Name;
         if (Configuration.RollSource == RollSource.GameRandom)
@@ -755,6 +770,7 @@ public sealed class Plugin : IDalamudPlugin
         else
         {
             Engine.RollReplacement(offer.TraitName, offer.Faces);
+            _rollTimeout.Complete();
             OnRollComplete();
         }
     }
@@ -765,8 +781,8 @@ public sealed class Plugin : IDalamudPlugin
     {
         if (Engine.PendingReplacement?.Faces != faces) return;
 
-        SendRaw(FormattableString.Invariant($"/random {faces}"));
-        Plugin.Framework.RunOnTick(() => RequestReplacementRandom(faces), SecondRandomDelay);
+        SendRandom(FormattableString.Invariant($"/random {faces}"));
+        Plugin.Framework.RunOnTick(() => RequestReplacementRandom(faces), RandomCooldown.Delay);
     }
 
     /// <summary>Ce qui a été choisi au début de l'event (ex : « Forestier »), ou un texte vide.</summary>
@@ -798,6 +814,9 @@ public sealed class Plugin : IDalamudPlugin
             Log.Debug($"[STS] Skip — RollSource={Configuration.RollSource}");
             return;
         }
+        // Compte aussi un /random tapé à la main : le jeu ignorerait celui du plugin juste après.
+        if (message.LogKind == XivChatType.RandomNumber && message.SourceKind == XivChatRelationKind.LocalPlayer)
+            _randomCooldown.Restart();
         if (Engine.State != EngineState.WaitingDice)
         {
             Log.Debug($"[STS] Skip — EngineState={Engine.State}");
@@ -819,10 +838,12 @@ public sealed class Plugin : IDalamudPlugin
         if (Engine.PendingFirstSet is { } firstSet)
         {
             _rollTimeout.Restart();
-            Plugin.Framework.RunOnTick(() => RequestSecondRandom(firstSet), SecondRandomDelay);
+            Plugin.Framework.RunOnTick(() => RequestSecondRandom(firstSet), RandomCooldown.Delay);
         }
         else
         {
+            // Tout de suite, pas au prochain tick : un jet lancé entre-temps perdrait son délai, et attendrait sans fin.
+            _rollTimeout.Complete();
             Plugin.Framework.RunOnTick(OnRollComplete);
         }
     }
@@ -835,15 +856,14 @@ public sealed class Plugin : IDalamudPlugin
         if (!ReferenceEquals(Engine.PendingFirstSet, firstSet)) return;
 
         Log.Debug("[STS] Second /random envoyé au jeu.");
-        Plugin.Framework.RunOnTick(() => RequestSecondRandom(firstSet), SecondRandomDelay);
-        SendRaw("/random");
+        Plugin.Framework.RunOnTick(() => RequestSecondRandom(firstSet), RandomCooldown.Delay);
+        SendRandom("/random");
     }
 
     // ------------------------------------------------------------------ Résultat
 
     private void OnRollComplete()
     {
-        _rollTimeout.Complete();
         CountDeclaredTraits();
         PrintStyledLocal();
         if (Configuration.EchoToChat && Engine.LastResult is { } result)
@@ -991,6 +1011,14 @@ public sealed class Plugin : IDalamudPlugin
         fixed (byte* ptr = bytes) utf8String.SetString(ptr);
         uiModule->ProcessChatBoxEntry(&utf8String);
         utf8String.Dtor();
+    }
+
+    /// <summary>Envoie un /random et bloque les jets le temps que le jeu en accepte un autre.</summary>
+    /// <param name="command">Commande complète.</param>
+    private void SendRandom(string command)
+    {
+        _randomCooldown.Restart();
+        SendRaw(command);
     }
 
     private static unsafe void SendRaw(string command)

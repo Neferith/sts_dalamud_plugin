@@ -217,6 +217,23 @@ public sealed class DiceCardModelTests
         waiting.Messages[0].Text.Should().Be("En attente du /random 3");
     }
 
+    /// <summary>Juste après un jet, reroll et dé restent affichés, mais ne se cliquent pas encore.</summary>
+    [Fact]
+    public void Create_JusteApresUnJet_BloqueLesLancers()
+    {
+        var input = Idle with { Result = Result([1, 2, 3]), Replacement = new("parieur", "Parieur", 3), RerollsLeft = 1 };
+
+        var card = DiceCardModel.Create(input with { IsCoolingDown = true });
+        card.CanReroll.Should().BeFalse();
+        card.RerollDisabledReason.Should().Be("Une seconde entre deux jets.");
+        card.ReplacementLabel.Should().NotBeNull();
+        card.CanReplace.Should().BeFalse();
+
+        card = DiceCardModel.Create(input);
+        card.CanReroll.Should().BeTrue();
+        card.CanReplace.Should().BeTrue();
+    }
+
     /// <summary>Le dé remplace tout : un seul dé, le nom du trait, et plus de reroll.</summary>
     [Fact]
     public void Create_ResultatRemplace()

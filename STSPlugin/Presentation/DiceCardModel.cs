@@ -19,6 +19,7 @@ namespace STSPlugin.Presentation;
 /// <param name="FirstSet">Premier set déjà reçu pendant l'attente du second /random, ou null.</param>
 /// <param name="Replacement">Dé proposé à la place du jet raté, ou null.</param>
 /// <param name="PendingFaces">Faces du dé de remplacement attendu, ou null.</param>
+/// <param name="IsCoolingDown">Indique que le dernier /random est trop récent pour en lancer un autre.</param>
 public sealed record DiceCardInput(
     EngineState State,
     RollResult? Result,
@@ -31,7 +32,8 @@ public sealed record DiceCardInput(
     IReadOnlyList<ActionReroll>? ActionRerolls = null,
     DiceSet? FirstSet = null,
     ReplacementOffer? Replacement = null,
-    int? PendingFaces = null);
+    int? PendingFaces = null,
+    bool IsCoolingDown = false);
 
 /// <summary>Dé qu'un trait propose à la place d'un jet raté.</summary>
 /// <param name="TraitId">Identifiant du trait.</param>
@@ -63,6 +65,7 @@ public sealed record DiceCardDie(string Text, bool Succeeded);
 /// <param name="RerollDisabledReason">Raison du reroll impossible, ou null si elle est évidente.</param>
 /// <param name="IsWaiting">Indique que les dés sont attendus, pour les animer.</param>
 /// <param name="ReplacementLabel">Libellé du bouton qui remplace un jet raté, ou null s'il n'y en a pas.</param>
+/// <param name="CanReplace">Indique si ce bouton peut être cliqué tout de suite.</param>
 public sealed record DiceCardModel(
     DiceCardText Title,
     int Palier,
@@ -76,7 +79,8 @@ public sealed record DiceCardModel(
     bool CanReroll,
     string? RerollDisabledReason,
     bool IsWaiting = false,
-    string? ReplacementLabel = null)
+    string? ReplacementLabel = null,
+    bool CanReplace = false)
 {
     /// <summary>Résume le jet en quelques mots, pour la barre de raccourcis.</summary>
     /// <param name="input">État du moteur et de l'attente.</param>
@@ -109,6 +113,7 @@ public sealed record DiceCardModel(
             ReplacementLabel = input.Replacement is { } offer && input.State != EngineState.WaitingDice
                 ? $"{offer.TraitName} : lancer un dé {offer.Faces}"
                 : null,
+            CanReplace = !input.IsCoolingDown,
         };
     }
 
@@ -208,6 +213,8 @@ public sealed record DiceCardModel(
             return "En attente du /random.";
         if (input.Result?.Replacement is not null)
             return "Un jet remplacé ne se relance pas.";
+        if (input.IsCoolingDown)
+            return "Une seconde entre deux jets.";
         if (input.IsRerollBlocked)
             return "Relancez d'abord l'action.";
         return input.RerollsLeft <= 0 && input.ActionRerolls is not { Count: > 0 } ? "Plus de rerolls pour cet event." : null;

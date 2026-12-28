@@ -16,7 +16,6 @@ namespace STSPlugin.Windows;
 public class QuickbarWindow : StsWindow, IDisposable
 {
     private const string RerollLabel = "Reroll";
-    private const string WaitingReason = "En attente du /random.";
 
     private readonly Plugin _plugin;
     private readonly RollChoicePopup _choicePopup = new();
@@ -62,7 +61,7 @@ public class QuickbarWindow : StsWindow, IDisposable
         DrawActions(_plugin.GetActionsForCharacter.Execute(active));
         DrawFooter(active);
 
-        if (_choicePopup.Draw(Widgets, _plugin.Engine.State != EngineState.WaitingDice, WaitingReason) is { } option)
+        if (_choicePopup.Draw(Widgets, _plugin.LaunchObstacle is null, _plugin.LaunchObstacle ?? string.Empty) is { } option)
             _plugin.StartChosenRoll(option);
     }
 
@@ -75,7 +74,7 @@ public class QuickbarWindow : StsWindow, IDisposable
         }
 
         // Lu une seule fois : le clic change l'état pendant le dessin de la liste.
-        var waiting = _plugin.Engine.State == EngineState.WaitingDice;
+        var obstacle = _plugin.LaunchObstacle;
         var available = ImGui.GetContentRegionAvail().X;
         var spacing = ImGui.GetStyle().ItemSpacing.X;
         var used = 0f;
@@ -93,7 +92,7 @@ public class QuickbarWindow : StsWindow, IDisposable
                 used = width;
             }
 
-            if (Widgets.ListButton("action_" + actions[i].Id, label, width, !waiting, WaitingReason)
+            if (Widgets.ListButton("action_" + actions[i].Id, label, width, obstacle is null, obstacle)
                 && _plugin.RequestRoll(actions[i]) is { } choice)
                 _choicePopup.Open(choice);
         }

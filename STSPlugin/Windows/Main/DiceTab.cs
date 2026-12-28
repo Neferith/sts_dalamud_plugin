@@ -68,7 +68,7 @@ internal sealed class DiceTab
     /// <summary>Dessine le choix du jet et la confirmation. À appeler en fin de fenêtre, hors de tout identifiant ImGui.</summary>
     internal void DrawPopups()
     {
-        if (_choicePopup.Draw(Widgets, !IsWaiting, WaitingReason) is { } option)
+        if (_choicePopup.Draw(Widgets, _plugin.LaunchObstacle is null, _plugin.LaunchObstacle ?? string.Empty) is { } option)
             _plugin.StartChosenRoll(option);
 
         if (_newEventPopup.Draw(Widgets, !IsWaiting, WaitingReason) is { } newEvent)
@@ -141,7 +141,7 @@ internal sealed class DiceTab
             return;
 
         ImGui.SameLine();
-        if (Widgets.Button(replacement + "###replacement", ButtonKind.Primary, new Vector2(buttonWidth, UiTheme.Scale(32f))))
+        if (Widgets.Button(replacement + "###replacement", ButtonKind.Primary, new Vector2(buttonWidth, UiTheme.Scale(32f)), card.CanReplace))
             _plugin.StartReplacement();
     }
 
@@ -329,7 +329,7 @@ internal sealed class DiceTab
         }
 
         // Lu une seule fois : le clic change l'état pendant le dessin de la liste.
-        var waiting = IsWaiting;
+        var obstacle = _plugin.LaunchObstacle;
         var width = WidgetLayout.SegmentedButtonWidth(
             ImGui.GetContentRegionAvail().X,
             ActionColumns,
@@ -342,8 +342,8 @@ internal sealed class DiceTab
                     "action_" + actions[i].Id,
                     _plugin.GetActionLabel(actions[i]),
                     width,
-                    !waiting,
-                    WaitingReason)
+                    obstacle is null,
+                    obstacle)
                 && _plugin.RequestRoll(actions[i]) is { } choice)
                 _choicePopup.Open(choice);
         }
@@ -355,8 +355,8 @@ internal sealed class DiceTab
                 "Jet libre, sans action",
                 ButtonKind.Primary,
                 new Vector2(ImGui.GetContentRegionAvail().X, UiTheme.Scale(36f)),
-                !IsWaiting,
-                WaitingReason))
+                _plugin.LaunchObstacle is null,
+                _plugin.LaunchObstacle))
             _plugin.StartRoll(null);
     }
 
