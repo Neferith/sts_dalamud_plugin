@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json.Serialization;
+using Sts.Domain.DataSource;
 
 namespace Sts.Domain.Character;
 
@@ -31,8 +33,7 @@ public class CharacterItem
     public const int MaxQuantity = 999;
 
     /// <summary>
-    /// Nombre d'exemplaires restants. Null pour un objet qui ne se compte pas, ou si la version qui envoie la fiche
-    /// ne connaît pas ce champ : voir <see cref="CharacterMerge"/>.
+    /// Nombre d'exemplaires restants. Null pour un objet qui ne se compte pas.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? Quantity { get; set; } = null;
@@ -46,8 +47,15 @@ public class CharacterItem
     public string NameWithQuantity => IsCounted ? FormattableString.Invariant($"{Name} ×{Quantity}") : Name;
 
     /// <summary>Ajoute ou retire des exemplaires, de 0 à <see cref="MaxQuantity"/>. Un objet non compté part de 1.</summary>
-    /// <param name="delta">Exemplaires ajoutés, ou retirés si le nombre est négatif. 0 commence seulement à compter.</param>
+    /// <param name="delta">Exemplaires ajoutés, ou retirés si le nombre est négatif.</param>
     public void ChangeQuantity(int delta) => Quantity = Math.Clamp((Quantity ?? 1) + delta, 0, MaxQuantity);
+
+    /// <summary>
+    /// Effets de l'objet sur les jets, au format de ceux des traits. Null s'il n'en a pas.
+    /// Pour les appliquer ou les afficher, passer par <see cref="ItemEffects"/>.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<TraitEffectData>? Effects { get; set; } = null;
 
     /// <summary>Catégorie de l'objet.</summary>
     public ItemCategory Category { get; set; } = ItemCategory.Item;

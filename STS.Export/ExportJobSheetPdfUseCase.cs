@@ -15,6 +15,7 @@ public sealed class ExportJobSheetPdfUseCase(
     TraitRepository traits,
     JobRepository jobs,
     AbilityRepository abilities,
+    ActionRepository actions,
     ICharacterImageStorage imageStorage,
     string imageStoragePath) : IExportJobSheetPdfUseCase
 {
@@ -613,7 +614,7 @@ public sealed class ExportJobSheetPdfUseCase(
             });
     }
 
-    private static void InventaireSection(IContainer container, SheetContext ctx)
+    private void InventaireSection(IContainer container, SheetContext ctx)
     {
         const int emptySlots = 6;
 
@@ -650,7 +651,12 @@ public sealed class ExportJobSheetPdfUseCase(
                                     nr.ConstantItem(8).Height(8).Svg(_ => EquipDotSvg());
                                     nr.ConstantItem(4);
                                 }
-                                nr.RelativeItem().Text(item.NameWithQuantity).FontSize(10);
+                                nr.RelativeItem().Column(name =>
+                                {
+                                    name.Item().Text(item.NameWithQuantity).FontSize(10);
+                                    if (ctx.Character?.DescribeEffect(item, actions.Catalog) is { } effect)
+                                        name.Item().Text(effect.Text).FontSize(8.5f).Italic().FontColor(InkLight);
+                                });
                             });
                             r.ConstantItem(60).Text(typeLabel)
                                 .FontSize(8.5f).FontColor(InkLight);

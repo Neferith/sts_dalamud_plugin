@@ -36,6 +36,17 @@ internal static class SheetFakes
             RequiredJobIds = ["tank"],
         });
 
+    public static ActionRepository Actions { get; } = new FakeActions();
+
+    private sealed class FakeActions : ActionRepository
+    {
+        public ActionCatalog Catalog => RollRules.Catalog;
+
+        public IReadOnlyList<RollAction> GetAll() => [];
+
+        public RollAction? GetById(string id) => null;
+    }
+
     private sealed class FakeJobs(params Job[] jobs) : JobRepository
     {
         public IReadOnlyList<Job> GetAll() => jobs;

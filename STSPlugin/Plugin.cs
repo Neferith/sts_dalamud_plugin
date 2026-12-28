@@ -118,7 +118,7 @@ public sealed class Plugin : IDalamudPlugin
     public RemoveCertificationUseCase RemoveCertification { get; private set; }
 
     // --- use cases inventaire ---
-    public AddInventoryItemUseCase AddInventoryItem { get; private set; }
+    public SaveInventoryItemUseCase SaveInventoryItem { get; private set; }
     public RemoveInventoryItemUseCase RemoveInventoryItem { get; private set; }
     public ChangeItemQuantityUseCase ChangeItemQuantity { get; private set; }
     public SetItemSlotUseCase SetItemSlot { get; private set; }
@@ -252,7 +252,7 @@ public sealed class Plugin : IDalamudPlugin
         RemoveCertification = factory.MakeRemoveCertification();
 
         // --- Use cases inventaire ---
-        AddInventoryItem = factory.MakeAddInventoryItem();
+        SaveInventoryItem = factory.MakeSaveInventoryItem();
         RemoveInventoryItem = factory.MakeRemoveInventoryItem();
         ChangeItemQuantity = factory.MakeChangeItemQuantity();
         SetItemSlot = factory.MakeSetItemSlot();
@@ -475,7 +475,7 @@ public sealed class Plugin : IDalamudPlugin
         UnequipAbility = _factory.MakeUnequipAbility();
         AddCertification = _factory.MakeAddCertification();
         RemoveCertification = _factory.MakeRemoveCertification();
-        AddInventoryItem = _factory.MakeAddInventoryItem();
+        SaveInventoryItem = _factory.MakeSaveInventoryItem();
         RemoveInventoryItem = _factory.MakeRemoveInventoryItem();
         ChangeItemQuantity = _factory.MakeChangeItemQuantity();
         SetItemSlot = _factory.MakeSetItemSlot();
@@ -599,7 +599,8 @@ public sealed class Plugin : IDalamudPlugin
             _rollTimeout.Reset();
         }
 
-        var traits = CharacterTraits.Resolve(active, TraitRepository);
+        var traits = CharacterTraits.Resolve(
+            active, TraitRepository, ActionRepository.Catalog, new DalamudStsLogger(Log));
 
         Log.Debug("[STS] RefreshEquippedTraits — {0} trait(s) résolus: [{1}]",
             traits.Count,

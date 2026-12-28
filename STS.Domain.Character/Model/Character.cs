@@ -7,8 +7,19 @@ using Sts.Domain;
 namespace Sts.Domain.Character;
 
 /// <summary>Représente un personnage joueur.</summary>
-public class Character
+public class Character : IJsonOnSerializing
 {
+    /// <summary>Format écrit par cette version. À augmenter quand un champ s'ajoute : voir <see cref="CharacterMerge"/>.</summary>
+    public const int CurrentFormat = 26;
+
+    /// <summary>
+    /// Format de la version qui a écrit la fiche, posé à chaque écriture. Null pour une fiche écrite par la 25.5.
+    /// </summary>
+    [JsonPropertyName("format")]
+    public int? Format { get; set; } = null;
+
+    void IJsonOnSerializing.OnSerializing() => Format = CurrentFormat;
+
     /// <summary>Identifiant unique du personnage.</summary>
     public Guid Id { get; init; } = Guid.NewGuid();
 
@@ -37,8 +48,7 @@ public class Character
     public const int MaxCompanyCredits = 999;
 
     /// <summary>
-    /// Avoirs de compagnie, tels qu'enregistrés. Null s'ils n'ont jamais été saisis, ou si la version qui envoie la fiche
-    /// ne connaît pas ce champ : voir <see cref="CharacterMerge"/>. Pour l'affichage, lire <see cref="Credits"/>.
+    /// Avoirs de compagnie, tels qu'enregistrés. Null s'ils n'ont jamais été saisis. Pour l'affichage, lire <see cref="Credits"/>.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public int? CompanyCredits { get; set; } = null;

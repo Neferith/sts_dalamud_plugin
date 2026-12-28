@@ -22,6 +22,9 @@ public sealed record ItemRowContent(string Name, string Description)
     /// <summary>Niveau et niveau maximal de la jauge, ou null sans jauge.</summary>
     public (int Level, int MaxLevel)? Gauge { get; init; }
 
+    /// <summary>Ligne colorée entre le nom et la description (ex : l'effet d'un objet), ou null.</summary>
+    public (string Text, Vector4 Color)? Highlight { get; init; }
+
     /// <summary>Étiquettes affichées après le nom, à la ligne si elles ne tiennent pas.</summary>
     public IReadOnlyList<ItemRowTag> Tags { get; init; } = [];
 

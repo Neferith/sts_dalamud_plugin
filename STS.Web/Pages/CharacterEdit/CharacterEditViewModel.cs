@@ -15,7 +15,8 @@ public sealed class CharacterEditViewModel(
     AuthService auth,
     TraitRepository traits,
     JobRepository jobs,
-    AbilityRepository abilities)
+    AbilityRepository abilities,
+    ActionRepository actions)
 {
     // ── État ──────────────────────────────────────────────────────────────────
 
@@ -55,19 +56,15 @@ public sealed class CharacterEditViewModel(
 
     // ── Formulaire inventaire ─────────────────────────────────────────────────
 
-    public bool         ShowItemModal    { get; private set; }
-    public string       NewItemName      { get; set; } = string.Empty;
-    public string       NewItemDesc      { get; set; } = string.Empty;
-    public ItemCategory NewItemCategory  { get; set; } = ItemCategory.Item;
+    public bool ShowItemModal { get; private set; }
 
-    /// <summary>Indique qu'on compte les exemplaires du nouvel objet.</summary>
-    public bool         NewItemIsCounted { get; set; }
-
-    /// <summary>Nombre d'exemplaires du nouvel objet.</summary>
-    public int          NewItemCount     { get; set; } = 1;
-    public string       NewItemAbilityId { get; set; } = string.Empty;
+    /// <summary>Objet en cours de création ou de modification.</summary>
+    public ItemDraft NewItem { get; private set; } = new(ItemCategory.Item);
 
     // ── Données de référence ──────────────────────────────────────────────────
+
+    /// <summary>Types d'action des règles.</summary>
+    public ActionCatalog Catalog => actions.Catalog;
 
     public IReadOnlyList<Job>   AllJobs    => jobs.GetAll();
     public IReadOnlyList<Trait> AllTraits  => traits.GetAll();
@@ -340,38 +337,38 @@ public sealed class CharacterEditViewModel(
 
     // ── Inventaire ────────────────────────────────────────────────────────────
 
-    public void OpenItemModal()
+    /// <summary>Ouvre la fenêtre pour un nouvel objet.</summary>
+    /// <param name="category">Arme ou objet.</param>
+    public void OpenItemModal(ItemCategory category) => OpenItemModal(new ItemDraft(category));
+
+    /// <summary>Ouvre la fenêtre pour modifier un objet.</summary>
+    /// <param name="item">Objet de la fiche.</param>
+    public void OpenItemModal(CharacterItem item) => OpenItemModal(new ItemDraft(item));
+
+    private void OpenItemModal(ItemDraft draft)
     {
-        NewItemName = NewItemDesc = NewItemAbilityId = string.Empty;
-        NewItemCategory = ItemCategory.Item;
-        NewItemIsCounted = false;
-        NewItemCount = 1;
+        NewItem = draft;
         ShowItemModal = true;
         Notify();
     }
 
     public void CloseItemModal() { ShowItemModal = false; Notify(); }
 
-    public async Task AddItemAsync()
+    /// <summary>Enregistre l'objet saisi, nouveau ou modifié.</summary>
+    public async Task SaveItemAsync()
     {
         if (Character is null) return;
-        if (string.IsNullOrWhiteSpace(NewItemName)) { SetError("Le nom est requis."); return; }
+        if (!NewItem.CanSave) { SetError("Le nom est requis."); return; }
 
-        Character.Inventory.Add(new CharacterItem
-        {
-            Name            = NewItemName.Trim(),
-            Description     = NewItemDesc.Trim(),
-            Category        = NewItemCategory,
-            LinkedAbilityId = string.IsNullOrEmpty(NewItemAbilityId) ? null : NewItemAbilityId,
-            SortIndex       = Character.Inventory.Count,
-            Quantity        = NewItemIsCounted && NewItemCategory == ItemCategory.Item
-                ? Math.Clamp(NewItemCount, 1, CharacterItem.MaxQuantity)
-                : null,
-        });
-
+        Character.SaveItem(NewItem.Create());
         ShowItemModal = false;
-        await PersistAsync("Objet ajouté.");
+        await PersistAsync(NewItem.IsNew ? "Objet ajouté." : "Objet modifié.");
     }
+
+    /// <summary>Décrit l'effet d'un objet de la fiche.</summary>
+    /// <param name="item">Objet de la fiche.</param>
+    /// <returns>L'effet, ou null si l'objet n'en a pas.</returns>
+    public ItemEffectText? ItemEffect(CharacterItem item) => Character?.DescribeEffect(item, Catalog);
 
     public async Task RemoveItemAsync(string itemId)
     {
@@ -385,7 +382,7 @@ public sealed class CharacterEditViewModel(
         await PersistAsync();
     }
 
-    /// <summary>Ajoute ou retire des exemplaires d'un objet. 0 commence seulement à les compter.</summary>
+    /// <summary>Ajoute ou retire des exemplaires d'un objet compté.</summary>
     /// <param name="item">Objet de la fiche.</param>
     /// <param name="delta">Exemplaires ajoutés, ou retirés si le nombre est négatif.</param>
     public async Task ChangeItemQuantityAsync(CharacterItem item, int delta)

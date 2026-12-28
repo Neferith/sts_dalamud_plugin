@@ -35,6 +35,25 @@ internal static class SheetSection
         EndTitle();
     }
 
+    /// <summary>Dessine un titre de section, avec un bouton à droite.</summary>
+    /// <param name="widgets">Composants graphiques.</param>
+    /// <param name="title">Titre.</param>
+    /// <param name="buttonLabel">Libellé du bouton.</param>
+    /// <param name="isBusy">Indique qu'une opération est en cours : le bouton est alors grisé.</param>
+    /// <returns>Vrai si le bouton vient d'être cliqué.</returns>
+    internal static bool DrawTitle(Widgets widgets, string title, string buttonLabel, bool isBusy)
+    {
+        var right = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X;
+        widgets.RowText(title, UiColors.LabelText);
+        ImGui.SameLine();
+        ImGui.SetCursorPosX(right - Widgets.ButtonWidth(buttonLabel));
+        ImGui.PushID(title);
+        var clicked = widgets.Button(buttonLabel, enabled: !isBusy, disabledReason: "Opération en cours.");
+        ImGui.PopID();
+        EndTitle();
+        return clicked;
+    }
+
     /// <summary>Dessine un libellé et sa valeur sur une ligne.</summary>
     /// <param name="widgets">Composants graphiques.</param>
     /// <param name="label">Libellé.</param>

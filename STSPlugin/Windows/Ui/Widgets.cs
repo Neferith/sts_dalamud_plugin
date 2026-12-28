@@ -825,6 +825,12 @@ public sealed class Widgets : IDisposable
             DrawItemTitle(content, textWidth);
             // Description collée à son nom : l'écart normal sépare deux éléments.
             ImGui.SetCursorPosY(ImGui.GetCursorPosY() - style.ItemSpacing.Y + Scale(2f));
+            if (content.Highlight is var (highlight, highlightColor))
+            {
+                WrappedText(highlight, highlightColor, textWidth);
+                ImGui.SetCursorPosY(ImGui.GetCursorPosY() - style.ItemSpacing.Y + Scale(2f));
+            }
+
             if (content.Refusal is { } refusal)
             {
                 WrappedText(refusal, UiColors.MutedText, textWidth);

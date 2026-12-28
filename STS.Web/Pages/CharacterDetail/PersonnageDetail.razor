@@ -329,6 +329,10 @@ else if (VM.Character is { } c)
                          @onclick="() => OpenItemModal(item, isMain, isOff, unmastered)">
                         <span class="sts-inv-icon">⚔</span>
                         <div class="sts-inv-name">@item.Name</div>
+                        @if (VM.ItemEffect(item) is { } itemEffect)
+                        {
+                            <div style="font-size:11px;text-align:center;color:var(@(itemEffect.IsActive ? "--teal" : "--text-muted"));">@itemEffect.Text</div>
+                        }
                         @if (isMain)
                         {
                             <svg class="sts-inv-hand sts-inv-hand-main" viewBox="0 0 14 14" fill="none">
@@ -361,6 +365,10 @@ else if (VM.Character is { } c)
                     <div class="sts-inv-card" @onclick="() => OpenItemModal(item, false, false, false)">
                         <span class="sts-inv-icon">◈</span>
                         <div class="sts-inv-name">@item.NameWithQuantity</div>
+                        @if (VM.ItemEffect(item) is { } itemEffect)
+                        {
+                            <div style="font-size:11px;text-align:center;color:var(@(itemEffect.IsActive ? "--teal" : "--text-muted"));">@itemEffect.Text</div>
+                        }
                         <span class="sts-inv-hand-placeholder"></span>
                     </div>
                 }
@@ -421,6 +429,10 @@ else if (VM.Character is { } c)
                 <div class="sts-card-meta">
                     <span>Compétence liée : @VM.AbilityName(_selectedItem.LinkedAbilityId)</span>
                 </div>
+            }
+            @if (VM.ItemEffect(_selectedItem) is { } effect)
+            {
+                <div style="font-size:13px;color:var(@(effect.IsActive ? "--teal" : "--text-muted"));">@effect.Text</div>
             }
             @if (!string.IsNullOrWhiteSpace(_selectedItem.Description))
             {

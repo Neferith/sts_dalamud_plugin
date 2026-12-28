@@ -225,10 +225,15 @@ Policies ASP.NET Core : `"admin"` et `"member"`, déclarées dans `Authorization
 - `Character.UserId` est `Guid?` — null pour les fiches créées localement dans le plugin (rétrocompatibilité)
 
 **Ajouter un champ à `Character` ou `CharacterItem`** : le plugin renvoie la fiche entière, donc une ancienne version effacerait tout champ qu'elle ne connaît pas.
-- Déclarer le champ nullable, avec `[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]` : null veut dire « non envoyé ».
-- Le reprendre dans `CharacterMerge.KeepUnsent`, appelé par `CharacterRepository.SaveAsync` de l'API. Les objets sont rapprochés par identifiant.
-- Conséquence : on ne peut pas remettre un tel champ à null. Une valeur vide doit s'écrire (0 avoir, 0 exemplaire).
+- `Character.Format` dit quelle version a écrit la fiche. Il est posé tout seul à chaque écriture ; null pour la 25.5.
+- Augmenter `Character.CurrentFormat`, puis reprendre le champ dans `CharacterMerge.KeepUnknown` pour les formats plus anciens. `CharacterRepository.SaveAsync` de l'API l'appelle. Les objets sont rapprochés par identifiant.
+- Un champ vide envoyé par une version qui le connaît est vidé exprès : il n'est pas repris.
 - Lire `Credits` et `NameWithQuantity` pour l'affichage, jamais `CompanyCredits` ou `Quantity` bruts.
+
+**Objets à effet** : `CharacterItem.Effects` a le format des effets de trait.
+- `ItemEffects.GetItemTraits` transforme les objets qui agissent en traits : le moteur ne fait pas la différence. Une arme agit seulement en main, un objet compté jamais.
+- Afficher un effet avec `DescribeEffect`. Un effet illisible est coupé, signalé, et gardé dans la fiche.
+- `ItemDraft` et `CharacterInventory.SaveItem` portent la saisie, pour le plugin et le site.
 
 ### ViewModel pattern (STS.Admin et STS.Web)
 

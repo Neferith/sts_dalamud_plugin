@@ -13,6 +13,7 @@ public sealed class ExportCharacterPdfUseCase(
     TraitRepository traits,
     JobRepository jobs,
     AbilityRepository abilities,
+    ActionRepository actions,
     ICharacterImageStorage imageStorage) : IExportCharacterPdfUseCase
 {
     // ── Palette — thème site (bleu-nuit + teal) ───────────────────────────
@@ -385,6 +386,7 @@ public sealed class ExportCharacterPdfUseCase(
                                                     card.Item().AlignCenter().Text("⚔").FontSize(13);
                                                     card.Item().PaddingTop(3).AlignCenter()
                                                         .Text(w.Name).FontSize(8).Bold();
+                                                    ItemEffect(card, character, w);
                                                     if (isMain)
                                                         card.Item().AlignCenter()
                                                             .Text("Main princ.").FontSize(7).FontColor(ColorTeal);
@@ -430,6 +432,7 @@ public sealed class ExportCharacterPdfUseCase(
                                                         .Text("◈").FontSize(13).FontColor(ColorTextMuted);
                                                     card.Item().PaddingTop(3).AlignCenter()
                                                         .Text(item.NameWithQuantity).FontSize(8).Bold();
+                                                    ItemEffect(card, character, item);
                                                 });
                                         }
                                         else
@@ -486,6 +489,13 @@ public sealed class ExportCharacterPdfUseCase(
                     .FontSize(10).Bold()
                     .FontColor(valueColor ?? ColorText);
             });
+
+    private void ItemEffect(ColumnDescriptor card, Character character, CharacterItem item)
+    {
+        if (character.DescribeEffect(item, actions.Catalog) is { } effect)
+            card.Item().PaddingTop(2).AlignCenter().Text(effect.Text)
+                .FontSize(7).FontColor(effect.IsActive ? ColorTeal : ColorTextMuted);
+    }
 
     private static void CertContent(IContainer container, Certification cert, TraitRepository traits, AbilityRepository abilities) =>
         container.Column(c =>

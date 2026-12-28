@@ -171,7 +171,8 @@ builder.Services.AddScoped<IExportCharacterDiscordUseCase>(sp =>
     return new ExportCharacterDiscordUseCase(
         new DefaultTraitRepository(ds),
         new DefaultJobRepository(ds),
-        new DefaultAbilityRepository(ds));
+        new DefaultAbilityRepository(ds),
+        new DefaultActionRepository(ds));
 });
 
 builder.Services.AddScoped<IExportCharacterPdfUseCase>(sp =>
@@ -181,6 +182,7 @@ builder.Services.AddScoped<IExportCharacterPdfUseCase>(sp =>
         new DefaultTraitRepository(ds),
         new DefaultJobRepository(ds),
         new DefaultAbilityRepository(ds),
+        new DefaultActionRepository(ds),
         sp.GetRequiredService<ICharacterImageStorage>());
 });
 
@@ -197,6 +199,7 @@ builder.Services.AddScoped<IExportJobSheetPdfUseCase>(sp =>
         new DefaultTraitRepository(ds),
         new DefaultJobRepository(ds),
         new DefaultAbilityRepository(ds),
+        new DefaultActionRepository(ds),
         sp.GetRequiredService<ICharacterImageStorage>(),
         imageStoragePath);
 });
@@ -208,6 +211,7 @@ builder.Services.AddScoped<IExportDmSheetPdfUseCase>(sp =>
         new DefaultTraitRepository(ds),
         new DefaultJobRepository(ds),
         new DefaultAbilityRepository(ds),
+        new DefaultActionRepository(ds),
         sp.GetRequiredService<ICharacterImageStorage>(),
         imageStoragePath);
 });

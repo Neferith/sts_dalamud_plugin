@@ -1,5 +1,6 @@
 [
   {
+    "format": 26,
     "id": "8e3e3df9-8609-4f93-8d10-25adc71660a4",
     "imageUrl": "/api/characters/8e3e3df9-8609-4f93-8d10-25adc71660a4/image",
     "name": "Eleanor Dubrie",
@@ -186,6 +187,18 @@
         "id": "3208a5b7-c021-470f-b1b5-282ef680b7e8",
         "name": "Munitions infus\u00E9es \u00E0 l\u0027ether",
         "description": "Eleanor utilise diff\u00E9rent type de munitions. Comme elle ne parvient pas \u00E0 insufler son ether dans ses attaques, elle utilise parfois des munitions infus\u00E9s \u00E0 l\u0027ether tr\u00E8s couteuse. Elle n\u0027en emporte rarement plus de quatre ou cinq avec elle.",
+        "effects": [
+          {
+            "type": "Successes",
+            "value": 1,
+            "trigger": null,
+            "forcedMode": null,
+            "from": null,
+            "context": null,
+            "when": null,
+            "unless": null
+          }
+        ],
         "category": 1,
         "linkedAbilityId": null,
         "isEquipped": false,
@@ -216,7 +229,7 @@
         "id": "5db0ba71-7c04-40a8-a462-583c67e4fa5f",
         "name": "sbsetrfqe",
         "description": "",
-        "quantity": 3,
+        "quantity": 2,
         "category": 1,
         "linkedAbilityId": null,
         "isEquipped": false,
@@ -242,6 +255,7 @@
     "freeTraitSlots": 1
   },
   {
+    "format": 26,
     "id": "e7333c28-66fd-47be-ba08-f0edeef13ff5",
     "imageUrl": "/api/characters/e7333c28-66fd-47be-ba08-f0edeef13ff5/image",
     "name": "Adrila Messor",

@@ -5,13 +5,13 @@ using Xunit;
 
 namespace STSPlugin.Tests.UseCase.Character;
 
-/// <summary>Tests des boutons « Utiliser », « - », « + » et « Compter » de l'Inventaire.</summary>
+/// <summary>Tests des boutons « Utiliser », « - » et « + » de l'Inventaire.</summary>
 public sealed class ChangeItemQuantityUseCaseTests
 {
-    /// <summary>La fiche est enregistrée seulement si la quantité a changé. Une arme ne se compte pas.</summary>
+    /// <summary>La fiche est enregistrée seulement si la quantité a changé. Un objet unique et une arme ne se comptent pas.</summary>
     [Theory]
     [InlineData(ItemCategory.Item, 3, -1, 2, 1)]
-    [InlineData(ItemCategory.Item, null, 0, 1, 1)]
+    [InlineData(ItemCategory.Item, null, 1, null, 0)]
     [InlineData(ItemCategory.Item, 0, -1, 0, 0)]
     [InlineData(ItemCategory.Weapon, null, 1, null, 0)]
     public async Task Quantite_PuisEnregistrement(

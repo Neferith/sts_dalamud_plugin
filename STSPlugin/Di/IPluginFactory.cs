@@ -61,7 +61,7 @@ public interface IPluginFactory
     RemoveCertificationUseCase MakeRemoveCertification();
 
     // --- Use cases inventaire ---
-    AddInventoryItemUseCase MakeAddInventoryItem();
+    SaveInventoryItemUseCase MakeSaveInventoryItem();
     RemoveInventoryItemUseCase MakeRemoveInventoryItem();
     ChangeItemQuantityUseCase MakeChangeItemQuantity();
     SetItemSlotUseCase MakeSetItemSlot();

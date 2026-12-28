@@ -149,7 +149,7 @@ public sealed class CharacterSkills(Character character, string? jobWeaponId)
         && !IsMastered(abilityId);
 
     // Le job offre son arme : son premier niveau n'a pas besoin d'être appris.
-    private bool IsMastered(string abilityId) => IsJobWeapon(abilityId) || character.GetAbilityLevel(abilityId) > 0;
+    public bool IsMastered(string abilityId) => IsJobWeapon(abilityId) || character.GetAbilityLevel(abilityId) > 0;
 
     private int PaidLevel(string abilityId, int level) => Math.Max(0, level - FreePoints(abilityId));
 

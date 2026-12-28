@@ -181,9 +181,9 @@ public sealed class DiceCardModelTests
 
     /// <summary>Vérifie la part des traits, en bonus, en malus et cumulés.</summary>
     [Theory]
-    [InlineData(2, 0, "2 aux dés, +2 par les traits")]
-    [InlineData(0, 1, "2 aux dés, -1 par les traits")]
-    [InlineData(2, 1, "2 aux dés, +2 et -1 par les traits")]
+    [InlineData(2, 0, "2 aux dés, +2 par les traits et objets")]
+    [InlineData(0, 1, "2 aux dés, -1 par les traits et objets")]
+    [InlineData(2, 1, "2 aux dés, +2 et -1 par les traits et objets")]
     public void Create_AvecTraits_DetailleLeCompte(int bonus, int malus, string expected)
     {
         var effects = AppliedTraitEffects.None with { BonusSuccesses = bonus, MalusSuccesses = malus };
@@ -195,7 +195,7 @@ public sealed class DiceCardModelTests
     /// <summary>Le bonus saisi est compté à part des traits.</summary>
     [Theory]
     [InlineData(0, "2 aux dés, +1 de bonus")]
-    [InlineData(2, "2 aux dés, +2 par les traits, +1 de bonus")]
+    [InlineData(2, "2 aux dés, +2 par les traits et objets, +1 de bonus")]
     public void Create_AvecBonus_DetailleLeCompte(int traits, string expected)
     {
         var effects = AppliedTraitEffects.None with { BonusSuccesses = traits };
@@ -255,7 +255,7 @@ public sealed class DiceCardModelTests
     /// <summary>Vérifie que la baisse du palier au reroll est expliquée, seule ou avec d'autres traits.</summary>
     [Theory]
     [InlineData(0, "Palier -1 pour ce jet", "Vagabond")]
-    [InlineData(2, "2 aux dés, +2 par les traits, palier -1", "Pistolero, Vagabond")]
+    [InlineData(2, "2 aux dés, +2 par les traits et objets, palier -1", "Pistolero, Vagabond")]
     public void Create_PalierBaisse_EstExplique(int bonus, string line, string names)
     {
         var effects = AppliedTraitEffects.None with
@@ -288,12 +288,12 @@ public sealed class DiceCardModelTests
             .TraitNames.Should().Be("Pistolero, Coup critique, Polyviolence");
     }
 
-    /// <summary>Vérifie la description du set écarté, choisi par le joueur ou imposé par un trait.</summary>
+    /// <summary>Vérifie la description du set écarté, choisi par le joueur ou imposé.</summary>
     [Theory]
     [InlineData(RollMode.Avantage, false, new[] { 2, 4, 6 }, "Avantage, set écarté : 2 · 4 · 6 (1 réussite)")]
     [InlineData(RollMode.Desavantage, false, new[] { 10, 9, 6 }, "Désavantage, set écarté : 0 · 9 · 6 (3 réussites)")]
-    [InlineData(RollMode.Avantage, true, new[] { 2, 4, 1 }, "Avantage imposé par un trait, set écarté : 2 · 4 · 1 (aucune réussite)")]
-    [InlineData(RollMode.Desavantage, true, new[] { 2, 4, 5 }, "Désavantage imposé par un trait, set écarté : 2 · 4 · 5 (1 réussite)")]
+    [InlineData(RollMode.Avantage, true, new[] { 2, 4, 1 }, "Avantage imposé, set écarté : 2 · 4 · 1 (aucune réussite)")]
+    [InlineData(RollMode.Desavantage, true, new[] { 2, 4, 5 }, "Désavantage imposé, set écarté : 2 · 4 · 5 (1 réussite)")]
     public void Create_SetEcarte_EstDecrit(RollMode mode, bool forced, int[] rejected, string expected)
     {
         var effects = AppliedTraitEffects.None with { ForcedMode = forced ? mode : null };

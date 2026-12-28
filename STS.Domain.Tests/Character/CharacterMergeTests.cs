@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FluentAssertions;
 using Sts.Domain.Character;
+using Sts.Domain.DataSource;
 using Xunit;
 using CharacterModel = Sts.Domain.Character.Character;
 
@@ -9,52 +10,58 @@ namespace Sts.Domain.Tests.Character;
 /// <summary>Tests des avoirs, des quantités, et de leur protection quand une ancienne version enregistre la fiche.</summary>
 public class CharacterMergeTests
 {
-    /// <summary>Un champ non envoyé est repris ; une valeur envoyée, même 0, l'emporte.</summary>
-    [Theory]
-    [InlineData(7, null, 7)]
-    [InlineData(7, 0, 0)]
-    [InlineData(7, 9, 9)]
-    [InlineData(null, 2, 2)]
-    [InlineData(null, null, null)]
-    public void KeepUnsent_AvoirsEtQuantite(int? stored, int? received, int? expected)
-    {
-        var result = new CharacterModel { CompanyCredits = received, Inventory = [Item("potion", received)] };
-
-        CharacterMerge.KeepUnsent(
-            new CharacterModel { CompanyCredits = stored, Inventory = [Item("potion", stored)] }, result);
-
-        result.CompanyCredits.Should().Be(expected);
-        result.Inventory[0].Quantity.Should().Be(expected);
-    }
-
-    /// <summary>Les objets sont rapprochés par identifiant : ni l'ordre, ni un ajout, ni une suppression ne les mélangent.</summary>
+    /// <summary>La 25.5 ne connaît pas ces champs : ils sont repris, sans mélanger les objets.</summary>
     [Fact]
-    public void KeepUnsent_ObjetsParIdentifiant()
+    public void KeepUnknown_FicheDeLa255_ReprendLesChamps()
     {
-        var stored = new CharacterModel { Inventory = [Item("potion", 3), Item("elixir", 1), Item("remede", 2)] };
-        var received = new CharacterModel { Inventory = [Item("remede", null), Item("nouveau", null), Item("potion", null)] };
+        var effects = new List<TraitEffectData> { new() { Type = "Successes", Value = 1 } };
+        var stored = new CharacterModel
+        {
+            CompanyCredits = 7,
+            Inventory = [Item("potion", 3), new CharacterItem { Id = "talisman", Effects = effects }, Item("elixir", 1)],
+        };
+        var received = new CharacterModel
+        {
+            Inventory = [Item("talisman", null), Item("nouveau", null), Item("potion", null)],
+        };
 
-        CharacterMerge.KeepUnsent(stored, received);
+        CharacterMerge.KeepUnknown(stored, received);
 
+        received.CompanyCredits.Should().Be(7);
         received.Inventory.Select(item => (item.Id, item.Quantity)).Should()
-            .Equal(("remede", 2), ("nouveau", null), ("potion", 3));
+            .Equal(("talisman", null), ("nouveau", null), ("potion", 3));
+        received.Inventory[0].Effects.Should().BeSameAs(effects);
         stored.Inventory.Should().HaveCount(3);
     }
 
-    /// <summary>Une fiche sans avoirs ni quantité garde le format d'avant : aucun champ de plus dans le fichier.</summary>
+    /// <summary>La 26 et les suivantes connaissent ces champs : vides, ils ont été vidés exprès.</summary>
+    [Theory]
+    [InlineData(26)]
+    [InlineData(27)]
+    public void KeepUnknown_FicheRecente_LaisseVide(int format)
+    {
+        var received = new CharacterModel { Format = format, Inventory = [Item("potion", null)] };
+
+        CharacterMerge.KeepUnknown(
+            new CharacterModel { CompanyCredits = 7, Inventory = [Item("potion", 3)] }, received);
+
+        received.CompanyCredits.Should().BeNull();
+        received.Inventory[0].Quantity.Should().BeNull();
+    }
+
+    /// <summary>Une fiche sans avoirs ni quantité n'écrit que son format en plus.</summary>
     [Fact]
     public void Json_ChampsAbsentsTantQuIlsNeServentPas()
     {
         var json = JsonSerializer.Serialize(
             new CharacterModel { Inventory = [Item("epee", null)] }, JsonSerializerOptions.Web);
 
-        json.Should().NotContain("redits").And.NotContain("uantity").And.NotContain("isCounted");
+        json.Should().NotContain("redits").And.NotContain("uantity").And.NotContain("isCounted").And.NotContain("effects")
+            .And.Contain("\"format\":26");
     }
 
-    /// <summary>La quantité reste entre 0 et le maximum, et un objet non compté part de 1.</summary>
+    /// <summary>La quantité reste entre 0 et le maximum.</summary>
     [Theory]
-    [InlineData(null, 0, 1)]
-    [InlineData(null, -1, 0)]
     [InlineData(3, -1, 2)]
     [InlineData(0, -1, 0)]
     [InlineData(CharacterItem.MaxQuantity, 1, CharacterItem.MaxQuantity)]

@@ -78,6 +78,7 @@ public sealed class DiscordSheetFormatterTests
                 new CharacterItem { Id = "fusil", Name = "Fusil", Category = ItemCategory.Weapon, LinkedAbilityId = "arme_a_feu", Description = "Canon rayé." },
                 new CharacterItem { Id = "dague", Name = "Dague", Category = ItemCategory.Weapon, LinkedAbilityId = "bouclier", SortIndex = 1 },
                 new CharacterItem { Id = "trousse", Name = "Trousse", Quantity = 2, Description = "Incomplète." },
+                new CharacterItem { Id = "trefle", Name = "Trèfle", SortIndex = 1, Effects = [new() { Type = "Rerolls", Value = 1 }] },
             ],
             MainHandItemId = "fusil",
         };
@@ -132,6 +133,7 @@ public sealed class DiscordSheetFormatterTests
             **Objets :**
             - **Trousse ×2**
             > Incomplète.
+            - **Trèfle** — 1 reroll par event : Tous les jets
             """.ReplaceLineEndings("\n"));
     }
 
@@ -157,6 +159,6 @@ public sealed class DiscordSheetFormatterTests
     }
 
     private static string Format(Character character)
-        => DiscordSheetFormatter.Format(character, SheetFakes.Jobs, SheetFakes.Traits, SheetFakes.Abilities)
+        => DiscordSheetFormatter.Format(character, SheetFakes.Jobs, SheetFakes.Traits, SheetFakes.Abilities, SheetFakes.Actions)
             .ReplaceLineEndings("\n");
 }

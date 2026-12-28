@@ -14,6 +14,7 @@ public sealed class ExportDmSheetPdfUseCase(
     TraitRepository traits,
     JobRepository jobs,
     AbilityRepository abilities,
+    ActionRepository actions,
     ICharacterImageStorage imageStorage,
     string imageStoragePath) : IExportDmSheetPdfUseCase
 {
@@ -465,7 +466,7 @@ public sealed class ExportDmSheetPdfUseCase(
             });
     }
 
-    private static void InventaireSection(IContainer container, DmContext ctx)
+    private void InventaireSection(IContainer container, DmContext ctx)
     {
         var items = ctx.Character.Inventory.OrderBy(i => i.SortIndex).ToList();
         if (items.Count == 0) return;
@@ -501,7 +502,12 @@ public sealed class ExportDmSheetPdfUseCase(
                                     nr.ConstantItem(8).Height(8).Svg(_ => EquipDotSvg());
                                     nr.ConstantItem(4);
                                 }
-                                nr.RelativeItem().Text(item.NameWithQuantity).FontSize(10);
+                                nr.RelativeItem().Column(name =>
+                                {
+                                    name.Item().Text(item.NameWithQuantity).FontSize(10);
+                                    if (ctx.Character.DescribeEffect(item, actions.Catalog) is { } effect)
+                                        name.Item().Text(effect.Text).FontSize(8.5f).Italic().FontColor(InkLight);
+                                });
                             });
                             r.ConstantItem(60).Text(typeLabel)
                                 .FontSize(8.5f).FontColor(InkLight);

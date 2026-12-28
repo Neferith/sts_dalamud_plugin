@@ -32,6 +32,7 @@ Objectif : fiche personnage complète et utilisable en event.
 - [x] **Image de personnage** — upload depuis STS.Web et le plugin Dalamud, affichée sur la fiche
 - [x] **Stats visibles** — rang, palier, rerolls, réputation, avoirs de compagnie
 - [x] **Quantité des objets** — « Potion de soin ×3 », bouton « Utiliser » dans le plugin
+- [x] **Objets à effet** — réussites, avantage ou reroll sur les jets choisis ; création et modification dans une seule fenêtre, plugin et site
 - [x] **Capacités par rang** — liste rang 1, rang 2, rang 3 avec descriptions
 - [x] **Traits** — liste des traits équipés avec descriptions
 - [ ] **Possessions uniques** — liste dédiée (distincte de l'inventaire général). L'inventaire distingue déjà les objets uniques de ceux qui se comptent

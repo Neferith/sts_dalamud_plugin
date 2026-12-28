@@ -78,7 +78,7 @@ public class MainDiContainer : IPluginFactory
     private RemoveCertificationUseCase? _removeCertification;
 
     // --- Use cases inventaire ---
-    private AddInventoryItemUseCase? _addInventoryItem;
+    private SaveInventoryItemUseCase? _saveInventoryItem;
     private RemoveInventoryItemUseCase? _removeInventoryItem;
     private ChangeItemQuantityUseCase? _changeItemQuantity;
     private SetItemSlotUseCase? _setItemSlot;
@@ -240,7 +240,7 @@ public class MainDiContainer : IPluginFactory
         _unequipAbility = null;
         _addCertification = null;
         _removeCertification = null;
-        _addInventoryItem = null;
+        _saveInventoryItem = null;
         _removeInventoryItem = null;
         _changeItemQuantity = null;
         _setItemSlot = null;
@@ -329,8 +329,8 @@ public class MainDiContainer : IPluginFactory
 
     // ── Use cases inventaire ──────────────────────────────────────────────────
 
-    public AddInventoryItemUseCase MakeAddInventoryItem()
-        => _addInventoryItem ??= new DefaultAddInventoryItemUseCase(MakeCharacterRepository());
+    public SaveInventoryItemUseCase MakeSaveInventoryItem()
+        => _saveInventoryItem ??= new DefaultSaveInventoryItemUseCase(MakeCharacterRepository());
 
     public RemoveInventoryItemUseCase MakeRemoveInventoryItem()
         => _removeInventoryItem ??= new DefaultRemoveInventoryItemUseCase(MakeCharacterRepository());

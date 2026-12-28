@@ -22,12 +22,22 @@ public sealed class CharacterRepositoryTests : IDisposable
         var repository = new CharacterRepository(FilePath);
         await repository.SaveAsync(Sheet(id, "Aldric", credits: 7, quantity: 3));
 
-        await repository.SaveAsync(Sheet(id, "Aldric Vauquelin", credits: null, quantity: null));
+        await repository.SaveAsync(Sheet(id, "Aldric Vauquelin", credits: null, quantity: null, format: null));
 
         var saved = await ReadAgainAsync(id);
         saved.Name.Should().Be("Aldric Vauquelin");
         saved.Credits.Should().Be(7);
         saved.Inventory[0].Quantity.Should().Be(3);
+    }
+
+    /// <summary>Le format est écrit avec la fiche : la version qui la relit et la renvoie n'a rien à faire de plus.</summary>
+    [Fact]
+    public async Task Enregistrement_EcritLeFormat()
+    {
+        var id = Guid.NewGuid();
+        await new CharacterRepository(FilePath).SaveAsync(Sheet(id, "Aldric", credits: null, quantity: null, format: null));
+
+        (await ReadAgainAsync(id)).Format.Should().Be(Character.CurrentFormat);
     }
 
     /// <summary>Tomber à 0 est une valeur, pas un oubli.</summary>
@@ -45,8 +55,9 @@ public sealed class CharacterRepositoryTests : IDisposable
         saved.Inventory[0].Quantity.Should().Be(0);
     }
 
-    private static Character Sheet(Guid id, string name, int? credits, int? quantity) => new()
+    private static Character Sheet(Guid id, string name, int? credits, int? quantity, int? format = 26) => new()
     {
+        Format = format,
         Id = id,
         Name = name,
         CompanyCredits = credits,

@@ -357,7 +357,10 @@ else if (VM.Character is { } c)
     <div class="sts-edit-section">
         <div style="display:flex;align-items:center;justify-content:space-between;">
             <h2 class="sts-section-title" style="margin:0;">Inventaire (@c.Inventory.Count objet(s))</h2>
-            <button class="sts-btn sts-btn-ghost sts-btn-sm" @onclick="VM.OpenItemModal" type="button">+ Ajouter</button>
+            <div style="display:flex;gap:0.5rem;">
+                <button class="sts-btn sts-btn-ghost sts-btn-sm" @onclick="() => VM.OpenItemModal(ItemCategory.Weapon)" type="button">+ Arme</button>
+                <button class="sts-btn sts-btn-ghost sts-btn-sm" @onclick="() => VM.OpenItemModal(ItemCategory.Item)" type="button">+ Objet</button>
+            </div>
         </div>
 
         @if (c.Inventory.Count > 0)
@@ -385,12 +388,15 @@ else if (VM.Character is { } c)
                                     <button class="sts-rank-btn @(isOff ? "active" : "")" style="font-size:11px;padding:2px 7px;"
                                             title="@(isOff ? "Retirer main secondaire" : "Main secondaire")"
                                             @onclick='() => VM.SetItemSlotAsync("off", isOff ? null : w.Id)' type="button">S</button>
+                                    <button class="sts-rank-btn" style="font-size:11px;padding:2px 7px;" disabled="@VM.IsSaving"
+                                            @onclick="() => VM.OpenItemModal(w)" type="button">Modifier</button>
                                     <button class="sts-btn-icon sts-btn-danger"
                                             @onclick="() => VM.RemoveItemAsync(w.Id)" type="button">✕</button>
                                 </div>
                             </div>
                             @if (w.LinkedAbilityId is not null)
                             { <div class="sts-card-meta"><span>Compétence : @VM.AbilityName(w.LinkedAbilityId)</span></div> }
+                            @ItemEffect(w)
                             @if (!string.IsNullOrWhiteSpace(w.Description))
                             { <div class="sts-card-desc">@w.Description</div> }
                         </div>
@@ -417,15 +423,13 @@ else if (VM.Character is { } c)
                                                 disabled="@(VM.IsSaving || item.Quantity >= CharacterItem.MaxQuantity)"
                                                 @onclick="() => VM.ChangeItemQuantityAsync(item, 1)" type="button">+</button>
                                     }
-                                    else
-                                    {
-                                        <button class="sts-rank-btn" style="font-size:11px;padding:2px 7px;" disabled="@VM.IsSaving"
-                                                @onclick="() => VM.ChangeItemQuantityAsync(item, 0)" type="button">Compter</button>
-                                    }
+                                    <button class="sts-rank-btn" style="font-size:11px;padding:2px 7px;" disabled="@VM.IsSaving"
+                                            @onclick="() => VM.OpenItemModal(item)" type="button">Modifier</button>
                                     <button class="sts-btn-icon sts-btn-danger"
                                             @onclick="() => VM.RemoveItemAsync(item.Id)" type="button">✕</button>
                                 </div>
                             </div>
+                            @ItemEffect(item)
                             @if (!string.IsNullOrWhiteSpace(item.Description))
                             { <div class="sts-card-desc">@item.Description</div> }
                         </div>
@@ -504,74 +508,156 @@ else if (VM.Character is { } c)
 <!-- ══ Modal inventaire ═════════════════════════════════════════════════ -->
 @if (VM.ShowItemModal)
 {
+    var item = VM.NewItem;
+    var isWeapon = item.Category == ItemCategory.Weapon;
     <div class="sts-modal-backdrop" @onclick="VM.CloseItemModal"></div>
     <div class="sts-modal">
         <div class="sts-modal-header">
-            <h2 class="sts-modal-title">Ajouter un objet</h2>
+            <h2 class="sts-modal-title">
+                @(isWeapon ? (item.IsNew ? "Nouvelle arme" : "Modifier l'arme") : item.IsNew ? "Nouvel objet" : "Modifier l'objet")
+            </h2>
             <button class="sts-modal-close" @onclick="VM.CloseItemModal">✕</button>
         </div>
         <div class="sts-modal-body">
             <div class="sts-field" style="margin-bottom:1rem;">
-                <label class="sts-label">Type</label>
-                <div class="sts-rank-buttons">
-                    <button class="sts-rank-btn @(VM.NewItemCategory == ItemCategory.Item ? "active" : "")"
-                            @onclick='() => { VM.NewItemCategory = ItemCategory.Item; VM.NewItemAbilityId = string.Empty; }' type="button">Objet</button>
-                    <button class="sts-rank-btn @(VM.NewItemCategory == ItemCategory.Weapon ? "active" : "")"
-                            @onclick='() => VM.NewItemCategory = ItemCategory.Weapon' type="button">Arme</button>
-                </div>
+                <label class="sts-label" for="item-name">Nom</label>
+                <input id="item-name" class="sts-input" @bind="item.Name" @bind:event="oninput" />
             </div>
             <div class="sts-field" style="margin-bottom:1rem;">
-                <label class="sts-label">Nom</label>
-                <input class="sts-input" @bind="VM.NewItemName" placeholder="Nom de l'objet" />
+                <label class="sts-label" for="item-description">Description</label>
+                <textarea id="item-description" class="sts-input" rows="3" @bind="item.Description" style="resize:vertical;"></textarea>
             </div>
-            <div class="sts-field" style="margin-bottom:1rem;">
-                <label class="sts-label">Description</label>
-                <textarea class="sts-input" rows="3" @bind="VM.NewItemDesc" style="resize:vertical;"></textarea>
-            </div>
-            @if (VM.NewItemCategory == ItemCategory.Item)
+            @if (isWeapon)
             {
-                <div class="sts-field">
+                <div class="sts-field" style="margin-bottom:1rem;">
+                    <label class="sts-label" for="item-ability">Compétence liée</label>
+                    <select id="item-ability" class="sts-input" @bind="WeaponAbilityId">
+                        <option value="">Aucune</option>
+                        @foreach (var ability in VM.WeaponAbilities)
+                        {
+                            <option value="@ability.Id">@ability.Name</option>
+                        }
+                    </select>
+                </div>
+            }
+            else
+            {
+                <div class="sts-field" style="margin-bottom:1rem;">
                     <label class="sts-label">Quantité</label>
                     <div class="sts-rank-buttons" style="align-items:center;">
-                        <button class="sts-rank-btn @(VM.NewItemIsCounted ? "" : "active")"
-                                @onclick="() => VM.NewItemIsCounted = false" type="button">Objet unique</button>
-                        <button class="sts-rank-btn @(VM.NewItemIsCounted ? "active" : "")"
-                                @onclick="() => VM.NewItemIsCounted = true" type="button">Se compte</button>
-                        @if (VM.NewItemIsCounted)
+                        <button class="sts-rank-btn @(item.IsCounted ? "" : "active")"
+                                @onclick="() => item.IsCounted = false" type="button">Objet unique</button>
+                        <button class="sts-rank-btn @(item.IsCounted ? "active" : "")"
+                                @onclick="() => item.IsCounted = true" type="button">Se compte</button>
+                        @if (item.IsCounted)
                         {
-                            <input class="sts-input" type="number" min="1" max="@CharacterItem.MaxQuantity" style="width:6rem;"
-                                   aria-label="Nombre d'exemplaires" @bind="VM.NewItemCount" />
+                            <input class="sts-input" type="number" min="0" max="@CharacterItem.MaxQuantity" style="width:6rem;"
+                                   aria-label="Nombre d'exemplaires" @bind="item.Count" />
                         }
                     </div>
                 </div>
             }
-            @if (VM.NewItemCategory == ItemCategory.Weapon)
-            {
-                <div class="sts-field">
-                    <label class="sts-label">Compétence liée (optionnel)</label>
+            <div class="sts-field">
+                <label class="sts-label">Effet sur les jets</label>
+                @if (!item.CanHaveEffect)
+                {
+                    <span class="sts-dim" style="font-size:12px;">Un objet compté n'agit pas tout seul. En l'utilisant, le joueur saisit son effet à la ligne « Bonus » du plugin.</span>
+                }
+                else if (item.EffectKind is null)
+                {
+                    <span class="sts-dim" style="font-size:12px;">Fait avec une autre version. Il reste tel quel.</span>
+                    <button class="sts-rank-btn" @onclick="() => item.EffectKind = ItemEffectKind.None" type="button">Choisir un autre effet</button>
+                }
+                else
+                {
                     <div class="sts-rank-buttons">
-                        <button class="sts-rank-btn @(string.IsNullOrEmpty(VM.NewItemAbilityId) ? "active" : "")"
-                                @onclick='() => VM.NewItemAbilityId = string.Empty' type="button">Aucune</button>
-                        @foreach (var ab in VM.WeaponAbilities)
+                        @foreach (var (kind, label) in ItemEffectKinds)
                         {
-                            <button class="sts-rank-btn @(VM.NewItemAbilityId == ab.Id ? "active" : "")"
-                                    @onclick="() => VM.NewItemAbilityId = VM.NewItemAbilityId == ab.Id ? string.Empty : ab.Id"
-                                    type="button">@ab.Name</button>
+                            <button class="sts-rank-btn @(item.EffectKind == kind ? "active" : "")"
+                                    @onclick="() => item.EffectKind = kind" type="button">@label</button>
                         }
                     </div>
+                }
+            </div>
+            @if (item.CanHaveEffect && item.EffectKind == ItemEffectKind.Successes)
+            {
+                <div style="display:flex;align-items:center;gap:0.5rem;margin-top:0.75rem;">
+                    <span class="sts-label" style="margin:0;">Réussites</span>
+                    <button class="sts-rank-btn" aria-label="Diminuer" @onclick="() => item.Successes--"
+                            disabled="@(item.Successes <= -ItemDraft.MaxSuccesses)" type="button">−</button>
+                    <span style="min-width:2rem;text-align:center;">@item.Successes.ToString("+0;-0")</span>
+                    <button class="sts-rank-btn" aria-label="Augmenter" @onclick="() => item.Successes++"
+                            disabled="@(item.Successes >= ItemDraft.MaxSuccesses)" type="button">+</button>
+                </div>
+            }
+            @if (item.HasTarget)
+            {
+                <div class="sts-field" style="margin-top:0.75rem;">
+                    <label class="sts-label" for="item-type">Sur les jets</label>
+                    <select id="item-type" class="sts-input" value="@(item.TypeId ?? "")"
+                            @onchange="change => item.SelectType(NullIfEmpty(change.Value))">
+                        @foreach (var (id, name) in ItemDraft.Types(VM.Catalog))
+                        {
+                            <option value="@(id ?? "")">@name</option>
+                        }
+                    </select>
+                </div>
+                @foreach (var field in item.Fields(VM.Catalog))
+                {
+                    <div class="sts-field" style="margin-top:0.75rem;" @key="field.CharacteristicId">
+                        <label class="sts-label" for="@("item-" + field.CharacteristicId)">@field.Name</label>
+                        <select id="@("item-" + field.CharacteristicId)" class="sts-input" value="@field.Selected"
+                                @onchange="change => item.SelectValue(field.CharacteristicId, change.Value?.ToString() ?? ActionField.Unset)">
+                            @foreach (var (value, label) in field.Options)
+                            {
+                                <option value="@value">@label</option>
+                            }
+                        </select>
+                    </div>
+                }
+            }
+            @if (item.DescribeEffect(VM.Catalog) is { } summary)
+            {
+                <div style="margin-top:0.75rem;font-size:13px;color:var(--teal);">@summary</div>
+                <div class="sts-dim" style="font-size:12px;">
+                    @(isWeapon ? "Tant que l'arme est en main." : "Tant que l'objet est sur la fiche.") À valider avec le MJ.
                 </div>
             }
         </div>
         <div class="sts-modal-footer">
             <button class="sts-btn sts-btn-ghost" @onclick="VM.CloseItemModal">Annuler</button>
-            <button class="sts-btn sts-btn-primary" @onclick="VM.AddItemAsync"
-                    disabled="@string.IsNullOrWhiteSpace(VM.NewItemName)" type="button">Ajouter</button>
+            <button class="sts-btn sts-btn-primary" @onclick="VM.SaveItemAsync"
+                    disabled="@(!item.CanSave)" type="button">@(item.IsNew ? "Ajouter" : "Enregistrer")</button>
         </div>
     </div>
 }
 
 @code {
     [Parameter] public Guid Id { get; set; }
+
+    private static readonly (ItemEffectKind Kind, string Label)[] ItemEffectKinds =
+    [
+        (ItemEffectKind.None, "Aucun"),
+        (ItemEffectKind.Successes, "Réussites"),
+        (ItemEffectKind.Advantage, "Avantage"),
+        (ItemEffectKind.Reroll, "Reroll"),
+    ];
+
+    private string WeaponAbilityId
+    {
+        get => VM.NewItem.WeaponAbilityId ?? string.Empty;
+        set => VM.NewItem.WeaponAbilityId = NullIfEmpty(value);
+    }
+
+    private static string? NullIfEmpty(object? value) => value?.ToString() is { Length: > 0 } text ? text : null;
+
+    private RenderFragment ItemEffect(CharacterItem item) => __builder =>
+    {
+        if (VM.ItemEffect(item) is { } effect)
+        {
+            <div style="font-size:12px;color:var(@(effect.IsActive ? "--teal" : "--text-muted"));">@effect.Text</div>
+        }
+    };
 
     private static readonly (CertificationKind Kind, string Label)[] CertificationKinds =
     [

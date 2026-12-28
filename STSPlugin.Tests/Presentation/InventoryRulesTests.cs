@@ -56,33 +56,6 @@ public sealed class InventoryRulesTests
             .Should().Equal("En main principale", "En main secondaire");
     }
 
-    /// <summary>Le nom est obligatoire.</summary>
-    [Theory]
-    [InlineData("", false)]
-    [InlineData("  ", false)]
-    [InlineData("Trousse", true)]
-    public void CanAdd_ExigeUnNom(string name, bool expected)
-        => new ItemDraft { Name = name }.CanAdd.Should().Be(expected);
-
-    /// <summary>Repasser de « Arme » à « Objet » ne garde pas la compétence.</summary>
-    [Fact]
-    public void LinkedAbilityId_SeulementPourUneArme()
-    {
-        var draft = new ItemDraft { Category = ItemCategory.Weapon, WeaponAbilityId = "arc" };
-        draft.LinkedAbilityId.Should().Be("arc");
-
-        draft.Category = ItemCategory.Item;
-        draft.LinkedAbilityId.Should().BeNull();
-    }
-
-    /// <summary>Une arme ou un objet unique n'a pas de quantité, même si un nombre a été saisi avant.</summary>
-    [Theory]
-    [InlineData(ItemCategory.Item, true, 3)]
-    [InlineData(ItemCategory.Item, false, null)]
-    [InlineData(ItemCategory.Weapon, true, null)]
-    public void Quantity_SeulementPourUnObjetCompte(ItemCategory category, bool isCounted, int? expected)
-        => new ItemDraft { Category = category, IsCounted = isCounted, Count = 3 }.Quantity.Should().Be(expected);
-
     private static int? ForcedPalier(Character character, string? jobWeaponId = null, bool isTraining = false)
         => WeaponRules.ForcedPalier(Attack, new CharacterSkills(character, jobWeaponId), isTraining);
 

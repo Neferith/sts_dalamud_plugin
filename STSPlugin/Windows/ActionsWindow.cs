@@ -167,7 +167,7 @@ public class ActionsWindow : StsWindow, IDisposable
             _draft.SelectType(typeId);
     }
 
-    private void DrawField(CustomActionField field)
+    private void DrawField(ActionField field)
     {
         Widgets.RowLabel(field.Name, LabelWidth);
         var value = field.Selected;

@@ -18,7 +18,8 @@ public class ExportCharacterDiscordTests
     {
         var source = new FileDataSource();
         var export = new ExportCharacterDiscordUseCase(
-            new DefaultTraitRepository(source), new DefaultJobRepository(source), new DefaultAbilityRepository(source));
+            new DefaultTraitRepository(source), new DefaultJobRepository(source), new DefaultAbilityRepository(source),
+            new DefaultActionRepository(source));
 
         var text = export.Execute(new Character
         {

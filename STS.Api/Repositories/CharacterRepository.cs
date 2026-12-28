@@ -78,7 +78,7 @@ public class CharacterRepository : ICharacterRepository
             if (idx >= 0)
             {
                 // Sous le verrou : deux enregistrements simultanés ne doivent pas perdre un champ non plus.
-                CharacterMerge.KeepUnsent(_cache[idx], character);
+                CharacterMerge.KeepUnknown(_cache[idx], character);
                 _cache[idx] = character;
             }
             else

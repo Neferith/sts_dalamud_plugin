@@ -145,7 +145,8 @@ public sealed class SheetRulesTests
     public void Resolve_TraitsEquipesPuisOrigine()
         => CharacterTraits.Resolve(
                 new Character { EquippedTraitIds = ["polyvalence", "disparu"], OriginTraitId = "garlemaldais" },
-                SheetFakes.Traits)
+                SheetFakes.Traits,
+                RollRules.Catalog)
             .Select(trait => trait.Id).Should().Equal("polyvalence", "garlemaldais");
 
     /// <summary>Un trait certifié est actif sans être choisi, et une seule fois s'il l'est aussi.</summary>
@@ -163,8 +164,22 @@ public sealed class SheetRulesTests
                         new Certification { LinkedOriginTraitId = "disparu" },
                     ],
                 },
-                SheetFakes.Traits)
+                SheetFakes.Traits,
+                RollRules.Catalog)
             .Select(trait => trait.Id).Should().Equal("polyvalence", "garlemaldais");
+
+    /// <summary>Un objet qui agit suit les traits, sous son nom.</summary>
+    [Fact]
+    public void Resolve_ObjetsApresLesTraits()
+        => CharacterTraits.Resolve(
+                new Character
+                {
+                    EquippedTraitIds = ["polyvalence"],
+                    Inventory = [new CharacterItem { Name = "Trèfle", Effects = [new() { Type = "Rerolls", Value = 1 }] }],
+                },
+                SheetFakes.Traits,
+                RollRules.Catalog)
+            .Select(trait => trait.Name).Should().Equal("Polyvalence", "Trèfle");
 
     private static string? Describe(Character character, string? jobId)
         => JobCompatibility.Describe(character, jobId, SheetFakes.Traits, SheetFakes.Abilities);

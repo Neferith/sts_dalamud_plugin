@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using Sts.Domain.DataSource;
+using Sts.Domain.Repository;
 
 namespace Sts.Domain;
 
@@ -62,6 +64,28 @@ public static class TraitEffectRules
             .OfType<ActionDetailsData>()
             .Select(catalog.FindProblem)
             .FirstOrDefault(problem => problem is not null);
+    }
+
+    /// <summary>Lit un effet. À moitié compris, il toucherait des jets qu'il ne vise pas : il est alors refusé en entier.</summary>
+    /// <param name="effect">Effet des données.</param>
+    /// <param name="catalog">Types d'action et caractéristiques déclarés.</param>
+    /// <param name="problem">Ce qui rend l'effet illisible, sinon null.</param>
+    /// <returns>L'effet, ou null s'il est illisible.</returns>
+    public static TraitEffect? Read(TraitEffectData effect, ActionCatalog catalog, out string? problem)
+    {
+        problem = FindProblem(effect, catalog);
+        if (problem is not null) return null;
+
+        return new TraitEffect(
+            Type: Enum.Parse<TraitEffectType>(effect.Type),
+            Value: effect.Value,
+            ForcedMode: EnumNames.Read<RollMode>(effect.ForcedMode),
+            Context: effect.Context,
+            When: ActionDetailsReader.ToCondition(effect.When),
+            Unless: ActionDetailsReader.ToCondition(effect.Unless),
+            WhenInactive: effect.WhenInactive,
+            Trigger: EnumNames.Read<EffectTrigger>(effect.Trigger) ?? EffectTrigger.Always,
+            From: effect.From);
     }
 
     private static string? Unknown(Dictionary<string, JsonElement>? fields)

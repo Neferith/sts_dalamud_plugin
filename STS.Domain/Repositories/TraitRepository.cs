@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using Sts.Domain.DataSource;
@@ -99,25 +98,13 @@ public class DefaultTraitRepository : TraitRepository
         return [];
     }
 
-    /// <summary>Rend null si l'effet est illisible : à moitié compris, il toucherait des jets qu'il ne vise pas.</summary>
     private static TraitEffect? MapEffect(
         string traitId, TraitEffectData data, ActionDetailsReader reader, IStsLogger logger)
     {
-        if (TraitEffectRules.FindProblem(data, reader.Catalog) is { } problem)
-        {
+        var effect = TraitEffectRules.Read(data, reader.Catalog, out var problem);
+        if (problem is not null)
             logger.Warning("[STS] Effet ignoré sur le trait {0} : {1}.", traitId, problem);
-            return null;
-        }
 
-        return new TraitEffect(
-            Type: Enum.Parse<TraitEffectType>(data.Type),
-            Value: data.Value,
-            ForcedMode: EnumNames.Read<RollMode>(data.ForcedMode),
-            Context: data.Context,
-            When: ActionDetailsReader.ToCondition(data.When),
-            Unless: ActionDetailsReader.ToCondition(data.Unless),
-            WhenInactive: data.WhenInactive,
-            Trigger: EnumNames.Read<EffectTrigger>(data.Trigger) ?? EffectTrigger.Always,
-            From: data.From);
+        return effect;
     }
 }

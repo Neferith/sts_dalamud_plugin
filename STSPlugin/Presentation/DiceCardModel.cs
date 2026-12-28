@@ -238,7 +238,7 @@ public sealed record DiceCardModel(
         var reduction = result.TraitEffects.PalierReduction;
         var groups = new List<string>();
         if (parts.Count > 0)
-            groups.Add($"{string.Join(" et ", parts)} par les traits");
+            groups.Add($"{string.Join(" et ", parts)} par les traits et objets");
         if (result.SuccessBonus > 0)
             groups.Add($"{RollDisplay.Signed(result.SuccessBonus)} de bonus");
         if (groups.Count == 0)
@@ -265,7 +265,7 @@ public sealed record DiceCardModel(
             return null;
 
         var mode = result.Mode == RollMode.Avantage ? "Avantage" : "Désavantage";
-        var origin = result.TraitEffects.ForcedMode is null ? string.Empty : " imposé par un trait";
+        var origin = result.TraitEffects.ForcedMode is null ? string.Empty : " imposé";
         var successes = rejected.Values.Count(value => IsSuccess(value, result));
         var count = successes == 0 ? "aucune réussite" : RollDisplay.SuccessLabel(successes);
         return $"{mode}{origin}, set écarté : {rejected.ToDisplayString()} ({count})";

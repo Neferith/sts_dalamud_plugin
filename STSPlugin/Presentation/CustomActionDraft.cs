@@ -4,24 +4,11 @@ using Sts.Domain;
 
 namespace STSPlugin.Presentation;
 
-/// <summary>Valeur à choisir dans le formulaire d'action personnalisée.</summary>
-/// <param name="CharacteristicId">Identifiant de la caractéristique.</param>
-/// <param name="Name">Nom affiché.</param>
-/// <param name="Selected">Identifiant de la valeur choisie, ou <see cref="CustomActionDraft.AskLater"/>.</param>
-/// <param name="Preview">Nom de la valeur choisie.</param>
-/// <param name="Options">Choix proposés.</param>
-public sealed record CustomActionField(
-    string CharacteristicId,
-    string Name,
-    string Selected,
-    string Preview,
-    IReadOnlyList<(string Value, string Label)> Options);
-
 /// <summary>Action personnalisée en cours de saisie. Ses champs suivent les types déclarés dans les règles.</summary>
 public sealed class CustomActionDraft
 {
     /// <summary>Valeur d'un champ que le joueur choisira au moment de lancer.</summary>
-    public const string AskLater = "";
+    public const string AskLater = ActionField.Unset;
 
     private const string AskLaterLabel = "À demander au lancer";
 
@@ -77,10 +64,15 @@ public sealed class CustomActionDraft
     /// <summary>Donne les valeurs à choisir pour ce type.</summary>
     /// <param name="catalog">Types d'action des règles.</param>
     /// <returns>Un champ par caractéristique, avec « À demander au lancer » si rien n'est prévu par défaut.</returns>
-    public IReadOnlyList<CustomActionField> Fields(ActionCatalog catalog)
+    public IReadOnlyList<ActionField> Fields(ActionCatalog catalog)
         => (SelectedType(catalog)?.Characteristics ?? [])
-            .Select(used => CreateField(used, catalog.FindCharacteristic(used.CharacteristicId)))
-            .OfType<CustomActionField>()
+            .Select(used => catalog.FindCharacteristic(used.CharacteristicId) is { } characteristic
+                ? ActionField.Create(
+                    characteristic,
+                    _values.GetValueOrDefault(used.CharacteristicId) ?? used.DefaultValueId,
+                    used.DefaultValueId is null ? AskLaterLabel : null)
+                : null)
+            .OfType<ActionField>()
             .ToList();
 
     /// <summary>Donne le jet décrit.</summary>
@@ -125,17 +117,5 @@ public sealed class CustomActionDraft
     {
         var rolls = action.ResolveDetails();
         return rolls.Count == 0 ? "personnalisée" : string.Join(", ", rolls.Select(catalog.Describe));
-    }
-
-    private CustomActionField? CreateField(ActionTypeCharacteristic used, ActionCharacteristic? characteristic)
-    {
-        if (characteristic is null) return null;
-
-        List<(string Value, string Label)> options = [.. characteristic.Values.Select(value => (value.Id, value.Name))];
-        if (used.DefaultValueId is null) options.Insert(0, (AskLater, AskLaterLabel));
-
-        var selected = _values.GetValueOrDefault(characteristic.Id) ?? used.DefaultValueId ?? AskLater;
-        var preview = options.FirstOrDefault(option => option.Value == selected).Label ?? selected;
-        return new CustomActionField(characteristic.Id, characteristic.Name, selected, preview, options);
     }
 }

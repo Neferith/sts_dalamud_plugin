@@ -9,7 +9,8 @@ namespace STS.Export;
 public sealed class ExportCharacterDiscordUseCase(
     TraitRepository traits,
     JobRepository jobs,
-    AbilityRepository abilities) : IExportCharacterDiscordUseCase
+    AbilityRepository abilities,
+    ActionRepository actions) : IExportCharacterDiscordUseCase
 {
     /// <inheritdoc/>
     public string Execute(Character character)
@@ -126,7 +127,7 @@ public sealed class ExportCharacterDiscordUseCase(
                     var linkedAbility = w.LinkedAbilityId != null ? abilities.GetById(w.LinkedAbilityId) : null;
                     var linkedNote    = linkedAbility != null ? $" — compétence : {linkedAbility.Name}" : "";
 
-                    sb.AppendLine($"- **{w.Name}**{equippedNote}{masteredNote}{linkedNote}");
+                    sb.AppendLine($"- **{w.Name}**{equippedNote}{masteredNote}{linkedNote}{EffectNote(w)}");
                     if (!string.IsNullOrWhiteSpace(w.Description))
                         sb.AppendLine($"> {w.Description.Trim()}");
                 }
@@ -138,7 +139,7 @@ public sealed class ExportCharacterDiscordUseCase(
                 sb.AppendLine("**Objets :**");
                 foreach (var item in items)
                 {
-                    sb.AppendLine($"- **{item.NameWithQuantity}**");
+                    sb.AppendLine($"- **{item.NameWithQuantity}**{EffectNote(item)}");
                     if (!string.IsNullOrWhiteSpace(item.Description))
                         sb.AppendLine($"> {item.Description.Trim()}");
                 }
@@ -146,6 +147,9 @@ public sealed class ExportCharacterDiscordUseCase(
         }
 
         return sb.ToString().TrimEnd();
+
+        string EffectNote(CharacterItem item)
+            => character.DescribeEffect(item, actions.Catalog) is { } effect ? $" — {effect.Text}" : string.Empty;
     }
 
     private void AppendTraits(

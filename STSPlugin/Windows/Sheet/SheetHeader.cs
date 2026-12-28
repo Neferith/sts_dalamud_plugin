@@ -67,7 +67,7 @@ internal sealed class SheetHeader
         ImGui.SetCursorPos(new Vector2(copyX, y));
         if (Widgets.Button(CopyLabel, ButtonKind.Ghost))
             ImGui.SetClipboardText(DiscordSheetFormatter.Format(
-                character, _plugin.JobRepository, _plugin.TraitRepository, _plugin.AbilityRepository));
+                character, _plugin.JobRepository, _plugin.TraitRepository, _plugin.AbilityRepository, _plugin.ActionRepository));
 
         ImGui.SetCursorPos(new Vector2(toggleX, y));
         return Widgets.Button(
@@ -80,7 +80,8 @@ internal sealed class SheetHeader
     private void DrawValues(Character character, float x, float right, float bottom)
     {
         var rank = Rank.Get(character.RankKey);
-        var rerolls = RerollRules.Total(rank, CharacterTraits.Resolve(character, _plugin.TraitRepository));
+        var rerolls = RerollRules.Total(rank, CharacterTraits.Resolve(
+            character, _plugin.TraitRepository, _plugin.ActionRepository.Catalog));
         var (reputation, tone) = SheetTexts.ReputationLevel(character.ReputationLevel);
         (string Label, string Value, Vector4 Color)[] values =
         [

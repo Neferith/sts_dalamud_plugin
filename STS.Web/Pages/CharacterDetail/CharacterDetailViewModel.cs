@@ -11,7 +11,8 @@ public sealed class CharacterDetailViewModel(
     AuthService auth,
     TraitRepository traits,
     JobRepository jobs,
-    AbilityRepository abilities)
+    AbilityRepository abilities,
+    ActionRepository actions)
 {
     public Character? Character { get; private set; }
     public bool IsLoading { get; private set; }
@@ -49,6 +50,11 @@ public sealed class CharacterDetailViewModel(
 
     public string AbilityName(string abilityId)
         => abilities.GetById(abilityId)?.Name ?? abilityId;
+
+    /// <summary>Décrit l'effet d'un objet de la fiche.</summary>
+    /// <param name="item">Objet de la fiche.</param>
+    /// <returns>L'effet, ou null si l'objet n'en a pas.</returns>
+    public ItemEffectText? ItemEffect(CharacterItem item) => Character?.DescribeEffect(item, actions.Catalog);
 
     /// <summary>Points et armes de la fiche.</summary>
     public CharacterSkills Skills => CharacterSkills.For(Character ?? new Character(), jobs);

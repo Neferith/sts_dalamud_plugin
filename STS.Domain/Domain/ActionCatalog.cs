@@ -122,6 +122,17 @@ public sealed record ActionCatalog(
         return string.Join(" · ", values.Prepend(type?.Name ?? details.TypeId));
     }
 
+    /// <summary>Décrit les jets que vise un effet.</summary>
+    /// <param name="condition">Jets visés, ou null pour tous.</param>
+    /// <returns>Le type puis chaque valeur demandée (ex : « Défense · Aérienne »), ou « Tous les jets ».</returns>
+    public string Describe(ActionCondition? condition)
+    {
+        var values = (condition?.Values ?? new Dictionary<string, string>()).Select(asked => ValueName(asked.Key, asked.Value));
+        var parts = condition?.TypeId is { } typeId ? values.Prepend(FindType(typeId)?.Name ?? typeId) : values;
+        var text = string.Join(" · ", parts);
+        return text.Length == 0 ? "Tous les jets" : text;
+    }
+
     /// <summary>Cherche une caractéristique.</summary>
     /// <param name="characteristicId">Identifiant de la caractéristique.</param>
     /// <returns>La caractéristique, ou null si elle n'existe pas.</returns>
