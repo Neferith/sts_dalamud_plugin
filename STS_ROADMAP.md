@@ -26,6 +26,19 @@
 
 ---
 
+## 🩹 Version 26.0.1 — Export des fiches
+
+Aucun de ces points n'est apparu avec la 26.
+
+- [ ] **Copie vers Discord en plusieurs messages** — Discord limite un message à 2 000 caractères. Un bouton par message, coché une fois copié ; coupure entre deux rubriques, sinon entre deux éléments. Une fiche courte se copie en une fois. Maquette d'abord
+- [ ] Même découpage pour l'export Discord du site
+- [ ] Un seul code pour l'export Discord, aujourd'hui écrit deux fois (plugin et `STS.Export`)
+- [ ] Rerolls : compter ceux des traits et des objets dans l'export Discord, les PDF et sur le site (seul le rang est compté)
+- [ ] Descriptions sur plusieurs lignes : mettre chaque ligne en citation, pas seulement la première
+- [ ] Identité et histoire : les sortir du bloc de code, où Discord affiche les `**` tels quels
+
+---
+
 ## 🎯 V1 — Features en attente
 
 Objectif : fiche personnage complète et utilisable en event.
@@ -85,9 +98,9 @@ Objectif : fiche personnage complète et utilisable en event.
 - [x] **Refonte de l'interface** — thème commun, onglets Dés / Historique / Personnages, raccourcis, réglages et nouvelle fiche (Aperçu, Traits, Compétences, Inventaire)
 - [x] **Règles de la 26** — type d'attaque et de défense, environnements, connaissances par sujet, arme du job offerte, postures, coups uniques, utilisations limitées
 - [ ] Fenêtre de choix du jet : ergonomie à retravailler
+- [ ] Barre de raccourcis (quickbar) : à revoir, elle n'apporte plus grand-chose depuis la 26. À étudier avec la fenêtre de choix du jet
 - [ ] Ligne « Bonus » de l'onglet Dés : à revoir à l'usage
 - [ ] Ménagerie du Dresseur : liste de créatures sur la fiche
-- [ ] Export Discord d'une fiche écrit deux fois, dans le plugin et dans `STS.Export`
 - [ ] Champ Histoire : retour à la ligne automatique pendant la saisie
 - [ ] 🖼️ Portrait capture — détection GPOSE via `ICondition` (déféré)
 
